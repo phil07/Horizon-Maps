@@ -50,6 +50,10 @@ internal object MapRouteGeometry {
             val dot = (q.lon - p0.lon) * longitudeScale * (p1.lon - p0.lon) * longitudeScale +
                 (q.lat - p0.lat) * latitudeScale * (p1.lat - p0.lat) * latitudeScale
             if (dot >= 0.0) break
+            // (behind the line's start only if the start is also the nearest part of the line. The line begins up to 900 m behind you: where
+            // the road went another way there, every lane point looked "behind", and the route line stayed out of the lane)
+            val on = projectOn(points, q)
+            if (on != null && (on.first > 0 || on.second != p0)) break
             k++
         }
         val part = shift.subList(k, shift.size)
@@ -62,6 +66,45 @@ internal object MapRouteGeometry {
         for (q in part) { out += q; originalIndices += a.first }
         for (i in b.first + 1 until points.size) { out += points[i]; originalIndices += i }
         return out to originalIndices.toIntArray()
+    }
+
+    /**
+     * [points], a line moved sideways into a lane, tidied where it goes round a turn: on the inside of the corner the moved line steps past
+     * it and back again, which showed as a stub sticking out. Those points go, and what's left of the corner is rounded.
+     */
+    fun tidyTurn(points: List<LL>): List<LL> {
+        if (points.size < 4) return points
+        val kx = cos(Math.toRadians(points[0].lat)) * 111320.0; val ky = 110574.0
+        fun turn(a: LL, b: LL, c: LL): Double {
+            val ux = (b.lon - a.lon) * kx; val uy = (b.lat - a.lat) * ky; val vx = (c.lon - b.lon) * kx; val vy = (c.lat - b.lat) * ky
+            return Math.toDegrees(Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)))
+        }
+        val p = ArrayList(points)
+        var i = 1
+        while (i < p.size - 1) if (turn(p[i - 1], p[i], p[i + 1]) > 110.0) { p.removeAt(i); if (i > 1) i-- } else i++
+        var out: List<LL> = p
+        repeat(3) {
+            val r = ArrayList<LL>(out.size + 4); r += out[0]
+            for (k in 1 until out.size - 1) {
+                val a = out[k - 1]; val b = out[k]; val c = out[k + 1]
+                if (turn(a, b, c) < 15.0) r += b
+                else { r += LL(b.lat + (a.lat - b.lat) * 0.3, b.lon + (a.lon - b.lon) * 0.3); r += LL(b.lat + (c.lat - b.lat) * 0.3, b.lon + (c.lon - b.lon) * 0.3) }
+            }
+            r += out.last(); out = r
+        }
+        return out
+    }
+
+    /** The driven part of the route [done] (ending at the car) with the lane stretch [shift] in it, as far as the car. */
+    fun doneOnShift(done: List<LL>, shift: List<LL>): List<LL> {
+        if (shift.size < 3 || done.size < 2) return done
+        val end = projectOn(shift, done.last()) ?: return done
+        if (Geo.dist(end.second, done.last()) > 12.0) return done
+        val part = shift.subList(0, end.first + 1) + end.second
+        if (part.size < 3) return done
+        val (out, idx) = spliceShift(done, part)
+        // (the last point is the car's place on the road's own line: left out, or the line would end with a step sideways)
+        return if (idx == null || out.size < 3) done else if (idx.last() == done.size - 1) out.subList(0, out.size - 1) else out
     }
 
     /** Nearest route segment and projected point, provided it is within the existing 40 m tolerance. */
@@ -97,8 +140,8 @@ internal object MapRouteGeometry {
 
     /**
      * Where each line in [lines] (lane middles from the map) crosses the road at [p], going the way [heading] points: metres sideways
-     * from [p] (+ to the right), left to right, one per lane. Lines not running along the road (within 25 degrees, either way) or
-     * more than 25 m off to the side are left out; the same lane cut into two map tiles counts once.
+     * from [p] (+ to the right), left to right, one per lane. Lines must run in the travel direction (within 25 degrees)
+     * and be no more than 25 m off to the side; the same lane cut into two map tiles counts once.
      */
     fun laneOffsets(lines: List<List<LL>>, p: LL, heading: Double): List<Double> {
         val kx = cos(Math.toRadians(p.lat)) * 111320.0
@@ -114,7 +157,7 @@ internal object MapRouteGeometry {
                 val dx = bx - ax; val dy = by - ay
                 val len = Math.hypot(dx, dy)
                 if (len < 0.5) continue
-                if (Math.abs((dx * fx + dy * fy) / len) < 0.906) continue   // not along the road (cos 25 degrees)
+                if ((dx * fx + dy * fy) / len < 0.906) continue   // opposite-direction or misaligned line
                 val sa = ax * fx + ay * fy; val sb = bx * fx + by * fy
                 if ((sa > 0 && sb > 0) || (sa < 0 && sb < 0)) continue     // doesn't reach across the line through p
                 val t = if (sa == sb) 0.0 else sa / (sa - sb)

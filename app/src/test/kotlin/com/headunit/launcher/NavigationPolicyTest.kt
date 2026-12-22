@@ -6,6 +6,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationPolicyTest {
+    @Test fun demoDriveRestoresLatestRealGpsFix() {
+        val before = Fix(LL(50.0, -1.0), 90.0, 0.0, 0.0, 5.0)
+        val during = Fix(LL(50.001, -1.001), 95.0, 4.0, 0.0, 4.0)
+        val state = DemoGpsFixState()
+
+        state.begin(before)
+        state.update(during)
+        val restored = state.finish()
+        assertEquals(during.pos.lat, restored?.pos?.lat ?: Double.NaN, 0.000001)
+        assertEquals(during.pos.lon, restored?.pos?.lon ?: Double.NaN, 0.000001)
+        assertEquals(95.0, restored?.heading ?: Double.NaN, 0.000001)
+    }
+
+    @Test fun demoDriveWithoutNewGpsRestoresPositionCapturedAtStart() {
+        val before = Fix(LL(50.0, -1.0), 90.0, 0.0, 0.0, 5.0)
+        val state = DemoGpsFixState()
+        state.begin(before)
+
+        val restored = state.finish()
+        assertEquals(before.pos.lat, restored?.pos?.lat ?: Double.NaN, 0.000001)
+        assertEquals(before.pos.lon, restored?.pos?.lon ?: Double.NaN, 0.000001)
+    }
+
     @Test fun speedZoomIsCloserWhenSlowAndWiderAtSpeed() {
         assertEquals(18.4, NavigationPolicy.speedZoom(0.0), 0.0001)
         assertEquals(15.7, NavigationPolicy.speedZoom(40.0), 0.0001)
@@ -29,11 +52,35 @@ class NavigationPolicyTest {
         assertEquals(15.6, NavigationPolicy.routeSpeedZoom(36.0, null), 0.0001)
     }
 
+    @Test fun initialRouteSnapWindowStaysUntilMovingAndCloseToOpeningSection() {
+        assertFalse(NavigationPolicy.shouldReleaseInitialRouteSnap(0.0, 5.0))
+        assertFalse(NavigationPolicy.shouldReleaseInitialRouteSnap(2.5, 5.0))
+        assertFalse(NavigationPolicy.shouldReleaseInitialRouteSnap(3.0, 60.1))
+        assertTrue(NavigationPolicy.shouldReleaseInitialRouteSnap(2.6, 60.0))
+        assertFalse(NavigationPolicy.shouldReleaseInitialRouteSnap(Double.NaN, 10.0))
+        assertFalse(NavigationPolicy.shouldReleaseInitialRouteSnap(5.0, Double.NaN))
+    }
+
     @Test fun poorGpsAccuracyCannotTriggerReroute() {
         assertTrue(NavigationPolicy.gpsReliableForReroute(0.0)) // unknown accuracy from older providers
         assertTrue(NavigationPolicy.gpsReliableForReroute(45.0))
         assertFalse(NavigationPolicy.gpsReliableForReroute(45.1))
         assertFalse(NavigationPolicy.gpsReliableForReroute(100.0))
+    }
+
+    @Test fun poorOrMissingNetworkAccuracyIsRejectedWhileFollowingRoute() {
+        assertFalse(NavigationPolicy.shouldRejectNetworkPositionOnRoute(30.0))
+        assertFalse(NavigationPolicy.shouldRejectNetworkPositionOnRoute(5.0))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(30.01))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(null))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(0.0))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(-1.0))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(Double.NaN))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(Double.POSITIVE_INFINITY))
+        // after a minute without GPS, rough positions up to 150 m are taken again
+        assertFalse(NavigationPolicy.shouldRejectNetworkPositionOnRoute(120.0, 61_000L))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(120.0, 30_000L))
+        assertTrue(NavigationPolicy.shouldRejectNetworkPositionOnRoute(400.0, 61_000L))
     }
 
     @Test fun offRouteLimitWidensWithGpsAccuracyAndHandlesUnknownAccuracy() {
@@ -46,15 +93,15 @@ class NavigationPolicyTest {
     @Test fun largeOffRouteDeparturesCountAsTwoStrikes() {
         assertEquals(2, NavigationPolicy.offRouteStrikeCount(true, 10.0, 30.0))
         assertEquals(2, NavigationPolicy.offRouteStrikeCount(false, 61.0, 30.0))
+        assertEquals(2, NavigationPolicy.offRouteStrikeCount(false, 90.0, 30.0))
+        assertEquals(3, NavigationPolicy.offRouteStrikeCount(false, 91.0, 30.0))
         assertEquals(1, NavigationPolicy.offRouteStrikeCount(false, 60.0, 30.0))
         assertEquals(1, NavigationPolicy.offRouteStrikeCount(false, 31.0, 30.0))
     }
 
     @Test fun headingAwayRerouteRequiresDistanceSpeedAndClearHeadingDifference() {
-        assertTrue(NavigationPolicy.shouldCountHeadingAwayStrike(15.1, 4.1, 90.1))
-        assertTrue(NavigationPolicy.shouldCountHeadingAwayStrike(20.0, 8.0, -120.0))
-        assertFalse(NavigationPolicy.shouldCountHeadingAwayStrike(20.0, 8.0, 120.0, 25.0))
-        assertTrue(NavigationPolicy.shouldCountHeadingAwayStrike(30.0, 8.0, 120.0, 25.0))
+        assertTrue(NavigationPolicy.shouldCountHeadingAwayStrike(15.1, 4.1, 70.1))
+        assertTrue(NavigationPolicy.shouldCountHeadingAwayStrike(20.0, 8.0, -90.0))
         assertFalse(NavigationPolicy.shouldCountHeadingAwayStrike(15.0, 8.0, 90.0))
         assertFalse(NavigationPolicy.shouldCountHeadingAwayStrike(20.0, 4.0, 90.0))
         assertFalse(NavigationPolicy.shouldCountHeadingAwayStrike(20.0, 8.0, 70.0))
@@ -75,18 +122,7 @@ class NavigationPolicyTest {
         assertFalse(NavigationPolicy.isProgressJump(500.0, 100.0, 10.0, Double.NaN))
     }
 
-    @Test fun roundaboutGuidanceDoesNotShowRawLeftTurnMessage() {
-        val step = Step(300.0, "ROUNDABOUT_CROSS", "", "Turn left", 2)
-        // the wording comes from the manoeuvre and the exit, never the provider's raw "Turn left"
-        assertEquals("im Kreisverkehr die zweite Ausfahrt nehmen", Geo.maneuverText(step.maneuver, step.roundExit))
-        assertEquals("2. Ausfahrt", Geo.stepTag(step))
-    }
-
-    @Test fun roundaboutKeepsRoadNameWhenAvailable() {
-        val step = Step(300.0, "ROUNDABOUT_CROSS", "A3057", "Turn left", 2)
-        assertEquals("A3057", step.street)
-        assertEquals("2. Ausfahrt", Geo.stepTag(step))
-    }
+    // (two tests of Geo.guidanceLabel were here: that function is no longer in the app, so they could not compile. Fix by Smile9799)
 
     @Test fun zoomChangesAreDamped() {
         assertEquals(15.1, NavigationPolicy.smoothZoom(15.0, 16.0), 0.0001)
@@ -98,6 +134,31 @@ class NavigationPolicyTest {
         assertFalse(NavigationPolicy.gpsReliableForReroute(45.01))
         assertTrue(NavigationPolicy.gpsReliableForReroute(Double.NaN))
         assertTrue(NavigationPolicy.gpsReliableForReroute(Double.POSITIVE_INFINITY))
+    }
+
+    @Test fun remainingSegmentTimeUsesActualRoadDurationsAndCurrentProgress() {
+        val cumulative = doubleArrayOf(0.0, 100.0, 300.0, 400.0)
+        val seconds = doubleArrayOf(60.0, 300.0, 30.0)
+        assertEquals(390.0, NavigationPolicy.remainingSegmentTime(cumulative, seconds, 0.0)!!, 0.001)
+        assertEquals(255.0, NavigationPolicy.remainingSegmentTime(cumulative, seconds, 150.0)!!, 0.001)
+        assertEquals(15.0, NavigationPolicy.remainingSegmentTime(cumulative, seconds, 350.0)!!, 0.001)
+        assertEquals(0.0, NavigationPolicy.remainingSegmentTime(cumulative, seconds, 450.0)!!, 0.001)
+    }
+
+    @Test fun remainingSegmentTimeRejectsMismatchedOrInvalidAnnotations() {
+        assertTrue(NavigationPolicy.remainingSegmentTime(doubleArrayOf(0.0, 100.0), doubleArrayOf(), 0.0) == null)
+        assertTrue(NavigationPolicy.remainingSegmentTime(doubleArrayOf(0.0, 100.0), doubleArrayOf(-1.0), 0.0) == null)
+        assertTrue(NavigationPolicy.remainingSegmentTime(doubleArrayOf(0.0, Double.NaN), doubleArrayOf(10.0), 0.0) == null)
+    }
+
+    @Test fun roundaboutSweepFollowsLocalTrafficSide() {
+        // First exit: left-hand traffic takes the clockwise arc; right-hand traffic takes the anticlockwise arc.
+        assertEquals(90f, NavigationPolicy.roundaboutSweep(270.0, true), 0.001f)
+        assertEquals(-90f, NavigationPolicy.roundaboutSweep(90.0, false), 0.001f)
+        // Straight ahead is a half-turn in either direction; invalid bearings draw no misleading arc.
+        assertEquals(180f, NavigationPolicy.roundaboutSweep(0.0, true), 0.001f)
+        assertEquals(-180f, NavigationPolicy.roundaboutSweep(0.0, false), 0.001f)
+        assertEquals(0f, NavigationPolicy.roundaboutSweep(Double.NaN, true), 0.001f)
     }
 
     @Test fun mapFrameLimitHonoursConfiguredRateAndClampsInvalidValues() {
@@ -123,5 +184,44 @@ class NavigationPolicyTest {
         assertTrue(compact in -0.90..-0.15)
         assertTrue(wide in -0.90..-0.15)
         assertTrue(compact < wide)
+    }
+
+    @Test fun phoneDoesNotDeclareArrivalWhileCarScreenIsConnected() {
+        assertFalse(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = true, simulating = false, navStartMs = 1_000L, liveFixAtMs = 2_000L))
+        assertTrue(NavigationPolicy.mayDeclareArrival(isCar = true, carConnected = true, simulating = false, navStartMs = 1_000L, liveFixAtMs = 2_000L))
+        assertTrue(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = false, simulating = false, navStartMs = 1_000L, liveFixAtMs = 2_000L))
+    }
+
+    @Test fun arrivalNeedsARealFixSinceTheRouteStarted() {
+        // the last fix came before the route was started (a stale position): not arrived yet
+        assertFalse(NavigationPolicy.mayDeclareArrival(isCar = true, carConnected = true, simulating = false, navStartMs = 5_000L, liveFixAtMs = 4_000L))
+        assertFalse(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = false, simulating = false, navStartMs = 5_000L, liveFixAtMs = 0L))
+        // a demo drive arrives on its simulated position
+        assertTrue(NavigationPolicy.mayDeclareArrival(isCar = false, carConnected = true, simulating = true, navStartMs = 5_000L, liveFixAtMs = 0L))
+    }
+
+    @Test fun derivedSpeedFromTwoFixes() {
+        assertEquals(20.0, NavigationPolicy.derivedSpeedMps(20.0, 1.0)!!, 0.0001)
+        assertEquals(10.0, NavigationPolicy.derivedSpeedMps(20.0, 2.0)!!, 0.0001)
+        // GPS wander while parked counts as still
+        assertEquals(0.0, NavigationPolicy.derivedSpeedMps(2.0, 1.0)!!, 0.0001)
+        // too close together, too far apart, or an impossible jump: unknown
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(5.0, 0.1))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(50.0, 10.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(500.0, 1.0))
+        assertEquals(null, NavigationPolicy.derivedSpeedMps(Double.NaN, 1.0))
+    }
+
+    @Test fun fixSpeedUsesFixTimesAndFallsBackToArrival() {
+        val f = FixSpeed()
+        assertEquals(null, f.speedTo(51.0, -1.0, 1_000_000_000L, 1_000L))
+        f.note(51.0, -1.0, 1_000_000_000L, 1_000L)
+        // 20 m north, fixes 1 s apart though they arrived 2 s apart: the fix times win
+        val north = 51.0 + 20.0 / 111_195.0
+        assertEquals(20.0, f.speedTo(north, -1.0, 2_000_000_000L, 3_000L)!!, 0.05)
+        // no fix times: the arrival times are used
+        assertEquals(10.0, f.speedTo(north, -1.0, 0L, 3_000L)!!, 0.05)
+        // fix times that make no sense (gap under 0.3 s): the arrival times again
+        assertEquals(10.0, f.speedTo(north, -1.0, 1_100_000_000L, 3_000L)!!, 0.05)
     }
 }

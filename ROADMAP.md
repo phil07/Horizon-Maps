@@ -1,39 +1,69 @@
 # Horizon Nav: to-do list
 
-Rebuilt on 29 October 2026 from the Reddit threads (r/Androidheadunits and r/AndroidAuto), GitHub issues and messages passed on directly, and checked against the code. The numbers are new; they don't match the older list.
+Rebuilt on 29 October 2026 (bugs updated 2 November 2026) from the Reddit threads (r/Androidheadunits and r/AndroidAuto), GitHub issues and messages passed on directly, and checked against the code. The numbers are new; they don't match the older list.
 
 Move items to **Done** as they ship, and add new requests at the bottom of the right list.
 
 ## Bugs still open
 
-1. **The whole head unit freezes and restarts on a built-in Android 9 unit (Snapdragon 8155).** *Pending.* The app now spots the unit restarting and steps down to safer drawing. The first step draws the map in the app's own window instead of straight onto the screen. The next feedback report from that unit will show memory and what happened just before the restart. The user has also been asked to try turning off Fast map drawing.
+- **A notice when installing an offline map** on a 2 GB head unit (Head-Whole5462, r/Androidheadunits). Screenshot not seen yet: ask for it again.
+- **"Well, what now?"** (Opposite-Working727, r/Androidheadunits). Screenshot not seen yet: ask what it shows.
 
 ## Features requested
 
-6. **Import saved places from Google Maps** (from a Google Takeout file). *Skipped for now (owner's decision, 2 Nov 2026).*
-7. **Copy offline map packs from another device.** For example, download on a phone or PC at home and copy them across by USB, for when the car can't reach home Wi-Fi. *Not needed (owner's decision, 2 Nov 2026).*
-8. **Smaller offline packs**, such as Singapore on its own instead of Singapore, Malaysia and Brunei together, and town names for every country in a shared pack.
+2. **Change the app's language.** Asked on r/Androidheadunits. Parked for now.
+6. **Import saved places from Google Maps** (from a Google Takeout file).
+7. **Copy offline map packs from another device.** For example, download on a phone or PC at home and copy them across by USB, for when the car can't reach home Wi-Fi.
 9. **Swap the search bar for a search icon**, for people who want even more of the map on show.
 10. **Choose where your arrow sits on screen.** Requested on Android Auto, for one car where the centre felt too far left. The automatic centring added since may cover this. Check before building.
 11. **Radarbot integration** for speed cameras on the route. Radarbot doesn't offer a public way in, so this may not be possible. The app's own camera data is used instead.
-13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Hey Google, navigate to … with Horizon Nav" is handled (German home/work words and favourites too, and a single clear match starts straight away). Without the app named, Horizon Nav must be the default navigation app in the Android Auto settings. Needs testing in the car.
+12. **Map options on Android Auto.** Layers such as traffic and satellite, and reports. Android Auto only allows a few buttons of its own, so this needs a different approach there.
+13. **Android Auto voice search.** Pressing Android Auto's own mic and asking for a place says "Sorry, I didn't understand". "Navigate to …" with the app named may already work. Needs testing.
+
+## After the move to MapLibre (come back to these)
+
+- **Routes and search without a TomTom key.** Online routes need the user's own free TomTom key (or Plus). Without one, people get offline routes in downloaded areas, and search through Photon, Nominatim and postcodes.io. Search is fine as it is: Photon is the best free choice, and running our own search server would cost about €40 a month or more. For routes, see the plan just below this list.
+
+- **What Horizon Plus gives.** For now, Plus on Google Play mostly gives the TomTom features (routes, traffic, satellite and so on) through the app's key server, so subscribers don't need their own key. Revisit whether that's the right offer.
+  Still to do for Plus: let people use their own TomTom key alongside Plus; reword the Plus screen, which still lists "3D map" as a Plus feature although everyone has it now (mockup first); and check TomTom's terms before sending traffic map tiles or sharp satellite photos through the key server.
+- **Before the next Google Play release (the owner does these).** The Play version now uses the MapLibre map instead of Mapbox:
+  - Update the privacy policy: the app now fetches map data from OpenFreeMap and satellite photos from EOX, and no longer contacts Mapbox.
+    Wording ready in PRIVACY.md: OpenFreeMap (map tiles, fonts and symbols; gets the area of the map you look at and your IP address), EOX (free satellite photos when no TomTom key is set; gets the area of satellite photo and your IP address), TomTom (routes, traffic, search and satellite photos). Key server: done. The MapLibre app no longer gets a Mapbox token, and the free version no longer contacts the key server; the policy wording in PRIVACY.md is updated to match. Later, once nearly everyone has the MapLibre version, remove the Mapbox secrets from the key server (see "Retiring Mapbox" in server/README.md).
+  - Update Play Console's Data safety form to match (add OpenFreeMap and EOX, remove Mapbox).
+  - Check the store listing and screenshots for any mention of Mapbox.
+
+### Plan: routes with no key and no download
+
+**The idea in plain words.** The app's own route engine (the one used for offline routes) works out the route on the phone. Instead of needing a whole country downloaded first, it downloads only the small "route pieces" along the trip, a few MB, from cheap online storage. There's no sign-up, no daily limit and no server doing the work, and busy days cost nothing extra.
+
+**Checked so far.** The route engine in the app (valhalla-mobile 0.6.4) can't download pieces by itself: it was built without internet support. So the app has to fetch the pieces first, then hand the folder to the engine. The pack builder already makes these pieces (Valhalla routing tiles) for every country.
+
+**Steps**
+1. **Pack builder** (`build-country-packs.yml`): as well as `tiles.tar`, keep the loose route pieces and upload them to Cloudflare R2, into a new folder per build (for example `routes/2027-01/2/000/123/456.gph`) plus a small `version.json`. Pieces from different builds must never be mixed.
+2. **Borders.** Pieces are built per country today, so a trip across a border would break. Build bigger joined-up areas instead (Europe, North America and so on). Europe may be too big for GitHub's free build machines (disk, memory, 6-hour limit), so test that first. If it doesn't fit, build pieces in big overlapping regions, or use a paid build machine for this one job.
+3. **App: choosing pieces.** The engine uses three sizes of piece: big for motorways, medium, and small for local streets. For a trip, fetch the small pieces only around the start and the end (about 25 km), and the bigger pieces along a band around the straight line between them. If no route is found, widen the band and try once more.
+4. **App: download and keep.** Fetch in the background (never on the main thread), a few at a time, with a progress line on the route card. Keep the pieces on the device for next time, up to a size cap (say 300 MB, oldest removed first). Clear them when a new build is published.
+5. **App: when to use it.** Only when there's no TomTom key, no Plus and no downloaded area covering the trip. For very long trips (say over 800 km), suggest downloading the area instead.
+6. **Fallback.** If the pieces can't be downloaded, say so in plain words and offer the offline download.
+
+**What the owner needs to do**
+- Create an R2 storage bucket in Cloudflare with a public web address. It's the same account as the key server.
+- Add an R2 upload key to GitHub Secrets for the pack builder. Claude will give exact steps and never sees the key.
+- Add the new storage to the privacy policy: it sees the IP address and roughly which area a trip is in.
+
+**Cost (rough):** about $1–2 a month for Europe and North America (R2 storage is $0.015 per GB a month after 10 GB free, and downloads are free). Reads are free for the first 10 million a month.
+
+**Slow head units:** downloads and the cap keep memory use small, but long trips mean more pieces. Test on the owner's head unit, with and without signal, before release.
+
+**Later:** a smaller "routes and search only" area download, without the map, a fraction of the full area's size.
 
 ## Can't be fixed in the app
 
 - **The app not showing up in Android Auto on some phones**, especially GrapheneOS and LineageOS, or without installing through AAEnabler. Android Auto only lists unofficial apps under certain conditions; the app shows a note about AAEnabler.
-- **Some speed limits are still wrong.** Several sources now vote on the limit (HERE, TomTom, Mapbox, OpenStreetMap, Mapillary road signs, Autobahn roadworks and drivers' own reports), and a wrong value can be reported by tapping the sign or under Melden in the car. Where every source is wrong, it can also be corrected on openstreetmap.org.
-- **Waze-style live police alerts.** Reports (police, crash, hazard, jam…) are now shared with other Horizon Nav drivers through the reports server, but they only help where enough people use the app.
+- **Some speed limits are wrong.** They come from the map data (OpenStreetMap). Wrong limits can be corrected on openstreetmap.org.
+- **Live police alerts from other drivers.** Reports are now shared between Horizon drivers, but they're only as good as the number of people reporting nearby, so expect gaps until more drivers use it.
 
 ## Done (from these requests)
-
-- Map options on Android Auto (#12): a layers button with switches for 3D, traffic, satellite, cameras, reports, car parks, rain radar and route-only traffic.
-- Share your arrival time as a live link (map, position, arrival time, distance left), from the phone or the car.
-- Live car park occupancy: on arrival, in the parking search and on the map.
-- Automatic rerouting onto a faster route (with a set minimum saving, an announcement and "Alte Route" to go back).
-- Motorhome / caravan: pitches, water & waste, LPG in the quick search, and low-bridge height warnings.
-- DWD severe weather warnings on the route ahead (Germany), and the rescue lane reminder in motorway jams.
-- Speed limits from several sources at once, with a dispute dot, details on tap, and drivers' own limit reports.
-- Search puts the town ("Berlin") before nearby streets ("Berliner Straße"); results in German, "offline" only without signal.
 
 - Custom default zoom, with reset.
 - Traffic overview when stopped (with a setting).
@@ -70,16 +100,37 @@ Move items to **Done** as they ship, and add new requests at the bottom of the r
 - Easier stops: one-tap fuel, coffee and so on along the route.
 - Change Home and Work, and rename favourites.
 - Report police, crashes and hazards without a route.
+- Quick report access on the phone map: open Police, Crash, Hazard, Broken down and Mobile camera without first opening Map options (GitHub #275).
 - The Saved & recent list can be folded away or swiped off.
 - Offline maps for many more countries, and several areas at once.
 - Mapbox key working on a second device (stray spaces in pasted keys are removed).
 - The fuel and parking search errors (HTTP 429 / 502) fixed.
 - Adding a stop no longer hangs.
 - A donate link.
-- Change the app's language (#2): German or English, picked in Settings > Sound & voice (Android 13+); German on German devices, English on all others. Settings, setup and the What's new card are translated.
-- Every location of a shop or chain ("Alle Standorte"), with drive times, logos, sorting by quickest / nearest / on my route, and a list on Android Auto.
-- Logos and opening times in search results; a card for a place or spot tapped on the phone's map (Go / Add as stop).
-- Own design (route, arrow and accent colour, lighter or darker map) with a live preview; waving 3D flags with a chequered finish flag.
-- Tolls and vignettes on the route cards; a route picked by hand is kept through reroutes and on Android Auto.
-- Roundabouts the right way round on the turn card, the map and the head-up display; exact exit angle on TomTom routes.
-- Tags for favourites, and rest areas offered with the two-hour break reminder.
+- The whole head unit restarting on a built-in Android 9 unit (Snapdragon 8155).
+- Crashes on a Teyes CC3 (Android 10), and freezes on a Pixel 10 Pro XL.
+- Black screens on Android Auto and in the app.
+- In-app update failing with "No such file or directory" (GitHub #29).
+- Android Auto only working when parked.
+- Lane guidance: the lane sign over the road, tested on the M27.
+- Android Auto: the arrow under the cards (GitHub #28), the map shaking when stopped, the speed sign jumping, and a Report button.
+- Zoom remembered between drives (GitHub #24), on the phone and Android Auto separately.
+- Your arrow on your side of divided roads.
+- Lorry (HGV) routes with the lorry's height, width, length, weight and hazardous goods, and warnings for low bridges and weight limits ahead (luk34dd0, r/coolgithubprojects).
+- The next turn in the notification, for car launchers and watches that read navigation notifications (Nubber99, Agama launcher). Agama's own list of supported apps is up to its developer.
+- Mapbox 401 errors: Mapbox is asked what's wrong with the token, and the map isn't switched off when it's fine.
+- Routes from TomTom and Mapbox compared, quicker one first.
+- Clock times follow the device's 12 / 24-hour setting.
+- Routes stopping at a border with no signal.
+- "No signal" when the head unit's date and time are wrong.
+- Town names for every country in a shared offline pack (Singapore and Brunei with Malaysia).
+- Offline routes failing with "Exceeded maximum circumference for exclude_polygons".
+- README: Android Auto install guide (KingInstaller), keys, privacy and troubleshooting.
+- Smaller offline packs: Singapore and Brunei on their own, regions inside big countries, and "Near you" in Choose an area (GitHub #31). Region packs still need building with the Build country packs workflow.
+- Flock and other number-plate (ALPR) cameras on the map.
+- Clock setting (12 / 24-hour), North Up remembered (GitHub #27), zoom out further (GitHub #33).
+- Android Auto cards white on a dark map at dusk; arrow lag after stopping and battery / heat (GitHub #34).
+- Map on the driver's display (Android Auto instrument cluster, on cars that offer it). Untested on a real car yet.
+- Clock row in Android Auto's settings; Search tile on the Android Auto Report screen.
+- Speed position: bottom, middle or top (Nubber99).
+- Electric cars: petrol Fuel button hidden unless wanted; trip card fits in portrait; metric units in settings (vastila).

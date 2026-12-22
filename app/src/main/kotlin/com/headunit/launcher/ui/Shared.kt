@@ -1,7 +1,6 @@
 package com.headunit.launcher.ui
 
-import com.headunit.launcher.R
-import com.headunit.launcher.Lang
+import com.headunit.launcher.L
 
 import android.content.Intent
 import android.net.Uri
@@ -43,13 +42,25 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
-import com.headunit.launcher.softFail
 
 /** True when the temperature unit is Fahrenheit. */
 /** Fahrenheit: as chosen in Settings, else from the country you're in (the US and a few others), else Celsius. */
 fun isImperial(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.TEMPERATURE_UNIT, if (prefs.s(PreferenceKeys.COUNTRYDETECTED, "").uppercase() in com.headunit.launcher.FAHRENHEIT_COUNTRIES) "F" else "C") == "F"
 
 /** Colour for a weather code (Open-Meteo / WMO codes). */
+/**
+ * The Button size setting's starting value: 140% on a head unit (the map buttons about 72 rather than 52 across, being tapped at arm's
+ * length from the driver's seat), 100% on a phone. Worked out once. Anyone who has moved the slider keeps their own size.
+ */
+internal fun buttonSizeDefault(ctx: android.content.Context): Int {
+    btnDefault?.let { return it }
+    val phone = try {
+        ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) && ctx.resources.configuration.smallestScreenWidthDp < 600
+    } catch (e: Exception) { true }
+    return (if (phone) 100 else 140).also { btnDefault = it }
+}
+private var btnDefault: Int? = null
+
 internal fun wxTint(code: Int): Color = when (code) {
     0 -> Color(0xFFFFC233)
     1, 2 -> Color(0xFFFFD27A)
@@ -88,7 +99,7 @@ internal fun openSystemSettings(ctx: android.content.Context, action: String, ur
         if (uri != null) i.data = uri
         ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
-        try { ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { softFail(e) }
+        try { ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
     }
 }
 
@@ -160,18 +171,6 @@ fun FogOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-/** The weather code as the map's rain, snow and fog may use it: null when that kind is switched off in Settings › Weather. */
-fun weatherKindOn(prefs: Prefs, code: Int?): Int? {
-    if (code == null) return null
-    val on = when (code) {
-        45, 48 -> prefs.b(PreferenceKeys.FX_FOG, true)
-        in 71..77, 85, 86 -> prefs.b(PreferenceKeys.FX_SNOW, true)
-        in 51..67, in 80..82, in 95..99 -> prefs.b(PreferenceKeys.FX_RAIN, true)
-        else -> true
-    }
-    return if (on) code else null
-}
-
 /** The weather effect for an Open-Meteo weather code: rain (heavier in a downpour or storm), snow or fog. */
 @Composable
 fun WeatherFx(code: Int, modifier: Modifier = Modifier) {
@@ -195,10 +194,10 @@ fun rememberPhonePicker(onPicked: (String, String) -> Unit): () -> Unit {
             ctx.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) onPicked(it.getString(0) ?: "", it.getString(1) ?: "")
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
     }
     return {
-        try { pick.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } catch (e: Exception) { softFail(e) }
+        try { pick.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } catch (e: Exception) { }
     }
 }
 
@@ -212,8 +211,35 @@ fun rememberEtaContactPicker(prefs: Prefs, onPicked: () -> Unit = {}): () -> Uni
 
 @Composable
 fun rememberShareEta(engine: NavEngine): () -> Unit {
-    // a live link (position, arrival time, distance left) through the share menu; while it runs, the same button ends it
-    return { if (engine.tripShareUrl != null) engine.stopTripShare() else engine.shareTrip() }
+    val ctx = LocalContext.current
+    val prefs = engine.prefs
+    fun message(): String {
+        val d = engine.dest?.name ?: L.t("my destination")
+        val e = engine.eta
+        val p = engine.fix?.pos
+        return L.t("I'm on my way to {0}", d) + (if (e != null) L.t(", arriving about {0}", e.arrive) else "") +
+            (if (p != null) L.t(". Where I am now: https://maps.google.com/?q={0},{1}", p.lat, p.lon) else ".")
+    }
+    fun shareNow() {
+        val num = prefs.s(PreferenceKeys.ETA_NUMBER, "")
+        if (num.isBlank()) return
+        val msg = message()
+        try {
+            // Hand the prepared message to the user's messaging app. Horizon Nav never sends an SMS directly.
+            ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$num"))
+                .putExtra("sms_body", msg)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            engine.toast(L.t("No messaging app available"), 3000)
+        }
+    }
+    val pickContact = rememberEtaContactPicker(prefs) { engine.toast(L.t("Contact saved. Tap share again to send."), 3500) }
+    return {
+        if (prefs.s(PreferenceKeys.ETA_NUMBER, "").isBlank()) {
+            engine.toast(L.t("Choose who to send your ETA to"), 3000)
+            pickContact()
+        } else shareNow()
+    }
 }
 
 
@@ -243,33 +269,34 @@ fun rememberLocatorImagePicker(onDone: (Boolean) -> Unit): () -> Boolean {
         var started = false
         for (i in tries) {
             if (started) break
-            try { pick.launch(i); started = true } catch (e: Exception) { softFail(e) }
+            try { pick.launch(i); started = true } catch (e: Exception) { }
         }
         started
     }
 }
 
-/** Picks your own 3D model (a .glb file): [onDone] gets whether it was copied in, and the file's name. */
+/** Opens the phone's file picker for your own 3D model (.glb); [onDone] gets null when it was saved, or why it wasn't. */
 @Composable
-fun rememberOwnModelPicker(onDone: (Boolean, String) -> Unit): () -> Boolean {
+fun rememberModelPicker(prefs: com.headunit.launcher.Prefs, onDone: (String?) -> Unit): () -> Boolean {
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val uri = res.data?.data ?: return@rememberLauncherForActivityResult
         val app = ctx.applicationContext
         Thread {
-            val name = try { app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } catch (e: Throwable) { null }
-            val ok = try { com.headunit.launcher.OwnModel.save(app, uri) } catch (e: Throwable) { false }
-            android.os.Handler(android.os.Looper.getMainLooper()).post { onDone(ok, name.orEmpty()) }
+            val why = try { com.headunit.launcher.OwnModel.save(app, uri, prefs) } catch (e: Throwable) { e.message ?: "failed" }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { onDone(why) }
         }.start()
     }
     return {
-        var started = false
-        for (i in listOf(
+        // (.glb files have no agreed type on Android, so any file is offered and checked once picked)
+        val tries = listOf(
             Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),
             Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),
-        )) {
+        )
+        var started = false
+        for (i in tries) {
             if (started) break
-            try { pick.launch(i); started = true } catch (e: Exception) { softFail(e) }
+            try { pick.launch(i); started = true } catch (e: Exception) { }
         }
         started
     }

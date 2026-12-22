@@ -16,8 +16,6 @@ object RouteSync {
     /** The trip under way (destination and stops), so an engine that starts later joins it. */
     @Volatile var current: Pair<Place, List<Place>>? = null
         private set
-    /** The charging stops planned for [current] (so the other screen draws them as chargers, with their charge times). */
-    @Volatile private var currentEv: List<EvStop> = emptyList()
 
     /** True while an Android Auto screen is connected (for the phone's "navigating on your car" screen). */
     var carOn by androidx.compose.runtime.mutableStateOf(false)
@@ -28,21 +26,26 @@ object RouteSync {
         android.os.Handler(android.os.Looper.getMainLooper()).post { carOn = on }
     }
 
-    /** The route the trip was started with (the one picked, which need not be the fastest). */
-    @Volatile var currentRoute: Route? = null
+    /**
+     * When Android Auto was last unplugged with the car stopped (ms, 0 = not since it was last connected): a trip the phone
+     * carries on with after that is ended once you're plainly not driving any more (battery).
+     */
+    @Volatile var carLeftParkedAt = 0L
 
     fun register(e: NavEngine) {
+        if (e.isCar) carLeftParkedAt = 0L
         synchronized(engines) { engines.add(e) }
         noteCar()
         val cur = current
-        if (cur != null && e.route == null) apply { e.followRoute(cur.first, cur.second, currentEv, currentRoute) }
+        if (cur != null && e.route == null) apply { e.followRoute(cur.first, cur.second) }
     }
 
     fun unregister(e: NavEngine) {
         // Android Auto has disconnected: where the car was is kept as "Your car" on the phone (cleared next time you connect)
         // (only when the car is stopped: switching to another app on the car screen mid-drive also closes it)
+        if (e.isCar && e.fix?.let { it.speed < 2.5 } == true) carLeftParkedAt = System.currentTimeMillis()
         if (e.isCar) e.fix?.takeIf { it.speed < 2.5 }?.pos?.let { p ->
-            try { e.prefs.put(PreferenceKeys.PARKED_SPOT, String.format(java.util.Locale.US, "%.6f,%.6f,%d", p.lat, p.lon, System.currentTimeMillis())) } catch (x: Exception) { softFail(x) }
+            try { e.prefs.put(PreferenceKeys.PARKED_SPOT, String.format(java.util.Locale.US, "%.6f,%.6f,%d", p.lat, p.lon, System.currentTimeMillis())) } catch (x: Exception) { }
         }
         synchronized(engines) { engines.remove(e) }; noteCar()
     }
@@ -66,16 +69,8 @@ object RouteSync {
     /** [from] has started guidance to [dest]: the others follow. */
     fun started(from: NavEngine, dest: Place, via: List<Place>) {
         if (applying) return
-        // the way chosen goes along: the other screen used to work the route out again and took the fastest, not the one you picked
-        current = dest to via; currentEv = from.evPlanned; currentRoute = from.route
-        for (e in others(from)) apply { e.followRoute(dest, via, currentEv, currentRoute) }
-    }
-
-    /** [from] changed the stops of the trip under way: the others change theirs on the go too (no restart). */
-    fun stopsChanged(from: NavEngine, dest: Place, via: List<Place>) {
-        if (applying) return
-        current = dest to via; currentEv = from.evPlanned; currentRoute = from.route
-        for (e in others(from)) apply { e.followStops(dest, via, currentEv) }
+        current = dest to via
+        for (e in others(from)) apply { e.followRoute(dest, via) }
     }
 
     /** True when some engine still connected is guiding (so the background GPS service must stay on). */
@@ -85,7 +80,7 @@ object RouteSync {
     fun ended(from: NavEngine) {
         // an engine that has already left (the car screen being unplugged) doesn't end the phone's trip
         if (applying || synchronized(engines) { from !in engines }) return
-        current = null; currentEv = emptyList(); currentRoute = null
+        current = null
         for (e in others(from)) if (e.route != null) apply { e.endRoute() }
     }
 

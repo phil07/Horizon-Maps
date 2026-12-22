@@ -4,204 +4,292 @@ import android.content.Context
 import android.net.Uri
 import org.json.JSONObject
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
- * Your own 3D model for the arrow: a binary glTF (.glb) of at most 8 MB, copied into the app. Its size is taken from its own
- * bounds, so it comes out as big as the built-in car whatever scale it was made at. The map loads it from a tiny server on the
- * phone itself (127.0.0.1), the same way the offline map is served.
+ * Your own 3D model for the arrow (Settings > Your arrow > Real 3D model > Your model): a .glb file, checked when it's picked
+ * (a real glTF 2.0 binary, no bigger than 8 MB once its pictures have been made smaller if need be), copied into the app's own storage and measured, so a model built at any scale
+ * comes out about the size of the built-in car before the size slider is applied.
  */
 object OwnModel {
     const val MAX_BYTES = 8L * 1024 * 1024
-    /** The biggest file that can be picked: over [MAX_BYTES] its pictures are made smaller first (see GlbShrink). */
-    const val MAX_PICK = 48L * 1024 * 1024
-    /** The built-in car is modelled in metres, 4.4 m long (see MapBinding.modelPxPerUnit). */
-    const val CAR_LENGTH_M = 4.4
-    private const val FILE = "own_model.glb"
+    /** The biggest file taken when picking: one over [MAX_BYTES] has its pictures (textures) made smaller until it fits. */
+    const val MAX_PICK_BYTES = 48L * 1024 * 1024
+    /** Over this a warning is shown: big models can make the map stutter on slower head units. */
+    const val HEAVY_BYTES = 3L * 1024 * 1024
+    private const val PREFIX = "own_model_"
 
-    private fun file(ctx: Context) = File(ctx.filesDir, FILE)
+    /** The saved model, or null when there's none. */
+    fun file(ctx: Context): File? = ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") }?.maxByOrNull { it.lastModified() }
 
-    /** Copies the picked file in when it is a binary glTF of at most [MAX_BYTES] (a bigger one, up to [MAX_PICK], gets its pictures
-     *  made smaller first). The old model stays when it isn't. */
-    fun save(ctx: Context, uri: Uri): Boolean {
-        val tmp = File(ctx.filesDir, "$FILE.tmp")
-        val small = File(ctx.filesDir, "$FILE.small")
+    /** "file://…" for the map, or null. */
+    fun uri(ctx: Context): String? = file(ctx)?.let { "file://" + it.absolutePath }
+
+    /**
+     * Checks and saves the picked file. Returns null when it worked, or a short reason it didn't. Runs off the main thread.
+     * Each save gets a new file name, so the map never shows an old copy it kept.
+     */
+    fun save(ctx: Context, src: Uri, prefs: Prefs): String? {
+        val cr = ctx.contentResolver
+        val name = try {
+            cr.query(src, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (e: Exception) { null } ?: "model.glb"
+        val tmp = File(ctx.filesDir, "own_model.tmp")
+        val small = File(ctx.filesDir, "ownmodel_small.tmp")
+        var total = 0L
         try {
-            val input = ctx.contentResolver.openInputStream(uri) ?: return false
-            var total = 0L
-            input.use { inp -> tmp.outputStream().use { out ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = inp.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > MAX_PICK) return false
-                    out.write(buf, 0, n)
+            (cr.openInputStream(src) ?: return "unreadable").use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > MAX_PICK_BYTES) return "too big"
+                        out.write(buf, 0, n)
+                    }
                 }
-            } }
-            val head = ByteArray(4)
-            tmp.inputStream().use { it.read(head) }
-            if (String(head, Charsets.US_ASCII) != "glTF") return false
-            // too big: its pictures are made smaller (the shape isn't changed) until it fits
-            val use = if (total > MAX_BYTES) { if (!GlbShrink.shrink(tmp, small, MAX_BYTES)) return false; small } else tmp
-            if (extent(use) == null) return false
-            val dest = file(ctx)
-            if (dest.exists()) dest.delete()
-            return use.renameTo(dest)
-        } catch (e: Throwable) {
-            return false
+            }
+            val extent = measure(tmp) ?: return "not a glb"
+            // over 8 MB (models made with AI tools such as Meshy are mostly large pictures): the pictures are made smaller, 1024
+            // pixels across, then 512, until it fits. The shape itself isn't changed (HukarStudio, Reddit: an 18 MB model)
+            var use = tmp
+            if (total > MAX_BYTES) {
+                for (side in intArrayOf(1024, 512)) {
+                    small.delete()
+                    if (shrinkPictures(tmp, small, side) && small.length() in 1..MAX_BYTES && measure(small) != null) { use = small; break }
+                }
+                if (use === tmp) return "too big"
+                total = small.length()
+            }
+            val stamp = System.currentTimeMillis()
+            val dest = File(ctx.filesDir, "$PREFIX$stamp.glb")
+            if (!use.renameTo(dest)) { use.copyTo(dest, true) }
+            // the older copies go
+            ctx.filesDir.listFiles()?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(".glb") && it != dest }?.forEach { it.delete() }
+            prefs.put(PreferenceKeys.OWN_MODEL, "$stamp|$total|$extent|$name")
+            prefs.put(SIDE_KEY, "$stamp:$extent")
+            return null
+        } catch (e: Exception) {
+            return e.message ?: "failed"
         } finally {
-            if (tmp.exists()) tmp.delete()
-            if (small.exists()) small.delete()
+            try { tmp.delete() } catch (e: Exception) { }
+            try { small.delete() } catch (e: Exception) { }
         }
     }
 
-    /** Removes the model, so the built-in car is shown again. */
-    fun remove(ctx: Context) { file(ctx).delete() }
+    /**
+     * Writes [src] to [dst] with every picture inside it (base colour, normal map…) no more than [maxSide] pixels across: JPEG
+     * where it has no see-through parts, PNG where it has. The rest of the file is copied as it is. False when there was nothing
+     * to make smaller, or the file is laid out in a way that can't safely be rewritten (pictures kept in separate files,
+     * meshopt compression).
+     */
+    private fun shrinkPictures(src: File, dst: File, maxSide: Int): Boolean = try {
+        val all = src.readBytes()
+        val bb = java.nio.ByteBuffer.wrap(all).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if (all.size < 28 || bb.getInt(0) != 0x46546C67 || bb.getInt(4) != 2) throw IllegalStateException("not glb")
+        val jsonLen = bb.getInt(12)
+        if (bb.getInt(16) != 0x4E4F534A || jsonLen <= 0 || 20L + jsonLen > all.size) throw IllegalStateException("no json")
+        val j = JSONObject(String(all, 20, jsonLen, Charsets.UTF_8))
+        val c1 = 20 + jsonLen
+        var binAt = 0; var binLen = 0
+        if (c1 + 8 <= all.size && bb.getInt(c1 + 4) == 0x004E4942) {
+            binLen = bb.getInt(c1); binAt = c1 + 8
+            if (binLen < 0 || binAt.toLong() + binLen > all.size) throw IllegalStateException("bad bin")
+        }
+        val used = j.optJSONArray("extensionsUsed")
+        if (used != null) for (i in 0 until used.length()) if (used.optString(i).startsWith("EXT_meshopt")) throw IllegalStateException("meshopt")
+        val buffers = j.optJSONArray("buffers")
+        val views = j.optJSONArray("bufferViews")
+        val images = j.optJSONArray("images")
+        if (buffers == null || buffers.length() != 1 || buffers.optJSONObject(0)?.has("uri") == true || views == null || images == null) throw IllegalStateException("layout")
+        val fresh = HashMap<Int, ByteArray>()
+        for (i in 0 until images.length()) {
+            val im = images.optJSONObject(i) ?: continue
+            val vi = im.optInt("bufferView", -1)
+            val v = views.optJSONObject(vi) ?: continue
+            val off = v.optInt("byteOffset", 0); val len = v.optInt("byteLength", 0)
+            if (off < 0 || len <= 0 || off.toLong() + len > binLen) continue
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(all, binAt + off, len, o)
+            // (a picture Android can't read, a KTX2 one say, is left as it is)
+            if (o.outWidth <= 0 || o.outHeight <= 0) continue
+            val big = maxOf(o.outWidth, o.outHeight)
+            if (big <= maxSide) continue
+            var sample = 1
+            while (big / (sample * 2) >= maxSide) sample *= 2
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(all, binAt + off, len, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: continue
+            val k = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
+            val sm = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, maxOf(1, Math.round(bmp.width * k)), maxOf(1, Math.round(bmp.height * k)), true) else bmp
+            val clear = sm.hasAlpha() && im.optString("mimeType") != "image/jpeg"
+            val out = java.io.ByteArrayOutputStream()
+            sm.compress(if (clear) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+            if (sm !== bmp) sm.recycle()
+            bmp.recycle()
+            fresh[vi] = out.toByteArray()
+            im.put("mimeType", if (clear) "image/png" else "image/jpeg")
+        }
+        if (fresh.isEmpty()) throw IllegalStateException("nothing to shrink")
+        // the binary part again, view by view, each starting on a 4-byte boundary as glTF asks
+        val nb = java.io.ByteArrayOutputStream()
+        for (vi in 0 until views.length()) {
+            val v = views.getJSONObject(vi)
+            while (nb.size() % 4 != 0) nb.write(0)
+            val start = nb.size()
+            val data = fresh[vi]
+            if (data != null) { nb.write(data); v.put("byteLength", data.size) }
+            else {
+                val off = v.optInt("byteOffset", 0); val len = v.optInt("byteLength", 0)
+                if (off < 0 || len < 0 || off.toLong() + len > binLen) throw IllegalStateException("bad view")
+                nb.write(all, binAt + off, len)
+            }
+            v.put("byteOffset", start)
+        }
+        while (nb.size() % 4 != 0) nb.write(0)
+        buffers.getJSONObject(0).put("byteLength", nb.size())
+        var jb = j.toString().toByteArray(Charsets.UTF_8)
+        if (jb.size % 4 != 0) jb += ByteArray(4 - jb.size % 4) { 0x20.toByte() }
+        val bin = nb.toByteArray()
+        val head = java.nio.ByteBuffer.allocate(20).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        head.putInt(0x46546C67).putInt(2).putInt(12 + 8 + jb.size + 8 + bin.size).putInt(jb.size).putInt(0x4E4F534A)
+        val binHead = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(bin.size).putInt(0x004E4942)
+        dst.outputStream().use { it.write(head.array()); it.write(jb); it.write(binHead.array()); it.write(bin) }
+        true
+    } catch (e: Throwable) { false }
 
-    /** The model's size: its longest side, measured the way the map draws it. Each mesh's bounds are moved by the transforms of its
-     *  nodes (a model that scales itself down in its scene comes out at its real size). Null when the file can't be read. */
-    fun extent(f: File): Double? = try {
-        val b = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
-        if (b.limit() < 20 || b.getInt(0) != 0x46546C67) null else {
-            val jsonLen = b.getInt(12)
-            if (b.getInt(16) != 0x4E4F534A || jsonLen <= 0 || 20 + jsonLen > b.limit()) null else {
-                val j = JSONObject(String(b.array(), 20, jsonLen, Charsets.UTF_8))
-                val acc = j.optJSONArray("accessors")
-                val meshes = j.optJSONArray("meshes")
-                val nodes = j.optJSONArray("nodes")
-                if (acc == null || meshes == null || nodes == null) null else {
-                    val lo = DoubleArray(3) { Double.MAX_VALUE }
-                    val hi = DoubleArray(3) { -Double.MAX_VALUE }
-                    var found = false
-                    fun walk(idx: Int, parent: DoubleArray) {
-                        val n = nodes.optJSONObject(idx) ?: return
-                        val world = mul(parent, localMatrix(n))
-                        val mi = n.optInt("mesh", -1)
-                        val prims = if (mi >= 0) meshes.optJSONObject(mi)?.optJSONArray("primitives") else null
-                        if (prims != null) for (pi in 0 until prims.length()) {
-                            val pos = prims.getJSONObject(pi).optJSONObject("attributes")?.optInt("POSITION", -1) ?: -1
-                            val a = acc.optJSONObject(pos) ?: continue
-                            val mn = a.optJSONArray("min") ?: continue
-                            val mx = a.optJSONArray("max") ?: continue
-                            if (mn.length() < 3 || mx.length() < 3) continue
-                            found = true
-                            // the eight corners of the mesh's box, moved by the node's transform, give its bounds in the scene
-                            for (cx in 0..1) for (cy in 0..1) for (cz in 0..1) {
-                                val q = doubleArrayOf(if (cx == 0) mn.getDouble(0) else mx.getDouble(0), if (cy == 0) mn.getDouble(1) else mx.getDouble(1), if (cz == 0) mn.getDouble(2) else mx.getDouble(2))
-                                val w = apply(world, q)
-                                for (k in 0 until 3) { lo[k] = minOf(lo[k], w[k]); hi[k] = maxOf(hi[k], w[k]) }
-                            }
-                        }
-                        val kids = n.optJSONArray("children")
-                        if (kids != null) for (i in 0 until kids.length()) walk(kids.getInt(i), world)
+    /** What was saved: (shown name, size in bytes, longest side in model units). */
+    fun info(prefs: Prefs): Triple<String, Long, Double>? {
+        val p = prefs.s(PreferenceKeys.OWN_MODEL, "").split('|')
+        if (p.size < 4) return null
+        return Triple(p.drop(3).joinToString("|"), p[1].toLongOrNull() ?: 0L, p[2].toDoubleOrNull() ?: 4.4)
+    }
+
+    /** The measured size, by the way the model is really drawn (with its nodes' scaling): "<stamp>:<longest side>". */
+    private const val SIDE_KEY = "ownmodelside2"
+
+    /**
+     * The model's longest side as the map will draw it. Models measured before the nodes' scaling was counted are measured again
+     * once (Matattack99, #186: a model exported with a 1/100 scale on its top node came out a hundredth of the size, too small
+     * to see).
+     */
+    fun side(ctx: Context, prefs: Prefs): Double {
+        val stamp = stamp(prefs)
+        val v = prefs.s(SIDE_KEY, "")
+        if (stamp.isNotBlank() && v.substringBefore(':') == stamp) v.substringAfter(':').toDoubleOrNull()?.let { return it }
+        val s = try { file(ctx)?.let { measure(it) } } catch (e: Exception) { null } ?: info(prefs)?.third ?: 4.4
+        if (stamp.isNotBlank()) prefs.put(SIDE_KEY, "$stamp:$s")
+        return s
+    }
+
+    /** Once: the model picked in the app from before ("own_model.glb", with its size and turn) is this one's. (Off the main thread.) */
+    fun importOld(ctx: Context, prefs: Prefs) {
+        val old = File(ctx.filesDir, "own_model.glb")
+        if (!old.exists()) return
+        val extent = measure(old)
+        if (extent != null && file(ctx) == null) {
+            val stamp = System.currentTimeMillis(); val size = old.length()
+            if (old.renameTo(File(ctx.filesDir, "$PREFIX$stamp.glb"))) {
+                prefs.put(PreferenceKeys.OWN_MODEL, "$stamp|$size|$extent|" + prefs.s("ownmodelname", "model.glb"))
+                prefs.put(SIDE_KEY, "$stamp:$extent")
+                prefs.i("ownmodelturn", 0).takeIf { it != 0 }?.let { prefs.put(PreferenceKeys.MODEL_TURN, it) }
+            }
+        } else old.delete()
+    }
+
+    /** The saved file's version, to tell when it has changed. */
+    fun stamp(prefs: Prefs): String = prefs.s(PreferenceKeys.OWN_MODEL, "").substringBefore('|')
+
+    /**
+     * The model's longest side, from the corners glTF stores for each mesh (no geometry is read), placed, turned and scaled by
+     * the model's nodes as the map draws them; null when the file isn't a glTF 2.0 binary.
+     */
+    private fun measure(f: File): Double? {
+        java.io.RandomAccessFile(f, "r").use { raf ->
+            if (raf.length() < 20) return null
+            fun le32(): Long {
+                val b = ByteArray(4); raf.readFully(b)
+                return (b[0].toLong() and 0xff) or ((b[1].toLong() and 0xff) shl 8) or ((b[2].toLong() and 0xff) shl 16) or ((b[3].toLong() and 0xff) shl 24)
+            }
+            if (le32() != 0x46546C67L) return null          // "glTF"
+            if (le32() != 2L) return null                   // version 2
+            le32()                                           // total length
+            val jsonLen = le32()
+            if (le32() != 0x4E4F534AL) return null          // "JSON"
+            if (jsonLen <= 0 || jsonLen > raf.length()) return null
+            val jb = ByteArray(jsonLen.toInt()); raf.readFully(jb)
+            val j = JSONObject(String(jb, Charsets.UTF_8))
+            val acc = j.optJSONArray("accessors") ?: return null
+            val meshes = j.optJSONArray("meshes") ?: return null
+            val nodes = j.optJSONArray("nodes")
+            val lo = doubleArrayOf(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE)
+            val hi = doubleArrayOf(-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
+            var any = false
+            // a mesh's corners, moved by [m] (the node's place, turn and scale in the whole model)
+            fun addMesh(mi: Int, m: DoubleArray) {
+                val prims = meshes.optJSONObject(mi)?.optJSONArray("primitives") ?: return
+                for (k in 0 until prims.length()) {
+                    val pos = prims.optJSONObject(k)?.optJSONObject("attributes")?.optInt("POSITION", -1) ?: -1
+                    val a = acc.optJSONObject(pos) ?: continue
+                    val mn = a.optJSONArray("min") ?: continue
+                    val mx = a.optJSONArray("max") ?: continue
+                    for (c in 0 until 8) {
+                        val x = if (c and 1 == 0) mn.optDouble(0, 0.0) else mx.optDouble(0, 0.0)
+                        val y = if (c and 2 == 0) mn.optDouble(1, 0.0) else mx.optDouble(1, 0.0)
+                        val z = if (c and 4 == 0) mn.optDouble(2, 0.0) else mx.optDouble(2, 0.0)
+                        val p = doubleArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
+                        for (i in 0 until 3) { lo[i] = minOf(lo[i], p[i]); hi[i] = maxOf(hi[i], p[i]) }
                     }
-                    // the scene's own top nodes; without a scene, the nodes that no other node holds
-                    val isChild = HashSet<Int>()
-                    for (i in 0 until nodes.length()) nodes.optJSONObject(i)?.optJSONArray("children")?.let { c -> for (k in 0 until c.length()) isChild.add(c.getInt(k)) }
-                    val scene = j.optJSONArray("scenes")?.optJSONObject(j.optInt("scene", 0))?.optJSONArray("nodes")
-                    val identity = DoubleArray(16) { if (it % 5 == 0) 1.0 else 0.0 }
-                    if (scene != null) {
-                        for (i in 0 until scene.length()) walk(scene.getInt(i), identity)
-                    } else {
-                        for (i in 0 until nodes.length()) if (i !in isChild) walk(i, identity)
-                    }
-                    if (!found) null else (0 until 3).maxOf { hi[it] - lo[it] }.takeIf { it.isFinite() && it > 0.0 }
+                    any = true
                 }
             }
+            // the scene's nodes, each with its parents' placing (glTF's node tree); with no nodes, the meshes as they are
+            if (nodes != null && nodes.length() > 0) {
+                fun walk(ni: Int, parent: DoubleArray, depth: Int) {
+                    if (depth > 64) return
+                    val n = nodes.optJSONObject(ni) ?: return
+                    val m = mul(parent, local(n))
+                    if (n.has("mesh")) addMesh(n.optInt("mesh"), m)
+                    n.optJSONArray("children")?.let { ch -> for (i in 0 until ch.length()) walk(ch.optInt(i), m, depth + 1) }
+                }
+                val scenes = j.optJSONArray("scenes")
+                val roots = scenes?.optJSONObject(j.optInt("scene", 0))?.optJSONArray("nodes")
+                val id = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+                if (roots != null) for (i in 0 until roots.length()) walk(roots.optInt(i), id, 0)
+                else {
+                    // no scene listed: every node that isn't another's child
+                    val child = HashSet<Int>()
+                    for (i in 0 until nodes.length()) nodes.optJSONObject(i)?.optJSONArray("children")?.let { c -> for (k in 0 until c.length()) child += c.optInt(k) }
+                    for (i in 0 until nodes.length()) if (i !in child) walk(i, id, 0)
+                }
+            }
+            if (!any) {
+                val id = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+                for (mi in 0 until meshes.length()) addMesh(mi, id)
+            }
+            if (!any) return null
+            val side = maxOf(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
+            return if (side > 1e-6 && side.isFinite()) side else null
         }
-    } catch (e: Exception) { null }
-
-    /** Row-major product a * b of two 4x4 matrices. */
-    private fun mul(a: DoubleArray, b: DoubleArray): DoubleArray = DoubleArray(16) { i ->
-        val r = i / 4; val c = i % 4
-        var s = 0.0
-        for (k in 0 until 4) s += a[r * 4 + k] * b[k * 4 + c]
-        s
     }
 
-    /** A point moved by a row-major 4x4 matrix. */
-    private fun apply(m: DoubleArray, p: DoubleArray): DoubleArray = DoubleArray(3) { r ->
-        m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3]
-    }
-
-    /** A node's own transform, row-major: its matrix (glTF stores it column by column), or translation, rotation and scale. */
-    private fun localMatrix(n: JSONObject): DoubleArray {
-        val m = n.optJSONArray("matrix")
-        if (m != null && m.length() == 16) return DoubleArray(16) { i -> m.getDouble((i % 4) * 4 + i / 4) }
-        val t = n.optJSONArray("translation")
-        val q = n.optJSONArray("rotation")
-        val s = n.optJSONArray("scale")
-        val tx = t?.getDouble(0) ?: 0.0; val ty = t?.getDouble(1) ?: 0.0; val tz = t?.getDouble(2) ?: 0.0
-        val qx = q?.getDouble(0) ?: 0.0; val qy = q?.getDouble(1) ?: 0.0; val qz = q?.getDouble(2) ?: 0.0; val qw = q?.getDouble(3) ?: 1.0
-        val sx = s?.getDouble(0) ?: 1.0; val sy = s?.getDouble(1) ?: 1.0; val sz = s?.getDouble(2) ?: 1.0
-        val r00 = 1 - 2 * (qy * qy + qz * qz); val r01 = 2 * (qx * qy - qz * qw); val r02 = 2 * (qx * qz + qy * qw)
-        val r10 = 2 * (qx * qy + qz * qw); val r11 = 1 - 2 * (qx * qx + qz * qz); val r12 = 2 * (qy * qz - qx * qw)
-        val r20 = 2 * (qx * qz - qy * qw); val r21 = 2 * (qy * qz + qx * qw); val r22 = 1 - 2 * (qx * qx + qy * qy)
-        // translation * rotation * scale
+    /** A node's own placing as a 4×4 matrix (glTF's order: column by column): its "matrix", or translation × rotation × scale. */
+    internal fun local(n: JSONObject): DoubleArray {
+        n.optJSONArray("matrix")?.let { a -> if (a.length() == 16) return DoubleArray(16) { a.optDouble(it, 0.0) } }
+        val t = n.optJSONArray("translation"); val r = n.optJSONArray("rotation"); val sc = n.optJSONArray("scale")
+        val tx = t?.optDouble(0, 0.0) ?: 0.0; val ty = t?.optDouble(1, 0.0) ?: 0.0; val tz = t?.optDouble(2, 0.0) ?: 0.0
+        val x = r?.optDouble(0, 0.0) ?: 0.0; val y = r?.optDouble(1, 0.0) ?: 0.0; val z = r?.optDouble(2, 0.0) ?: 0.0; val w = r?.optDouble(3, 1.0) ?: 1.0
+        val sx = sc?.optDouble(0, 1.0) ?: 1.0; val sy = sc?.optDouble(1, 1.0) ?: 1.0; val sz = sc?.optDouble(2, 1.0) ?: 1.0
         return doubleArrayOf(
-            r00 * sx, r01 * sy, r02 * sz, tx,
-            r10 * sx, r11 * sy, r12 * sz, ty,
-            r20 * sx, r21 * sy, r22 * sz, tz,
-            0.0, 0.0, 0.0, 1.0)
+            (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0.0,
+            (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0.0,
+            (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0.0,
+            tx, ty, tz, 1.0,
+        )
     }
 
-    /** Size factor for the arrow: the built-in car's length over this model's longest side. Null when there's no usable model. */
-    @Volatile private var cachedStamp = -1L
-    @Volatile private var cachedFactor: Double? = null
-    fun factor(ctx: Context): Double? {
-        val f = file(ctx)
-        if (!f.isFile) return null
-        val stamp = f.lastModified()
-        if (stamp != cachedStamp) {
-            cachedStamp = stamp
-            cachedFactor = extent(f)?.let { CAR_LENGTH_M / it }
-        }
-        return cachedFactor
-    }
-
-    /** Changes whenever the model file is replaced, so the map loads it again (the server adds it to the address). */
-    fun stamp(ctx: Context): Long = file(ctx).takeIf { it.isFile }?.lastModified() ?: 0L
-
-    private var port = 0
-    @Volatile private var server: ServerSocket? = null
-
-    /** The address the map loads the model from (starts the local server when it isn't running). */
-    @Synchronized
-    fun url(ctx: Context): String? {
-        if (!file(ctx).isFile) return null
-        if (server == null || server!!.isClosed) {
-            val s = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
-            server = s; port = s.localPort
-            val app = ctx.applicationContext
-            Thread({
-                while (!s.isClosed) {
-                    val c = try { s.accept() } catch (e: Exception) { break }
-                    try { serve(c, file(app)) } catch (e: Exception) { try { c.close() } catch (x: Exception) { softFail(x) } }
-                }
-            }, "own-model").apply { isDaemon = true }.start()
-        }
-        return "http://127.0.0.1:$port/$FILE?v=${stamp(ctx)}"
-    }
-
-    private fun serve(c: java.net.Socket, f: File) {
-        c.use { sock ->
-            sock.soTimeout = 10_000
-            val inp = sock.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-            // (the request's headers are read and ignored: the one file is all there is to answer)
-            while (true) { val l = inp.readLine() ?: break; if (l.isEmpty()) break }
-            val out = sock.getOutputStream()
-            if (!f.isFile || f.length() > MAX_BYTES) {
-                out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
-            } else {
-                val body = f.readBytes()
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: model/gltf-binary\r\nContent-Length: ${body.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray())
-                out.write(body)
-            }
-            out.flush()
-        }
+    internal fun mul(a: DoubleArray, b: DoubleArray): DoubleArray = DoubleArray(16) { i ->
+        val col = i / 4; val row = i % 4
+        var s = 0.0
+        for (k in 0 until 4) s += a[k * 4 + row] * b[col * 4 + k]
+        s
     }
 }

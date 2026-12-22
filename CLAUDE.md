@@ -7,3 +7,11 @@
 - There is no local Android build (Gradle/Maven downloads are blocked). CI (GitHub Actions, release-apk.yml) is the only compiler, so check its result after each push.
 - Never commit the signing keystore or any API key or token.
 - Before every push to `main`, empty the `## Unreleased` section of CHANGELOG.md completely, then write new entries for the user-facing changes in that push only (German, with an `EN:` line each). The app's "What's new" card shows only what is in that section. The section must only hold the current changes; nothing from earlier pushes stays in it.
+
+# The code base
+
+- Since the rebuild the app is based on benbishop028-arch/Horizon-Maps (GPL-3.0), without its subscription. The app from before is commit `129325097996`; its own features are brought back step by step.
+- The electric car's battery level from the car maker's widget (`EvWidget.kt`) must work in every version that is pushed.
+- Battery use: `EvModel.kt` (the sums, no Android) and `EvEstimate.kt` (the live estimate and what it learns). There is only this one model.
+- Settings of the app from before are converted in `SettingsMigration.kt`. A setting that is renamed, or changes its unit, goes there.
+- Driver reports and the offline search files come from the servers of the original project (`REPORT_SERVER` and `SEARCH_FILES` in `app/build.gradle.kts`).

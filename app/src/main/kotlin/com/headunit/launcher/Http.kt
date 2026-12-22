@@ -1,74 +1,84 @@
 package com.headunit.launcher
 
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
- * The app's plain web requests, in one place: the timeouts (each call names its own), the app's name for the servers, the status
- * check and closing the connection. A service that words its own error for a status passes [failure]; by default that is
- * "HTTP <code>".
+ * One place for the app's simple online requests (GitHub #571): offline mode, the app's name on every request, a limit on how big
+ * a reply can be, the connection always closed (even when reading the reply fails), and the real reason a request failed noted
+ * for the problem report. Large downloads with progress (map packs, the app update) stay as they are.
  */
-internal object Http {
-    /** Said to every server, so they can tell the app apart. */
-    const val AGENT = "HorizonNav/1.0 (Android navigation app)"
+object Http {
+    private val UA get() = "HorizonNav/${BuildConfig.VERSION_NAME} (Android navigation app)"
 
-    fun get(
-        url: String,
-        connectMs: Int,
-        readMs: Int,
-        accept: String? = null,
-        failure: (code: Int, body: String) -> Exception = { code, _ -> IOException("HTTP $code") },
-    ): String = request(url, null, connectMs, readMs, accept, failure)
+    class Reply(val code: Int, val body: String) { val ok: Boolean get() = code in 200..299 }
 
-    fun post(
+    /**
+     * Sends the request and returns the status and the reply's text, whatever the status. Throws an IOException when there is no
+     * connection or the reply is bigger than [maxBytes]. [what] names the service for the problem report (never put the address
+     * there: it can hold a key).
+     */
+    fun request(
         url: String,
-        body: String,
-        connectMs: Int,
-        readMs: Int,
-        failure: (code: Int, body: String) -> Exception = { code, _ -> IOException("HTTP $code") },
-    ): String = request(url, body, connectMs, readMs, null, failure)
-
-    private fun request(
-        url: String,
-        body: String?,
-        connectMs: Int,
-        readMs: Int,
-        accept: String?,
-        failure: (code: Int, body: String) -> Exception,
-    ): String {
-        val c = URL(url).openConnection() as HttpURLConnection
+        method: String = "GET",
+        body: String? = null,
+        contentType: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        connectMs: Int = 10_000,
+        readMs: Int = 20_000,
+        maxBytes: Int = 8 * 1024 * 1024,
+        what: String = "",
+    ): Reply {
+        Net.check()
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
             c.connectTimeout = connectMs
             c.readTimeout = readMs
-            c.setRequestProperty("User-Agent", AGENT)
-            accept?.let { c.setRequestProperty("Accept", it) }
+            c.requestMethod = method
+            c.setRequestProperty("User-Agent", UA)
+            for ((k, v) in headers) c.setRequestProperty(k, v)
             if (body != null) {
-                c.requestMethod = "POST"
                 c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
+                if (contentType != null) c.setRequestProperty("Content-Type", contentType)
                 c.outputStream.use { it.write(body.toByteArray()) }
             }
             val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw failure(code, text)
-            return text
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            return Reply(code, stream?.use { readCapped(it, maxBytes) }.orEmpty())
+        } catch (e: IOException) {
+            NetHealth.note(e, what)
+            throw e
         } finally {
-            c.disconnect()
+            try { c.disconnect() } catch (e: Exception) { }
         }
     }
-}
 
-/**
- * Runs a blocking web call on its own thread. When the caller is cancelled, it stops waiting at once and the answer is dropped; the
- * call itself ends on its own timeout, as a socket can't be stopped from outside here.
- */
-internal suspend fun <T> cancellableCall(block: () -> T): T = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-    val t = Thread {
-        try { cont.resume(block()) } catch (e: Throwable) { cont.resumeWithException(e) }
+    /** Like [request], but returns only the text, and throws [errors] (by default "HTTP <code>") for anything but a 2xx answer. */
+    fun text(
+        url: String,
+        method: String = "GET",
+        body: String? = null,
+        contentType: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        connectMs: Int = 10_000,
+        readMs: Int = 20_000,
+        maxBytes: Int = 8 * 1024 * 1024,
+        what: String = "",
+        errors: (Int, String) -> IOException = { code, _ -> IOException("HTTP $code") },
+    ): String {
+        val r = request(url, method, body, contentType, headers, connectMs, readMs, maxBytes, what)
+        if (!r.ok) throw errors(r.code, r.body)
+        return r.body
     }
-    t.isDaemon = true
-    t.start()
+
+    private fun readCapped(input: java.io.InputStream, max: Int): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > max) throw IOException("reply too large")
+        }
+        return out.toString("UTF-8")
+    }
 }

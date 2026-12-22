@@ -1,8 +1,5 @@
 package com.headunit.launcher
 
-import com.headunit.launcher.R
-import androidx.compose.ui.res.stringResource
-
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -37,8 +34,9 @@ class MainActivity : ComponentActivity() {
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /** A route is being followed (not just previewed) or the demo drive is on, so guidance should carry on when another app is in front. */
-    // (the walk to the parked car too: with the phone in the pocket and the screen off, its GPS and directions must carry on)
-    private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0 || engine.walking
+    private var idleStopped = false
+    // (a walk or a ride too: its GPS and voice went quiet as soon as the phone went in a pocket)
+    private fun guiding() = (engine.route != null && !engine.previewing) || engine.simMode != 0 || engine.walk != null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +44,18 @@ class MainActivity : ComponentActivity() {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         val crashFile = java.io.File(applicationContext.filesDir, "lastcrash.txt")
         val boot = getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE)
+        val prefs = Prefs(applicationContext)
+        // Set the chosen language before any recovery or compatibility screen is shown.
+        try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")) } catch (e: Exception) { }
         val startedAt = System.currentTimeMillis()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            try { crashFile.writeText("Thread ${t.name}\n" + android.util.Log.getStackTraceString(e).take(3000)) } catch (x: Throwable) { softFail(x) }
+            // (with the version and time, so a report left over from an older version can be told apart)
+            try {
+                val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date())
+                crashFile.writeText("Horizon Nav ${BuildConfig.VERSION_NAME} · $stamp\nThread ${t.name}\n" + android.util.Log.getStackTraceString(e).take(3000))
+            } catch (x: Throwable) { }
             // a crash in the first 25 seconds counts as "crashed while starting"
-            try { if (System.currentTimeMillis() - startedAt < 25_000L) boot.edit().putInt(CrashGuardPrefs.START_FAILURES, boot.getInt(CrashGuardPrefs.START_FAILURES, 0) + 1).commit() } catch (x: Throwable) { softFail(x) }
+            try { if (System.currentTimeMillis() - startedAt < 25_000L) boot.edit().putInt(CrashGuardPrefs.START_FAILURES, boot.getInt(CrashGuardPrefs.START_FAILURES, 0) + 1).commit() } catch (x: Throwable) { }
             prev?.uncaughtException(t, e)
         }
         // freezes ("isn't responding") don't reach the crash handler: watch for them, and pick up Android's record of the last one
@@ -63,35 +68,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         // running fine for 25 seconds: clear the counts and the "starting" marker
-        window.decorView.postDelayed({ try { boot.edit().putInt(CrashGuardPrefs.START_FAILURES, 0).putBoolean(CrashGuardPrefs.STARTING, false).putInt(CrashGuardPrefs.BAD_STARTS, 0).apply() } catch (x: Throwable) { softFail(x) } }, 25_000L)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.decorView.postDelayed({ try { boot.edit().putInt(CrashGuardPrefs.START_FAILURES, 0).putBoolean(CrashGuardPrefs.STARTING, false).putInt(CrashGuardPrefs.BAD_STARTS, 0).apply() } catch (x: Throwable) { } }, 25_000L)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideBars()
-
-        // Ensure full screen by setting the window insets controller
-        // Force full screen by setting the window insets controller and display cutout
-        val window = window
-        window.setDecorFitsSystemWindows(false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-        // (not in a floating or split-screen window: there the bars, and the window's own title bar, stay, see hideBars)
-        if (!windowed()) WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         // on Android 10 and older the bars come back whenever anything pops up (a dialog, the keyboard, a system message): hide them again
         @Suppress("DEPRECATION")
         window.decorView.setOnSystemUiVisibilityChangeListener { vis ->
             if (vis and android.view.View.SYSTEM_UI_FLAG_FULLSCREEN == 0) window.decorView.postDelayed({ if (!isFinishing) hideBars() }, 2500)
         }
 
-        val prefs = Prefs(applicationContext)
-        prefs.mergeArrowSize()
-        // the battery level from the car maker's cloud, when signed in
-        CarCloud.start(applicationContext, prefs)
         // the Mapbox map needs OpenGL ES 3.0: on an older unit, say so plainly instead of showing a black map (or closing)
         val gl = try { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion } catch (e: Throwable) { 0x30000 }
         if (gl in 1 until 0x30000) {
@@ -103,43 +88,91 @@ class MainActivity : ComponentActivity() {
         // once the map has run for 25 seconds, or when the app is closed normally; if it's still set on the next start, that start
         // went wrong. After three in a row the heavy map features are turned down (a fourth turns the map down to Lightest), and
         // the app says so once, so it can be turned back up in Settings.
-        val safeLevel = try { safeStart(boot, prefs, applicationContext) } catch (e: Throwable) { 0 }
+        val safeLevel = try { safeStart(boot, prefs) } catch (e: Throwable) { 0 }
         // the whole head unit restarting while the app was open (which nothing above can see): after two, safer drawing
         val sessionStep = try { SessionWatch.onStartup(applicationContext, prefs) } catch (e: Throwable) { 0 }
         // the Mapbox token from Settings, before the map is made
-        val tok = MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
-        try { prefs.migrateToMapbox() } catch (e: Throwable) { softFail(e) }
-        if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { softFail(e) }
-        map = MapBinding(this, prefs.b(PreferenceKeys.MAPFAST, true), (prefs.s(PreferenceKeys.MAP_RESOLUTION, "80").toIntOrNull() ?: 80) / 100f).also { it.setArrowScale((prefs.s(PreferenceKeys.ARROW_PERCENT, "240").toIntOrNull() ?: 240) / 100f) }
+        // (the GitHub version uses no Mapbox token: its map is MapLibre's)
+        val tok = if (MapLibreEngine.COMPILED_IN) "" else MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""))
+        if (!MapLibreEngine.COMPILED_IN) try { prefs.migrateToMapbox() } catch (e: Throwable) { }
+        // the media controls are off on a new install, but stay as they were for anyone who already had the app (it used to
+        // be on unless switched off): set once, the first time this version starts
+        try {
+            if (prefs.s(PreferenceKeys.MEDIA_BAR, "").isBlank())
+                prefs.put(PreferenceKeys.MEDIA_BAR, prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
+        } catch (e: Throwable) { }
+        if (tok.isNotEmpty()) try { com.mapbox.common.MapboxOptions.accessToken = tok } catch (e: Throwable) { }
+        // (this one draws nothing itself: its scale is fixed, as the route's width is worked out from it. Settings' Map sharpness is the
+        // visible map's, in MapLibreEngine)
+        map = MapBinding(this, true, 0.8f).also { it.setArrowScale(prefs.arrowScale()) }
         lifecycle.addObserver(map)
         // open where you were last time (the GPS takes over as soon as it answers)
         try {
             val sp = prefs.s(PreferenceKeys.STARTPOS, "").split(',')
             val la = sp.getOrNull(0)?.toDoubleOrNull(); val lo = sp.getOrNull(1)?.toDoubleOrNull(); val br = sp.getOrNull(2)?.toDoubleOrNull()
             if (la != null && lo != null) map.startAt(LL(la, lo), br?.takeIf { it >= 0 })
-        } catch (e: Throwable) { softFail(e) }
+        } catch (e: Throwable) { }
         engine = NavEngine(applicationContext, prefs, map)
         SessionWatch.speed = { try { engine.fix?.speed ?: 0.0 } catch (e: Throwable) { 0.0 } }
         SessionWatch.perf = { try { engine.perfLine } catch (e: Throwable) { "" } }
         SessionWatch.resumed(applicationContext)
-        if (sessionStep > 0) window.decorView.postDelayed({ try { engine.toast(SessionWatch.message(sessionStep), 12_000) } catch (e: Throwable) { softFail(e) } }, 5000L)
+        if (sessionStep > 0) window.decorView.postDelayed({ try { engine.toast(L.t(SessionWatch.message(sessionStep)), 12_000) } catch (e: Throwable) { } }, 5000L)
         if (safeLevel > 0) window.decorView.postDelayed({
-            try { engine.toast(if (safeLevel >= 2) Lang.t("Horizon Nav hatte Startprobleme, darum ist die Karte auf „Am leichtesten“ gestellt. Ändern kannst du das unter Einstellungen > Kartenansicht", "Horizon Nav had trouble starting, so the map is on Lightest. You can change it in Settings > Map look") else Lang.t("Horizon Nav hatte Startprobleme, darum sind die aufwendigsten 3D-Funktionen aus. Einschalten kannst du sie unter Einstellungen > Kartenansicht und Auf der Karte", "Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Map look and On the map"), 10_000) } catch (e: Throwable) { softFail(e) }
+            try { engine.toast(L.t("Horizon Nav had trouble starting, so the heaviest 3D map features are off. You can turn them back on in Settings > Light & 3D and On the map").replace(L.t("Light & 3D"), L.t("3D & light")).replace(L.t("On the map"), L.t("Shown on the map")), 10_000) } catch (e: Throwable) { }
         }, 4000L)
 
         setContent { App(prefs, engine, map) }
 
         // while a route runs, a foreground service keeps GPS and voice going in the background; it stops when the route ends
         lifecycleScope.launch {
-            snapshotFlow { if (engine.walking && engine.route == null) Lang.t("Fußweg zum Auto", "Walk to the car") else if (guiding()) Lang.t("Navigation nach ", "Navigating to ") + (engine.dest?.name ?: Lang.t("dein Ziel", "your destination")) else if (engine.prefs.b(PreferenceKeys.SPEED_ALERT_BG, false) && engine.prefs.b(PreferenceKeys.SPEEDWARN, false)) Lang.t("Tempowarnung läuft", "Speed alert running") else null }
+            // (Settings › Alerts › Speed alert in the background: with no route, "" keeps the service and GPS going just for the alert)
+            snapshotFlow { if (guiding()) (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination") else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) "" else null }
                 .distinctUntilChanged()
                 .collect { to ->
-                    if (to != null && hasLocation()) NavService.start(applicationContext, to)
-                    else if (to == null) {
+                    if (to != null && hasLocation()) NavService.start(applicationContext, if (to.isEmpty()) "Speed alert on" else "Navigating to $to")
+                    else if (to == null && !RouteSync.carConnected()) {
+                        // (not while Android Auto is showing the map: its location service is the same one, and stays on)
                         NavService.stop(applicationContext)
                         // the route ended (arrived or cancelled) while another app was in front: GPS can rest too
-                        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !RouteSync.carConnected()) engine.stopLocation()
+                        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) engine.stopLocation()
                     }
+                }
+        }
+
+        // a route (or the background speed alert) left running while you've parked and gone off to something else: after 30 minutes
+        // without moving more than 200 m, with the app out of sight, the service and GPS rest (they start again when you open the app)
+        lifecycleScope.launch {
+            var anchor: LL? = null; var since = 0L
+            while (true) {
+                kotlinx.coroutines.delay(120_000L)
+                val p = engine.fix?.pos
+                val watching = !engine.appVisible && !RouteSync.carConnected() && (guiding() || engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false))
+                if (!watching || p == null) { anchor = null; continue }
+                val a = anchor
+                if (a == null || Geo.dist(a, p) > 200.0) { anchor = p; since = System.currentTimeMillis(); continue }
+                if (System.currentTimeMillis() - since >= 30 * 60_000L) {
+                    idleStopped = true
+                    NavService.stop(applicationContext); engine.stopLocation(); anchor = null
+                }
+            }
+        }
+
+        // Full screen switched on or off in Settings: the bars hide or come back straight away
+        lifecycleScope.launch {
+            snapshotFlow { prefs.b(PreferenceKeys.FULLSCREEN, true) }.distinctUntilChanged().collect { hideBars() }
+        }
+
+        // the next turn in the navigation notification (for car launchers, watches and other screens that read it);
+        // NavService only posts when what's shown changes, at most about once a second
+        lifecycleScope.launch {
+            snapshotFlow { if (guiding()) Pair(engine.turn, engine.eta) else null }
+                .collect { te ->
+                    // (with Android Auto on, the car screen's guidance keeps the notification up to date: one source, so it can't
+                    // flick between two slightly different distances)
+                    if (te != null && !RouteSync.carConnected()) try {
+                        NavService.update(applicationContext, te.first, te.second, engine.imperial, !engine.mirrored,
+                            engine.roundaboutClockwise, prefs.b(PreferenceKeys.TURN_NOTIF, true))
+                    } catch (e: Throwable) { }
                 }
         }
 
@@ -147,38 +180,25 @@ class MainActivity : ComponentActivity() {
 
         val wanted = arrayListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT >= 31) wanted += Manifest.permission.BLUETOOTH_CONNECT
         val missing = wanted.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) perm.launch(missing.toTypedArray())
     }
 
-    /** Hides the status and navigation bars: the newer way, plus the older flags that Android 10 and older head units go by. */
-    /** In a freeform (floating) or split-screen window, e.g. from Taskbar, rather than on the whole screen. */
-    private fun windowed(): Boolean = Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
-
     /**
-     * A floating or split-screen window keeps its bars: hiding them also hid the window's own title bar, so it couldn't be dragged,
-     * resized or made full screen. Full screen comes back when the app has the whole screen again.
+     * Hides the status and navigation bars: the newer way, plus the older flags that Android 10 and older head units go by.
+     * With Full screen off (Settings > Screen & sizes) the bars stay and the app fits between them, so a head unit's own bar
+     * (climate, home button) isn't covered.
      */
-    private fun showBars() {
-        try {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
-            @Suppress("DEPRECATION")
-            if (Build.VERSION.SDK_INT < 30) window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        } catch (e: Exception) { softFail(e) }
-    }
-
-    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
-        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
-        if (isInMultiWindowMode) showBars() else hideBars()
-    }
-
     private fun hideBars() {
-        if (windowed()) { showBars(); return }
+        val full = try { Prefs(applicationContext).b(PreferenceKeys.FULLSCREEN, true) } catch (e: Throwable) { true }
+        // (in a floating or split-screen window the bars stay: hiding them also hides the window's own title bar, the part used
+        // to drag, resize and maximise it, so the window was stuck at its size: Grouchy_Promotion with Taskbar)
+        val windowed = Build.VERSION.SDK_INT >= 24 && try { isInMultiWindowMode } catch (e: Throwable) { false }
+        if (!full || windowed) { showBars(); return }
         try {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             WindowCompat.setDecorFitsSystemWindows(window, false)
+            cutoutMode(true)
             WindowInsetsControllerCompat(window, window.decorView).apply {
                 hide(WindowInsetsCompat.Type.systemBars())
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -189,7 +209,89 @@ class MainActivity : ComponentActivity() {
                     android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                     android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
+    }
+
+    // ---- picture in picture (Settings › While driving › Picture in picture, Srikanth1022v #301) ----
+    // On a phone, on a route, going to the home screen or another app keeps the map going in a small window, like Google Maps.
+    // Not on head units (the app is the car's screen there), nor while Android Auto has the map.
+    private fun pipWanted(): Boolean = Build.VERSION.SDK_INT >= 26 && ::engine.isInitialized && guiding() && engine.onPhone() &&
+        !RouteSync.carConnected() && engine.prefs.b(PreferenceKeys.PIP, true) &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** The window's width (dp) at full size, from just before the picture-in-picture window, to scale the map to it. */
+    private var fullWidthDp = 0
+
+    /** Scales the map to the small window: further out, and the arrow shrunk with it (both put back at full size). */
+    private fun fitPip(on: Boolean, widthDp: Int, heightDp: Int = resources.configuration.screenHeightDp) {
+        if (!::engine.isInitialized) return
+        val full = if (fullWidthDp > 0) fullWidthDp else resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
+        val k = if (on && widthDp > 0 && full > 0) (widthDp.toFloat() / full).coerceIn(0.2f, 1f) else 1f
+        // (not all the way out: the map in a quarter-size window at a quarter of the detail was too small to read)
+        engine.pipZoomShift = if (k < 1f) (kotlin.math.ln(1.0 / k) / kotlin.math.ln(2.0)) * 0.8 else 0.0
+        try { engine.map.setPipShrink(k) } catch (e: Exception) { }
+        // your arrow about three quarters of the way down: its middle kept about 52 dp up from the bottom, clear of the time strip
+        // (about 20 dp) and the arrow's own half height, however small the window is
+        engine.pipPad = if (on && heightDp > 0) {
+            val centre = (1.0 - 52.0 / heightDp).coerceIn(0.55, 0.78)
+            2.0 * centre - 1.0
+        } else -1.0
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // (the small window resized with two fingers)
+        if (com.headunit.launcher.ui.PipUi.on) fitPip(true, newConfig.screenWidthDp, newConfig.screenHeightDp)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!pipWanted() || Build.VERSION.SDK_INT < 26) return
+        fullWidthDp = resources.configuration.screenWidthDp
+        try {
+            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).build())
+        } catch (e: Exception) { }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.headunit.launcher.ui.PipUi.on = isInPictureInPictureMode
+        fitPip(isInPictureInPictureMode, newConfig.screenWidthDp, newConfig.screenHeightDp)
+        // (the cards are gone in the small window: the map's room for them is given back, so your arrow sits in the middle)
+        if (isInPictureInPictureMode && ::engine.isInitialized) for (i in 0..2) engine.setPanel(i, 0f, 0f, 0f, 0f)
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        // into or out of a floating / split window: the bars (and the window's title bar) back, or full screen again
+        hideBars()
+    }
+
+    private fun showBars() {
+        try {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+            cutoutMode(false)
+            WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+            if (Build.VERSION.SDK_INT < 30) {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+            }
+        } catch (e: Exception) { }
+    }
+
+    /**
+     * Full screen reaches into the camera notch's strip. Android 15 does this by itself; from Android 9 to 14 a full-screen window
+     * stops short of it unless asked, so the map sat under a black band (Huawei P30 Pro, GitHub #271). SafeArea keeps the cards clear.
+     */
+    private fun cutoutMode(reach: Boolean) {
+        if (Build.VERSION.SDK_INT < 28) return
+        com.headunit.launcher.ui.NotchUi.reach = reach
+        val mode = if (reach) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        // (only when it changes: setting it lays the window out again, and this runs every time the bars are hidden)
+        if (window.attributes.layoutInDisplayCutoutMode == mode) return
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = mode }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -204,58 +306,27 @@ class MainActivity : ComponentActivity() {
         if (::engine.isInitialized) handleShared(intent)
     }
 
+    /** Ends any route, stops the GPS and the notification (unless Android Auto is still using them) and closes the app. */
+    private fun closeApp() {
+        try { if (engine.route != null || engine.previewing) engine.endRoute() } catch (e: Exception) { }
+        try { if (!RouteSync.carConnected()) { engine.stopLocation(); NavService.stop(applicationContext) } } catch (e: Exception) { }
+        try { finishAndRemoveTask() } catch (e: Exception) { }
+    }
+
     /** A destination shared from another app (a Google Maps link, a geo: link or an address). */
     private fun handleShared(i: android.content.Intent?) {
-        // the notification's Close button: the route ends and the app closes, as Close Horizon Nav does
-        if (i?.getBooleanExtra(NavService.EXTRA_CLOSE, false) == true) { i?.removeExtra(NavService.EXTRA_CLOSE); engine.closeApp(); return }
-        // the way back from the car maker's sign-in page
-        if (CarCloud.handle(applicationContext, Prefs(applicationContext), i)) return
-        // "Zum Auto" in the parking reminder: the way on foot to the car (once: the flag is taken off the intent)
-        if (i?.getBooleanExtra(ParkTimer.EXTRA_WALK_TO_CAR, false) == true) {
-            i.removeExtra(ParkTimer.EXTRA_WALK_TO_CAR)
-            lifecycleScope.launch {
-                var n = 0
-                while (engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
-                engine.startWalkToCar()
-            }
-            return
-        }
+        // the Close button on the notification (desko1973, #439): as Close Horizon Nav in the app's menu
+        if (i?.action == NavService.ACTION_CLOSE) { closeApp(); return }
         val text = ExternalLinks.textOf(i) ?: return
-        // a link for walking or cycling (google.navigation:…&mode=w or b, from another app): this app plans drives, so it goes on to
-        // Google Maps; without Google Maps, a walk is shown in the app
-        ExternalLinks.footMode(text)?.let { mode ->
-            val go = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(text)).setPackage("com.google.android.apps.maps")
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { startActivity(go); return } catch (e: Exception) { softFail(e) }
-            if (mode == "w") {
-                lifecycleScope.launch {
-                    val t = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExternalLinks.parse(text) } } catch (e: Exception) { null }
-                    t?.pos?.let { engine.startWalk(it) } ?: engine.toast(Lang.t("Aus dieser Eingabe konnte kein Ort gelesen werden", "Couldn\'t read a place from that"), 3500)
-                }
-                return
-            }
-        }
+        // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
+        val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true
         lifecycleScope.launch {
             val t = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ExternalLinks.parse(text) } } catch (e: Exception) { null }
             // wait (briefly) for a first position so the route can start from where you are
             var n = 0
             while (t?.pos != null && engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
-            if (t != null) engine.openShared(t) else engine.toast(Lang.t("Aus dieser Eingabe konnte kein Ort gelesen werden", "Couldn\'t read a place from that"), 3500)
+            if (t != null) { if (fromAssistant) engine.voiceAsked(); engine.openShared(t) } else engine.toast(L.t("Couldn't read a place from that"), 3500)
         }
-    }
-
-    // picture in picture (phones, on a route): going to the home screen or another app keeps the map in a small window, see ui.Pip
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (!::engine.isInitialized || isInPictureInPictureMode) return
-        if (com.headunit.launcher.ui.Pip.allowed(this, engine)) try {
-            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).build())
-        } catch (e: Exception) { softFail(e) }
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        com.headunit.launcher.ui.Pip.on = isInPictureInPictureMode
     }
 
     override fun onResume() {
@@ -266,33 +337,63 @@ class MainActivity : ComponentActivity() {
         engine.onOpened()
         // after the permission dialog closes, wait a beat so the UI is settled before starting GPS
         if (hasLocation()) window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) engine.startLocation() }, 400)
+        if (idleStopped) {
+            idleStopped = false
+            if (hasLocation()) {
+                if (guiding()) NavService.start(applicationContext, "Navigating to " + (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination"))
+                else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) NavService.start(applicationContext, "Speed alert on")
+            }
+        }
+        // the phone's location switch is off: ask once per start whether to turn it on (GitHub #520)
+        if (!locOffAsked && hasLocation()) window.decorView.postDelayed({ askLocationOn() }, 1500L)
+        // the daily automatic backup, if it's on and due (a minute in, once the start's heavy work is done; its own thread)
+        window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) try { Backup.maybeRun(applicationContext, engine.prefs) } catch (e: Throwable) { } }, 60_000L)
+    }
+
+    private var locOffAsked = false
+    private var locOffDialog: android.app.AlertDialog? = null
+
+    private fun askLocationOn() {
+        if (locOffAsked || isFinishing || isDestroyed || !::engine.isInitialized) return
+        val on = try { androidx.core.location.LocationManagerCompat.isLocationEnabled(getSystemService(LOCATION_SERVICE) as android.location.LocationManager) } catch (e: Throwable) { true }
+        if (on || guiding()) return
+        locOffAsked = true
+        try {
+            locOffDialog = android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Location is off"))
+                .setMessage(L.t("Turn on your phone's location so Horizon Nav can show where you are and plan routes from here."))
+                .setPositiveButton(L.t("Open settings")) { _, _ -> try { startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (e: Throwable) { } }
+                .setNegativeButton(L.t("Not now"), null)
+                .show()
+        } catch (e: Throwable) { }
+    }
+
+    override fun onPause() {
+        try { locOffDialog?.dismiss() } catch (e: Throwable) { }
+        locOffDialog = null
+        super.onPause()
     }
 
     override fun onStart() {
         super.onStart()
         if (::engine.isInitialized) { engine.appVisible = true; SessionWatch.resumed(applicationContext) }
-        // the cloud reading (BMW, Volvo, Smartcar) runs only while the app is in use
-        CarCloud.navigating = { ::engine.isInitialized && engine.route != null }
-        CarCloud.wake(applicationContext, Prefs(applicationContext))
     }
 
     override fun onStop() {
         super.onStop()
-        CarCloud.appVisible = false
         // closed or put away normally: not a failed start
-        try { SessionWatch.stopped(applicationContext) } catch (e: Throwable) { softFail(e) }
-        try { getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE).edit().putBoolean(CrashGuardPrefs.STARTING, false).apply() } catch (e: Throwable) { softFail(e) }
+        try { SessionWatch.stopped(applicationContext) } catch (e: Throwable) { }
+        try { getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE).edit().putBoolean(CrashGuardPrefs.STARTING, false).apply() } catch (e: Throwable) { }
         if (!::engine.isInitialized) return
         engine.appVisible = false
         // with no route there is nothing to guide, so GPS is switched off while the app is in the background
-        // (not while the car screen is connected: its map needs the GPS with the phone locked)
-        if (!guiding() && !RouteSync.carConnected()) engine.stopLocation()
+        if (!guiding() && !engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) engine.stopLocation()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         if (!::engine.isInitialized) return
-        NavService.stop(applicationContext)
+        if (!RouteSync.carConnected()) NavService.stop(applicationContext)
         engine.shutdown()
     }
 }
@@ -313,31 +414,24 @@ private fun NoGlesPage(gl: Int) {
         androidx.compose.ui.Modifier.fillMaxSize().background(bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
     ) {
-        androidx.compose.material3.Text(Lang.t("Dieses Autodisplay kann die Mapbox-Karte nicht zeichnen", "This head unit can\'t draw the Mapbox map"), color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        androidx.compose.material3.Text("Horizon Nav needs OpenGL ES 3.0 graphics, and this unit has version ${gl shr 16}.${gl and 0xFFFF}. " +
-            Lang.t("Versionen von Horizon Nav vor der Mapbox-Karte laufen auf älterer Grafik, falls du noch eine hast.", "Versions of Horizon Nav from before the Mapbox map work on older graphics, if you still have one."), color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
+        androidx.compose.material3.Text(L.t("This head unit can't draw the map"), color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        androidx.compose.material3.Text(L.t("Horizon Nav needs OpenGL ES 3.0 graphics, and this unit has version {0}.", "${gl shr 16}.${gl and 0xFFFF}"), color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
     }
 }
 
 /**
  * Notes this start and, if the last start never got going (see onCreate), turns the map down. Returns 0 (normal), 1 (heavy
- * features off) or 2 (map on Lightest as well). Only ever turns things down, and only after repeated failures.
+ * features off) or 2 (flat buildings and the lowest sharpness as well). Only ever turns things down, and only after repeated failures.
  */
-private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs, ctx: android.content.Context): Int {
-    // (a start that never got going only counts when the last run ended badly: swiped away or closed for memory is not that)
-    val bad = if (boot.getBoolean(CrashGuardPrefs.STARTING, false) && FreezeWatch.lastEndedBadly(ctx)) boot.getInt(CrashGuardPrefs.BAD_STARTS, 0) + 1 else 0
+private fun safeStart(boot: android.content.SharedPreferences, prefs: Prefs): Int {
+    val bad = if (boot.getBoolean(CrashGuardPrefs.STARTING, false)) boot.getInt(CrashGuardPrefs.BAD_STARTS, 0) + 1 else 0
     boot.edit().putBoolean(CrashGuardPrefs.STARTING, true).putInt(CrashGuardPrefs.BAD_STARTS, bad).commit()
     // (three in a row before anything changes: a head unit losing power within 25 seconds of starting looks the same, and that
     // happening once or twice shouldn't turn anyone's map down)
     if (bad < 3) return 0
-    // the heaviest drawing: 3D street furniture and lamps, real terrain, rain and snow on the map, the 3D model locator, facades
-    // and landmarks, and an uncapped frame rate
-    for (k in listOf(PreferenceKeys.LAMPS, PreferenceKeys.FURNITURE3D, PreferenceKeys.TERRAIN, PreferenceKeys.RAIN_EFFECTS,
-        PreferenceKeys.FACADES, PreferenceKeys.LANDMARKS3D)) prefs.put(k, false)
-    if (prefs.s(PreferenceKeys.LOCATOR, "arrow") == "model") prefs.put(PreferenceKeys.LOCATOR, "arrow")
-    prefs.put(PreferenceKeys.MAP_FPS, "30")
-    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_DETAIL, "lightest"); return 2 }
-    if (prefs.s(PreferenceKeys.MAP_DETAIL, "full") == "full") prefs.put(PreferenceKeys.MAP_DETAIL, "lite")
+    // (only things the map really draws: see SessionWatch)
+    SessionWatch.gentler(prefs)
+    if (bad >= 4) { prefs.put(PreferenceKeys.MAP_RESOLUTION, "50"); prefs.put(PreferenceKeys.BUILDINGS_3D, false); return 2 }
     return 1
 }
 
@@ -350,20 +444,20 @@ private fun StartupCrashPage(report: String, onRetry: () -> Unit) {
         androidx.compose.ui.Modifier.fillMaxSize().background(bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(32.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
     ) {
-        androidx.compose.material3.Text(Lang.t("Horizon Nav beendet sich beim Start immer wieder", "Horizon Nav keeps closing while it starts"), color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        androidx.compose.material3.Text(Lang.t("Das tut uns leid. Mit dem Bericht unten lässt sich der Fehler für dieses Autodisplay beheben. Persönliche Daten sind nicht enthalten.", "Sorry about that. Sending the report below lets it be fixed for this head unit. Nothing personal is in it."), color = fg.copy(alpha = 0.75f), fontSize = 15.sp)
+        androidx.compose.material3.Text(L.t("Horizon Nav keeps closing while it starts"), color = fg, fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        androidx.compose.material3.Text(L.t("Sorry about that. Sending the report below lets it be fixed for this head unit. Nothing personal is in it."), color = fg.copy(alpha = 0.75f), fontSize = 15.sp)
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
             androidx.compose.material3.Button({
                 val url = "https://github.com/${BuildConfig.UPDATE_REPO}/issues/new?title=" + android.net.Uri.encode("Crash on start: ${Build.MANUFACTURER} ${Build.MODEL}") + "&body=" + android.net.Uri.encode(report.take(5000))
                 try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                catch (e: Exception) { android.widget.Toast.makeText(ctx, Lang.t("Kein Browser auf diesem Gerät: Stattdessen Kopieren nutzen", "No browser on this unit: use Copy instead"), android.widget.Toast.LENGTH_LONG).show() }
-            }) { androidx.compose.material3.Text(Lang.t("Auf GitHub senden", "Send on GitHub")) }
+                catch (e: Exception) { android.widget.Toast.makeText(ctx, L.t("No browser on this unit: use Copy instead"), android.widget.Toast.LENGTH_LONG).show() }
+            }) { androidx.compose.material3.Text(L.t("Send on GitHub")) }
             androidx.compose.material3.Button({
                 val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText(Lang.t("Horizon Nav Absturz", "Horizon Nav crash"), report))
-                android.widget.Toast.makeText(ctx, Lang.t("Bericht kopiert: In eine Nachricht oder einen Reddit-Kommentar einfügen", "Report copied: paste it into a message or a Reddit comment"), android.widget.Toast.LENGTH_LONG).show()
-            }) { androidx.compose.material3.Text(Lang.t("Kopieren", "Copy")) }
-            androidx.compose.material3.OutlinedButton(onRetry) { androidx.compose.material3.Text(Lang.t("Erneut versuchen", "Try again"), color = fg) }
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Horizon Nav crash", report))
+                android.widget.Toast.makeText(ctx, L.t("Copied: paste it into a message or a Reddit comment"), android.widget.Toast.LENGTH_LONG).show()
+            }) { androidx.compose.material3.Text(L.t("Copy")) }
+            androidx.compose.material3.OutlinedButton(onRetry) { androidx.compose.material3.Text(L.t("Try again"), color = fg) }
         }
         androidx.compose.material3.Text(report, color = fg.copy(alpha = 0.6f), fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
     }

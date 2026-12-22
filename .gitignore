@@ -17,6 +17,7 @@ secrets.properties
 # OS/editor noise
 .DS_Store
 Thumbs.db
+__pycache__/
 
-# Claude Code: local permission settings can hold passwords or tokens from approved commands
 .claude/settings.local.json
+play-upload.keystore

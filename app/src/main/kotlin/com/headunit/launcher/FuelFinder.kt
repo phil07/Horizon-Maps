@@ -5,8 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /**
@@ -27,6 +25,20 @@ object FuelFinder {
     /** What happened last time, for the settings page. */
     @Volatile var status = ""
 
+    /**
+     * "Prices updated 14:05 · 8,312 stations" from the prices kept on the device (with the date when not today). The settings page
+     * shows it after a restart or an app update too: it used to say "Not downloaded yet" then, as if they'd gone (ricres77, #428).
+     */
+    fun savedStatus(ctx: Context): String = try {
+        val pf = pricesFile(ctx)
+        if (!pf.exists()) "" else {
+            val at = pf.lastModified()
+            val today = android.text.format.DateUtils.isToday(at)
+            val f = if (today) Clock.format() else Clock.format("d MMM, ")
+            L.t("Prices updated {0} · {1} stations", f.format(java.util.Date(at)), stations(ctx).size)
+        }
+    } catch (e: Exception) { "" }
+
     private var token: String? = null
     private var tokenType = "Bearer"
     private var tokenUntil = 0L
@@ -37,23 +49,9 @@ object FuelFinder {
     private fun stationsFile(ctx: Context) = File(ctx.filesDir, "ff_stations.tsv")
     private fun pricesFile(ctx: Context) = File(ctx.filesDir, "ff_prices.tsv")
 
-    private fun http(method: String, url: String, body: String?, auth: String?): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 12000; c.readTimeout = 30000
-        c.requestMethod = method
-        c.setRequestProperty("Accept", "application/json")
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        if (auth != null) c.setRequestProperty("Authorization", auth)
-        if (body != null) {
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toByteArray()) }
-        }
-        val code = c.responseCode
-        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
-        if (code !in 200..299) throw IOException("HTTP $code ${text.take(160)}")
-        return text
-    }
+    private fun http(method: String, url: String, body: String?, auth: String?): String =
+        Http.text(url, method, body, "application/json", headers = buildMap { put("Accept", "application/json"); if (auth != null) put("Authorization", auth) },
+            connectMs = 12000, readMs = 30000, what = "fuel prices", errors = { code, text -> IOException("HTTP $code ${text.take(160)}") })
 
     private fun ensureToken(prefs: Prefs) {
         if (token != null && System.currentTimeMillis() < tokenUntil) return
@@ -111,13 +109,6 @@ object FuelFinder {
 
     private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').trim()
 
-    /** When the prices were last downloaded, read from the file (so it holds across app updates and restarts); null when there are none. */
-    fun lastUpdatedText(ctx: Context): String? {
-        val f = pricesFile(ctx)
-        if (!f.exists() || f.lastModified() <= 0L) return null
-        return Lang.t("Zuletzt aktualisiert ", "Last updated ") + java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.UK).format(java.util.Date(f.lastModified()))
-    }
-
     /** Brings the station list and prices up to date (blocking: call it off the main thread). */
     fun refresh(ctx: Context, prefs: Prefs, force: Boolean = false) {
         if (!configured(prefs)) return
@@ -133,7 +124,7 @@ object FuelFinder {
                     val la = loc.optDouble("latitude", Double.NaN); val lo = loc.optDouble("longitude", Double.NaN)
                     if (la.isNaN() || lo.isNaN() || la == 0.0) continue
                     val id = o.optString("node_id"); if (id.isBlank()) continue
-                    val name = clean(o.optString("trading_name").ifBlank { o.optString("brand_name") }.ifBlank { Lang.t("Tankstelle", "Fuel station") })
+                    val name = clean(o.optString("trading_name").ifBlank { o.optString("brand_name") }.ifBlank { "Fuel station" })
                     sb.append(id).append('\t').append(name).append('\t').append(clean(o.optString("brand_name"))).append('\t')
                         .append(la).append('\t').append(lo).append('\t').append(if (o.optBoolean("is_motorway_service_station", false)) "1" else "0").append('\t')
                         .append(clean(loc.optString("postcode"))).append('\n')
@@ -168,10 +159,9 @@ object FuelFinder {
                 for ((id, m) in cur) for ((t, p) in m) sb.append(id).append('\t').append(t).append('\t').append(p.pence).append('\t').append(clean(p.updated)).append('\n')
                 if (cur.isNotEmpty()) { pf.writeText(sb.toString()); priceCache = null }
             }
-            status = Lang.t("Preise aktualisiert ", "Prices updated ") + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(pricesFile(ctx).lastModified())) +
-                Lang.t(" · ${stations(ctx).size} Tankstellen", " · ${stations(ctx).size} stations")
+            status = savedStatus(ctx)
         } catch (e: Exception) {
-            status = "Fuel prices failed: " + (e.message ?: e.javaClass.simpleName).take(160)
+            status = L.t("Fuel prices failed: {0}", (e.message ?: e.javaClass.simpleName).take(160))
             throw e
         }
     }
@@ -189,7 +179,7 @@ object FuelFinder {
                     if (la != null && lo != null) out += Station(p[0], p[1], p[2], LL(la, lo), p[5] == "1", p.getOrNull(6).orEmpty())
                 }
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
         stationCache = out
         return out
     }
@@ -203,7 +193,7 @@ object FuelFinder {
                 val p = l.split('\t')
                 if (p.size >= 3) { val v = p[2].toDoubleOrNull(); if (v != null) out.getOrPut(p[0]) { HashMap() }[p[1]] = Price(v, p.getOrNull(3).orEmpty()) }
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
         priceCache = out
         return out
     }
@@ -215,7 +205,7 @@ object FuelFinder {
         return when (fuel) {
             "B7" -> m["B7_STANDARD"] ?: m.entries.firstOrNull { it.key.startsWith("B7") && !it.key.contains("PREMIUM") }?.value ?: m.entries.firstOrNull { it.key.contains("DIESEL") }?.value
             "E5" -> m.entries.firstOrNull { it.key.startsWith("E5") }?.value
-            "E85", "EV" -> null
+            "E85", "EV", "LPG" -> null
             else -> m.entries.firstOrNull { it.key.startsWith("E10") }?.value
         }
     }
@@ -228,9 +218,9 @@ object FuelFinder {
             f.timeZone = java.util.TimeZone.getTimeZone("UTC")
             val ms = System.currentTimeMillis() - (f.parse(t)?.time ?: return "")
             val h = ms / 3_600_000L
-            if (h < 1) Lang.t("gerade eben", "just now") else if (h < 48) "${h} h ago" else "${h / 24} days ago"
+            if (h < 1) L.t("just now") else if (h < 48) L.t("{0} h ago", h) else L.t("{0} days ago", h / 24)
         } catch (e: Exception) { "" }
     }
 
-    fun fuelName(fuel: String) = when (fuel) { "E5" -> Lang.t("Super", "Super unleaded"); "B7" -> "Diesel"; "E85" -> "Bioethanol (E85)"; "LPG" -> Lang.t("Autogas (LPG)", "LPG"); "EV" -> Lang.t("Elektro", "Electric"); else -> Lang.t("Super E10", "Unleaded") }
+    fun fuelName(fuel: String) = L.t(when (fuel) { "E5" -> "Super unleaded"; "B7" -> "Diesel"; "E85" -> "Bioethanol (E85)"; "LPG" -> "LPG"; "EV" -> "Electric"; else -> "Unleaded" })
 }

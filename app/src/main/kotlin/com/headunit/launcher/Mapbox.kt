@@ -44,7 +44,7 @@ object MapboxRest {
      * "TokenExpired" or "TokenRevoked", with the account it belongs to. Null when Mapbox couldn't be asked (no signal).
      */
     fun checkToken(t: String): Pair<String, String>? = try {
-        val c = URL("$API/tokens/v2?access_token=" + enc(t)).openConnection() as HttpURLConnection
+        val c = URL("$API/tokens/v2?access_token=" + enc(t)).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 10000
         c.setRequestProperty("User-Agent", "HorizonNav/1.0")
@@ -58,43 +58,73 @@ object MapboxRest {
                 code == 401 -> "TokenInvalid" to ""
                 else -> null
             }
-        } finally { try { c.disconnect() } catch (e: Exception) { softFail(e) } }
+        } finally { try { c.disconnect() } catch (e: Exception) { } }
     } catch (e: Exception) { null }
+
+    /**
+     * Why the map isn't appearing, asked from this device: Mapbox's Standard style is fetched with the token, and the answer (or
+     * the way it fails) says what's in the way. A code for the report, and a plain sentence for the person ("" = nothing to say).
+     */
+    fun diagnose(t: String): Pair<String, String> = try {
+        val c = URL("$API/styles/v1/mapbox/standard?access_token=" + enc(t)).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+        val code = try { c.responseCode } finally { try { c.disconnect() } catch (e: Exception) { } }
+        when (code) {
+            in 200..299 -> "style ok" to "Mapbox answers and your token works, but the map isn't drawing on this device. Please send a report from Settings › Feedback so it can be looked into."
+            401 -> "401" to ""
+            403 -> "403" to "Mapbox won't let this token show the map (403). At account.mapbox.com › Tokens, edit it: tick all the public scopes and remove any URL restrictions."
+            else -> "HTTP $code" to "Mapbox's server answered with an error. Try again later."
+        }
+    } catch (e: java.net.UnknownHostException) {
+        "dns" to "This device can't find Mapbox's server. A private DNS or ad blocker may be blocking api.mapbox.com: allow it, or turn off Private DNS in Android's network settings."
+    } catch (e: javax.net.ssl.SSLException) {
+        "tls" to "The map couldn't make a secure connection. Check the head unit's date and time are right."
+    } catch (e: Exception) {
+        "no answer (${e.javaClass.simpleName})" to "Mapbox's server isn't answering from this device. Check the internet connection: a Wi‑Fi that needs signing in, or a firewall, can block it."
+    }
+
+    /**
+     * The same question for the OpenStreetMap map, which comes from OpenFreeMap (not Mapbox): its map description and its picture
+     * sheet are asked for from this device, and what fails says what's in the way (karthikeyansr-lgtm, #464: the Mapbox wording
+     * was shown for a blank OpenStreetMap map).
+     */
+    fun diagnoseOsm(): Pair<String, String> = try {
+        fun code(u: String): Int {
+            val c = URL(u).also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 15000
+            c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+            return try { c.responseCode } finally { try { c.disconnect() } catch (e: Exception) { } }
+        }
+        val host = com.headunit.launcher.OsmStyle.HOST
+        val tiles = code("https://$host/planet")
+        val sprite = if (tiles in 200..299) code("https://$host/sprites/ofm_f384/ofm.json") else -1
+        when {
+            tiles !in 200..299 -> "tiles HTTP $tiles" to "OpenFreeMap's map server isn't answering properly from this device. Try again later."
+            sprite !in 200..299 -> "sprite HTTP $sprite" to "OpenFreeMap's map server isn't answering properly from this device. Try again later."
+            else -> "ok" to "OpenFreeMap answers, but the map isn't drawing on this device. Please send a report from Settings › Feedback so it can be looked into."
+        }
+    } catch (e: Exception) {
+        "no answer (${e.javaClass.simpleName})" to "This device can't reach OpenFreeMap's map server. Check the internet connection: a private DNS, ad blocker or firewall may be blocking tiles.openfreemap.org."
+    }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     private fun httpError(code: Int, body: String): IOException = IOException(when (code) {
-        401 -> Lang.t("Mapbox hat den Zugangsschlüssel abgelehnt (401). Prüfe ihn unter Einstellungen > Schlüssel & Konten", "Mapbox didn't accept the access token (401). Check it in Settings > Keys & accounts")
-        403 -> Lang.t("Dieser Mapbox-Schlüssel darf diesen Dienst nicht nutzen (403). Prüfe seine Berechtigungen auf account.mapbox.com", "This Mapbox token isn't allowed to use that service (403). Check its scopes at account.mapbox.com")
-        429 -> Lang.t("Das Anfragelimit von Mapbox ist erreicht. Versuche es in einer Minute erneut", "Mapbox's request limit was reached. Try again in a minute")
+        401 -> "Mapbox didn't accept the access token (401). Check it in Settings > Keys & accounts"
+        403 -> "This Mapbox token isn't allowed to use that service (403). Check its scopes at account.mapbox.com"
+        429 -> "Mapbox's request limit was reached. Try again in a minute"
         else -> "HTTP $code ${body.take(140)}"
     })
 
     private fun get(url: String, connectMs: Int = 12000, readMs: Int = 20000): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = connectMs
-        c.readTimeout = readMs
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        val code = try { c.responseCode } catch (e: IOException) { throw IOException("no signal") }
-        val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
-        if (code !in 200..299) throw httpError(code, body)
-        return body
-    }
-
-    /**
-     * Drive times in seconds with today's traffic from [from] to each of [to] (Mapbox's matrix; null where there's no road). Asked in
-     * groups of 9, as the traffic matrix takes 10 points at most.
-     */
-    fun driveTimes(token: String, from: LL, to: List<LL>): List<Double?> {
-        val out = ArrayList<Double?>()
-        for (chunk in to.chunked(9)) {
-            val coords = (listOf(from) + chunk).joinToString(";") { "${it.lon},${it.lat}" }
-            val dests = (1..chunk.size).joinToString(";")
-            val body = get("$API/directions-matrix/v1/mapbox/driving-traffic/$coords?sources=0&destinations=$dests&annotations=duration&access_token=${enc(token)}", 8000, 15000)
-            val row = JSONObject(body).optJSONArray("durations")?.optJSONArray(0)
-            for (i in chunk.indices) out += row?.let { r -> if (r.isNull(i)) null else r.optDouble(i).takeIf { !it.isNaN() } }
-        }
-        return out
+        // (the service named in the report is the start of the path, never the address itself: it holds the token)
+        val what = "Mapbox " + (try { URL(url).path.split('/').filter { it.isNotBlank() }.take(2).joinToString("/") } catch (x: Exception) { "" })
+        val r = try { Http.request(url, connectMs = connectMs, readMs = readMs, what = what) }
+        catch (e: IOException) { if (com.headunit.launcher.Net.offline) throw e else throw IOException("no signal") }
+        if (!r.ok) throw httpError(r.code, r.body)
+        return r.body
     }
 
     // ------------------------------------------------------------------ the map
@@ -121,7 +151,7 @@ object MapboxRest {
         synchronized(styleCache) { styleCache[key]?.let { return it } }
         val file = java.io.File(ctx.cacheDir, "mapbox-$id.json")
         val raw = try {
-            get("$API/styles/v1/mapbox/$id?access_token=${enc(token)}").also { try { file.writeText(it) } catch (e: Exception) { softFail(e) } }
+            get("$API/styles/v1/mapbox/$id?access_token=${enc(token)}").also { try { file.writeText(it) } catch (e: Exception) { } }
         } catch (e: IOException) {
             // no signal: the copy from last time, if there is one (the token check still happens on the map's own requests)
             if ((e.message ?: "") == "no signal" && file.exists()) file.readText() else throw e
@@ -185,7 +215,7 @@ object MapboxRest {
         }
         // layers MapLibre can draw (and, with traffic off, without the traffic lines)
         val layers = st.optJSONArray("layers") ?: JSONArray()
-        var kept = JSONArray()
+        val kept = JSONArray()
         var has3d = (0 until layers.length()).any { layers.optJSONObject(it)?.optString("type") == "fill-extrusion" }
         for (i in 0 until layers.length()) {
             val l = layers.optJSONObject(i) ?: continue
@@ -206,22 +236,6 @@ object MapboxRest {
                 kept.put(building3d(l.optString("source")))
             }
         }
-        // bridges: MapLibre can't raise them, so they get a shadow and a light deck instead, so they show over water (issue #456)
-        val roadSrc = (0 until kept.length()).map { kept.getJSONObject(it) }
-            .firstOrNull { it.optString("source-layer") == "road" && it.optString("type") == "line" }?.optString("source")
-        if (threeD && roadSrc != null) {
-            val at = (0 until kept.length()).firstOrNull { kept.getJSONObject(it).optString("type") == "symbol" } ?: kept.length()
-            val bridges = JSONArray()
-                .put(bridgeLayer("bridge-shadow", roadSrc, "#000000", 0.35, 2.0, 1.0, 16.0))
-                .put(bridgeLayer("bridge-deck", roadSrc, "#F4F2EE", 0.9, 0.0, 0.5, 14.0))
-            val out = JSONArray()
-            for (i in 0 until kept.length()) {
-                if (i == at) for (b in 0 until bridges.length()) out.put(bridges.get(b))
-                out.put(kept.get(i))
-            }
-            if (at >= kept.length()) for (b in 0 until bridges.length()) out.put(bridges.get(b))
-            kept = out
-        }
         // no flat building layer to follow (some looks leave buildings out): the 3D ones go under the first labels
         val compSrc = names.firstOrNull { (srcs.optJSONObject(it)?.optJSONArray("tiles")?.optString(0) ?: "").contains("mapbox-streets-v8") }
         if (threeD && !has3d && compSrc != null) {
@@ -240,20 +254,6 @@ object MapboxRest {
         return st
     }
 
-    /** A bridge drawn as a line on the road source: [offset] moves it off the road (a shadow), [wide] scales it. */
-    private fun bridgeLayer(id: String, source: String, color: String, opacity: Double, offset: Double, wide: Double, minZoom: Double): JSONObject {
-        val width = JSONArray("[\"interpolate\", [\"linear\"], [\"zoom\"], 12, ${0.8 * wide}, 16, ${5.0 * wide}, 18, ${12.0 * wide}]")
-        return JSONObject()
-            .put("id", id).put("type", "line").put("source", source).put("source-layer", "road")
-            .put("minzoom", minZoom)
-            .put("filter", JSONArray("[\"all\", [\"==\", [\"get\", \"structure\"], \"bridge\"], [\"!in\", [\"get\", \"class\"], [\"literal\", [\"path\", \"pedestrian\", \"track\", \"service\", \"golf\"]]]]"))
-            .put("layout", JSONObject().put("line-cap", "round").put("line-join", "round"))
-            .put("paint", JSONObject()
-                .put("line-color", color).put("line-opacity", opacity)
-                .put("line-translate", JSONArray().put(offset).put(offset))
-                .put("line-width", width))
-    }
-
     /** 3D buildings from Mapbox's building heights (rising as you zoom in, as in the app's other maps). */
     private fun building3d(source: String): JSONObject = JSONObject()
         .put("id", "building-3d").put("type", "fill-extrusion").put("source", source).put("source-layer", "building")
@@ -268,34 +268,36 @@ object MapboxRest {
     private fun spriteUrl(s: String, t: String): String =
         if (s.startsWith("mapbox://sprites/")) "$API/styles/v1/" + s.removePrefix("mapbox://sprites/") + "/sprite?access_token=$t" else s
 
+    /** Satellite imagery tiles (for the satellite view on any map source while a token is set). */
+    fun satelliteTiles(token: String) = "$API/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${enc(token)}"
+
     // ------------------------------------------------------------------ routes
 
     /** True when the last request was accepted with its departure time. */
     @Volatile var departApplied = false
 
-    /** Countries (two-letter codes) where toll roads are avoided even though Lang.t("Mautstraßen meiden", "Avoid toll roads") is off. */
+    /** Countries (two-letter codes) where toll roads are avoided even though "Avoid toll roads" is off. */
     @Volatile var tollCountries: Set<String> = emptySet()
 
-    /** The countries where the route uses a toll road (Mapbox marks those junctions "toll"). */
-    internal fun tollCountries(route: JSONObject): Set<String> {
-        val out = LinkedHashSet<String>()
-        val legs = route.optJSONArray("legs") ?: return out
+    /** Also ask for a toll-free route when the best one has tolls, as a further choice (Settings › Routes › Offer a route without tolls). */
+    @Volatile var offerNoToll = false
+
+    /** The route goes along a toll road at all (Mapbox marks its junctions "toll"). */
+    private fun hasToll(route: JSONObject): Boolean {
+        val legs = route.optJSONArray("legs") ?: return false
         for (li in 0 until legs.length()) {
-            val leg = legs.optJSONObject(li) ?: continue
-            val admins = leg.optJSONArray("admins")
-            val steps = leg.optJSONArray("steps") ?: continue
+            val steps = legs.optJSONObject(li)?.optJSONArray("steps") ?: continue
             for (si in 0 until steps.length()) {
                 val ints = steps.optJSONObject(si)?.optJSONArray("intersections") ?: continue
                 for (ii in 0 until ints.length()) {
-                    val x = ints.optJSONObject(ii) ?: continue
-                    val cl = x.optJSONArray("classes") ?: continue
-                    if ((0 until cl.length()).none { cl.optString(it) == "toll" }) continue
-                    out += admins?.optJSONObject(x.optInt("admin_index", 0))?.optString("iso_3166_1")?.uppercase()?.takeIf { it.length == 2 } ?: "?"
+                    val cl = ints.optJSONObject(ii)?.optJSONArray("classes") ?: continue
+                    for (k in 0 until cl.length()) if (cl.optString(k) == "toll") return true
                 }
             }
         }
-        return out
+        return false
     }
+    private fun parseT(json: JSONObject, leftHand: Boolean): Route = parse(json, leftHand).also { it.toll = hasToll(json) }
 
     /** The route pays a toll in one of [countries]: a toll stretch (Mapbox marks its junctions "toll") in that country. */
     private fun tollIn(route: JSONObject, countries: Set<String>): Boolean {
@@ -318,43 +320,96 @@ object MapboxRest {
         return false
     }
 
-    /** Turns TomTom-style route preferences (avoid tollRoads, motorways, ferries, unpavedRoads) into Mapbox's. */
-    /** Points the route must not pass (road closures): sent as exclude=point(lon lat). */
-    @Volatile var excludePts: List<LL> = emptyList()
+    /** True when the last Mapbox route still takes a car train with Avoid car trains on (Mapbox found no way round it, or its
+     *  leaving-out by position didn't take): TomTom, which can leave car trains out properly, is asked instead when there's a key. */
+    @Volatile var trainKept = false
 
-    private fun excludes(avoid: List<String>): String = (avoid.mapNotNull {
+    /** Where a route rides a car train: stretches Mapbox marks as a train, else ones along a known car-train line (#176: Mapbox
+     *  gives the Brig–Iselle train as ordinary driving, so the first alone found nothing). */
+    private fun onTrain(r: JSONObject): List<LL> = trainPoints(r).ifEmpty { try { CarTrains.pointsOn(r) } catch (e: Exception) { emptyList() } }
+
+    /** The middle of each stretch of a route that's on a train (a car train), to leave out by position. */
+    private fun trainPoints(r: JSONObject): List<LL> {
+        val out = ArrayList<LL>()
+        try {
+            val legs = r.optJSONArray("legs") ?: return out
+            for (li in 0 until legs.length()) {
+                val steps = legs.optJSONObject(li)?.optJSONArray("steps") ?: continue
+                for (si in 0 until steps.length()) {
+                    val st = steps.optJSONObject(si) ?: continue
+                    if (st.optString("mode") != "train") continue
+                    val c = st.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                    if (c.length() == 0) continue
+                    val m = c.optJSONArray(c.length() / 2) ?: continue
+                    out += LL(m.optDouble(1), m.optDouble(0))
+                }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    /** Turns TomTom-style route preferences (avoid tollRoads, motorways, ferries, unpavedRoads) into Mapbox's. */
+    private fun excludes(avoid: List<String>): String = avoid.mapNotNull {
         when (it) { "tollRoads" -> "toll"; "motorways" -> "motorway"; "ferries" -> "ferry"; "unpavedRoads" -> "unpaved"; else -> null }
-    } + excludePts.map { String.format(java.util.Locale.US, "point(%.6f%%20%.6f)", it.lon, it.lat) }).joinToString(",")
+    }.joinToString(",")
 
     /**
      * Driving routes with live traffic (Mapbox's driving-traffic profile): the line, turn by turn (roundabout exits, motorway exits,
      * lanes), traffic along it, the speed limit of each stretch, and incidents on it. [leftHand]: driving on the left (for U-turn lanes).
      */
-    /** Arrive on the kerb side of the destination (the setting; read when a route is asked for). */
-    @Volatile var curbArrival = true
+    /** Points on closed roads to keep the route off (set before each route; see NavEngine's road closures). */
+    @Volatile var avoidPoints: List<LL> = emptyList()
+    /** Arrive on your side of the road (the kerb side of where you're going). */
+    @Volatile var curbSide = true
+    /** Ask for Mapbox's junction pictures (banner instructions). */
+    @Volatile var junctionPics = false
 
     fun routes(token: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(),
                headingDeg: Double = -1.0, quick: Boolean = false, leftHand: Boolean = false): List<Route> {
+        val pts = avoidPoints.take(25)
+        if (pts.isEmpty()) return routesWith(token, from, to, alternatives, departAtMs, via, headingDeg, quick, leftHand, "")
+        val pex = pts.joinToString(",") { String.format(java.util.Locale.US, "point(%.6f %.6f)", it.lon, it.lat) }
+        // with the closed roads left out; if there's then no way at all (or Mapbox won't take them), as before
+        return try { routesWith(token, from, to, alternatives, departAtMs, via, headingDeg, quick, leftHand, pex) }
+        catch (e: IOException) {
+            val m = e.message ?: ""
+            if (m == "no signal" || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) throw e
+            routesWith(token, from, to, alternatives, departAtMs, via, headingDeg, quick, leftHand, "")
+        }
+    }
+
+    private fun routesWith(token: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>,
+                           headingDeg: Double, quick: Boolean, leftHand: Boolean, pointEx: String): List<Route> {
         val pts = listOf(from) + via + listOf(to)
         val coords = pts.joinToString(";") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lon, it.lat) }
-        val ex = excludes(TomTomRest.avoid)
-        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
-        var base = "$API/directions/v5/mapbox/driving-traffic/$coords?geometries=geojson&overview=full&steps=true" +
-            "&annotations=maxspeed,congestion,duration,distance&language=$lang&alternatives=${alternatives && via.isEmpty()}&access_token=${enc(token)}" + Vehicle.mapboxParams()
-        // arriving at the destination on the kerb side (the side you drive on): only the last point, the others are skipped
-        if (curbArrival) base += "&approaches=" + enc(List(pts.size) { i -> if (i == pts.size - 1) "curb" else "" }.joinToString(";"))
+        val ex = listOf(excludes(TomTomRest.avoid), enc(pointEx)).filter { it.isNotEmpty() }.joinToString(",")
+        // (Mapbox's directions have no Thai, Bulgarian, Slovenian, Basque or Traditional Chinese: an unknown language would fail the
+        // route, so English instructions are asked for there, and for Romanian, Greek, Czech and Finnish too; the app speaks its own translated directions anyway)
+        val lang = if (L.lang in setOf("th", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "zhhk", "mk", "sq")) "en" else if (L.lang == "esar" || L.lang == "esmx") "es" else if (L.lang == "ptbr") "pt-BR" else L.lang
+        // (roundabout_exits: a step of its own where you leave a roundabout, so the exit's real direction is known. Without it the
+        // roundabout's step ran on to the next turn, and the direction taken there drew the turn card's roundabout arrow, which
+        // pointed the wrong way most of the time: mjdshibly #230. The extra "exit roundabout" steps are folded back in below)
+        var base = "$API/directions/v5/mapbox/driving-traffic/$coords?geometries=geojson&overview=full&steps=true&roundabout_exits=true" +
+            "&annotations=maxspeed,congestion,duration,distance,freeflow_speed&language=$lang&alternatives=${alternatives && via.isEmpty()}&access_token=${enc(token)}" + Vehicle.mapbox()
         // the way you're facing, so a reroute doesn't send you the wrong way down the road you're on
         if (headingDeg >= 0) base += "&bearings=" + enc((listOf("${headingDeg.toInt() % 360},45") + List(pts.size - 1) { "" }).joinToString(";"))
+        // arrive on your side of the road (the destination on the kerb side), the other points as Mapbox likes
+        if (curbSide) base += "&approaches=" + enc((List(pts.size - 1) { "" } + listOf("curb")).joinToString(";"))
+        // pictures of motorway junctions, when Mapbox has them for this account
+        if (junctionPics) base += "&banner_instructions=true"
         val dep = if (departAtMs > 0) "&depart_at=" + enc(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US).format(java.util.Date(departAtMs))) else ""
         val attempts = ArrayList<String>()
         if (dep.isNotEmpty() && !quick) { if (ex.isNotEmpty()) attempts += "$base&exclude=$ex$dep"; attempts += "$base$dep" }
         if (ex.isNotEmpty()) attempts += "$base&exclude=$ex"
         attempts += base
+        // (the same without the free-flow speeds, should Mapbox ever refuse them: the route matters more than the delay)
+        attempts += base.replace(",freeflow_speed", "")
         var body: String? = null
+        var usedUrl = ""
         var last: IOException? = null
         departApplied = false
         for (u in attempts) {
-            try { body = get(u, if (quick) 8000 else 12000, if (quick) 12000 else 25000); departApplied = u.contains("depart_at="); break }
+            try { body = get(u, if (quick) 8000 else 12000, if (quick) 12000 else 25000); departApplied = u.contains("depart_at="); usedUrl = u; break }
             catch (e: IOException) {
                 last = e
                 val m = e.message ?: ""
@@ -364,11 +419,6 @@ object MapboxRest {
         }
         if (body == null) throw last ?: IOException("Routing failed")
         var o = JSONObject(body)
-        // no way round a closure (the only road there): asked again without the closures, so it is still used
-        if (o.optString("code") == "NoRoute" && ex.contains("point(")) {
-            val ex0 = ex.split(',').filter { it.isNotBlank() && !it.startsWith("point(") }.joinToString(",")
-            try { o = JSONObject(get(if (ex0.isNotEmpty()) "$base&exclude=$ex0" else base, if (quick) 8000 else 12000, if (quick) 12000 else 25000)) } catch (e: IOException) { }
-        }
         if (o.optString("code") != "Ok") throw IOException(if (o.optString("code") == "NoRoute") "No route found" else o.optString("message").ifBlank { "Routing failed" })
         // tolls avoided in chosen countries only (Settings > Routes): Mapbox can only leave out toll roads everywhere, so when the
         // best route would pay a toll in one of those countries it's asked again without toll roads
@@ -380,21 +430,132 @@ object MapboxRest {
                 if (o2.optString("code") == "Ok" && (o2.optJSONArray("routes")?.length() ?: 0) > 0) o = o2
             } catch (e: IOException) { /* keep the route with the toll rather than none */ }
         }
+        // car trains (Resul9704, #176): Mapbox has no "exclude" for them (exclude=ferry leaves them in), so when the best route
+        // takes one it's asked again with the train's own stretch left out by position; if there's no other way, the train stays
+        trainKept = false
+        if (TomTomRest.avoid.contains("carTrains")) {
+            val r0 = o.optJSONArray("routes")?.optJSONObject(0)
+            val tp = if (r0 != null) onTrain(r0) else emptyList()
+            if (tp.isNotEmpty()) {
+                val pex = tp.take(20).joinToString(",") { String.format(java.util.Locale.US, "point(%.6f %.6f)", it.lon, it.lat) }
+                val ex3 = (ex.split(',').filter { it.isNotBlank() } + enc(pex)).joinToString(",")
+                try {
+                    val o3 = JSONObject(get("$base&exclude=$ex3" + (if (departApplied) dep else ""), if (quick) 8000 else 12000, if (quick) 12000 else 25000))
+                    val n0 = o3.optJSONArray("routes")?.optJSONObject(0)
+                    if (o3.optString("code") == "Ok" && n0 != null && onTrain(n0).isEmpty()) o = o3
+                } catch (e: Exception) { /* keep the route with the train rather than none */ }
+            }
+            // the suggested routes without a train first (one of the other suggestions may go round it when the best doesn't), and
+            // none with a train on it when there's one without
+            val all = o.optJSONArray("routes")
+            if (all != null && all.length() > 0) {
+                val clear = ArrayList<JSONObject>(); val train = ArrayList<JSONObject>()
+                for (i in 0 until all.length()) { val r = all.optJSONObject(i) ?: continue; if (onTrain(r).isEmpty()) clear += r else train += r }
+                val keep = JSONArray()
+                (if (clear.isNotEmpty()) clear else train).forEach { keep.put(it) }
+                o.put("routes", keep)
+                trainKept = clear.isEmpty() && train.isNotEmpty()
+            }
+        }
         val arr = o.optJSONArray("routes") ?: JSONArray()
-        return (0 until arr.length()).mapNotNull { try { parse(arr.getJSONObject(it), leftHand) } catch (e: Exception) { null } }
+        val got0 = (0 until arr.length()).mapNotNull { try { parseT(arr.getJSONObject(it), leftHand) } catch (e: Exception) { null } }
+        // the best route has tolls: a toll-free one is asked for too, and offered next to it (when it's a different road, and not far slower)
+        val got = if (!quick && offerNoToll && got0.isNotEmpty() && got0[0].toll && !ex.split(',').contains("toll")) {
+          try {
+            val ex2 = (ex.split(',').filter { it.isNotBlank() } + "toll").joinToString(",")
+            val o2 = JSONObject(get("$base&exclude=$ex2" + (if (departApplied) dep else ""), 8000, 15000))
+            val nt = if (o2.optString("code") == "Ok") o2.optJSONArray("routes")?.optJSONObject(0)?.let { parseT(it, leftHand) } else null
+            val top = got0[0]
+            if (nt != null && TollPolicy.worthOffering(top.len, top.time, nt.len, nt.time, nt.toll)) {
+                nt.noToll = true
+                (listOf(top, nt) + got0.drop(1)).take(3)
+            } else got0
+          } catch (e: Exception) { got0 }
+        } else got0
+        // arriving on your side can mean going round the block (left, right, right) to come back along the other side of the road,
+        // when going straight on and turning across into the drive is the obvious way. When the end of the route looks like such a
+        // loop, it's asked again without that: if that's clearly quicker or shorter, it's used instead
+        val r0 = got.firstOrNull()
+        // "arrive on your side" is for roads you can't just cross: on a quiet street a turn-round or a loop to get the door on the
+        // kerb side is never worth it, so there the shorter turn-rounds are caught too and the plain route is wanted
+        val quiet = r0 != null && quietEnd(r0)
+        val pastIt = r0 != null && drivesPastEnd(r0, if (quiet) minOf(100.0, maxOf(50.0, r0.len * 0.4)) else 250.0)
+        // (re-planned routes too, with a shorter wait: a re-plan near the end took a driver right past the door and 800 m round
+        // the block to come back to it, Srikanth1022v #474. The extra request is only made when the end looks like such a loop.)
+        if (curbSide && r0 != null && usedUrl.contains("&approaches=") && (pastIt || looksLikeLoop(r0, quiet))) {
+            try {
+                val plain = usedUrl.replace(Regex("&approaches=[^&]*"), "")
+                val o3 = JSONObject(if (quick) get(plain, 4000, 6000) else get(plain, 8000, 15000))
+                if (o3.optString("code") == "Ok") {
+                    val a3 = o3.optJSONArray("routes") ?: JSONArray()
+                    val alt = (0 until a3.length()).mapNotNull { try { parseT(a3.getJSONObject(it), leftHand) } catch (e: Exception) { null } }
+                    val p0 = alt.firstOrNull()
+                    // (going right past the door and round to come back: the plain way is used unless it's actually slower)
+                    if (p0 != null && (p0.time <= r0.time - 40.0 || p0.len <= r0.len - 300.0 || ((pastIt || quiet) && p0.time <= r0.time + 15.0))) return alt
+                }
+            } catch (e: Exception) { /* keep the kerb-side route */ }
+        }
+        return got
     }
 
-    /** A route on foot (Mapbox's walking profile): footpaths, crossings and pedestrian zones, turn by turn. */
-    fun walkRoutes(token: String, from: LL, to: LL): List<Route> {
-        val coords = listOf(from, to).joinToString(";") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lon, it.lat) }
-        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
-        val u = "$API/directions/v5/mapbox/walking/$coords?geometries=geojson&overview=full&steps=true&annotations=duration,distance" +
-            "&language=$lang&alternatives=false&access_token=${enc(token)}"
-        val o = JSONObject(get(u, 8000, 15000))
-        if (o.optString("code") != "Ok") throw IOException(if (o.optString("code") == "NoRoute") "No route found" else o.optString("message").ifBlank { "Routing failed" })
-        val arr = o.optJSONArray("routes") ?: JSONArray()
-        return (0 until arr.length()).mapNotNull { try { parse(arr.getJSONObject(it), false) } catch (e: Exception) { null } }
+    /**
+     * The route goes right past where it ends (within 40 m) and then carries on for [carry] m or more before coming back to it: a
+     * detour just to arrive on your side of the road (Nubber99 was taken past his own front door, round a roundabout and back,
+     * nearly 2 km; that was too long and had no plain turns, so the check below missed it).
+     */
+    private fun drivesPastEnd(r: Route, carry: Double = 250.0): Boolean {
+        val end = r.pts.lastOrNull() ?: return false
+        val n = minOf(r.pts.size, r.cum.size)
+        for (i in 0 until n) {
+            if (r.cum[i] > r.len - carry) break
+            if (Geo.dist(r.pts[i], end) < 40.0) return true
+        }
+        return false
     }
+
+    /** Two or more turns in the last 700 m before arriving: perhaps a loop round the block just to arrive on the kerb side. */
+    private fun looksLikeLoop(r: Route, quiet: Boolean = false): Boolean {
+        val end = r.len
+        val turns = r.steps.count { st ->
+            val m = st.maneuver
+            st.off > end - 700.0 && st.off < end - 5.0 && (m.startsWith("TURN_") || m.startsWith("SHARP_") || m == "MAKE_UTURN")
+        }
+        // (a U-turn just before arriving is a loop on its own: the route carries on past the door only to turn round and come back)
+        val uturn = r.steps.any { st -> st.maneuver == "MAKE_UTURN" && st.off > end - 400.0 && st.off < end - 5.0 }
+        return turns >= 2 || (quiet && uturn)
+    }
+
+    /**
+     * The road the route ends on is a quiet one (a residential street, not a main road, motorway or dual carriageway): the last 200 m
+     * are signed under about 40 mph (63 km/h) and the road has no route number. Only then is "arrive on your side of the road" given up
+     * for a plain route: on a road you can't just walk across it still matters. False when the limits aren't known.
+     */
+    fun quietEnd(r: Route): Boolean {
+        val near = r.limits.filter { it.end > r.len - 200.0 }
+        if (near.isEmpty() || near.maxOf { it.ms } >= 17.5) return false
+        val road = r.steps.lastOrNull { it.off < r.len - 5.0 }?.street.orEmpty()
+        return !Regex("\\b[A-Z]{1,2}\\s?\\d{1,4}\\b").containsMatchIn(road)
+    }
+
+    /**
+     * The other roads at a turn's junction, as turns from the way you arrive (0 ahead, 90 right, -90 left), from the junction's
+     * bearings: every road but the one you come in on and the one you take. Only the real roads are then drawn faintly round the
+     * turn arrow (a T-junction no longer shows a road straight on, mjdshibly #237). Null when the data isn't there.
+     */
+    private fun sideRoads(j: JSONObject?): List<Double>? = try {
+        val b = j?.optJSONArray("bearings")
+        val inI = j?.optInt("in", -1) ?: -1; val outI = j?.optInt("out", -1) ?: -1
+        if (b == null || inI !in 0 until b.length() || outI !in 0 until b.length()) null else {
+            // (the "in" bearing points back the way you came; the way you're heading is opposite it)
+            val heading = (b.getDouble(inI) + 180.0) % 360.0
+            (0 until b.length()).filter { it != inI && it != outI }.map { i ->
+                var d = (b.getDouble(i) - heading) % 360.0
+                if (d > 180.0) d -= 360.0
+                if (d <= -180.0) d += 360.0
+                d
+            }
+        }
+    } catch (e: Exception) { null }
 
     private fun maneuverOf(type: String, mod: String, leftHand: Boolean): String {
         val left = mod.contains("left"); val right = mod.contains("right")
@@ -413,7 +574,7 @@ object MapboxRest {
             "continue", "new name" -> if (mod.isBlank() || mod == "straight") "STRAIGHT" else turn()
             "fork", "merge" -> if (left) "KEEP_LEFT" else if (right) "KEEP_RIGHT" else "STRAIGHT"
             "on ramp" -> if (left) "KEEP_LEFT" else if (right) "KEEP_RIGHT" else "ENTRANCE_RAMP"
-            "off ramp" -> if (left) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT"
+            "off ramp" -> if (left || (!right && leftHand)) "MOTORWAY_EXIT_LEFT" else "MOTORWAY_EXIT_RIGHT"
             "roundabout", "rotary" -> when {
                 mod == "uturn" -> "ROUNDABOUT_BACK"
                 mod.startsWith("slight") || mod == "straight" || mod.isBlank() -> "ROUNDABOUT_CROSS"
@@ -432,32 +593,6 @@ object MapboxRest {
         else -> "STRAIGHT"
     }
 
-    /** Mapbox's incident texts are only ever in English: for a German app the usual kinds are named in German. */
-    internal fun germanIncident(text: String): String {
-        if (!Lang.de) return text
-        val pairs = listOf(
-            "police directing traffic" to "Polizei regelt den Verkehr",
-            "police activity" to "Polizeieinsatz",
-            "police" to "Polizei",
-            "accident" to "Unfall",
-            "road works" to "Straßenarbeiten",
-            "roadworks" to "Straßenarbeiten",
-            "lane closed" to "Spur gesperrt",
-            "lanes closed" to "Spuren gesperrt",
-            "road closed" to "Straße gesperrt",
-            "closed" to "gesperrt",
-            "broken down vehicle" to "Panne",
-            "breakdown" to "Panne",
-            "congestion" to "Stau",
-            "traffic jam" to "Stau",
-            "slow traffic" to "langsamer Verkehr",
-            "hazard" to "Gefahr",
-        )
-        var out = text
-        for ((en, de) in pairs) out = out.replace(en, de, ignoreCase = true)
-        return out
-    }
-
     private fun incidentCat(type: String): String = when (type) {
         "accident" -> "accident"; "construction" -> "roadWorks"; "road_closure" -> "roadClosed"; "congestion" -> "jam"
         "lane_restriction" -> "laneClosed"; "disabled_vehicle", "road_hazard", "weather" -> "danger"; else -> "other"
@@ -473,11 +608,26 @@ object MapboxRest {
         val apiLen = r.optDouble("distance", total).takeIf { it > 0 } ?: total
         // Mapbox's distances and the line's own differ by a few metres: offsets are scaled onto the line
         val k = if (apiLen > 0) total / apiLen else 1.0
+        // the compass heading of the route's own line from [off] to [ahead] metres on (null when the line is too short there)
+        fun lineHeading(off: Double, ahead: Double): Double? {
+            if (pts.size < 2) return null
+            var i = 0
+            while (i < pts.size - 1 && cum[i] < off) i++
+            var j = i
+            while (j < pts.size - 1 && cum[j] < off + ahead) j++
+            return if (Geo.dist(pts[i], pts[j]) < 8.0) null else Geo.bearing(pts[i], pts[j])
+        }
         val steps = ArrayList<Step>()
-        val refCc = RoadRefs.countryFor(pts.firstOrNull())
         val laneSecs = ArrayList<LaneSec>()
         val sevList = ArrayList<Int>()
         val segDur = ArrayList<Double>()
+        val segEta = ArrayList<Double>()
+        var segEtaComplete = true
+        // your top speed for arrival times (Settings > Vehicle): the extra time where the route expects you to go faster, GitHub #134
+        val topMs = Vehicle.topMs()
+        var capExtra = 0.0
+        // what each stretch would take with no traffic (from Mapbox's free-flow speed), -1 where it isn't given
+        val segFree = ArrayList<Double>()
         val limits = ArrayList<LimitSec>()
         val incidents = ArrayList<Incident>()
         val legs = r.optJSONArray("legs") ?: JSONArray()
@@ -486,17 +636,18 @@ object MapboxRest {
         // the roundabout step waiting for its exit (the exit's own node comes as the first junction of the step after it)
         var rbIdx = -1
         val rbOthers = ArrayList<Double>()
-        // how many arms the roundabout step being read passes before its exit (-1 not known)
-        var rbPassed = -1
         // tunnels: each junction marked "tunnel" starts one, running to the next junction (or the end of its step)
         val tunnelSpots = ArrayList<Pair<LL, LL?>>()
-        val signalSpots = ArrayList<LL>()
-        // motorway and trunk stretches (from the junctions' road classes), for the slip roads (see slipForks)
-        val motorway = ArrayList<Pair<Double, Double>>()
+        // metres on small roads, from the class of road at each junction (each junction's share of its step), for Prefer main roads
+        var minorM = 0.0; var classSeen = false
         for (li in 0 until legs.length()) {
             val leg = legs.getJSONObject(li)
             var off = legStart
             var prevOff = legStart
+            // the last junction passed on the way to the next turn (an earlier slip road, say): the next turn's lanes start after it
+            var lastPassed: LL? = null
+            // traffic lights Mapbox marks on the way along the step before (passed before the next turn)
+            var sigOnWay = 0
             val ss = leg.optJSONArray("steps") ?: JSONArray()
             for (si in 0 until ss.length()) {
                 val s = ss.getJSONObject(si)
@@ -512,42 +663,26 @@ object MapboxRest {
                         val outI = x.optInt("out", -1); val inI = x.optInt("in", -1)
                         if (b != null && outI in 0 until b.length()) {
                             for (bi in 0 until b.length()) if (bi != outI && bi != inI) rbOthers += b.getDouble(bi)
-                            // mirrored about the way in: read as they come, every roundabout showed the wrong way round (the third
-                            // exit, a left, pointed right like the first) on the turn card, the map and the car's head-up display
-                            val inB = steps[rbIdx].rbIn
-                            fun mirror(x: Double) = if (inB < 0) x else ((2 * inB - x) % 360.0 + 360.0) % 360.0
-                            steps[rbIdx] = steps[rbIdx].copy(rbOut = mirror(b.getDouble(outI)), rbExits = rbOthers.map { mirror(it) })
+                            // the exit's way out is the route's own line 30 m past the exit, not the exit road's bearing at the junction: where
+                            // the road leaves the ring at an angle and bends away, the picture pointed somewhere else than the line on the
+                            // map goes (fahadfadi, #589)
+                            steps[rbIdx] = steps[rbIdx].copy(rbOut = lineHeading(at, 30.0) ?: b.getDouble(outI), rbExits = rbOthers.toList())
                         }
                         rbIdx = -1
                     }
                     if (type == "roundabout" || type == "rotary") {
                         rbOthers.clear()
-                        // the arms you pass on the ring before your exit: every junction with a road off the ring, the two
-                        // carriageways of one arm (close together, pointing the same way) taken as one
-                        var arms = 0; var lastAt: LL? = null; var lastB = 0.0
                         if (ints != null) for (ii in 1 until ints.length()) {
                             val x = ints.getJSONObject(ii); val b = x.optJSONArray("bearings") ?: continue
                             val outI = x.optInt("out", -1); val inI = x.optInt("in", -1)
-                            var offB = -1.0
-                            for (bi in 0 until b.length()) if (bi != outI && bi != inI) { rbOthers += b.getDouble(bi); if (offB < 0) offB = b.getDouble(bi) }
-                            val loc = x.optJSONArray("location")
-                            if (offB >= 0 && loc != null && loc.length() >= 2) {
-                                val at2 = LL(loc.getDouble(1), loc.getDouble(0))
-                                val la = lastAt
-                                val same = la != null && Geo.dist(la, at2) < 25.0 && Math.abs(((offB - lastB + 540.0) % 360.0) - 180.0) < 40.0
-                                if (!same) arms++
-                                lastAt = at2; lastB = offB
-                            }
+                            for (bi in 0 until b.length()) if (bi != outI && bi != inI) rbOthers += b.getDouble(bi)
                         }
-                        rbPassed = if (ints != null) arms else -1
                     }
                 } catch (e: Exception) { rbIdx = -1 }
                 try {
                     val ints = s.optJSONArray("intersections")
                     if (ints != null) for (ii in 0 until ints.length()) {
                         val x = ints.getJSONObject(ii)
-                        // traffic lights at this junction (Mapbox's flag): the turn card can say "at the traffic lights"
-                        if (x.optBoolean("traffic_signal", false)) x.optJSONArray("location")?.takeIf { it.length() >= 2 }?.let { lo -> signalSpots += LL(lo.getDouble(1), lo.getDouble(0)) }
                         val cl = x.optJSONArray("classes") ?: continue
                         if ((0 until cl.length()).none { cl.optString(it) == "tunnel" }) continue
                         val loc = x.optJSONArray("location") ?: continue
@@ -555,71 +690,111 @@ object MapboxRest {
                         val nx = ints.optJSONObject(ii + 1)?.optJSONArray("location")
                         tunnelSpots += a to nx?.let { LL(it.getDouble(1), it.getDouble(0)) }
                     }
-                } catch (e: Exception) { softFail(e) }
+                } catch (e: Exception) { }
+                try {
+                    val ints = s.optJSONArray("intersections")
+                    val sd = s.optDouble("distance", 0.0)
+                    if (ints != null && ints.length() > 0 && sd > 0.0) {
+                        val share = sd / ints.length()
+                        for (ii in 0 until ints.length()) {
+                            val cls = ints.optJSONObject(ii)?.optJSONObject("mapbox_streets_v8")?.optString("class") ?: continue
+                            if (cls.isEmpty()) continue
+                            classSeen = true
+                            if (MainRoadPolicy.isMinor(cls)) minorM += share
+                        }
+                    }
+                } catch (e: Exception) { }
+                // the lights along this step after its turn: passed on the way to the next one
+                val sigHere = try {
+                    val ints = s.optJSONArray("intersections")
+                    if (ints == null) 0 else (1 until ints.length()).count { ints.optJSONObject(it)?.optBoolean("traffic_signal", false) == true }
+                } catch (e: Exception) { 0 }
                 // a stop on the way: not a step of its own (the next leg carries on from it)
-                // (the route's own "waypoint reached / left" lines, at the points of a saved route, are not turns: they're left out)
-                val shapingPoint = m.optString("instruction").contains("waypoint", ignoreCase = true)
-                val skip = type == "notification" || type == "exit roundabout" || type == "exit rotary" || shapingPoint ||
+                val skip = type == "notification" || type == "exit roundabout" || type == "exit rotary" ||
                     (type == "arrive" && li < legs.length() - 1) || (type == "depart" && li > 0)
-                // leaving a roundabout: not a step of its own, but where it is tells the turn card which way the exit goes
-                if (type == "exit roundabout" || type == "exit rotary") {
-                    val ri = steps.indexOfLast { it.maneuver.uppercase().startsWith("ROUNDABOUT") }
-                    if (ri >= 0 && steps[ri].rbEnd < 0 && at > steps[ri].off) steps[ri] = steps[ri].copy(rbEnd = at)
-                }
+                if (skip) sigOnWay += sigHere
                 if (!skip) {
                     val man = maneuverOf(type, mod, leftHand)
                     val name = s.optString("name")
-                    // "A 4; E 40": the national number, not the European one (see RoadRefs)
-                    val street = if (type == "off ramp" && name.isBlank()) s.optString("destinations") else RoadRefs.street(name, listOf(s.optString("ref")), refCc)
-                    // The exit's number, as the route gives it. It leaves out arms you can't turn into (a way in only), so "first
-                    // exit" can be the second road you see. Where it doesn't match the arms you pass, no number is given: the turn
-                    // card shows the arrow alone and the voice says the direction.
-                    val exitGiven = if (man.startsWith("ROUNDABOUT")) m.optInt("exit", 0) else 0
-                    val exit = if (exitGiven > 0 && (type == "roundabout" || type == "rotary") && rbPassed >= 0 && rbPassed + 1 != exitGiven) 0 else exitGiven
-                    // (a junction's name comes with the step in some regions only; elsewhere it's looked up in OpenStreetMap, see Junctions)
-                    steps += Step(at, man, street, m.optString("instruction"), exit, if (type == "off ramp") s.optString("exits").substringBefore(';') else "", s.optString("destinations"),
+                    val ref = s.optString("ref").substringBefore(';').trim()
+                    val street = if (type == "off ramp" && name.isBlank()) s.optString("destinations") else name.ifBlank { ref }
+                    val exit = if (man.startsWith("ROUNDABOUT")) m.optInt("exit", 0) else 0
+                    // Mapbox's picture of the junction (from its banner instructions, when asked for and it has one)
+                    var pic = ""
+                    s.optJSONArray("bannerInstructions")?.let { bi ->
+                        for (k in 0 until bi.length()) {
+                            val comps = bi.optJSONObject(k)?.optJSONObject("view")?.optJSONArray("components") ?: continue
+                            for (q in 0 until comps.length()) { val u = comps.optJSONObject(q)?.optString("imageURL").orEmpty(); if (u.startsWith("https://")) { pic = u; break } }
+                            if (pic.isNotEmpty()) break
+                        }
+                    }
+                    // traffic lights or a stop sign at the turn itself (the step's first junction), for "At the traffic lights, turn right"
+                    val j0 = s.optJSONArray("intersections")?.optJSONObject(0)
+                    steps += Step(at, man, street, m.optString("instruction"), exit, if (type == "off ramp") s.optString("exits").substringBefore(';') else "", s.optString("destinations"), junctionPic = pic,
                         rbIn = if (type == "roundabout" || type == "rotary") m.optDouble("bearing_before", -1.0) else -1.0,
-                        jct = s.optString("junction_name").substringBefore(';').trim())
+                        lights = j0?.optBoolean("traffic_signal", false) == true, stopSign = j0?.optBoolean("stop_sign", false) == true, lightsBefore = sigOnWay,
+                        sides = sideRoads(j0), ref = if (name.isNotBlank() && type != "off ramp") ref else "")
+                    sigOnWay = sigHere
                     if (type == "roundabout" || type == "rotary") rbIdx = steps.size - 1
                     // the lanes at this junction: which go where, and the ones to be in
                     try {
                         val lanes = s.optJSONArray("intersections")?.optJSONObject(0)?.optJSONArray("lanes")
                         if (lanes != null && lanes.length() >= 2 && type != "depart" && type != "arrive") {
+                            // Mapbox marks the lanes you can use ("valid") and, of those, the ones to be in ("active"): when it picks
+                            // some, only those are lit (two lanes lit where the road is really keep-left came from using every valid one)
+                            val anyActive = (0 until lanes.length()).any { n -> lanes.getJSONObject(n).let { it.optBoolean("valid", false) && it.optBoolean("active", false) } }
                             val out = (0 until lanes.length()).map { n ->
                                 val ln = lanes.getJSONObject(n)
                                 val ind = ln.optJSONArray("indications") ?: JSONArray()
                                 val dirs = (0 until ind.length()).map { laneDir(ind.optString(it), leftHand) }.distinct().ifEmpty { listOf("STRAIGHT") }
                                 val vi = ln.optString("valid_indication")
-                                Lane(dirs, if (ln.optBoolean("valid", false)) (if (vi.isNotBlank()) laneDir(vi, leftHand) else dirs.first()) else null)
+                                val use = ln.optBoolean("valid", false) && (!anyActive || ln.optBoolean("active", false))
+                                Lane(dirs, if (use) (if (vi.isNotBlank()) laneDir(vi, leftHand) else dirs.first()) else null)
                             }
-                            if (out.any { it.follow != null } && out.any { it.follow == null }) laneSecs += LaneSec(max(prevOff * k, at - 300.0), at, out)
+                            // shown from 300 m out, but never before a junction still to be passed on the way (with two slip roads close
+                            // together, the second one's lanes lit up at the first and made it look like the exit to take)
+                            var from = max(prevOff * k, at - 300.0)
+                            val ml = m.optJSONArray("location")
+                            if (lastPassed != null && ml != null) from = max(from, at - Geo.dist(lastPassed!!, LL(ml.getDouble(1), ml.getDouble(0))) + 15.0)
+                            if (out.any { it.follow != null } && out.any { it.follow == null } && from < at - 20.0) laneSecs += LaneSec(from, at, out)
                         }
-                    } catch (e: Exception) { softFail(e) }
+                    } catch (e: Exception) { }
                 }
-                try {
-                    val ints = s.optJSONArray("intersections")
-                    if (ints != null && ints.length() > 0) {
-                        var last = -1
-                        for (ii in 0 until ints.length()) {
-                            val cl = ints.getJSONObject(ii).optJSONArray("classes") ?: continue
-                            if ((0 until cl.length()).any { cl.optString(it) == "motorway" || cl.optString(it) == "trunk" }) last = ii
-                        }
-                        // up to the last junction on the motorway (the rest of the step has left it)
-                        if (last >= 0) motorway += at to at + s.optDouble("distance", 0.0) * k * (last + 1).toDouble() / ints.length()
-                    }
-                } catch (e: Exception) { softFail(e) }
                 prevOff = off
                 off += s.optDouble("distance", 0.0)
+                // the last lane-marked junction along this step (other than where it starts), passed before the next turn: an
+                // earlier slip road, say (plain side roads have no lanes given, so they don't cut the lane picture short)
+                lastPassed = try {
+                    val ints = s.optJSONArray("intersections")
+                    var p: LL? = null
+                    if (ints != null) for (ii in ints.length() - 1 downTo 1) {
+                        val x = ints.getJSONObject(ii)
+                        if ((x.optJSONArray("lanes")?.length() ?: 0) >= 2) { p = x.optJSONArray("location")?.let { LL(it.getDouble(1), it.getDouble(0)) }; break }
+                    }
+                    p
+                } catch (e: Exception) { null }
             }
             // traffic, durations and speed limits for each stretch of the line
             val ann = leg.optJSONObject("annotation")
             val cong = ann?.optJSONArray("congestion")
             val dur = ann?.optJSONArray("duration")
             val ms = ann?.optJSONArray("maxspeed")
+            val ffs = ann?.optJSONArray("freeflow_speed")
+            val dists = ann?.optJSONArray("distance")
             val n = max(cong?.length() ?: 0, max(dur?.length() ?: 0, ms?.length() ?: 0))
+            if (dur == null || dur.length() != n) segEtaComplete = false
             for (i in 0 until n) {
                 sevList += when (cong?.optString(i)) { "severe", "heavy" -> 2; "moderate" -> 1; else -> 0 }
-                segDur += dur?.optDouble(i, 0.0) ?: 0.0
+                val rawDuration = dur?.optDouble(i, Double.NaN) ?: Double.NaN
+                if (!rawDuration.isFinite() || rawDuration < 0.0) segEtaComplete = false
+                val segmentDuration = if (rawDuration.isFinite() && rawDuration >= 0.0) rawDuration else 0.0
+                segDur += segmentDuration
+                val ffKmh = ffs?.optDouble(i, -1.0) ?: -1.0
+                val dm = dists?.optDouble(i, -1.0) ?: -1.0
+                val cap = if (topMs > 0.0 && dm > 0.0) max(0.0, dm / topMs - segmentDuration) else 0.0
+                capExtra += cap
+                segEta += segmentDuration + cap
+                segFree += if (ffKmh > 3.0 && dm >= 0.0) dm / (ffKmh / 3.6) else -1.0
                 val idx = legPtStart + i
                 val spd = ms?.optJSONObject(i)
                 if (spd != null && spd.has("speed") && idx + 1 < cum.size) {
@@ -638,22 +813,38 @@ object MapboxRest {
                 val x = inc.getJSONObject(i)
                 val a = (legPtStart + x.optInt("geometry_index_start", 0)).coerceIn(0, max(0, pts.size - 1))
                 val b = (legPtStart + x.optInt("geometry_index_end", x.optInt("geometry_index_start", 0))).coerceIn(a, max(0, pts.size - 1))
-                val text = germanIncident(x.optString("description").ifBlank { x.optString("long_description") })
-                // fires along the road are not traffic information: left out
-                if (Regex("\\bfire\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) continue
-                incidents += Incident("mb-" + x.optString("id", "$a"), incidentCat(x.optString("type")), text, 0, pts.subList(a, b + 1).toList())
-            } catch (e: Exception) { softFail(e) }
+                val text = x.optString("description").ifBlank { x.optString("long_description") }
+                val mag = when (x.optString("impact")) { "critical" -> 3; "major" -> 2; "minor", "low" -> 1; else -> 0 }
+                incidents += Incident("mb-" + x.optString("id", "$a"), incidentCat(x.optString("type")), text, 0, pts.subList(a, b + 1).toList(), mag)
+            } catch (e: Exception) { }
             legStart += leg.optDouble("distance", 0.0)
             legPtStart += n
         }
         // traffic level per segment of the line (filled to its length if the counts differ)
         val sev = IntArray(max(0, pts.size - 1)) { i -> sevList.getOrElse(i) { 0 } }
-        val time = r.optDouble("duration", 0.0)
-        val typical = r.optDouble("duration_typical", time)
-        val delay = max(0.0, time - typical)
+        val time = r.optDouble("duration", 0.0) + capExtra
+        val typical = r.optDouble("duration_typical", time - capExtra) + capExtra
+        // the traffic delay: on the stretches Mapbox shows as slow (amber or red), the time over what they take with no traffic.
+        // It used to be the time over the *usual* time for that hour, so traffic that's there every rush hour counted as none:
+        // the time left stayed green with red on the map (the total time always included the traffic; only the delay was missing)
+        val haveFree = segFree.isNotEmpty() && segFree.count { it >= 0.0 } >= segFree.size / 2
+        val extra = DoubleArray(sev.size) { i ->
+            val f = segFree.getOrElse(i) { -1.0 }
+            if (haveFree && sev[i] >= 1 && f >= 0.0) max(0.0, segDur.getOrElse(i) { 0.0 } - f) else 0.0
+        }
+        val delay = if (haveFree) min(extra.sum(), time * 0.8) else max(0.0, time - typical)
         // where the delay is: spread over the slow stretches by how slow they are, then joined into runs
         val delays = ArrayList<DelaySeg>()
-        if (delay >= 30.0) {
+        if (haveFree && delay >= 30.0) {
+            var i = 0
+            while (i < sev.size) {
+                if (extra[i] <= 0.0) { i++; continue }
+                var j = i; var d = 0.0
+                while (j < sev.size && extra[j] > 0.0) { d += extra[j]; j++ }
+                if (d >= 5.0) delays += DelaySeg(cum[i], cum[j.coerceAtMost(cum.size - 1)], d)
+                i = j
+            }
+        } else if (delay >= 30.0) {
             val w = DoubleArray(sev.size) { i -> segDur.getOrElse(i) { 0.0 } * when (sev[i]) { 2 -> 0.6; 1 -> 0.3; else -> 0.0 } }
             val sum = w.sum()
             if (sum > 0) {
@@ -684,11 +875,14 @@ object MapboxRest {
                 val s0 = cum[ia]; val s1 = if (ib > ia) cum[ib] else min(total, s0 + 150.0)
                 if (s1 > s0 + 5.0) tun += s0 to s1
             }
-        } catch (e: Exception) { softFail(e) }
-        // a van, lorry or towed trailer: the time never assumes faster than the top speed set in Settings > Routes > Vehicle
-        val vmax = Vehicle.active.maxMs
-        val timed = if (vmax != null && vmax > 0.0) kotlin.math.max(time, total / vmax) else time
-        return Route(pts, cum, slipForks(steps, motorway), total, timed, delay, laneSecs, sev).also { it.delays = delays; it.limits = limits; it.incidents = incidents; it.tunnels = tun; it.source = "mapbox"; it.tollCc = tollCountries(r); it.signals = signalSpots.distinct() }
+        } catch (e: Exception) { }
+        return Route(pts, cum, steps, total, time, delay, laneSecs, sev).also {
+            it.delays = delays
+            // Only use segment timings when they map one-for-one to the returned route geometry.
+            if (segEtaComplete && segEta.size == max(0, cum.size - 1)) it.segmentTimes = segEta.toDoubleArray()
+            it.limits = limits; it.incidents = incidents; it.tunnels = tun
+            if (classSeen) it.minorM = minorM
+        }
     }
 
     // ------------------------------------------------------------------ search
@@ -697,17 +891,51 @@ object MapboxRest {
         val g = x.optJSONObject("geometry")?.optJSONArray("coordinates")
         val pr = x.optJSONObject("properties") ?: JSONObject()
         val co = pr.optJSONObject("coordinates")
-        // a house address: the route ends on the street it's on (Mapbox's routable point), not the middle of the plot
-        val rp = co?.optJSONArray("routable_points")?.optJSONObject(0)?.takeIf { pr.optString("feature_type") == "address" }
-        val lat = rp?.optDouble("latitude")?.takeIf { !it.isNaN() } ?: co?.optDouble("latitude") ?: g?.optDouble(1) ?: return null
-        val lon = rp?.optDouble("longitude")?.takeIf { !it.isNaN() } ?: co?.optDouble("longitude") ?: g?.optDouble(0) ?: return null
+        val lat = co?.optDouble("latitude") ?: g?.optDouble(1) ?: return null
+        val lon = co?.optDouble("longitude") ?: g?.optDouble(0) ?: return null
         if (lat.isNaN() || lon.isNaN()) return null
         val name = pr.optString("name").ifBlank { pr.optString("full_address").substringBefore(',') }.ifBlank { q }
         val sub = pr.optString("full_address").takeIf { it.isNotBlank() && it != name && pr.optString("feature_type") == "poi" }
             ?: pr.optString("place_formatted")
-        // a house address with no routable point: its street, so the route can end on the street (Overpass.nearestNamedRoadPoint)
-        val streetName = if (rp == null && pr.optString("feature_type") == "address") pr.optJSONObject("context")?.optJSONObject("street")?.optString("name")?.takeIf { it.isNotBlank() } else null
-        return Place(name, sub, LL(lat, lon)).town(pr.optString("feature_type") in SearchRank.MAPBOX_TOWNS).also { it.street = streetName }
+        val web = pr.optJSONObject("metadata")?.optString("website").orEmpty()
+        // an address: Mapbox's routable point, on the street in front of it, when it gives one (the address point itself can be in
+        // the middle of the plot, nearer a road behind the house than the one it's on)
+        if (pr.optString("feature_type") == "address") co?.optJSONArray("routable_points")?.optJSONObject(0)?.let { rp ->
+            val la = rp.optDouble("latitude"); val lo = rp.optDouble("longitude")
+            if (!la.isNaN() && !lo.isNaN() && Geo.dist(LL(la, lo), LL(lat, lon)) < 200.0) return Place(name, sub, LL(la, lo), web, onStreet = true)
+        }
+        return Place(name, sub, LL(lat, lon), web)
+    }
+
+    /** Branches of a shop or chain named [q] near [near] (Mapbox gives up to 10), for "See all locations". */
+    fun chain(token: String, q: String, near: LL): List<Place> {
+        val t = token.trim()
+        val arr = JSONObject(get("$API/search/searchbox/v1/forward?q=${enc(q)}&types=poi&limit=10&proximity=${near.lon},${near.lat}&language=${L.mapboxLang}&access_token=${enc(t)}", 8000, 10000))
+            .optJSONArray("features") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { feature(arr.optJSONObject(it) ?: return@mapNotNull null, q) }
+    }
+
+    /**
+     * Drive time (seconds) and distance (metres) from [from] to each of [to], with today's traffic, from Mapbox's matrix service
+     * (one request per 9 places). Null for a place it couldn't time.
+     */
+    fun matrix(token: String, from: LL, to: List<LL>): List<Pair<Double, Double>?> {
+        val t = token.trim()
+        val out = ArrayList<Pair<Double, Double>?>()
+        for (part in to.chunked(9)) {
+            val coords = (listOf(from) + part).joinToString(";") { "${it.lon},${it.lat}" }
+            val res = try {
+                JSONObject(get("$API/directions-matrix/v1/mapbox/driving-traffic/$coords?sources=0&annotations=duration,distance&access_token=${enc(t)}", 8000, 12000))
+            } catch (e: Exception) { null }
+            val dur = res?.optJSONArray("durations")?.optJSONArray(0)
+            val dis = res?.optJSONArray("distances")?.optJSONArray(0)
+            for (i in part.indices) {
+                val d = dur?.optDouble(i + 1, Double.NaN) ?: Double.NaN
+                val m = dis?.optDouble(i + 1, Double.NaN) ?: Double.NaN
+                out += if (d.isNaN()) null else d to (if (m.isNaN()) Geo.dist(from, part[i]) else m)
+            }
+        }
+        return out
     }
 
     /** Why the last Mapbox search failed (both of its searches), or null: shown instead of "no matches". */
@@ -735,12 +963,46 @@ object MapboxRest {
         } catch (e: Exception) { null }
     }
 
+    // the start of a full postcode: the district and the first figure of the rest ("SO17 1", "SO171")
+    private val UK_PART = Regex("^([A-Za-z]{1,2}[0-9][A-Za-z0-9]?)\\s*([0-9][A-Za-z]?)$")
+
+    /** Whether [q] looks like a UK postcode, whole or half-typed ("SO17 1BJ", "SO17 1", "SO17"). */
+    fun looksLikePostcode(q: String): Boolean { val t = q.trim(); return UK_FULL.matches(t) || UK_OUT.matches(t) || UK_PART.matches(t) }
+
+    /**
+     * The postcode itself as search results, for any search (TomTom's and Mapbox's both tend to give the addresses in it
+     * instead): the exact postcode or district, or for a half-typed one the postcodes it could be (up to 6). From
+     * postcodes.io (free, no key, UK only). Empty when it isn't a postcode or nothing is found.
+     */
+    fun postcodes(q: String): List<Place> {
+        val t = q.trim()
+        if (t.length > 9) return emptyList()
+        if (UK_FULL.matches(t) || UK_OUT.matches(t)) return listOfNotNull(ukPostcode(t))
+        if (!UK_PART.matches(t)) return emptyList()
+        return try {
+            val arr = JSONObject(get("https://api.postcodes.io/postcodes/" + enc(t) + "/autocomplete?limit=6", 8000, 10000)).optJSONArray("result") ?: return emptyList()
+            val codes = (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.take(6)
+            codes.mapNotNull { c -> try { ukPostcode(c) } catch (e: Exception) { null } }
+        } catch (e: Exception) { emptyList() }
+    }
+
     /** Runs [work] on its own thread; [join] waits for it (at most [ms]) and gives its result, or null. */
     private class SearchJob<T>(private val ms: Long, work: () -> T) {
         @Volatile private var v: T? = null
         @Volatile var error: Exception? = null
         private val t = Thread { try { v = work() } catch (e: Exception) { error = e } }.apply { isDaemon = true; start() }
-        fun join(): T? { try { t.join(ms) } catch (e: InterruptedException) { }; return v }
+        /** Waits for the result (at most [ms]), giving up at once when [stale] says a newer search has replaced this one. */
+        fun join(stale: () -> Boolean = { false }): T? {
+            val end = System.currentTimeMillis() + ms
+            try {
+                while (t.isAlive && !stale()) {
+                    val left = end - System.currentTimeMillis()
+                    if (left <= 0) break
+                    t.join(minOf(left, 200L))
+                }
+            } catch (e: InterruptedException) { }
+            return if (stale()) null else v
+        }
     }
 
     /**
@@ -751,11 +1013,13 @@ object MapboxRest {
      * Addresses come first when you type a house number or a postcode, otherwise places and businesses. OpenStreetMap's Nominatim
      * fills in when there's still little. [country]: ISO code, blank = anywhere.
      */
-    fun geocode(token: String, country: String, q: String, near: LL?): List<Place> {
+    /** [stale]: true once a newer search has replaced this one (typing on), so it stops before asking for anything more. */
+    fun geocode(token: String, country: String, q: String, near: LL?, stale: () -> Boolean = { false }): List<Place> {
+        if (stale()) return emptyList()
         val t = enc(token)
         val qq = enc(q.trim())
         val cc = country.trim().lowercase()
-        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
+        val lang = L.mapboxLang
         val prox = if (near != null) String.format(java.util.Locale.US, "&proximity=%.5f,%.5f", near.lon, near.lat) else ""
         val ctry = if (cc.isNotEmpty()) "&country=$cc" else ""
         val ukish = cc.isEmpty() || cc == "gb"
@@ -767,11 +1031,13 @@ object MapboxRest {
         }
         val pc = if (ukish && (UK_FULL.containsMatchIn(q.trim()) || UK_OUT.matches(q.trim()))) SearchJob(9000L) { ukPostcode(q) } else null
         // Photon (OpenStreetMap, free): good with half-typed addresses and house numbers near you
-        val osm = SearchJob(9000L) { OsmSearch.geocode(country, q, near) }
-        val boxArr = box.join(); val geoArr = geo.join(); val pcPlace = pc?.join(); val osmList = osm.join()
+        // (Photon only: Nominatim's rules don't allow it as an extra on every search)
+        val osm = SearchJob(9000L) { OsmSearch.geocode(country, q, near, typed = true) }
+        val boxArr = box.join(stale); val geoArr = geo.join(stale); val pcPlace = pc?.join(stale); val osmList = osm.join(stale)
+        if (stale()) return emptyList()
         lastError = (box.error ?: geo.error)?.message?.takeIf { boxArr == null && geoArr == null }
         val out = ArrayList<Place>()
-        fun addOne(p: Place) { if (out.none { (it.name.equals(p.name, true) && Geo.dist(it.pos, p.pos) < 80) || Geo.dist(it.pos, p.pos) < 15 }) out += p }
+        fun addOne(p: Place) { if (out.none { (it.name.equals(p.name, true) && Geo.dist(it.pos, p.pos) < 80) || Geo.dist(it.pos, p.pos) < 15 || it.sameAddress(p) }) out += p }
         fun add(arr: JSONArray?) {
             if (arr == null) return
             for (i in 0 until arr.length()) addOne(feature(arr.optJSONObject(i) ?: continue, q) ?: continue)
@@ -779,9 +1045,12 @@ object MapboxRest {
         val addressy = pcPlace != null || q.trim().firstOrNull()?.isDigit() == true
         if (pcPlace != null) out += pcPlace
         if (addressy) { add(geoArr); osmList?.forEach { addOne(it) }; add(boxArr) } else { add(boxArr); add(geoArr); osmList?.forEach { addOne(it) } }
+        // "Street 43, Town": a result that names the town you typed comes first. Mapbox can answer with a village of a similar name
+        // ("Novi Banovci" gave "Banovci Dunav") while another search has the right one lower down (smajser, #581)
+        townFirst(out, q)
         // both Mapbox searches failed (a refused token, a limit): say so, rather than "no matches"
         if (out.isEmpty() && boxArr == null && geoArr == null) (box.error ?: geo.error)?.let { if (it.message?.contains("(40") == true || it.message?.contains("limit") == true) throw it }
-        if (out.size < 5 && osmList == null) try {
+        if (out.size < 5 && osmList == null && !stale()) try {
             var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&q=$qq"
             if (near != null) url += "&viewbox=${near.lon - 0.5},${near.lat + 0.35},${near.lon + 0.5},${near.lat - 0.35}"
             if (cc.isNotEmpty()) url += "&countrycodes=$cc"
@@ -789,23 +1058,25 @@ object MapboxRest {
             for (i in 0 until arr.length()) {
                 val x = arr.getJSONObject(i)
                 val disp = x.optString("display_name")
-                addOne(Place(x.optString("name").ifBlank { disp.substringBefore(',') }, disp.substringAfter(", ", ""), LL(x.getDouble("lat"), x.getDouble("lon"))).town(SearchRank.nominatimTown(x)))
+                addOne(Place(x.optString("name").ifBlank { disp.substringBefore(',') }, disp.substringAfter(", ", ""), LL(x.getDouble("lat"), x.getDouble("lon"))))
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
         return out
     }
 
-    /** Shops and places matching [q] (a name, a brand or a kind of place) within about [radius] metres of [near], nearest first. */
-    fun poiNear(token: String, q: String, near: LL, radius: Int): List<Place> {
-        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
-        val dLat = radius / 111320.0; val dLon = radius / (111320.0 * Math.cos(Math.toRadians(near.lat)).coerceAtLeast(0.2))
-        val loc = String.format(java.util.Locale.US, "&proximity=%.5f,%.5f&bbox=%.5f,%.5f,%.5f,%.5f", near.lon, near.lat,
-            near.lon - dLon, near.lat - dLat, near.lon + dLon, near.lat + dLat)
-        val arr = JSONObject(get("$API/search/searchbox/v1/forward?q=${enc(q.trim())}&types=poi&limit=10&language=$lang$loc&access_token=${enc(token)}", 8000, 9000))
-            .optJSONArray("features") ?: JSONArray()
-        val out = ArrayList<Place>()
-        for (i in 0 until arr.length()) out += feature(arr.optJSONObject(i) ?: continue, q) ?: continue
-        return out.filter { Geo.dist(near, it.pos) <= radius * 1.5 }.sortedBy { Geo.dist(near, it.pos) }
+    /** [s] in lower case with no accents, for comparing a typed place with the ones found. */
+    private fun plain(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
+
+    /** Moves the results that name the town typed after the last comma (3+ letters) to the front, keeping the order otherwise. */
+    private fun townFirst(out: MutableList<Place>, q: String) {
+        if (out.size < 2 || !q.contains(',')) return
+        val town = plain(q.substringAfterLast(','))
+        if (town.length < 3) return
+        // (the whole word or words, so "Banovci" isn't taken for "Novi Banovci")
+        val hit = Regex("(^|[^\\p{L}\\p{N}])" + Regex.escape(town) + "($|[^\\p{L}\\p{N}])")
+        val (yes, no) = out.partition { hit.containsMatchIn(plain(it.name + ", " + it.sub)) }
+        if (yes.isEmpty() || no.isEmpty()) return
+        out.clear(); out.addAll(yes); out.addAll(no)
     }
 
     private fun poiQuery(kind: String) = when (kind) {
@@ -837,7 +1108,7 @@ object MapboxRest {
      * filtered out, so the app fell back to the free OpenStreetMap servers; those are often busy ("HTTP 429", "HTTP 502").
      */
     fun poiNearby(token: String, kind: String, c: LL, radius: Int): List<Nearby> {
-        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
+        val lang = L.mapboxLang
         val near = String.format(java.util.Locale.US, "&proximity=%.5f,%.5f", c.lon, c.lat)
         // a box round the point (about [radius] each way), so the results really are nearby
         val dLat = radius / 111320.0; val dLon = radius / (111320.0 * Math.cos(Math.toRadians(c.lat)).coerceAtLeast(0.2))
@@ -879,6 +1150,87 @@ object MapboxRest {
      * The posted limit (m/s) of the road you're on, from Mapbox matching your last few positions [trail] (oldest first) to its roads:
      * null when it couldn't tell, -1 when the road has no limit known.
      */
+    /** What's at [p] (Mapbox's map data round it): the road and its kind, what the land is, the place it's in. */
+    class Here(val road: String, val roadKind: String, val land: String, val place: String, val roadClass: String = "", val ref: String = "", val landClass: String = "")
+
+    fun whatsHere(token: String, p: LL): Here? = try {
+        val url = String.format(java.util.Locale.US, "$API/v4/mapbox.mapbox-streets-v8/tilequery/%.6f,%.6f.json?radius=40&limit=20&dedupe=true&layers=road,landuse,landuse_overlay,place_label,building&access_token=%s",
+            p.lon, p.lat, enc(token))
+        val fs = JSONObject(get(url, 8000, 10000)).optJSONArray("features") ?: JSONArray()
+        var road = ""; var kind = ""; var land = ""; var place = ""; var cls = ""; var ref = ""; var landCls = ""
+        for (i in 0 until fs.length()) {
+            val f = fs.optJSONObject(i) ?: continue
+            val pr = f.optJSONObject("properties") ?: continue
+            when (pr.optJSONObject("tilequery")?.optString("layer")) {
+                "road" -> if (road.isEmpty() && kind.isEmpty()) {
+                    road = pr.optString("name").ifBlank { pr.optString("ref") }
+                    cls = pr.optString("class"); ref = pr.optString("ref").substringBefore(';')
+                    kind = when (pr.optString("class")) {
+                        "motorway" -> "Motorway"; "trunk" -> "Main road (dual carriageway or trunk)"; "primary" -> "A road"; "secondary" -> "B road"
+                        "tertiary" -> "Minor road"; "street", "street_limited" -> "Street"; "service" -> "Service road"; "path", "pedestrian" -> "Path"
+                        "motorway_link", "trunk_link", "primary_link" -> "Slip road"; else -> pr.optString("class").replace('_', ' ').replaceFirstChar { it.uppercase() }
+                    }
+                }
+                "landuse", "landuse_overlay" -> if (land.isEmpty()) { landCls = pr.optString("class"); land = landCls.replace('_', ' ').replaceFirstChar { it.uppercase() } }
+                "building" -> if (land.isEmpty()) { land = "Building"; landCls = "building" }
+                "place_label" -> if (place.isEmpty()) place = pr.optString("name")
+            }
+        }
+        Here(road, kind, land, place, cls, ref, landCls)
+    } catch (e: Exception) { null }
+
+    /** Road kinds you can't drive along to a destination: footpaths, pedestrian streets, tracks and roads closed to the public. */
+    val NOT_FOR_CARS = setOf("path", "pedestrian", "track", "street_limited", "steps", "footway", "cycleway", "bridleway")
+
+    /**
+     * For a spot held on the map that isn't on a road open to cars (a footpath, a park, inside a works site): the closest point
+     * on the nearest public road within 400 m, so the route ends there instead of going down a footpath or private road to get
+     * as near as it can (GitHub #256). Ordinary roads first; a motorway or dual carriageway only when there's nothing else.
+     * Null when there's no such road, or the answer doesn't look right (so the route just goes to the spot, as before).
+     */
+    fun publicRoadNear(token: String, p: LL): LL? = try {
+        val url = String.format(java.util.Locale.US, "$API/v4/mapbox.mapbox-streets-v8/tilequery/%.6f,%.6f.json?radius=400&limit=50&dedupe=true&geometry=linestring&layers=road&access_token=%s",
+            p.lon, p.lat, enc(token))
+        val fs = JSONObject(get(url, 8000, 10000)).optJSONArray("features") ?: JSONArray()
+        val ordinary = setOf("street", "tertiary", "tertiary_link", "secondary", "secondary_link", "primary", "primary_link")
+        val big = setOf("trunk", "trunk_link", "motorway", "motorway_link")
+        var bestOrd: Pair<LL, Double>? = null; var bestBig: Pair<LL, Double>? = null
+        for (i in 0 until fs.length()) {
+            val f = fs.optJSONObject(i) ?: continue
+            val pr = f.optJSONObject("properties") ?: continue
+            val cls = pr.optString("class")
+            if (cls !in ordinary && cls !in big) continue
+            if (pr.optString("structure") == "tunnel") continue
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+            if (c.length() < 2 || c.opt(0) !is Number) continue
+            val pt = LL(c.getDouble(1), c.getDouble(0))
+            val d = pr.optJSONObject("tilequery")?.optDouble("distance", -1.0) ?: -1.0
+            // the point given back has to be the road's nearest point (as far away as Mapbox says): if not, leave the spot alone
+            if (d < 0 || kotlin.math.abs(Geo.dist(p, pt) - d) > 15.0) continue
+            if (cls in ordinary) { if (bestOrd == null || d < bestOrd.second) bestOrd = pt to d }
+            else if (bestBig == null || d < bestBig.second) bestBig = pt to d
+        }
+        (bestOrd ?: bestBig)?.first
+    } catch (e: Exception) { null }
+
+    /**
+     * The two-letter country of a point, from Mapbox, for units with no Geocoder of their own (most head units): without it the
+     * country was never known outside Britain, so roundabouts were drawn the British way round in the Netherlands (GitHub #285).
+     */
+    fun countryAt(token: String, p: LL): String? = try {
+        val body = get("$API/search/geocode/v6/reverse?longitude=${p.lon}&latitude=${p.lat}&types=country&access_token=${enc(token)}", 6000, 8000)
+        val f = JSONObject(body).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")
+        (f?.optJSONObject("context")?.optJSONObject("country")?.optString("country_code").orEmpty().ifBlank { f?.optString("short_code").orEmpty() })
+            .takeIf { it.length == 2 }?.uppercase()
+    } catch (e: Exception) { null }
+
+    /** The town, village or district the street at [p] is in (a street can run through two municipalities, GitHub #513), or null. */
+    fun areaAt(token: String, p: LL): String? = try {
+        val body = get("$API/search/geocode/v6/reverse?longitude=${p.lon}&latitude=${p.lat}&types=street&limit=1&access_token=${enc(token)}", 6000, 8000)
+        val ctx = JSONObject(body).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")?.optJSONObject("context")
+        listOf("locality", "place", "district").firstNotNullOfOrNull { k -> ctx?.optJSONObject(k)?.optString("name")?.takeIf { it.isNotBlank() } }
+    } catch (e: Exception) { null }
+
     fun speedLimit(token: String, trail: List<LL>): Double? {
         if (trail.size < 2) return null
         val coords = trail.joinToString(";") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lon, it.lat) }

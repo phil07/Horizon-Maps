@@ -1,162 +1,190 @@
 package com.headunit.launcher
 
 import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
 
-/** A GPX track you imported (Komoot, Strava, Garmin or your own recording): its name and its points, kept in the app's own folder. */
-/** A GPX track: its name, its number of points, its folder (blank for none) and its first point (where a route to it starts). */
-data class GpxTrack(val id: String, val name: String, val points: Int, val group: String = "", val start: LL? = null)
+/** A GPX track you imported (GitHub #153): [len] in metres, [at] when it was imported. */
+class GpxTrack(val id: String, val name: String, val len: Double, val at: Long, val pts: List<LL>, val group: String = "", val start: LL? = null)
 
-/** Reads GPX files and keeps the imported tracks on the phone (the points as text, the list of them in the preferences). */
-object Gpx {
-    private const val LIST_KEY = "gpx_tracks"
-    /** Points closer than this to the one before are left out: a track of 40 000 points keeps its shape and stays small. */
-    private const val MIN_STEP_M = 12.0
-    private const val MAX_POINTS = 6000
+/**
+ * GPX tracks (GitHub #153): imported from a .gpx file (Komoot, Strava, Garmin, a track you recorded…), kept in files/gpx, shown on
+ * the map and driven with turn-by-turn directions. Kept small for slow head units: points closer than 15 m together are merged and a
+ * track is capped at 4000 points (plenty to draw it; the route only needs a couple of dozen of them).
+ */
+object GpxStore {
+    /** The tracks, newest first, without their points (those are read when one is shown or driven). */
+    var tracks by mutableStateOf<List<GpxTrack>>(emptyList())
+        private set
+    private var loaded = false
 
-    /** The name and the points of a GPX file (track points first, then route points); null if there are none. */
-    fun parse(text: String): Pair<String, List<LL>>? {
-        val parser = android.util.Xml.newPullParser()
-        parser.setInput(java.io.StringReader(text))
+    private fun dir(c: Context) = File(c.filesDir, "gpx").apply { mkdirs() }
+
+    /** Reads the list (once; on a background thread). */
+    fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        Thread {
+            val list = readAll(c)
+            android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = list }
+        }.start()
+    }
+
+    /** Reads the list again (after a backup brought tracks back). */
+    fun reload(c: Context) {
+        val list = readAll(c)
+        loaded = true
+        android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = list }
+    }
+
+    /** The list, read now if it hasn't been yet (for the search, which runs off the main thread). */
+    fun tracksNow(c: Context): List<GpxTrack> {
+        if (loaded) return tracks
+        loaded = true
+        val list = readAll(c)
+        android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = list }
+        return list
+    }
+
+    private fun readAll(c: Context): List<GpxTrack> = try {
+        (dir(c).listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).mapNotNull { f ->
+            try {
+                val o = JSONObject(f.readText())
+                // where it starts (the first point), for the search's distance
+                val a = o.optJSONArray("pts")
+                val st = if (a != null && a.length() >= 2) LL(a.getDouble(0), a.getDouble(1)) else null
+                GpxTrack(f.nameWithoutExtension, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), emptyList(), o.optString("group"), st)
+            } catch (e: Exception) { null }
+        }.sortedByDescending { it.at }
+    } catch (e: Exception) { emptyList() }
+
+    /** The groups in use, A to Z (GitHub #162). */
+    fun groups(): List<String> = tracks.map { it.group }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
+
+    /** Files a track in a group ("" for none). */
+    fun setGroup(c: Context, id: String, group: String) {
+        val g = group.trim().take(24)
+        try {
+            val f = File(dir(c), "$id.json")
+            val o = JSONObject(f.readText()).put("group", g)
+            f.writeText(o.toString())
+        } catch (e: Exception) { return }
+        tracks = tracks.map { if (it.id == id) GpxTrack(it.id, it.name, it.len, it.at, emptyList(), g, it.start) else it }
+    }
+
+    /** Renames a group: every track in it moves to the new name. */
+    fun renameGroup(c: Context, from: String, to: String) {
+        val t = to.trim().take(24)
+        if (t.isBlank() || t == from) return
+        for (tr in tracks.filter { it.group == from }) setGroup(c, tr.id, t)
+    }
+
+    /** The track with its points, or null if it can't be read. (Call off the main thread.) */
+    fun read(c: Context, id: String): GpxTrack? = try {
+        val o = JSONObject(File(dir(c), "$id.json").readText())
+        val a = o.getJSONArray("pts")
+        val pts = ArrayList<LL>(a.length() / 2)
+        var i = 0
+        while (i + 1 < a.length()) { pts += LL(a.getDouble(i), a.getDouble(i + 1)); i += 2 }
+        GpxTrack(id, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), pts, o.optString("group"), pts.firstOrNull())
+    } catch (e: Exception) { null }
+
+    fun delete(c: Context, id: String) {
+        try { File(dir(c), "$id.json").delete() } catch (e: Exception) { }
+        tracks = tracks.filter { it.id != id }
+    }
+
+    /** Imports the picked file. Null when it worked, or why it didn't. (Call off the main thread.) */
+    fun import(c: Context, uri: Uri): String? {
+        val (name, raw) = try { c.contentResolver.openInputStream(uri)?.use { parse(it) } ?: return L.t("Couldn't open that file") }
+            catch (e: Exception) { return L.t("That isn't a GPX file") }
+        if (raw.size < 2) return L.t("That file has no track in it")
+        // merge points closer than 15 m, then cap the count
+        val thin = ArrayList<LL>()
+        for (p in raw) { val last = thin.lastOrNull(); if (last == null || Geo.dist(last, p) >= 15.0) thin += p }
+        if (raw.last() !== thin.last()) thin += raw.last()
+        val pts = if (thin.size <= 4000) thin else { val step = thin.size / 4000.0; (0 until 4000).map { thin[(it * step).toInt()] } + thin.last() }
+        var len = 0.0
+        for (i in 1 until pts.size) len += Geo.dist(pts[i - 1], pts[i])
+        val fileName = try {
+            c.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+                if (cur.moveToFirst()) cur.getString(0) else null
+            }
+        } catch (e: Exception) { null }
+        val title = name.ifBlank { fileName?.substringBeforeLast('.') ?: "" }.ifBlank { "Track" }.take(60)
+        val id = System.currentTimeMillis().toString()
+        val arr = JSONArray()
+        for (p in pts) { arr.put(Math.round(p.lat * 1e6) / 1e6); arr.put(Math.round(p.lon * 1e6) / 1e6) }
+        val o = JSONObject().put("name", title).put("len", len).put("at", System.currentTimeMillis()).put("pts", arr)
+        return try {
+            File(dir(c), "$id.json").writeText(o.toString())
+            val t = GpxTrack(id, title, len, System.currentTimeMillis(), emptyList(), "", pts.first())
+            android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = listOf(t) + tracks.filter { it.id != id } }
+            null
+        } catch (e: Exception) { "Couldn't save the track" }
+    }
+
+    /**
+     * The track's name and points: the track points (trkpt) of every segment, or failing those a route's points (rtept), or
+     * failing those its waypoints (wpt) in order.
+     */
+    private fun parse(input: java.io.InputStream): Pair<String, List<LL>> {
+        val p = android.util.Xml.newPullParser()
+        p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        p.setInput(input, null)
+        val trk = ArrayList<LL>(); val rte = ArrayList<LL>(); val wpt = ArrayList<LL>()
         var name = ""
-        var inName = false
-        val pts = ArrayList<LL>()
-        val routePts = ArrayList<LL>()
-        var inTrk = false; var inRte = false
-        var event = parser.eventType
-        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-            when (event) {
-                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
-                    "trk" -> inTrk = true
-                    "rte" -> inRte = true
-                    "trkpt", "rtept" -> {
-                        val lat = parser.getAttributeValue(null, "lat")?.toDoubleOrNull()
-                        val lon = parser.getAttributeValue(null, "lon")?.toDoubleOrNull()
-                        if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
-                            if (parser.name == "trkpt" || inTrk) pts.add(LL(lat, lon)) else routePts.add(LL(lat, lon))
+        var inTrkOrRte = 0
+        var inWpt = false
+        var ev = p.eventType
+        var read = 0
+        while (ev != XmlPullParser.END_DOCUMENT) {
+            if (ev == XmlPullParser.START_TAG) {
+                val tag = p.name.substringAfter(':')
+                when (tag) {
+                    "trk", "rte" -> inTrkOrRte++
+                    "trkpt", "rtept", "wpt" -> {
+                        if (tag == "wpt") inWpt = true
+                        val la = p.getAttributeValue(null, "lat")?.toDoubleOrNull(); val lo = p.getAttributeValue(null, "lon")?.toDoubleOrNull()
+                        if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                            when (tag) { "trkpt" -> trk += LL(la, lo); "rtept" -> rte += LL(la, lo); else -> wpt += LL(la, lo) }
+                            // (a guard against enormous files on a head unit with little memory)
+                            if (++read > 400_000) break
                         }
                     }
-                    "name" -> if (name.isEmpty()) inName = true
+                    "name" -> if (name.isBlank() && !inWpt && (inTrkOrRte > 0 || p.depth <= 3)) name = try { p.nextText().trim() } catch (e: Exception) { "" }
                 }
-                org.xmlpull.v1.XmlPullParser.TEXT -> if (inName) name += parser.text
-                org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name) {
-                    "name" -> inName = false
-                    "trk" -> inTrk = false
-                    "rte" -> inRte = false
-                }
+            } else if (ev == XmlPullParser.END_TAG) {
+                val tag = p.name.substringAfter(':')
+                if (tag == "trk" || tag == "rte") inTrkOrRte--
+                if (tag == "wpt") inWpt = false
             }
-            event = parser.next()
+            ev = p.next()
         }
-        val all = if (pts.size >= 2) pts else routePts
-        if (all.size < 2) return null
-        return name.trim().take(60).ifBlank { "GPX-Track" } to all
+        return name to (if (trk.size >= 2) trk else if (rte.size >= 2) rte else wpt)
     }
 
-    /** Thins the points out to about one every [MIN_STEP_M] metres, and to at most [MAX_POINTS]. */
-    fun thin(pts: List<LL>): List<LL> {
-        if (pts.isEmpty()) return pts
+    /**
+     * Points along the track for the route to go through (silently: no "stop reached"), from where it starts: one every so often,
+     * at most [max] (Mapbox takes 25 points in all), never closer than 1 km, and not the very start or end.
+     */
+    fun viaPoints(pts: List<LL>, max: Int = 18): List<LL> {
+        if (pts.size < 3) return emptyList()
+        var len = 0.0
+        for (i in 1 until pts.size) len += Geo.dist(pts[i - 1], pts[i])
+        val gap = maxOf(1000.0, len / (max + 1))
         val out = ArrayList<LL>()
-        out.add(pts.first())
-        for (p in pts.drop(1)) if (Geo.dist(out.last(), p) >= MIN_STEP_M) out.add(p)
-        if (out.last() != pts.last()) out.add(pts.last())
-        if (out.size <= MAX_POINTS) return out
-        val step = out.size.toDouble() / MAX_POINTS
-        return (0 until MAX_POINTS).map { out[(it * step).toInt()] } + out.last()
-    }
-
-    fun list(ctx: Context): List<GpxTrack> = try {
-        val a = JSONArray(prefs(ctx).getString(LIST_KEY, "[]") ?: "[]")
-        (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            GpxTrack(o.getString("id"), o.getString("name"), o.optInt("n"), o.optString("g"), parseStart(o.optString("s")))
+        var acc = 0.0
+        for (i in 1 until pts.size - 1) {
+            acc += Geo.dist(pts[i - 1], pts[i])
+            if (acc >= gap && len - (out.size + 1) * gap > gap * 0.5) { out += pts[i]; acc = 0.0; if (out.size >= max) break }
         }
-    } catch (e: Exception) { emptyList() }
-
-    fun load(ctx: Context, id: String): List<LL> = try {
-        File(dir(ctx), "$id.txt").readLines().mapNotNull { line ->
-            val parts = line.split(',')
-            if (parts.size == 2) LL(parts[0].toDouble(), parts[1].toDouble()) else null
-        }
-    } catch (e: Exception) { emptyList() }
-
-    /** Saves the track (in [group], or none) and returns its id. */
-    fun save(ctx: Context, name: String, pts: List<LL>, group: String = ""): String {
-        val id = "t" + System.currentTimeMillis()
-        val kept = thin(pts)
-        File(dir(ctx), "$id.txt").writeText(kept.joinToString("\n") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) })
-        write(ctx, list(ctx) + GpxTrack(id, name, kept.size, group.trim().take(24), kept.firstOrNull()))
-        return id
+        return out
     }
-
-    /** The tracks for a backup: each with its name, its folder and its stored points. */
-    fun backupArray(ctx: Context): JSONArray {
-        val a = JSONArray()
-        for (t in list(ctx)) {
-            val f = File(dir(ctx), "${t.id}.txt")
-            if (f.exists()) a.put(JSONObject().put("name", t.name).put("g", t.group).put("text", f.readText()))
-        }
-        return a
-    }
-
-    /** Puts backed-up tracks back, each as a new track in its folder (one already there with the same name and folder is skipped). */
-    fun restoreArray(ctx: Context, a: JSONArray): Int {
-        val cur = list(ctx).toMutableList()
-        var n = 0
-        for (i in 0 until a.length()) {
-            val o = a.optJSONObject(i) ?: continue
-            val name = o.optString("name").take(60).ifBlank { "Track" }
-            val group = o.optString("g").trim().take(24)
-            if (cur.any { it.name == name && it.group == group }) continue
-            val text = o.optString("text")
-            val pts = text.lines().mapNotNull { line ->
-                val p = line.split(',')
-                if (p.size == 2) LL(p[0].toDoubleOrNull() ?: return@mapNotNull null, p[1].toDoubleOrNull() ?: return@mapNotNull null) else null
-            }
-            if (pts.size < 2) continue
-            val id = "t" + System.currentTimeMillis() + "_$i"
-            File(dir(ctx), "$id.txt").writeText(pts.joinToString("\n") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) })
-            cur += GpxTrack(id, name, pts.size, group, pts.firstOrNull())
-            n++
-        }
-        write(ctx, cur)
-        return n
-    }
-
-    /** Puts the track in the folder [group] (blank takes it out of its folder). */
-    fun setGroup(ctx: Context, id: String, group: String) =
-        write(ctx, list(ctx).map { if (it.id == id) it.copy(group = group.trim().take(24)) else it })
-
-    fun delete(ctx: Context, id: String) {
-        File(dir(ctx), "$id.txt").delete()
-        write(ctx, list(ctx).filter { it.id != id })
-    }
-
-    private fun write(ctx: Context, tracks: List<GpxTrack>) {
-        val a = JSONArray()
-        tracks.forEach { t ->
-            a.put(JSONObject().put("id", t.id).put("name", t.name).put("n", t.points).put("g", t.group)
-                .put("s", t.start?.let { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) } ?: ""))
-        }
-        prefs(ctx).edit().putString(LIST_KEY, a.toString()).apply()
-    }
-
-    private fun parseStart(s: String): LL? {
-        val p = s.split(',')
-        if (p.size != 2) return null
-        val la = p[0].toDoubleOrNull() ?: return null
-        val lo = p[1].toDoubleOrNull() ?: return null
-        return LL(la, lo)
-    }
-
-    /** The index of the track point nearest to [p]. */
-    fun nearest(pts: List<LL>, p: LL): Int {
-        var best = 0; var bestD = Double.MAX_VALUE
-        for (i in pts.indices) { val d = Geo.dist(pts[i], p); if (d < bestD) { bestD = d; best = i } }
-        return best
-    }
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("gpx", Context.MODE_PRIVATE)
-    private fun dir(ctx: Context): File = File(ctx.filesDir, "gpx").also { it.mkdirs() }
 }

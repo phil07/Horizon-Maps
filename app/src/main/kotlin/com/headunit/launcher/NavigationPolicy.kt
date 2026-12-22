@@ -44,9 +44,44 @@ internal object NavigationPolicy {
         return ys.last()
     }
 
+    /** Keep the opening-route match window until the vehicle is actually moving and close to that section. */
+    fun shouldReleaseInitialRouteSnap(speedMps: Double, distanceMeters: Double): Boolean =
+        speedMps.isFinite() && distanceMeters.isFinite() && speedMps > 2.5 && distanceMeters <= 60.0
+
+    /**
+     * Whether this screen may decide the trip has arrived (which ends it on both screens). Not the phone while Android Auto is
+     * connected: the phone app's GPS rests while it's put away, so its
+     * position is where it was last open (often home), and a route started on the
+     * car screen counted as arrived at once and ended both a few seconds later (carlb051, #360, #419). The car screen decides
+     * then. And never on a position older than the route: there has to be a real fix since it started. Demo drives always may.
+     */
+    fun mayDeclareArrival(isCar: Boolean, carConnected: Boolean, simulating: Boolean, navStartMs: Long, liveFixAtMs: Long): Boolean = when {
+        simulating -> true
+        !isCar && carConnected -> false
+        navStartMs > 0L && liveFixAtMs < navStartMs -> false
+        else -> true
+    }
+
+    /**
+     * Whether a trip keeps off motorways: always, or with "Short trips" when where you're going is less than [underM] away in a
+     * straight line from where the trip started ([tripM], null when not known) (kr-nn #413).
+     */
+    fun avoidMotorways(always: Boolean, shortTrips: Boolean, underM: Int, tripM: Double?): Boolean =
+        always || (shortTrips && tripM != null && tripM < underM)
+
     /** Unknown accuracy is allowed for compatibility; known poor fixes should not trigger a reroute. */
     fun gpsReliableForReroute(accuracyMeters: Double): Boolean =
         !accuracyMeters.isFinite() || accuracyMeters <= 0.0 || accuracyMeters <= 45.0
+
+    /**
+     * Reject uncertain network positions while following a route. Once GPS has been gone for a minute or more (a weak GPS aerial on a
+     * head unit, or a very long tunnel), a rough position up to 150 m is taken again, or the arrow would only ever be estimated.
+     */
+    fun shouldRejectNetworkPositionOnRoute(accuracyMeters: Double?, gpsLostMs: Long = 0L): Boolean {
+        if (accuracyMeters == null || !accuracyMeters.isFinite() || accuracyMeters <= 0.0) return true
+        val limit = if (gpsLostMs >= 60_000L) 150.0 else 30.0
+        return accuracyMeters > limit
+    }
 
     /** Distance from the route tolerated before a credible GPS fix counts as off-route. */
     fun offRouteLimit(accuracyMeters: Double): Double {
@@ -55,16 +90,17 @@ internal object NavigationPolicy {
     }
 
     /** A large departure or impossible progress jump contributes two strikes to the reroute counter. */
-    fun offRouteStrikeCount(progressJump: Boolean, distanceMeters: Double, limitMeters: Double): Int =
-        if (progressJump || distanceMeters > limitMeters * 2.0) 2 else 1
+    fun offRouteStrikeCount(progressJump: Boolean, distanceMeters: Double, limitMeters: Double): Int = when {
+        // clearly on another road (three times the limit, with a GPS fix good enough to count at all): reroute on this fix
+        // rather than wait for the next ones, as Google Maps does (GitHub, karthikeyansr-lgtm)
+        !progressJump && distanceMeters > limitMeters * 3.0 -> 3
+        progressJump || distanceMeters > limitMeters * 2.0 -> 2
+        else -> 1
+    }
 
     /** A close-to-route fix can still indicate a wrong turn when the vehicle is moving away from the route heading. */
-    // safer against GPS drift in town: only beyond the GPS's own error (at least 15 m) and at a sharp angle (over 90 degrees), so
-    // approaching a turn (the heading already swinging round, the fix a little to the side) never counts towards a reroute
-    fun shouldCountHeadingAwayStrike(distanceMeters: Double, speedMps: Double, headingDifferenceDegrees: Double, accuracyMeters: Double = 0.0): Boolean {
-        val acc = if (accuracyMeters.isFinite() && accuracyMeters > 0.0) accuracyMeters else 0.0
-        return distanceMeters > maxOf(15.0, acc) && speedMps > 4.0 && headingDifferenceDegrees.isFinite() && kotlin.math.abs(headingDifferenceDegrees) > 90.0
-    }
+    fun shouldCountHeadingAwayStrike(distanceMeters: Double, speedMps: Double, headingDifferenceDegrees: Double): Boolean =
+        distanceMeters > 15.0 && speedMps > 4.0 && headingDifferenceDegrees.isFinite() && kotlin.math.abs(headingDifferenceDegrees) > 70.0
 
     /** Reject implausible forward snaps that would skip too much route progress between trusted fixes. */
     fun isProgressJump(candidateProgressMeters: Double, trustedProgressMeters: Double, speedMps: Double, elapsedSeconds: Double): Boolean {
@@ -97,6 +133,36 @@ internal object NavigationPolicy {
         return (-0.30 + sizeOffset + shapeOffset).coerceIn(-0.90, -0.15)
     }
 
+    /**
+     * Remaining time from per-segment route durations. Returns null when the annotation doesn't line up
+     * with the route geometry, allowing callers to use the provider's whole-route fallback safely.
+     */
+    fun remainingSegmentTime(cumulativeDistances: DoubleArray, segmentSeconds: DoubleArray, progressMeters: Double): Double? {
+        if (cumulativeDistances.size < 2 || segmentSeconds.size != cumulativeDistances.size - 1 ||
+            !progressMeters.isFinite()) return null
+        var remaining = 0.0
+        for (i in segmentSeconds.indices) {
+            val start = cumulativeDistances[i]
+            val end = cumulativeDistances[i + 1]
+            val seconds = segmentSeconds[i]
+            if (!start.isFinite() || !end.isFinite() || !seconds.isFinite() || seconds < 0.0 || end < start) return null
+            val length = end - start
+            if (length <= 0.0 || progressMeters >= end) continue
+            val fraction = ((end - maxOf(progressMeters, start)) / length).coerceIn(0.0, 1.0)
+            remaining += seconds * fraction
+        }
+        return remaining.takeIf { it.isFinite() }
+    }
+
+    /** The signed sweep from the entry (bottom) to a roundabout exit, following the local traffic direction. */
+    fun roundaboutSweep(exitRelativeDegrees: Double, clockwise: Boolean): Float {
+        if (!exitRelativeDegrees.isFinite()) return 0f
+        val exitCanvas = ((exitRelativeDegrees - 90.0) % 360.0 + 360.0) % 360.0
+        val startCanvas = 90.0
+        return if (clockwise) ((exitCanvas - startCanvas + 360.0) % 360.0).toFloat()
+        else -((startCanvas - exitCanvas + 360.0) % 360.0).toFloat()
+    }
+
     /** Clamp the map renderer frame cap to a safe range; settings expose 20/30/45/60 and auto defaults to 30. */
     fun mapFrameLimit(requestedFps: Int): Int = requestedFps.coerceIn(15, 60)
 
@@ -108,20 +174,49 @@ internal object NavigationPolicy {
     }
 
     /**
-     * Which of the new routes to take after a reroute: [times] in seconds and [overlaps] (0..1, how much each keeps to the route
-     * driven so far). After a pick by hand the one closest to it, if it keeps to at least half of it; otherwise the quickest.
+     * A speed worked out from two GPS fixes, for fixes that come without one (the car's own GPS over Android Auto often has no
+     * speed). Null when the two fixes are too close together or too far apart in time to say. Moves of under 3 m count as
+     * standing still, so GPS wander while parked doesn't read as driving off.
      */
-    fun keepChosenIndex(times: List<Double>, overlaps: List<Double>, pickedByHand: Boolean): Int {
-        val quickest = times.indices.minByOrNull { times[it] } ?: 0
-        if (!pickedByHand || times.size < 2 || overlaps.size != times.size) return quickest
-        val best = overlaps.indices.maxByOrNull { overlaps[it] } ?: return quickest
-        return if (overlaps[best] >= 0.5) best else quickest
+    fun derivedSpeedMps(distanceMeters: Double, elapsedSeconds: Double): Double? {
+        if (!distanceMeters.isFinite() || !elapsedSeconds.isFinite()) return null
+        if (elapsedSeconds < 0.3 || elapsedSeconds > 5.0) return null
+        if (distanceMeters < 3.0) return 0.0
+        val v = distanceMeters / elapsedSeconds
+        return if (v > 70.0) null else v
+    }
+}
+
+/**
+ * Works out a speed for GPS positions that come without one, from the previous position of the same feed (one for the car's
+ * GPS, one for the phone's). Keeps only three numbers, so nothing is allocated per position. The time between the two is taken
+ * from the positions' own fix times when both have one and the gap is sensible: the time they reach the app jitters (Android Auto
+ * passes them on in bursts), which made the worked-out speed jump about. Otherwise the arrival times are used.
+ */
+internal class FixSpeed {
+    private var lat = Double.NaN
+    private var lon = Double.NaN
+    private var fixNs = 0L
+    private var arrivedMs = 0L
+
+    /** Speed (m/s) from the last position to this one, or null when it can't be told. Doesn't remember this one: call [note]. */
+    fun speedTo(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long): Double? {
+        if (this.lat.isNaN()) return null
+        val byFix = if (fixNs > 0L && this.fixNs > 0L) (fixNs - this.fixNs) / 1e9 else Double.NaN
+        val secs = if (byFix in 0.3..5.0) byFix else (arrivedMs - this.arrivedMs) / 1000.0
+        return NavigationPolicy.derivedSpeedMps(metres(this.lat, this.lon, lat, lon), secs)
     }
 
-    /**
-     * Whether the route being started counts as a slower way chosen on purpose (then quicker ones are only offered): any way but
-     * the quickest when picked by hand; the app's own pick only when over a minute slower.
-     */
-    fun isPickedSlower(time: Double, quickest: Double, pickedByHand: Boolean): Boolean =
-        if (pickedByHand) time > quickest else time > quickest + 60.0
+    fun note(lat: Double, lon: Double, fixNs: Long, arrivedMs: Long) {
+        this.lat = lat; this.lon = lon; this.fixNs = fixNs; this.arrivedMs = arrivedMs
+    }
+
+    private companion object {
+        /** Flat-earth distance: exact enough over the few hundred metres between two positions, and cheaper than great-circle. */
+        fun metres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val dN = (lat2 - lat1) * 111_195.0
+            val dE = (lon2 - lon1) * 111_195.0 * Math.cos(Math.toRadians((lat1 + lat2) / 2.0))
+            return Math.sqrt(dN * dN + dE * dE)
+        }
+    }
 }

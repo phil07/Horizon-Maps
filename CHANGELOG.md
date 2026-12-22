@@ -1,8 +1,18 @@
 ## Unreleased
 
+### New
+- Neuer Unterbau: Die App baut jetzt auf dem aktuellen Horizon Maps von benbishop028-arch auf (freie Software, GPL-3.0), ohne Abo und ohne Spendenaufruf. Neu sind unter anderem das Horizon-Design, eine eigene Karte ohne Mapbox-Konto mit 3D-Wahrzeichen, die auch offline geht, und Meldungen anderer Fahrer.
+  EN: New foundation: the app is now based on the current Horizon Maps by benbishop028-arch (free software, GPL-3.0), with no subscription and no donation card. New things include the Horizon look, the app's own map with no Mapbox account and with 3D landmarks, which also works offline, and reports from other drivers.
+- Online-Routen, Suche und Verkehr mit TomTom: Dafür reicht jetzt dein TomTom-Schlüssel, ein Mapbox-Token wird nicht mehr gebraucht. Ohne Schlüssel oder ohne Netz kommen die Routen aus dem geladenen Offline-Paket.
+  EN: Online routes, search and traffic with TomTom: your TomTom key is all it takes now, a Mapbox token is no longer needed. Without a key or a connection, routes come from the downloaded offline pack.
+
 ### Improved
-- Weniger Arbeit der Karte: Im Hintergrund (andere App im Vordergrund) wird die Karte nicht mehr bei jedem Takt aktualisiert, und beim Stehen pausieren die blinkenden Spuren und der Abbiegeschein (dank stingone, #463).
-  EN: Less map work: in the background (another app in front) the map is no longer updated every tick, and when standing still the blinking lanes and the turn glow pause (thanks to stingone, #463).
+- Akkustand und Verbrauch: Der Akkustand aus dem Widget deiner Auto-App ist weiter dabei, ebenso die ganze Verbrauchsrechnung mit Tempo, Kälte, Heizung, Steigung, Wind, Nässe und Stau und allem, was sie über dein Auto gelernt hat. Auch die Ladestopp-Vorschläge rechnen jetzt damit.
+  EN: Battery level and use: the battery level from your car app's widget is still there, and so is the whole estimate with speed, cold, heating, hills, wind, wet roads and traffic, and everything it has learned about your car. The charging stop suggestions use it now too.
+- Deine Einstellungen, Orte, Schlüssel, eigenen Routen und Offline-Pakete werden übernommen.
+  EN: Your settings, places, keys, own routes and offline packs are carried over.
+- Einige Funktionen der bisherigen App fehlen noch und kommen mit den nächsten Updates zurück, zum Beispiel die Planung mehrerer Ladestopps, der Parkschein-Timer und die Fahrzeugprofile.
+  EN: Some features of the previous app are still missing and return with the next updates, such as planning several charging stops, the parking timer and the vehicle profiles.
 
 ## 1.0.246 — 2026-10-28
 

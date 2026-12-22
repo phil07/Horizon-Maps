@@ -148,10 +148,11 @@ object EvModel {
      * kWh for the route from [from] to [to] metres. [limits]: the posted limits along it; [fallbackKmh] is used where none is
      * known (the route's own average speed); [style]: how fast you drive against the limit (1.0 = at the limit);
      * [unlimitedKmh]: your speed where there's no limit (an open Autobahn). [learned]: the correction per kind of road.
-     * [env]: hills and weather (none: a flat road in calm weather).
+     * [env]: hills and weather (none: a flat road in calm weather). [each] is told the kWh used so far at the end of every piece.
      */
     fun kwh(from: Double, to: Double, limits: List<LimitSec>, fallbackKmh: Double, style: Double, unlimitedKmh: Double,
-            baseKwhPerKm: Double, tempC: Double?, learned: DoubleArray, env: Env = Env.NONE, accelF: Double = 1.0): Double {
+            baseKwhPerKm: Double, tempC: Double?, learned: DoubleArray, env: Env = Env.NONE, accelF: Double = 1.0,
+            each: (Double, Double) -> Unit = { _, _ -> }): Double {
         if (to <= from) return 0.0
         val secs = limits.sortedBy { it.off }
         // the stretch is walked in pieces of at most 500 m, cut where a limit starts or ends
@@ -166,6 +167,7 @@ object EvModel {
         var speedUp = 0.0
         var aux = 0.0
         val dls = env.delays.sortedBy { it.off }
+        fun total() = maxOf(0.0, flat + aux + grade + speedUp * (accelF - 1.0)) * BUFFER
         while (at < to - 1e-6) {
             while (ci < cuts.size && cuts[ci] <= at + 1e-6) ci++
             val b = minOf(at + STEP, to, cuts.getOrNull(ci) ?: to)
@@ -182,28 +184,83 @@ object EvModel {
             prevKmh = kmh
             // traffic: this piece's share of a delay on its stretch makes it slower
             val piece = b - at
-            var secs = piece / (kmh.coerceAtLeast(5.0) / 3.6)
-            dls.firstOrNull { mid >= it.off && mid < it.end && it.end > it.off }?.let { d -> secs += d.secs * piece / (d.end - d.off) }
-            val v = (piece / secs * 3.6).coerceAtLeast(5.0)
+            var took = piece / (kmh.coerceAtLeast(5.0) / 3.6)
+            dls.firstOrNull { mid >= it.off && mid < it.end && it.end > it.off }?.let { d -> took += d.secs * piece / (d.end - d.off) }
+            val v = (piece / took * 3.6).coerceAtLeast(5.0)
             // the temperature of this stretch (the forecast nearest to it), else the trip's own: a drive up into the mountains or
             // into the cold is counted where it is cold, not with the average of the whole way
             val w = if (env.wx.isEmpty()) null else env.wxAt(mid)
             val tp = w?.temp ?: tempC
-            aux += auxKw(tp) * secs / 3600.0
+            aux += auxKw(tp) * took / 3600.0
             flat += part(piece, v, baseKwhPerKm, learned) * vehicleFactor(v, env.dragExtra, env.massKg, env.massRef) *
                 (if (w == null) 1.0 else wxFactor(w, v, env.bearing(mid))) * tempFactor(tp)
             val h = env.heightAt(b)
             if (h != null && prevH != null) grade += env.gradeKwh(h - prevH)
             prevH = h
             at = b
+            each(b, total())
         }
-        return maxOf(0.0, flat + aux + grade + speedUp * (accelF - 1.0)) * BUFFER
+        return total()
     }
 
     private const val STEP = 500.0
 
     private fun part(m: Double, kmh: Double, base: Double, learned: DoubleArray): Double =
         m / 1000.0 * base * speedFactor(kmh) * (learned.getOrNull(bucket(kmh)) ?: 1.0)
+
+    // ---- along a whole route ----
+    /** A route is cut in this many stretches. */
+    const val STEPS = 99
+
+    /**
+     * The battery use of a route of [len] metres: cumulative kWh at [STEPS] + 1 evenly spaced points along it (see [kwh] for the rest),
+     * for [at], [between] and [reach].
+     */
+    fun curve(len: Double, limits: List<LimitSec>, fallbackKmh: Double, style: Double, unlimitedKmh: Double, baseKwhPerKm: Double,
+              tempC: Double?, learned: DoubleArray, env: Env = Env.NONE, accelF: Double = 1.0): DoubleArray {
+        val e = DoubleArray(STEPS + 1)
+        if (len <= 0.0) return e
+        val step = len / STEPS
+        var i = 1; var atM = 0.0; var used = 0.0
+        kwh(0.0, len, limits, fallbackKmh, style, unlimitedKmh, baseKwhPerKm, tempC, learned, env, accelF) { b, k ->
+            val now = maxOf(used, k)
+            while (i <= STEPS && i * step <= b + 1e-6) { e[i] = used + (now - used) * ((i * step - atM) / (b - atM)).coerceIn(0.0, 1.0); i++ }
+            atM = b; used = now
+        }
+        while (i <= STEPS) e[i++] = used
+        return e
+    }
+
+    /** kWh used up to [m] metres along a route of [len] metres, from a [plan]. */
+    fun at(e: DoubleArray, len: Double, m: Double): Double {
+        if (len <= 0.0 || e.size < 2) return 0.0
+        val x = (m / len).coerceIn(0.0, 1.0) * (e.size - 1)
+        val i = minOf(x.toInt(), e.size - 2)
+        return e[i] + (e[i + 1] - e[i]) * (x - i)
+    }
+
+    /** kWh from [from] to [to] metres along the route. */
+    fun between(e: DoubleArray, len: Double, from: Double, to: Double): Double = at(e, len, to) - at(e, len, from)
+
+    /** How far along the route (metres) you are when [kwh] has been used since [from]; the route's length when it never gets there. */
+    fun reach(e: DoubleArray, len: Double, from: Double, kwh: Double): Double {
+        val target = at(e, len, from) + kwh
+        if (e.size < 2 || e.last() <= target) return len
+        // (start at [from], and run on over stretches that use nothing, such as a long descent, so the answer is never behind [from])
+        var i = minOf((from / len).coerceIn(0.0, 1.0) * (e.size - 1), e.size - 2.0).toInt()
+        while (i < e.size - 2 && e[i + 1] <= target) i++
+        val span = e[i + 1] - e[i]
+        return maxOf(from, (i + (if (span > 0.0) ((target - e[i]) / span).coerceIn(0.0, 1.0) else 0.0)) / (e.size - 1) * len)
+    }
+
+    /** What TomTom's eco route for an electric car is told: the same figures as our own estimate uses. */
+    fun tomTom(baseKwhPerKm: Double, tempC: Double?, learned: DoubleArray, massKg: Double, nowKwh: Double, battKwh: Double): String {
+        fun per100(kmh: Double) = part(100_000.0, kmh, baseKwhPerKm, learned) * tempFactor(tempC)
+        return String.format(java.util.Locale.US,
+            "&vehicleEngineType=electric&constantSpeedConsumptionInkWhPerHundredkm=50,%.1f:90,%.1f:130,%.1f&auxiliaryPowerInkW=%.2f" +
+                "&vehicleWeight=%d&uphillEfficiency=%.2f&downhillEfficiency=%.2f&currentChargeInkWh=%.1f&maxChargeInkWh=%.1f",
+            per100(50.0), per100(90.0), per100(130.0), auxKw(tempC), Math.round(massKg), DRIVE_EFF, DEFAULT_REGEN, nowKwh, battKwh)
+    }
 
     // ---- charging in the cold ----
     /**

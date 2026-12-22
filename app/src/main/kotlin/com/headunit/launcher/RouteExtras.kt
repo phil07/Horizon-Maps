@@ -11,23 +11,69 @@ import kotlin.math.min
 class RoutePoi(val kind: String, val name: String, val pos: LL)
 
 /** An average speed check from OpenStreetMap: where it starts and ends, and its limit (m/s, or null when not mapped). */
-/** An average speed check: where it starts and ends (one or more points each), its limit in m/s when mapped, and its cameras. */
-class AvgDef(val id: Long, val name: String, val starts: List<LL>, val ends: List<LL>, val limit: Double?, val devices: List<LL> = emptyList())
+class AvgDef(val id: Long, val name: String, val starts: List<LL>, val ends: List<LL>, val limit: Double?)
+
+/**
+ * Average speed checks found before, kept on the device (files/avgzones.json), so a road driven before shows its check straight
+ * away, even with no signal or a busy lookup server (GitHub #135). Refreshed whenever a lookup of the same area succeeds.
+ */
+object AvgCache {
+    private var all: List<AvgDef> = emptyList()
+    @Volatile private var loaded = false
+    private fun file(ctx: android.content.Context) = java.io.File(ctx.filesDir, "avgzones.json")
+
+    @Synchronized fun load(ctx: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        all = try {
+            val a = org.json.JSONArray(file(ctx).readText())
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                fun pts(k: String) = o.getJSONArray(k).let { p -> (0 until p.length()).map { j -> p.getJSONArray(j).let { LL(it.getDouble(0), it.getDouble(1)) } } }
+                AvgDef(o.getLong("id"), o.optString("name"), pts("s"), pts("e"), if (o.has("lim")) o.getDouble("lim") else null)
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** The ones round this stretch of road (with a few km to spare). */
+    @Synchronized fun near(line: List<LL>): List<AvgDef> {
+        if (line.isEmpty() || all.isEmpty()) return emptyList()
+        var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
+        for (p in line) { minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
+        return all.filter { d -> (d.starts + d.ends).any { it.lat in (minLat - 0.03)..(maxLat + 0.03) && it.lon in (minLon - 0.045)..(maxLon + 0.045) } }
+    }
+
+    /** Stores what a lookup of [line]'s area found: new ones added, changed ones replaced, ones gone from the map dropped. */
+    @Synchronized fun put(ctx: android.content.Context, line: List<LL>, found: List<AvgDef>) {
+        if (line.isEmpty()) return
+        var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
+        for (p in line) { minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
+        fun inside(d: AvgDef) = (d.starts + d.ends).all { it.lat in (minLat - 0.01)..(maxLat + 0.01) && it.lon in (minLon - 0.015)..(maxLon + 0.015) }
+        val ids = found.map { it.id }.toSet()
+        all = (all.filter { it.id !in ids && !inside(it) } + found).takeLast(500)
+        try {
+            val a = org.json.JSONArray()
+            for (d in all) {
+                fun arr(p: List<LL>) = org.json.JSONArray().also { j -> p.forEach { j.put(org.json.JSONArray().put(it.lat).put(it.lon)) } }
+                a.put(JSONObject().put("id", d.id).put("name", d.name).put("s", arr(d.starts)).put("e", arr(d.ends)).also { o -> d.limit?.let { o.put("lim", it) } })
+            }
+            val f = file(ctx); val tmp = java.io.File(f.path + ".tmp"); tmp.writeText(a.toString()); tmp.renameTo(f)
+        } catch (e: Exception) { }
+    }
+}
 
 /** The same things placed on a particular route, by distance from the route start (metres). */
 class PoiOnRoute(val poi: RoutePoi, val off: Double, val side: Double)
 class AvgOnRoute(val def: AvgDef, val start: Double, val end: Double)
 
-/** A motorway junction from OpenStreetMap (highway=motorway_junction): its name ("Frankfurter Kreuz", "Weiterstadt") and number ("17"). */
-class Jct(val name: String, val ref: String, val pos: LL)
-class JctOnRoute(val jct: Jct, val off: Double)
-
 /** Live state of the average speed check you are in. */
 /** [safeMs]: the most you can do for the rest of the zone and still average under the limit (0 = can't any more; null = not known yet). */
-class AvgInfo(val avgMs: Double, val limitMs: Double?, val leftM: Double, val over: Boolean, val ahead: Boolean, val toStartM: Double, val safeMs: Double? = null)
+/** [lenM]: the whole check's length (for the progress bar on its card, GitHub #268; 0 = not known). */
+class AvgInfo(val avgMs: Double, val limitMs: Double?, val leftM: Double, val over: Boolean, val ahead: Boolean, val toStartM: Double, val safeMs: Double? = null, val lenM: Double = 0.0)
 
 /** Next motorway services ahead. */
-class ServiceAhead(val name: String, val dist: Double, val fuel: String)
+/** [pos] and [off] (how far along the route it is) are for adding it as a stop when its card is tapped. */
+class ServiceAhead(val name: String, val dist: Double, val fuel: String, val pos: LL = LL(0.0, 0.0), val off: Double = 0.0)
 
 /** A marker on the route bar: what it is and how far along the route. */
 class BarEvent(val off: Double, val kind: String)
@@ -49,6 +95,57 @@ object RouteExtras {
         }
         if (out.size == 1) out += r.pts.last()
         return out
+    }
+
+    /**
+     * The route from [from] to [to] metres as a line that keeps to the road within about [tol] metres: points only where the road bends
+     * (a straight road needs two, a winding one many), at most [maxPts] (the tolerance is loosened until it fits). For searches that
+     * look a few metres either side of the route: [line]'s point every 250 m cut the corners of a winding town road by more than the
+     * 10 m that zebra crossings, speed bumps and stop signs were looked for within, so on some roads they were missed and on others
+     * not (karthikeyansr-lgtm, #481).
+     */
+    fun lineTight(r: Route, from: Double, to: Double, tol: Double, maxPts: Int): List<LL> {
+        val a = max(0.0, from); val b = min(r.len, to)
+        if (r.pts.size < 2 || b <= a) return emptyList()
+        val pts = ArrayList<LL>()
+        for (i in r.pts.indices) {
+            val c = r.cum[i]
+            if (c < a) { if (i + 1 < r.pts.size && r.cum[i + 1] >= a) pts += r.pts[i]; continue }
+            pts += r.pts[i]
+            if (c > b) break
+        }
+        if (pts.size < 2) return line(r, from, to, 250.0, maxPts)
+        var t = tol
+        repeat(6) {
+            val s = simplify(pts, t)
+            if (s.size <= maxPts) return s
+            t *= 2.0
+        }
+        return line(r, from, to, 250.0, maxPts)
+    }
+
+    /** Douglas–Peucker: the points of [pts] needed to keep within [tol] metres of it (flat metres round the first point). */
+    private fun simplify(pts: List<LL>, tol: Double): List<LL> {
+        val n = pts.size
+        if (n < 3) return pts
+        val lat0 = pts[0].lat
+        val kx = cos(Math.toRadians(lat0)) * 111320.0; val ky = 110574.0
+        val xs = DoubleArray(n) { (pts[it].lon - pts[0].lon) * kx }; val ys = DoubleArray(n) { (pts[it].lat - lat0) * ky }
+        val keep = BooleanArray(n); keep[0] = true; keep[n - 1] = true
+        val stack = ArrayDeque<Pair<Int, Int>>(); stack.addLast(0 to n - 1)
+        while (stack.isNotEmpty()) {
+            val (s, e) = stack.removeLast()
+            if (e - s < 2) continue
+            val dx = xs[e] - xs[s]; val dy = ys[e] - ys[s]; val len2 = dx * dx + dy * dy
+            var worst = -1.0; var wi = -1
+            for (i in s + 1 until e) {
+                val px = xs[i] - xs[s]; val py = ys[i] - ys[s]
+                val d = if (len2 < 1e-9) Math.hypot(px, py) else Math.abs(px * dy - py * dx) / Math.sqrt(len2)
+                if (d > worst) { worst = d; wi = i }
+            }
+            if (worst > tol && wi > 0) { keep[wi] = true; stack.addLast(s to wi); stack.addLast(wi to e) }
+        }
+        return pts.filterIndexed { i, _ -> keep[i] }
     }
 
     /** Distance along the route of the closest point to [p], and how far [p] is from the route. Null when it is further than [maxOff]. */
@@ -87,67 +184,216 @@ object RouteExtras {
             val t = e.optJSONObject("tags") ?: JSONObject()
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon")) else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
             val rest = t.optString("highway") == "rest_area"
-            val name = t.optString("name").ifBlank { t.optString("operator") }.ifBlank { if (rest) Lang.t("Rastplatz", "Rest area") else Lang.t("Raststätte", "Services") }
+            val name = t.optString("name").ifBlank { t.optString("operator") }.ifBlank { if (rest) "Rest area" else "Services" }
             out += RoutePoi(if (rest) "rest" else "services", name, pos)
         }
         return out
     }
 
     /**
-     * Speed bumps and schools right next to the route (blocking; throws when no server answers). Motorway junctions on the route
-     * (their names and numbers, for the turn card and the voice) come in the same request and are added to [jcts].
-     * (Average speed checks are looked up on their own, see AvgZones: this request is the slowest and the most likely to fail.)
+     * Marked crossings within [radiusM] of [p], for driving with no route (karthikeyansr-lgtm #427): where each is, which way the road
+     * runs there (so the stripes go across it), and whether it's a zebra (with Belisha beacons). Blocking.
      */
-    /** The marked crossings (zebras and others) within [radius] metres of [c], for the map when no route is driven (blocking; throws when no server answers). */
-    fun crossingsAround(c: LL, radius: Int = 260): List<RoutePoi> {
-        val q = "[out:json][timeout:20];node(around:$radius,${c.lat},${c.lon})[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|uncontrolled)$\"];out body 120;"
-        val els = Overpass.query(q, 8000, 20000, 2)
-        val out = ArrayList<RoutePoi>()
-        for (i in 0 until els.length()) {
-            val e = els.getJSONObject(i)
-            if (!e.has("lat")) continue
-            out += RoutePoi("crossing", e.optJSONObject("tags")?.optString("crossing").orEmpty(), LL(e.getDouble("lat"), e.getDouble("lon")))
-        }
-        return out
+    /**
+     * A zebra crossing (the one with Belisha beacons): mapped as one in any of OpenStreetMap's ways (crossing=zebra, the markings,
+     * or the older crossing_ref=zebra), and in Britain and Ireland any marked crossing with no signals, which by law is a zebra: a crossing
+     * with its stripes drawn but no beacons at it was one of those (karthikeyansr-lgtm, #427).
+     */
+    /** Britain and Ireland, where every zebra crossing has Belisha beacons by law. */
+    private val BEACON_LANDS = setOf("GB", "IE")
+    /** Whether a zebra crossing at [p] has Belisha beacons: only in Britain and Ireland, and only once the country is known
+     *  (not guessed from the phone's language, which put beacons on every crossing abroad, #506). */
+    fun beaconsAt(p: LL): Boolean = Overpass.countryHere(p) in BEACON_LANDS
+    private fun isZebra(t: JSONObject): Boolean {
+        val cr = t.optString("crossing").lowercase()
+        return cr == "zebra" || t.optString("crossing:markings").lowercase().contains("zebra") || t.optString("crossing_ref").lowercase() == "zebra"
     }
 
-    fun hazards(line: List<LL>, jcts: MutableList<Jct>? = null): List<RoutePoi> {
-        if (line.size < 2) return emptyList()
+    fun crossingsNear(p: LL, radiusM: Int = 800): List<Triple<LL, Double, Boolean>> {
+        val at = String.format(java.util.Locale.US, "%d,%.6f,%.6f", radiusM, p.lat, p.lon)
+        val q = "[out:json][timeout:20];" +
+            "(node(around:$at)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|uncontrolled)$\"];node(around:$at)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:$at)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 300;" +
+            // (the roads they cross, for their direction: not the footpath that crosses them)
+            "way(bn.c)[\"highway\"~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$\"]->.w;.w out body geom 600;"
+        val els = Overpass.query(q, 10000, 25000, 2)
+        val zebra = HashMap<Long, Boolean>()
+        val pos = HashMap<Long, LL>()
+        val ways = ArrayList<JSONObject>()
+        for (i in 0 until els.length()) {
+            val e = els.getJSONObject(i)
+            if (e.optString("type") == "way") { ways += e; continue }
+            if (e.optString("type") != "node" || !e.has("lat")) continue
+            val t = e.optJSONObject("tags") ?: continue
+            val id = e.optLong("id")
+            pos[id] = LL(e.getDouble("lat"), e.getDouble("lon"))
+            zebra[id] = isZebra(t) && beaconsAt(pos[id]!!)
+        }
+        val out = LinkedHashMap<Long, Triple<LL, Double, Boolean>>()
+        for (w in ways) {
+            val ids = w.optJSONArray("nodes") ?: continue
+            val g = w.optJSONArray("geometry") ?: continue
+            if (g.length() != ids.length() || g.length() < 2) continue
+            fun ptAt(k: Int) = g.getJSONObject(k).let { LL(it.getDouble("lat"), it.getDouble("lon")) }
+            for (k in 0 until ids.length()) {
+                val id = ids.optLong(k)
+                val here = pos[id] ?: continue
+                if (id in out) continue
+                val a = ptAt(maxOf(0, k - 1)); val b = ptAt(minOf(g.length() - 1, k + 1))
+                out[id] = Triple(here, Geo.bearing(a, b), zebra[id] == true)
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** Speed bumps and schools right next to the route, and average speed checks around it (blocking). */
+    fun hazards(line: List<LL>): Pair<List<RoutePoi>, List<AvgDef>> {
+        if (line.size < 2) return emptyList<RoutePoi>() to emptyList()
+        var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
+        for (p in line) { minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
+        val bbox = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", minLat - 0.01, minLon - 0.015, maxLat + 0.01, maxLon + 0.015)
         val pl = poly(line)
         val q = "[out:json][timeout:30];" +
-            "(node(around:14,$pl)[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"];" +
+            "(node(around:18,$pl)[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"];" +
             "node(around:90,$pl)[\"amenity\"=\"school\"];way(around:90,$pl)[\"amenity\"=\"school\"];)->.a;.a out center tags 300;" +
-            "node(around:10,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"]->.c;.c out body 400;" +
-            "node(around:12,$pl)[\"highway\"=\"stop\"]->.s;.s out body 300;" +
+            "(node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing\"~\"^(zebra|marked|traffic_signals|uncontrolled|pelican|toucan|puffin|pegasus)$\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing:markings\"=\"zebra\"];node(around:15,$pl)[\"highway\"=\"crossing\"][\"crossing_ref\"=\"zebra\"];)->.c;.c out body 400;" +
+            "node(around:15,$pl)[\"highway\"~\"^(stop|give_way)$\"]->.s;.s out body 300;way(bn.s)[\"highway\"]->.sw;.sw out body geom 600;" +
             "(node(around:12,$pl)[\"railway\"=\"level_crossing\"];node(around:12,$pl)[\"ford\"=\"yes\"];way(around:12,$pl)[\"ford\"=\"yes\"];)->.f;.f out center tags 200;" +
-            (if (jcts != null) "node(around:40,$pl)[\"highway\"=\"motorway_junction\"]->.j;.j out body 200;" else "")
+            // yellow box junctions (#603): a node, or the box drawn as an area (its middle is used)
+            "(node(around:15,$pl)[\"junction\"=\"yellow_box\"];way(around:15,$pl)[\"junction\"=\"yellow_box\"];)->.y;.y out center tags 200;"
+        // (average speed checks are no longer part of this big request: they have their own, see avgZones, so a slow or failed
+        // search for bumps and schools can't take them down with it, GitHub #135)
         val els = Overpass.query(q, 12000, 40000, 3)
         val pois = ArrayList<RoutePoi>()
         // (crossings come from their own set, so they never crowd out the bumps and schools)
+        val nodes = HashMap<Long, LL>()
+        val rels = ArrayList<JSONObject>()
+        // STOP and Give Way signs share the same road/direction check, so side-road signs are not shown on this route.
+        val signWays = ArrayList<JSONObject>()
+        val signs = ArrayList<Triple<Long, LL, JSONObject>>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
             when (e.optString("type")) {
-                "relation" -> {}
-                else -> {
-                    val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon")) else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) }
-                    val t = e.optJSONObject("tags") ?: continue
-                    if (pos == null) continue
-                    if (t.optString("highway") == "motorway_junction") {
-                        // (kept apart from the hazards: a junction is not something to warn about)
-                        val nm = Junctions.clean(t.optString("name").ifBlank { t.optString("name:de") })
-                        if (jcts != null && nm.isNotBlank()) jcts += Jct(nm, t.optString("ref").trim(), pos)
-                        continue
+                "relation" -> rels += e
+                "way" -> {
+                    if (e.has("geometry") && e.has("nodes")) signWays += e
+                    // (a box junction drawn as an area comes with just its middle, #603)
+                    else if (e.optJSONObject("tags")?.optString("junction") == "yellow_box") {
+                        val c = e.optJSONObject("center")
+                        if (c != null) pois += RoutePoi("box", "Box junction", LL(c.getDouble("lat"), c.getDouble("lon")))
                     }
-                    if (t.optString("highway") == "stop") pois += RoutePoi("stop", Lang.t("Stoppschild", "Stop"), pos)
+                }
+                else -> {
+                    val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon")) else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
+                    if (e.optString("type") == "node") nodes[e.optLong("id")] = pos
+                    val t = e.optJSONObject("tags") ?: continue
+                    if (t.optString("junction") == "yellow_box") pois += RoutePoi("box", "Box junction", pos)
+                    else if (t.optString("highway") == "stop" || t.optString("highway") == "give_way") signs += Triple(e.optLong("id"), pos, t)
                     else if (t.optString("railway") == "level_crossing") pois += RoutePoi("rail", "Level crossing", pos)
                     else if (t.optString("ford") == "yes") pois += RoutePoi("ford", "Ford", pos)
-                    else if (t.optString("highway") == "crossing") pois += RoutePoi("crossing", t.optString("crossing"), pos)
+                    else if (t.optString("highway") == "crossing") {
+                        val markings = t.optString("crossing:markings")
+                        val crossing = if (isZebra(t)) "zebra" else t.optString("crossing").ifBlank { markings }
+                        pois += RoutePoi("crossing", crossing, pos)
+                    }
                     else if (t.has("traffic_calming")) pois += RoutePoi("bump", t.optString("traffic_calming"), pos)
                     else if (t.optString("amenity") == "school") pois += RoutePoi("school", t.optString("name").ifBlank { "School" }, pos)
                 }
             }
         }
-        return pois
+        // #280: missing or malformed road geometry is not evidence that a sign controls this route.
+        for ((id, pos, t) in signs) if (try { stopForRoute(id, pos, t, signWays, line) } catch (x: Exception) { false }) {
+            if (t.optString("highway") == "give_way") pois += RoutePoi("give_way", "Give Way", pos)
+            else pois += RoutePoi("stop", "Stop", pos)
+        }
+        return pois to parseAvgs(rels, nodes)
+    }
+
+    /**
+     * Whether a stop sign is for you, not for a side road you pass (dubrava4ever, #178). A sign on a side street a few metres
+     * before it meets your road was within reach of the route, so it warned. It's kept only when the road it's on runs the same
+     * way as the route there (and its direction tag, if it has one, faces the way you're going). A sign drawn on the junction
+     * itself, with no direction, can't say which road it's for, so it's only kept when it's a stop for everyone (stop=all).
+     * With no road data for it, it's kept, as before.
+     */
+    private fun stopForRoute(id: Long, pos: LL, t: JSONObject, ways: List<JSONObject>, line: List<LL>): Boolean {
+        // the route's heading at its closest point to the sign
+        // (flat sums, no trigonometry: up to 300 signs against a long route, on a slow unit)
+        if (line.size < 2) return false
+        val kx = cos(Math.toRadians(pos.lat))
+        var best = Double.MAX_VALUE; var bi = 0
+        for (i in 0 until line.size - 1) {
+            val p = line[i]; val q = line[i + 1]
+            val ax = (p.lon - pos.lon) * kx; val ay = p.lat - pos.lat; val bx = (q.lon - pos.lon) * kx; val by = q.lat - pos.lat
+            val d = hypot(ax, ay) + hypot(bx, by) - hypot(bx - ax, by - ay)
+            if (d < best) { best = d; bi = i }
+        }
+        if (Geo.dist(line[bi], line[bi + 1]) < 0.5) return false
+        val rb = Geo.bearing(line[bi], line[bi + 1])
+        val dirTag = t.optString("direction").lowercase()
+        val all = t.optString("stop") == "all"
+        var onWays = 0
+        var forUs = false
+        for (w in ways) {
+            val ids = w.getJSONArray("nodes"); val g = w.getJSONArray("geometry")
+            var k = -1
+            for (j in 0 until ids.length()) if (ids.optLong(j) == id) { k = j; break }
+            if (k < 0 || g.length() < 2) continue
+            onWays++
+            val a = g.getJSONObject(max(k - 1, 0)); val b = g.getJSONObject(min(k + 1, g.length() - 1))
+            val wb = Geo.bearing(LL(a.getDouble("lat"), a.getDouble("lon")), LL(b.getDouble("lat"), b.getDouble("lon")))
+            val diff = abs(((wb - rb + 540.0) % 360.0) - 180.0)   // 0 = same way, 180 = opposite
+            when {
+                diff < 40.0 -> if (dirTag != "backward") forUs = true
+                diff > 140.0 -> if (dirTag != "forward") forUs = true
+            }
+        }
+        // #280: without the parent road geometry we cannot tell which road the stop sign controls, so don't guess.
+        if (onWays == 0) return false
+        if (!forUs) return false
+        // on the junction itself (where roads meet) with no direction: only a stop for everyone is clearly yours
+        if (onWays >= 2 && dirTag != "forward" && dirTag != "backward" && !all) return false
+        return true
+    }
+
+    /**
+     * The average speed checks round a stretch of route, in a small request of their own with a generous wait (busy Overpass servers
+     * took 26 to 34 seconds for it, longer than the old 25-second limit), GitHub #135.
+     */
+    fun avgZones(line: List<LL>): List<AvgDef> {
+        if (line.size < 2) return emptyList()
+        var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
+        for (p in line) { minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
+        val bbox = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", minLat - 0.01, minLon - 0.015, maxLat + 0.01, maxLon + 0.015)
+        val els = Overpass.query("[out:json][timeout:40];rel($bbox)[\"enforcement\"=\"average_speed\"]->.r;.r out body;node(r.r);out skel qt;", 10000, 45000, 3)
+        val nodes = HashMap<Long, LL>(); val rels = ArrayList<JSONObject>()
+        for (i in 0 until els.length()) {
+            val e = els.getJSONObject(i)
+            if (e.optString("type") == "relation") rels += e
+            else if (e.optString("type") == "node" && e.has("lat")) nodes[e.optLong("id")] = LL(e.getDouble("lat"), e.getDouble("lon"))
+        }
+        return parseAvgs(rels, nodes)
+    }
+
+    private fun parseAvgs(rels: List<JSONObject>, nodes: Map<Long, LL>): List<AvgDef> {
+        val avgs = ArrayList<AvgDef>()
+        for (rel in rels) {
+            val ms = rel.optJSONArray("members") ?: continue
+            val from = ArrayList<LL>(); val to = ArrayList<LL>(); val dev = ArrayList<LL>()
+            for (k in 0 until ms.length()) {
+                val m = ms.getJSONObject(k)
+                if (m.optString("type") != "node") continue
+                val p = nodes[m.optLong("ref")] ?: continue
+                when (m.optString("role")) { "from" -> from += p; "to" -> to += p; else -> dev += p }
+            }
+            val t = rel.optJSONObject("tags") ?: JSONObject()
+            val starts = from.ifEmpty { dev }; val ends = to.ifEmpty { dev }
+            if (starts.isEmpty() || ends.isEmpty()) continue
+            // read in the country the check is in: it was always read as British, where a limit with no unit is in mph, so a
+            // 60 km/h check elsewhere came out as 60 mph and showed as 95 km/h (GitHub #106)
+            val lim = t.optString("maxspeed").takeIf { it.isNotBlank() }?.let { Overpass.parseSpeed(it, Overpass.countryAt(starts.first())) }
+            avgs += AvgDef(rel.optLong("id"), t.optString("name").ifBlank { "Average speed check" }, starts, ends, lim)
+        }
+        return avgs
     }
 
     /** Places an average speed check on the route: it runs from its first start point to its last end point. */
@@ -163,74 +409,13 @@ object RouteExtras {
         val d = c.get(java.util.Calendar.DAY_OF_WEEK)
         if (d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY) return false
         val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
-        // German schools start earlier and many finish around midday (or mid-afternoon on long days)
-        if (RoadRefs.country.uppercase() in setOf("DE", "AT", "CH"))
-            return m in (7 * 60)..(8 * 60 + 15) || m in (11 * 60 + 15)..(13 * 60 + 45) || m in (15 * 60 + 15)..(16 * 60 + 30)
         return m in (8 * 60)..(9 * 60 + 30) || m in (14 * 60 + 45)..(16 * 60 + 15)
     }
 
     /** Compass point for a heading in degrees. */
-    fun compass(h: Double): String = (if (Lang.de) arrayOf("N", "NO", "O", "SO", "S", "SW", "W", "NW") else arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW"))[(((h % 360.0) + 360.0 + 22.5) / 45.0).toInt() % 8]
+    fun compass(h: Double): String = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(((h % 360.0) + 360.0 + 22.5) / 45.0).toInt() % 8]
 }
 
-
-/**
- * Motorway junction names for the turn card and the voice: "Frankfurter Kreuz", "Dreieck Darmstadt" (said "am Frankfurter Kreuz")
- * and plain exits ("Ausfahrt 17 Weiterstadt", said "an der Ausfahrt 17 Weiterstadt").
- */
-object Junctions {
-    // an interchange between motorways (not an exit to a town); whole words only, so "Kreuztal" stays an exit
-    private val interRx = Regex("(?iu)(?<!\\p{L})(autobahnkreuz|autobahndreieck|kreuz|dreieck|knoten|verzweigung|knooppunt|interchange|échangeur|echangeur|autobahnknoten)(?!\\p{L})")
-    private val feminine = Regex("(?i)(?<!\\p{L})verzweigung(?!\\p{L})")
-
-    /** The name as signed: without a leading "Anschlussstelle" / "AS" (the exit word is added when it's shown). */
-    fun clean(name: String): String = name.trim().replace(Regex("^(?i)(anschlussstelle|ausfahrt|as)\\s+"), "").trim()
-
-    fun isInterchange(name: String): Boolean = interRx.containsMatchIn(name)
-
-    /** On the card: "Frankfurter Kreuz" as it is, or "Ausfahrt 17 Weiterstadt" for a plain exit. */
-    fun label(name: String, num: String): String =
-        if (isInterchange(name)) name else Lang.t("Ausfahrt", "Exit") + (if (num.isNotBlank()) " $num" else "") + " $name"
-
-    /** Spoken before the manoeuvre: "am Frankfurter Kreuz", "an der Verzweigung Zürich-Ost", "an der Ausfahrt 17 Weiterstadt". */
-    fun at(name: String, num: String): String = when {
-        isInterchange(name) -> Lang.t(if (feminine.containsMatchIn(name)) "an der $name" else "am $name", "at $name")
-        else -> Lang.t("an der Ausfahrt", "at exit") + (if (num.isNotBlank()) " $num" else "") + " $name"
-    }
-
-    /** "Ausfahrt 17 Weiterstadt nehmen", for a step that leaves the motorway there. */
-    fun take(name: String, num: String): String =
-        Lang.t("Ausfahrt" + (if (num.isNotBlank()) " $num" else "") + " $name nehmen", "take exit" + (if (num.isNotBlank()) " $num" else "") + " $name")
-
-    /** True for a manoeuvre a junction name belongs to: leaving or splitting off on a motorway (not a turn, a roundabout or joining one). */
-    fun fits(s: Step): Boolean {
-        val m = s.maneuver.uppercase()
-        if (m.startsWith("ROUNDABOUT") || m.startsWith("ARRIVE") || m.startsWith("DEPART") || m.contains("ENTER") || m.contains("ENTRANCE") || m.contains("UTURN") || m.startsWith("TURN") || m.startsWith("SHARP")) return false
-        return s.exitNo.isNotBlank() || m.contains("KEEP") || m.contains("BEAR") || m.contains("EXIT") || m.contains("RAMP") || m.contains("FORK") || m.contains("MOTORWAY")
-    }
-
-    /**
-     * The junction at a step: the router's own name when it has one, else the nearest OpenStreetMap junction node on the route
-     * from 400 m before the manoeuvre to 150 m after it (with the same number, when both have one). Carrying straight on is
-     * only named at an interchange ("am Frankfurter Kreuz geradeaus"), never at a plain exit you drive past.
-     * Returns the name and the exit number to show with it.
-     */
-    fun forStep(s: Step, onRoute: List<JctOnRoute>): Pair<String, String>? {
-        if (s.jct.isNotBlank()) return clean(s.jct) to s.exitNo
-        val straight = s.maneuver.uppercase().let { it == "STRAIGHT" || it == "FOLLOW" || it == "CONTINUE" }
-        if (!straight && !fits(s)) return null
-        var best: JctOnRoute? = null
-        for (j in onRoute) {
-            val d = j.off - s.off
-            if (d < -400.0 || d > 150.0) continue
-            if (s.exitNo.isNotBlank() && j.jct.ref.isNotBlank() && !j.jct.ref.equals(s.exitNo, true)) continue
-            if (straight && !isInterchange(j.jct.name)) continue
-            if (best == null || abs(d) < abs(best.off - s.off)) best = j
-        }
-        val b = best ?: return null
-        return b.jct.name to s.exitNo.ifBlank { b.jct.ref }
-    }
-}
 
 /** Bends on a route that are not junctions: (distance along the route, -1 left / +1 right). */
 fun routeBends(r: Route): List<Pair<Double, Int>> {
@@ -257,65 +442,4 @@ fun routeBends(r: Route): List<Pair<Double, Int>> {
         out += c to (if (d < 0) -1 else 1)
     }
     return out
-}
-
-/** A bend that needs slowing for: its stretch of the route ([start] to [end] metres along it), the speed it can be taken at (m/s) and its side. */
-class SharpBend(val start: Double, val end: Double, val safeMs: Double, val dir: Int)
-
-/**
- * Bends that need slowing for, worked out from the shape of the route alone: the radius at each point (the way the route turns over
- * 20 m either side), and from it the speed a car takes it at without feeling it (a sideways pull of about 2.2 m/s²). A bend counts
- * when that speed is under [limitMs] and it turns at least 40 degrees. Junction turns (a step of the route) and roundabouts
- * don't count.
- */
-fun sharpBends(r: Route, limitMs: Double = 19.4): List<SharpBend> {
-    val n = r.pts.size
-    if (n < 4 || r.len < 80.0) return emptyList()
-    val half = 20.0
-    val stepOffs = r.steps.map { it.off }
-    // the safe speed every 5 m along the route (a big number where it's straight)
-    val ds = 5.0
-    val count = (r.len / ds).toInt() + 1
-    val safe = DoubleArray(count) { 99.0 }
-    val turn = DoubleArray(count)
-    for (k in 0 until count) {
-        val c = k * ds
-        if (c < half || c > r.len - half) continue
-        val a = Geo.pointOnLine(r.pts, r.cum, c - half).first
-        val m = Geo.pointOnLine(r.pts, r.cum, c).first
-        val b = Geo.pointOnLine(r.pts, r.cum, c + half).first
-        if (Geo.dist(a, m) < 4.0 || Geo.dist(m, b) < 4.0) continue
-        val d = (Geo.bearing(m, b) - Geo.bearing(a, m) + 540.0) % 360.0 - 180.0
-        turn[k] = d
-        val theta = Math.toRadians(Math.abs(d))
-        if (theta < 0.05) continue
-        val radius = half / theta
-        safe[k] = Math.sqrt(2.2 * radius)
-    }
-    val out = ArrayList<SharpBend>()
-    var k = 0
-    while (k < count) {
-        if (safe[k] >= limitMs) { k++; continue }
-        // a run of sharp points on one side
-        val side = if (turn[k] < 0) -1 else 1
-        var e = k; var minS = safe[k]; var sum = 0.0
-        while (e + 1 < count && safe[e + 1] < limitMs && (if (turn[e + 1] < 0) -1 else 1) == side) { e++; minS = Math.min(minS, safe[e]) }
-        for (i in k..e) sum += Math.abs(turn[i])
-        val start = Math.max(0.0, k * ds - half); val end = Math.min(r.len, e * ds + half)
-        val total = Math.abs(Geo.bearing(Geo.pointOnLine(r.pts, r.cum, start).first, Geo.pointOnLine(r.pts, r.cum, (start + end) / 2).first) -
-            Geo.bearing(Geo.pointOnLine(r.pts, r.cum, (start + end) / 2).first, Geo.pointOnLine(r.pts, r.cum, end).first))
-        val turned = Math.min(total, 360.0 - total)
-        // not a junction turn: no step of the route inside it or just before or after
-        val atStep = stepOffs.any { it > start - 35.0 && it < end + 35.0 && it > 20.0 && it < r.len - 20.0 }
-        if (turned >= 40.0 && !atStep) out += SharpBend(start, end, minS, side)
-        k = e + 1
-    }
-    // bends close together are one: warned once, at the first
-    val merged = ArrayList<SharpBend>()
-    for (b in out) {
-        val last = merged.lastOrNull()
-        if (last != null && b.start - last.end < 60.0) merged[merged.size - 1] = SharpBend(last.start, b.end, Math.min(last.safeMs, b.safeMs), last.dir)
-        else merged += b
-    }
-    return merged
 }

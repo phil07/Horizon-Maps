@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -9,21 +10,20 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- keeps an offline map download going while the app is in the background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- "where you parked" when the phone leaves the car's Bluetooth -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- installing a downloaded update of the app (Android asks you to allow it the first time) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- lists the widgets of every app (the car maker's app, for the battery level). Not on Google Play, so allowed here -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Android Auto: the navigation layout, and drawing the map on the car screen -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
-    <!-- Android Auto: the battery level from the car (asked for once, in the car) -->
-    <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
+    <!-- Android Auto: voice search from the app's own microphone button (asked for the first time it's used) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+    <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
+    <!-- the widgets of the car makers' apps, for the electric car's battery level (the Google Play build names those apps instead) -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -34,11 +34,27 @@
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.PICK" />
             <data android:mimeType="vnd.android.cursor.dir/phone_v2" />
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- walking directions in another maps app (the walk to the destination, and back to the car) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="www.google.com" android:pathPrefix="/maps" />
         </intent>
         <!-- Android Auto, for the shortcuts to its settings -->
         <package android:name="com.google.android.projection.gearhead" />
@@ -52,14 +68,6 @@
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.HorizonNav">
-        <!-- hands a downloaded and checked update to Android's installer -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
-        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -85,6 +93,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="google.navigation" />
             </intent-filter>
+            <!-- "navigate to ..." and "add a stop at ..." from Gemini / Google Assistant on the phone -->
+            <intent-filter>
+                <action android:name="android.intent.action.NAVIGATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="geo" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -103,13 +117,6 @@
                 <data android:host="www.google.co.uk" />
                 <data android:pathPrefix="/maps" />
             </intent-filter>
-            <!-- the way back from the car maker's sign-in page (Settings > Fuel > Your electric car) -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="horizonnav" android:host="cloud" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -117,33 +124,14 @@
             </intent-filter>
         </activity>
 
-        <!-- the parking time reminder (Parkuhr) and its "Aufheben" button -->
-        <receiver
-            android:name=".ParkTimerReceiver"
-            android:exported="false">
-            <!-- the phone restarted: the parking reminder is set up again (Android drops all alarms then) -->
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".CarBluetoothReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
-                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
-            </intent-filter>
-        </receiver>
-
         <service
-            android:name=".NavService"
+            android:name=".PackDownloadService"
             android:exported="false"
-            android:foregroundServiceType="location" />
-        <!-- lets the app see the song and artwork of the media playing (Settings › Screen & sizes › While driving) -->
+            android:foregroundServiceType="dataSync" />
+        <!-- the media bar's song and artwork: only so notification access can be given, which lets it see what's playing -->
         <service
-            android:name=".MediaNotifListener"
-            android:label="Horizon Nav"
+            android:name=".MediaListener"
+            android:label="@string/app_name"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -151,9 +139,9 @@
             </intent-filter>
         </service>
         <service
-            android:name=".OfflineDownloadService"
+            android:name=".NavService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="location" />
             <!-- Android Auto: the car connects to this when the phone is plugged in -->
         <service
             android:name=".car.CarNavService"
@@ -163,7 +151,7 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
-                <!-- cars with a map on the driver's display (behind the steering wheel) -->
+                <!-- the map on the driver's display too, on cars that offer it -->
                 <category android:name="androidx.car.app.category.FEATURE_CLUSTER" />
             </intent-filter>
             <!-- "Hey Google, navigate to ..." on Android Auto, and other apps' navigate links while driving -->

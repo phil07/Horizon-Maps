@@ -243,7 +243,8 @@ object EvWidget {
     private fun fallbackKm(p: Prefs, pct: Int): Int? {
         // the chosen car's battery first (as the estimate uses it), else the size typed in Settings
         val batt = (EvCars.batteryKwh(p) ?: p.s(PreferenceKeys.EV_BATTERY_KWH, "").replace(',', '.').toDoubleOrNull())?.takeIf { it > 5.0 } ?: return null
-        val kmPerKwh = p.s(PreferenceKeys.EVMPK, "").replace(',', '.').toDoubleOrNull()?.takeIf { it in 2.0..15.0 } ?: 5.5
+        // (the efficiency is kept in miles per kWh)
+        val kmPerKwh = p.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { it * 1.609344 }?.takeIf { it in 2.0..15.0 } ?: 5.5
         return Math.round(pct / 100.0 * batt * kmPerKwh).toInt().takeIf { it >= 1 }
     }
 

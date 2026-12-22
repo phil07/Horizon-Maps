@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EvModelTest {
+    private val ones = doubleArrayOf(1.0, 1.0, 1.0)
+
     @Test fun fasterCostsMore() {
         assertEquals(1.0, EvModel.speedFactor(80.0), 1e-9)
         assertTrue(EvModel.speedFactor(130.0) > 1.4)
@@ -110,5 +112,40 @@ class EvModelTest {
     @Test fun fuelBySpeed() {
         val l = EvModel.litres(0.0, 100_000.0, listOf(LimitSec(0.0, 100_000.0, 130 / 3.6)), 80.0, 1.0, 140.0, 6.0)
         assertEquals(6.0 * 1.32 * 1.10, l, 0.05)
+    }
+
+    // ---- along a route ----
+    private fun curve(len: Double, kmh: Double, env: EvModel.Env = EvModel.Env.NONE) =
+        EvModel.curve(len, emptyList(), kmh, 1.0, 140.0, 0.18, 20.0, ones, env)
+
+    @Test fun theCurveEndsAtTheRoutesUse() {
+        val limits = listOf(LimitSec(0.0, 20_000.0, 50 / 3.6), LimitSec(20_000.0, 120_000.0, 130 / 3.6))
+        val env = EvModel.Env(doubleArrayOf(0.0, 60_000.0, 120_000.0), doubleArrayOf(100.0, 700.0, 300.0))
+        val c = EvModel.curve(120_000.0, limits, 80.0, 1.05, 140.0, 0.18, 0.0, ones, env, 1.1)
+        assertEquals(EvModel.kwh(0.0, 120_000.0, limits, 80.0, 1.05, 140.0, 0.18, 0.0, ones, env, 1.1), c.last(), c.last() * 0.01)
+        for (i in 1 until c.size) assertTrue(c[i] >= c[i - 1])
+        assertEquals(EvModel.STEPS + 1, c.size)
+    }
+
+    @Test fun lookupsAlongTheCurve() {
+        val len = 99_000.0
+        for (l in listOf(len, 900.0)) assertEquals(l / 1000.0 * 0.18, curve(l, 80.0).last(), 1e-6)
+        val e = curve(len, 80.0)
+        assertEquals(e.last() / 2, EvModel.at(e, len, 49_500.0), 1e-6)
+        assertEquals(e.last() / 2, EvModel.between(e, len, 24_750.0, 74_250.0), 1e-6)
+        assertEquals(49_500.0, EvModel.reach(e, len, 0.0, e.last() / 2), 1.0)
+        assertEquals(len, EvModel.reach(e, len, 0.0, e.last() * 2), 1e-9)
+    }
+
+    @Test fun reachNeverGoesBehindWhereYouAreOnAnEmptyStretch() {
+        // energy stands still from 33 to 66 km (a long descent): with nothing left to use you can cover it, and not end up behind
+        val e = DoubleArray(101) { if (it < 33) it.toDouble() else if (it < 66) 33.0 else 33.0 + (it - 66) }
+        assertEquals(66_000.0, EvModel.reach(e, 100_000.0, 49_500.0, 0.0), 1.0)
+    }
+
+    @Test fun tomTomIsToldTheSameFigures() {
+        val s = EvModel.tomTom(0.18, -5.0, ones, 2000.0, 40.0, 60.0)
+        assertTrue(s, s.contains("auxiliaryPowerInkW=3.00") && s.contains("vehicleWeight=2000") && s.contains("currentChargeInkWh=40.0&maxChargeInkWh=60.0"))
+        assertTrue(s, s.contains("50,16.8:"))   // 18 × 0.85 × 1.10
     }
 }

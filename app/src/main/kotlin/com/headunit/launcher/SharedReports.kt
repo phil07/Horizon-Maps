@@ -1,168 +1,261 @@
 package com.headunit.launcher
 
-import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Locale
-import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.round
+import kotlin.math.sqrt
 
 /**
- * Reports shared with other drivers (police, accident, hazard, breakdown, mobile camera, traffic jam) through Horizon's own small
- * reports server (a small Cloudflare Worker). Anonymous: only the kind, the position, the time and a random id made once on
- * this device are sent. The server's address is built into the app (BuildConfig.REPORTS_URL) and can be replaced in Settings; with
- * no address at all the whole feature is quietly off.
- *
- * Blocking: call off the main thread. Nothing here throws, and a failed request only notes [lastError] (for the settings page),
- * so a weak signal never pops up messages while driving.
+ * A road report from another Horizon driver (or, later, another source such as a road authority), as the report server sends it
+ * (see server/reports.js). Plain numbers only, so a few thousand of them cost little memory on a head unit.
  */
-object SharedReports {
-    private const val UA = "HorizonNav/1.0"
-    private const val TIMEOUT_MS = 8000
+class SharedReport(
+    val id: String,
+    /** The server's type: police, accident, hazard, broken_down, mobile_camera, traffic_jam, construction, road_closure. */
+    val type: String,
+    val lat: Double, val lon: Double,
+    /** The way the reporter was heading (degrees), or -1 when not known. */
+    val heading: Int,
+    /** Seconds since 1970: made, last said to be still there, and when it stops being shown. */
+    val created: Long, val confirmed: Long, val expires: Long,
+    val still: Int, val gone: Int,
+    /** Seen by a second driver (or from a trusted source); a report from one phone alone is shown as less sure. */
+    val sure: Boolean,
+    val source: String,
+)
 
-    /** A report from the server. [exp] is already moved to this device's clock (the server's clock can differ a little). */
-    class Item(val id: Long, val kind: String, val pos: LL, val t: Long, val exp: Long, val up: Int, val down: Int, val mine: Boolean = false)
+/** A marker to draw: the report shown, and how many reports of that type it stands for (nearby ones are grouped). */
+class SharedMarker(val report: SharedReport, val count: Int)
 
-    /** The last list fetched (all of the server's answer, before it's narrowed to the route and the car's surroundings). */
-    @Volatile var items: List<Item> = emptyList()
-        private set
-    /** How many shared reports are shown now (set by the engine after narrowing), for the settings page. */
-    @Volatile var shownCount = 0
-    /** When the last request went through, and the last failure ("" when the last request worked). */
-    @Volatile var lastOkAt = 0L
-        private set
-    @Volatile var lastError = ""
-        private set
-
-    /** Reports voted away ("Weg") on this device: hidden at once, on the phone and on Android Auto, without waiting for the server. */
-    private val gone = java.util.Collections.synchronizedSet(HashSet<Long>())
-    fun markGone(id: Long) { gone.add(id) }
-    fun isGone(id: Long) = id in gone
-    /** Ids of reports sent from this device in this session (the server can merge yours into one nearby: that one is then yours too). */
-    private val own = java.util.Collections.synchronizedSet(HashSet<Long>())
-    fun markOwn(id: Long) { own.add(id) }
-    fun isOwn(id: Long) = id in own
-
-    /** The server's address: the one from Settings, else the built-in one; "" when there is none (the feature is then off). */
-    fun baseUrl(prefs: Prefs): String {
-        var u = prefs.s(PreferenceKeys.REPORTS_URL, "").trim().ifBlank { BuildConfig.REPORTS_URL.trim() }
-        if (u.isBlank()) return ""
-        if (!u.contains("://")) u = "https://$u"
-        return u.trimEnd('/')
+/**
+ * The parts of shared road reports that are only arithmetic (no network, no Android), so they can be tested on a computer: which
+ * boxes to ask the server for, which reports to keep, which to draw and group, and the small file they're kept in between runs.
+ */
+object SharedReportLogic {
+    /** The app's own report kinds and the server's types, both ways. */
+    fun typeOf(kind: String): String = when (kind) {
+        "accident" -> "accident"; "hazard" -> "hazard"; "breakdown" -> "broken_down"; "mobilecam" -> "mobile_camera"
+        "traffic" -> "traffic_jam"; "roadworks" -> "construction"; "closed" -> "road_closure"; else -> "police"
+    }
+    fun kindOf(type: String): String = when (type) {
+        "accident" -> "accident"; "hazard" -> "hazard"; "broken_down" -> "breakdown"; "mobile_camera" -> "mobilecam"
+        "traffic_jam" -> "traffic"; "construction" -> "roadworks"; "road_closure" -> "closed"; "police" -> "police"; else -> "hazard"
     }
 
-    fun configured(prefs: Prefs) = baseUrl(prefs).isNotBlank()
+    private val TYPES = listOf("police", "accident", "hazard", "broken_down", "mobile_camera", "traffic_jam", "construction", "road_closure")
+    private fun typeIndex(t: String) = TYPES.indexOf(t).let { if (it < 0) TYPES.size else it }
+
+    /** Types the driver can switch off by themselves (Settings), and those a country's rules may switch off. */
+    val SWITCHABLE = listOf("police", "mobile_camera")
+
+    // ------------------------------------------------------------------ what to ask for
+
+    /** The server shares answers on a 0.1 degree grid (see server/worker.js), so boxes are asked for on the same grid. */
+    const val GRID = 0.1
+    /** Half the size of a box asked for along the route: the square the route is in and its neighbours. */
+    const val HALF = 0.1
+    /** A visible map wider than this (zoomed out) asks for nothing: never the whole country. */
+    const val MAX_VIEW = 0.6
+
+    private fun snap(v: Double) = round(v / GRID) * GRID
 
     /**
-     * Sharing is on (Settings, on by default): your own reports go to the server, other drivers' are fetched and shown, and you can
-     * answer "Noch da / Weg". Off means no network at all for reports.
+     * The boxes (west, south, east, north) to ask for: the visible map when it's small enough, then squares along the route
+     * ahead, nearest first, at most [maxBoxes]. Each box is centred on a grid point, so every phone near there asks the same.
      */
-    fun sharing(prefs: Prefs) = configured(prefs) && prefs.b(PreferenceKeys.REPORTS_SHARE, true)
-
-    /** This device's random id: made once and kept (it identifies nothing but this install). */
-    fun deviceId(prefs: Prefs): String {
-        val have = prefs.s(PreferenceKeys.REPORTS_DEVICE, "")
-        if (have.length >= 16) return have
-        val id = UUID.randomUUID().toString()
-        prefs.put(PreferenceKeys.REPORTS_DEVICE, id)
-        return id
-    }
-
-    /** Sends a new report; returns its id on the server (an existing one when the server merged it into a report nearby), or null. */
-    fun send(prefs: Prefs, kind: String, pos: LL): Long? {
-        val base = baseUrl(prefs)
-        if (base.isBlank()) return null
-        return try {
-            val body = JSONObject().put("kind", kind).put("lat", round5(pos.lat)).put("lon", round5(pos.lon)).toString()
-            val o = JSONObject(request("POST", "$base/v1/reports", deviceId(prefs), body))
-            val id = o.optLong("id", 0L)
-            ok()
-            if (id > 0) id else null
-        } catch (e: Exception) { fail(e); null }
-    }
-
-    /**
-     * The reports in force inside the box (south, west, north, east in degrees; at most 6 degrees per side). Returns null when the
-     * request failed (the caller keeps what it had).
-     */
-    fun fetch(prefs: Prefs, s: Double, w: Double, n: Double, e: Double): List<Item>? {
-        val base = baseUrl(prefs)
-        if (base.isBlank()) return null
-        return try {
-            fun f(v: Double) = String.format(Locale.US, "%.5f", v)
-            val text = request("GET", "$base/v1/reports?s=${f(s)}&w=${f(w)}&n=${f(n)}&e=${f(e)}", deviceId(prefs), null)
-            val o = JSONObject(text)
-            val local = System.currentTimeMillis()
-            // the server's clock against ours, so a report's end time means the same here
-            val skew = if (o.has("now")) o.optLong("now", local) - local else 0L
-            val arr = o.optJSONArray("reports")
-            val out = ArrayList<Item>()
-            if (arr != null) for (i in 0 until arr.length()) {
-                val r = arr.optJSONObject(i) ?: continue
-                val id = r.optLong("id", 0L)
-                val kind = r.optString("kind", "")
-                val lat = r.optDouble("lat", Double.NaN); val lon = r.optDouble("lon", Double.NaN)
-                if (id <= 0 || kind.isBlank() || lat.isNaN() || lon.isNaN()) continue
-                val exp = r.optLong("exp", 0L) - skew
-                if (exp <= local) continue
-                // ("mine": sent from this device; never shown as someone else's, and gone for good once you delete your own reports)
-                out += Item(id, kind, LL(lat, lon), r.optLong("t", local) - skew, exp, r.optInt("up", 0), r.optInt("down", 0), r.optBoolean("mine", false))
+    fun boxesFor(view: DoubleArray?, ahead: List<LL>, maxBoxes: Int = 6): List<DoubleArray> {
+        val out = ArrayList<DoubleArray>()
+        val centres = ArrayList<LL>()
+        fun covered(c: LL) = centres.any { abs(it.lat - c.lat) < HALF - 1e-9 && abs(it.lon - c.lon) < HALF - 1e-9 }
+        if (view != null && view.size == 4) {
+            val w = view[0]; val s = view[1]; val e = view[2]; val n = view[3]
+            if (e - w in 0.0..MAX_VIEW && n - s in 0.0..MAX_VIEW) {
+                val c = LL(snap((s + n) / 2), snap((w + e) / 2))
+                val hLat = max(HALF, ceilTo((n - s) / 2)); val hLon = max(HALF, ceilTo((e - w) / 2))
+                out += doubleArrayOf(c.lon - hLon, c.lat - hLat, c.lon + hLon, c.lat + hLat)
+                // (only the middle of a big view counts as covered for the route's boxes; a small one covers its square)
+                centres += c
             }
-            ok()
-            out
-        } catch (e: Exception) { fail(e); null }
+        }
+        for (p in ahead) {
+            if (out.size >= maxBoxes) break
+            val c = LL(snap(p.lat), snap(p.lon))
+            if (covered(c)) continue
+            centres += c
+            out += doubleArrayOf(c.lon - HALF, c.lat - HALF, c.lon + HALF, c.lat + HALF)
+        }
+        return out
+    }
+    private fun ceilTo(v: Double) = kotlin.math.ceil(v / 0.05) * 0.05
+
+    /** Points along the route from [progress] metres for [ahead] metres, about every [step] metres (for [boxesFor]). */
+    fun routeAhead(pts: List<LL>, cum: DoubleArray, progress: Double, ahead: Double = 60_000.0, step: Double = 3_000.0): List<LL> {
+        if (pts.isEmpty() || cum.size != pts.size) return emptyList()
+        val out = ArrayList<LL>()
+        var next = progress
+        for (i in pts.indices) {
+            if (cum[i] < next) continue
+            if (cum[i] > progress + ahead) break
+            out += pts[i]; next = cum[i] + step
+        }
+        return out
     }
 
-    /** Keeps the last fetched list (all boxes of one refresh together). */
-    /** Takes back your own report on the server (only the device that made it can; everyone stops seeing it). */
-    fun delete(prefs: Prefs, id: Long): Boolean = try {
-        request("DELETE", "${baseUrl(prefs)}/v1/reports/$id", deviceId(prefs), null); true
-    } catch (e: Exception) { false }
+    // ------------------------------------------------------------------ keeping them
 
-    fun remember(list: List<Item>) { items = list }
+    /**
+     * Folds a fresh answer for [boxes] into what's known: inside those boxes the server's answer replaces what was there (so a
+     * report voted away disappears); elsewhere what's known is kept until it runs out. At most [cap] are kept, nearest [near] first.
+     */
+    fun merge(known: List<SharedReport>, fresh: List<SharedReport>, boxes: List<DoubleArray>, nowSec: Long, near: LL?, cap: Int = 4000): List<SharedReport> {
+        fun inside(r: SharedReport) = boxes.any { b -> r.lon >= b[0] && r.lat >= b[1] && r.lon <= b[2] && r.lat <= b[3] }
+        val byId = LinkedHashMap<String, SharedReport>()
+        for (r in known) if (r.expires > nowSec && !inside(r)) byId[r.id] = r
+        for (r in fresh) if (r.expires > nowSec) byId[r.id] = r
+        val all = byId.values.toList()
+        if (all.size <= cap || near == null) return all.take(cap)
+        return all.sortedBy { flatDist(near, it.lat, it.lon) }.take(cap)
+    }
 
-    /** "Noch da" (still = true) or "Weg" for a report from someone else. True when the server took it. */
-    fun vote(prefs: Prefs, id: Long, still: Boolean): Boolean {
-        val base = baseUrl(prefs)
-        if (base.isBlank()) return false
-        return try {
-            request("POST", "$base/v1/reports/$id/vote", deviceId(prefs), JSONObject().put("still", still).toString())
-            ok()
-            true
-        } catch (e: Exception) {
-            // (an expired or already removed report answers 404: nothing went wrong with the server)
-            if (e.message == "HTTP 404") ok() else fail(e)
-            false
+    /** One report changed by a vote (or removed: null), straight away rather than at the next refresh. */
+    fun replace(known: List<SharedReport>, id: String, now: SharedReport?): List<SharedReport> =
+        if (now == null) known.filter { it.id != id } else known.map { if (it.id == id) now else it }
+
+    // ------------------------------------------------------------------ showing them
+
+    /** Which types may be shown: the driver's own switches, then the rules for the country they're in. */
+    fun allowed(type: String, userOff: Set<String>, rules: Map<String, Set<String>>, country: String): Boolean =
+        type !in userOff && rules[country.uppercase()]?.contains(type) != true
+
+    /**
+     * What to draw near [at]: still in force, allowed, not one of your own (those are already drawn), within [radius] metres,
+     * reports of the same type close together grouped into one marker (the surest, then the newest, stands for them), nearest
+     * first, at most [maxMarkers]. Works in one pass over a grid, so a few thousand reports take a few milliseconds.
+     */
+    fun markers(
+        list: List<SharedReport>, at: LL, nowSec: Long, ok: (String) -> Boolean, own: List<Pair<String, LL>> = emptyList(),
+        radius: Double = 30_000.0, groupMetres: Double = 150.0, maxMarkers: Int = 120,
+    ): List<SharedMarker> {
+        val mPerLat = 111_320.0; val mPerLon = 111_320.0 * max(0.2, cos(Math.toRadians(at.lat)))
+        // groups so far, and which grid squares (one per type, [groupMetres] across) they start in; a report joins a group of its
+        // type within [groupMetres] in its own square or the eight round it, so two reports either side of a line still group
+        class Group(var best: SharedReport, val x: Double, val y: Double, var count: Int)
+        val groups = ArrayList<Group>()
+        val cells = HashMap<Long, ArrayList<Group>>()
+        fun key(gx: Long, gy: Long, t: Int) = ((gx and 0xFFFFFF) shl 32) or ((gy and 0xFFFFFF) shl 8) or t.toLong()
+        for (r in list) {
+            if (r.expires <= nowSec || !ok(r.type)) continue
+            val dx = (r.lon - at.lon) * mPerLon; val dy = (r.lat - at.lat) * mPerLat
+            if (abs(dx) > radius || abs(dy) > radius) continue
+            if (own.any { (k, p) -> typeOf(k) == r.type && flatDist(p, r.lat, r.lon) < 120.0 }) continue
+            val gx = floor(dx / groupMetres).toLong(); val gy = floor(dy / groupMetres).toLong(); val t = typeIndex(r.type)
+            var join: Group? = null
+            loop@ for (ix in -1L..1L) for (iy in -1L..1L) {
+                for (g in cells[key(gx + ix, gy + iy, t)] ?: continue) {
+                    val ex = g.x - dx; val ey = g.y - dy
+                    if (ex * ex + ey * ey <= groupMetres * groupMetres) { join = g; break@loop }
+                }
+            }
+            if (join == null) {
+                val g = Group(r, dx, dy, 1); groups += g
+                cells.getOrPut(key(gx, gy, t)) { ArrayList(2) } += g
+            } else {
+                val b = join.best
+                if ((r.sure && !b.sure) || (r.sure == b.sure && r.confirmed > b.confirmed)) join.best = r
+                join.count++
+            }
+        }
+        return groups.sortedBy { it.x * it.x + it.y * it.y }.take(maxMarkers).map { SharedMarker(it.best, it.count) }
+    }
+
+    /** The map badge for a marker: the count when it stands for several (2-9, 10 for more), else 1 (a tick) when confirmed, else 0. */
+    fun badge(count: Int, sure: Boolean): Int = when { count > 9 -> 10; count > 1 -> count; sure -> 1; else -> 0 }
+
+    /** The reports worth checking for a warning (within [radius] of [at]), worked out now and then rather than every second. */
+    fun near(list: List<SharedReport>, at: LL, nowSec: Long, ok: (String) -> Boolean, radius: Double = 5_000.0, max: Int = 300): List<SharedReport> {
+        val out = ArrayList<SharedReport>()
+        for (r in list) if (r.expires > nowSec && ok(r.type) && flatDist(at, r.lat, r.lon) < radius) out += r
+        return if (out.size <= max) out else out.sortedBy { flatDist(at, it.lat, it.lon) }.take(max)
+    }
+
+    /**
+     * The report to warn about now, if any: 40 m to [reach] metres ahead, within 50 degrees of the way you're going, and (when
+     * the reporter's heading is known) reported by someone going your way, so a crash on the other carriageway doesn't warn you.
+     */
+    fun ahead(list: List<SharedReport>, at: LL, heading: Double, reach: Double = 600.0, skip: (SharedReport) -> Boolean): SharedReport? {
+        var best: SharedReport? = null; var bd = Double.MAX_VALUE
+        for (r in list) {
+            val d = flatDist(at, r.lat, r.lon)
+            if (d < 40.0 || d > reach || d >= bd || skip(r)) continue
+            val p = LL(r.lat, r.lon)
+            if (angle(Geo.bearing(at, p), heading) > 50.0) continue
+            if (r.heading >= 0 && angle(r.heading.toDouble(), heading) > 60.0) continue
+            best = r; bd = d
+        }
+        return best
+    }
+
+    private fun angle(a: Double, b: Double) = abs(((a - b + 540.0) % 360.0) - 180.0)
+
+    /** Metres between two nearby points (flat-earth: plenty for a few tens of km, and much cheaper than the great circle). */
+    fun flatDist(a: LL, lat: Double, lon: Double): Double {
+        val dy = (lat - a.lat) * 111_320.0
+        val dx = (lon - a.lon) * 111_320.0 * cos(Math.toRadians((lat + a.lat) / 2))
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    // ------------------------------------------------------------------ the file kept on the device
+
+    /** One line per report, tab-separated (small, quick to read, and no JSON parsing on a slow unit at start-up). */
+    fun encode(list: List<SharedReport>): String = buildString {
+        append("v1\n")
+        for (r in list) {
+            append(r.id).append('\t').append(r.type).append('\t').append(r.lat).append('\t').append(r.lon).append('\t').append(r.heading).append('\t')
+            append(r.created).append('\t').append(r.confirmed).append('\t').append(r.expires).append('\t').append(r.still).append('\t').append(r.gone).append('\t')
+            append(if (r.sure) 1 else 0).append('\t').append(r.source).append('\n')
         }
     }
 
-    private fun round5(v: Double) = Math.round(v * 1e5) / 1e5
-
-    private fun ok() { lastOkAt = System.currentTimeMillis(); lastError = "" }
-
-    private fun fail(e: Throwable) {
-        lastError = (e.message ?: e.javaClass.simpleName).take(80)
+    fun decode(text: String, nowSec: Long): List<SharedReport> {
+        val lines = text.split('\n')
+        if (lines.firstOrNull() != "v1") return emptyList()
+        val out = ArrayList<SharedReport>()
+        for (l in lines.drop(1)) {
+            val q = l.split('\t')
+            if (q.size < 12) continue
+            val r = try {
+                SharedReport(q[0], q[1], q[2].toDouble(), q[3].toDouble(), q[4].toInt(), q[5].toLong(), q[6].toLong(), q[7].toLong(),
+                    q[8].toInt(), q[9].toInt(), q[10] == "1", q[11])
+            } catch (e: NumberFormatException) { continue }
+            if (r.expires > nowSec) out += r
+        }
+        return out
     }
 
-    internal fun request(method: String, url: String, device: String, body: String?): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = TIMEOUT_MS
-            c.readTimeout = TIMEOUT_MS
-            c.requestMethod = method
-            c.setRequestProperty("User-Agent", UA)
-            c.setRequestProperty("X-Device", device)
-            c.setRequestProperty("Accept", "application/json")
-            if (body != null) {
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-            val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code == 429) throw IOException(Lang.t("Zu viele Meldungen, bitte später", "Too many reports, try later"))
-            if (code !in 200..299) throw IOException("HTTP $code")
-            return text
-        } finally { try { c.disconnect() } catch (e: Exception) { softFail(e) } }
-    }
+    /** Country rules as the server sends them ({"CH": ["police", ...]}), already read into a map. */
+    fun rulesText(rules: Map<String, Set<String>>): String = rules.entries.joinToString(";") { (k, v) -> k + ":" + v.joinToString(",") }
+    fun rulesFrom(text: String): Map<String, Set<String>> = text.split(';').mapNotNull { e ->
+        val i = e.indexOf(':'); if (i != 2) null else e.substring(0, 2).uppercase() to e.substring(3).split(',').filter { it.isNotBlank() }.toSet()
+    }.toMap()
+
+    /** How long to wait before the next fetch: a minute on the move or on a route, a little longer standing still. */
+    fun refreshEvery(speedMs: Double, onRoute: Boolean): Long = if (speedMs > 3.0 || onRoute) 60_000L else 90_000L
+
+    // ------------------------------------------------------------------ sending yours
+
+    /** One of your reports on its way to the server; [t]: when you made it (ms). */
+    class Waiting(val kind: String, val pos: LL, val heading: Double, val accuracy: Double, val t: Long) { val key get() = "$kind,$t" }
+
+    /** A report older than this isn't sent any more: it's no longer news. */
+    const val SEND_WITHIN = 10 * 60_000L
+
+    /** Whether to try again after the server answered [code] (0: no answer at all): not when it said no to the report itself. */
+    fun sendAgain(code: Int): Boolean = code == 0 || code == 401 || code >= 500
+
+    /** Which of your reports the server knows by which ID, as kept in the settings: "kind,time=id;…", the last [cap]. */
+    fun noteSent(text: String, key: String, id: String, cap: Int = 30): String =
+        (text.split(';').filter { it.isNotBlank() && !it.startsWith("$key=") } + "$key=$id").takeLast(cap).joinToString(";")
+    fun sentId(text: String, key: String): String = text.split(';').firstOrNull { it.startsWith("$key=") }?.substringAfter('=').orEmpty()
 }

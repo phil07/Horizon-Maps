@@ -66,8 +66,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
         with:
-          # the project uses Android Gradle Plugin 9.x, which needs Gradle 9
-          gradle-version: "9.8.2"
+          gradle-version: "8.14.4"
 
       # The notes come from the "Unreleased" section of CHANGELOG.md (not from commit messages), and go into the app for its What's new card.
       - name: Prepare the release notes (and put them inside the app for its What's new card)
@@ -96,43 +95,27 @@ jobs:
           # The app shows these itself after updating, so the What's new card works with no connection and doesn't depend on
           # GitHub's API (which only allows a few requests an hour and often turned the card blank).
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/assets"
-          cp "$CHANGE_NOTES" "$GITHUB_WORKSPACE/app/src/main/assets/whatsnew.md"
+          { echo "## ${VERSION} — $(date -u +%d.%m.%Y)"; echo; cat "$CHANGE_NOTES"; } > "$GITHUB_WORKSPACE/app/src/main/assets/whatsnew.md"
           # the app keeps the "EN:" lines (its English); the GitHub release and Google Play get the German only
           sed -i '/^[[:space:]]*[Ee][Nn]:/d' "$CHANGE_NOTES"
           echo "Notes for ${VERSION}:"; cat "$CHANGE_NOTES"
 
       - name: Build release APK
         env:
-          MAPBOX_DOWNLOADS_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
-          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
-          REPORTS_URL_VAR: ${{ vars.REPORTS_URL }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
         run: |
           # version 1.0.<1000 + run number>: always above the earlier releases (up to 1.0.246), so the APK installs as an update
           export BUILD_NUMBER=$((1000 + GITHUB_RUN_NUMBER))
           echo "Building version 1.0.$BUILD_NUMBER (versionCode $((100 + BUILD_NUMBER)))"
-          # The shared-reports server URL baked into the app (not a secret): the repo variable REPORTS_URL if set,
-          # else worked out from the Cloudflare account (deploy-reports.yml), else empty. Never stops the build.
-          REPORTS_URL="${REPORTS_URL_VAR:-}"
-          if [ -z "$REPORTS_URL" ] && [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            SUB=$(curl -sS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" 2>/dev/null \
-              | jq -r '.result.subdomain // empty' 2>/dev/null) || SUB=""
-            if printf '%s' "$SUB" | grep -Eq '^[A-Za-z0-9-]+$'; then
-              REPORTS_URL="https://horizon-reports.$SUB.workers.dev"
-            fi
-          fi
-          echo "Reports server: ${REPORTS_URL:-none}"
           # the GitHub APK and the Google Play app bundle (the bundle is only signed, published and uploaded when the
           # Play upload key is there; built anyway, so a mistake in the Play build shows up right away)
           # the unit tests run first: a failing test stops the build
           # Faster: the Play bundle (another compile and R8 run) is only built where it is used: when the Play upload key is there.
           # (The unit tests run on the release variant, see testBuildType in app/build.gradle.kts: one compile serves the tests and the APK.)
           TASKS=":app:testPublicReleaseUnitTest :app:assemblePublicRelease"
-          if [ "${PLAY_BUILD:-}" = "1" ]; then TASKS="$TASKS :app:bundlePlayRelease"; fi
-          gradle $TASKS -PtomtomApiKey="$TOMTOM_API_KEY" -PreportsUrl="$REPORTS_URL"
+          if [ "${PLAY_BUILD:-}" = "1" ]; then TASKS="$TASKS :app:bundlePlayRelease -PwithPlay"; fi
+          # (no TomTom key is passed in: the APK must not carry one, people enter their own in Settings)
+          gradle $TASKS
 
       - uses: actions/upload-artifact@v4
         with:

@@ -42,7 +42,7 @@ internal object Furniture {
     /** The models, added to the style once (they're files in the app). */
     fun addModels(st: Style) {
         for ((id, f) in listOf(LAMP to "lamp", LAMP_LENS to "lamp_lens", SIGNAL to "signal", SIGNAL_LENS to "signal_lens", CAMERA to "camera")) {
-            try { if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb") } catch (e: Throwable) { softFail(e) }
+            try { if (!st.hasStyleModel(id)) st.addStyleModel(id, "asset://models/$f.glb") } catch (e: Throwable) { }
         }
     }
 
@@ -104,32 +104,43 @@ internal object Sky {
         val isSnow = c in 71..77 || c == 85 || c == 86
         val isRain = c in 51..67 || c in 80..82 || c in 95..99
         val heavy = c == 63 || c == 65 || c == 81 || c == 82 || c >= 95 || c == 75 || c == 86
-        if (isRain) st.setRain(rain { density(if (heavy) 0.9 else 0.5); intensity(if (heavy) 1.0 else 0.6); opacity(if (heavy) 0.55 else 0.4); vignette(if (heavy) 0.4 else 0.2) })
-        else try { st.removeRain() } catch (e: Throwable) { softFail(e) }
-        if (isSnow) st.setSnow(snow { density(if (heavy) 0.9 else 0.55); intensity(if (heavy) 1.0 else 0.7); opacity(0.8); vignette(0.2) })
-        else try { st.removeSnow() } catch (e: Throwable) { softFail(e) }
+        // (centre thinning off: Mapbox thins the rain and snow round the middle of the map, which on the car screen, with the map's
+        // middle moved aside for the cards, left a dry patch between the turn card and the trip card, GitHub #139)
+        if (isRain) st.setRain(rain { density(if (heavy) 0.9 else 0.5); intensity(if (heavy) 1.0 else 0.6); opacity(if (heavy) 0.55 else 0.4); vignette(if (heavy) 0.4 else 0.2); centerThinning(0.0) })
+        else try { st.removeRain() } catch (e: Throwable) { }
+        if (isSnow) st.setSnow(snow { density(if (heavy) 0.9 else 0.55); intensity(if (heavy) 1.0 else 0.7); opacity(0.8); vignette(0.2); centerThinning(0.0) })
+        else try { st.removeSnow() } catch (e: Throwable) { }
         true
     } catch (e: Throwable) { android.util.Log.w("MapExtras", "weather: ${e.message}"); false }
 
-    /** 3D hills and valleys from Mapbox's elevation data (on), or flat (off). */
+    /**
+     * The hills' heights: the free open elevation tiles on Amazon's
+     * open data programme (Terrain Tiles, from Mapzen's Joerd), which need no account. Up to zoom 13 there: plenty for hills, and fewer pictures to fetch.
+     */
+    fun demSource(): RasterDemSource =
+        RasterDemSource.Builder("dl-dem").tiles(listOf("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"))
+            .encoding(com.mapbox.maps.extension.style.sources.generated.Encoding.TERRARIUM).tileSize(256L).maxzoom(13L)
+            .attribution("Terrain Tiles: Mapzen, AWS Open Data").build()
+
+    /** 3D hills and valleys from elevation data (on), or flat (off). */
     fun terrain(st: Style, on: Boolean) {
         try {
             if (on) {
-                if (!st.styleSourceExists("dl-dem")) st.addSource(RasterDemSource.Builder("dl-dem").url("mapbox://mapbox.mapbox-terrain-dem-v1").tileSize(514L).maxzoom(14L).build())
+                if (!st.styleSourceExists("dl-dem")) st.addSource(demSource())
                 st.setTerrain(Terrain("dl-dem").exaggeration(1.0))
             } else {
-                try { st.removeTerrain() } catch (e: Throwable) { softFail(e) }
+                try { st.removeTerrain() } catch (e: Throwable) { }
             }
         } catch (e: Throwable) { android.util.Log.w("MapExtras", "terrain: ${e.message}") }
     }
 
-    fun clearTerrain(st: Style) { try { st.removeTerrain() } catch (e: Throwable) { softFail(e) } }
+    fun clearTerrain(st: Style) { try { st.removeTerrain() } catch (e: Throwable) { } }
 
     /**
      * The haze towards the horizon to match the weather (Open-Meteo code): a light grey haze when it's overcast, thicker in rain or
      * snow, thick in fog. Clear weather (or null) leaves Mapbox's own sky, which already glows at dawn and dusk.
      */
-    fun atmosphere(st: Style, code: Int?, night: Boolean) {
+    fun atmosphere(st: Style, code: Int?, night: Boolean, sunUp: Boolean = false) {
         try {
             val c = code ?: -1
             val kind = when (c) {
@@ -138,13 +149,21 @@ internal object Sky {
                 3 -> 1
                 else -> 0
             }
-            if (kind == 0) { try { st.removeAtmosphere() } catch (e: Throwable) { softFail(e) }; return }
+            // the night look by day (Always night, or a car that's dark all day): Mapbox's own night sky has stars, so a plain dark
+            // sky stands in, with none (#225)
+            if (kind == 0 && night && sunUp) {
+                st.setAtmosphere(com.mapbox.maps.extension.style.atmosphere.generated.atmosphere {
+                    color("#2A2F3D"); highColor("#1C2131"); horizonBlend(0.15); spaceColor("#0B0E17"); starIntensity(0.0)
+                })
+                return
+            }
+            if (kind == 0) { try { st.removeAtmosphere() } catch (e: Throwable) { }; return }
             val col = if (night) "#2A2F3D" else when (kind) { 3 -> "#D3D6DB"; 2 -> "#C2C7CF"; else -> "#CDD3DB" }
             val high = if (night) "#1C2131" else when (kind) { 3 -> "#C9CDD3"; 2 -> "#A9B1BD"; else -> "#B9C4D2" }
             val rg = when (kind) { 3 -> listOf(0.2, 2.5); 2 -> listOf(0.6, 5.5); else -> listOf(1.0, 9.0) }
             st.setAtmosphere(com.mapbox.maps.extension.style.atmosphere.generated.atmosphere {
                 color(col); highColor(high); horizonBlend(if (kind == 3) 0.3 else 0.15); range(rg)
-                spaceColor(if (night) "#0B0E17" else high); starIntensity(if (night && kind < 2) 0.15 else 0.0)
+                spaceColor(if (night) "#0B0E17" else high); starIntensity(if (night && kind < 2 && !sunUp) 0.15 else 0.0)
             })
         } catch (e: Throwable) { android.util.Log.w("MapExtras", "sky: ${e.message}") }
     }

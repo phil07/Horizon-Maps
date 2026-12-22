@@ -1,38 +1,10 @@
 package com.headunit.launcher
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Looper
-import android.speech.tts.TextToSpeech
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import androidx.compose.ui.res.stringResource
 
 /**
  * The battery estimate for electric cars: the range and charge left, learned from the drive (how far a percent of charge goes,
@@ -44,10 +16,8 @@ internal class EvEstimate(private val n: NavEngine) {
     val isEv: Boolean get() = n.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
     /** Usable battery (kWh): the chosen car's, else from Settings > Fuel (60 if not set). */
     internal fun evBatteryKwh(): Double = EvCars.batteryKwh(n.prefs) ?: (n.prefs.s(PreferenceKeys.EV_BATTERY_KWH, "").replace(',', '.').toDoubleOrNull() ?: 60.0).coerceIn(10.0, 200.0)
-    /** kWh used per km: from the efficiency in Settings > Fuel (miles per kWh), or a typical 0.18. */
-    /** kWh per km from Settings > Effizienz, which is given in km per kWh (it was read as miles per kWh before: far too hopeful). */
-    internal fun evKwhPerKm(): Double = n.prefs.s(PreferenceKeys.EVMPK, "").replace(',', '.').toDoubleOrNull()?.takeIf { it in 2.0..15.0 }?.let { 1.0 / it } ?: 0.18
-    /** Roughly how much battery (%) you'll arrive with: the charge you set before the trip, less what's been driven and what's left. */
+    /** kWh used per km: from the efficiency in Settings > Fuel (kept in miles per kWh), or a typical 0.18. */
+    internal fun evKwhPerKm(): Double = n.prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { it * 1.609344 }?.takeIf { it in 2.0..15.0 }?.let { 1.0 / it } ?: 0.18
     /** The battery level (%) the car reported, if it was read in the last 6 hours, or null. */
     fun evNowPct(): Int? {
         if (!isEv) return null
@@ -127,10 +97,10 @@ internal class EvEstimate(private val n: NavEngine) {
      * Whether this engine learns and saves. With Android Auto two engines run (the car's and the phone's, which can follow the same
      * trip): both saw the same readings, and each learning step was applied twice. Only the car's learns while it is connected.
      */
-    internal fun evLearner(): Boolean = n.isCar || !RouteSync.carConnected()
+    internal fun evLearner(): Boolean = (n.isCar || !RouteSync.carConnected()) && n.prefs.b(PreferenceKeys.EV_LEARN, true)
 
     internal fun evSave() {
-        if (!evLearner()) return
+        if (!n.isCar && RouteSync.carConnected()) return
         // never before the saved state is read: that would write over it with empty values
         evEnsureLoaded()
         evSavedAt = System.currentTimeMillis()
@@ -248,7 +218,8 @@ internal class EvEstimate(private val n: NavEngine) {
         return (evBatteryKwh() * pct / 100.0 / km / 1.1).coerceIn(0.10, 0.35)
     }
 
-    internal fun evLearned(): DoubleArray = EvModel.parseLearned(n.prefs.s(PreferenceKeys.EV_LEARN, ""))
+    internal fun evLearned(): DoubleArray = EvModel.parseLearned(n.prefs.s(PreferenceKeys.EV_LEARNED, ""))
+    val evHasLearned: Boolean get() = isEv && evLearned().any { it != 1.0 }
 
     /**
      * How much the way you accelerate costs against a usual driver: 1.0 for about 1.2 m/s² on average, more for a brisker one (up to
@@ -286,11 +257,21 @@ internal class EvEstimate(private val n: NavEngine) {
         val r = n.route ?: return false
         if (n.previewing || r.pts.size < 2) return false
         val a = RouteMatcher.snap(r, prev, 0); val b = RouteMatcher.snap(r, cur, 0)
-        // both ends on the route, forwards, and near what the straight line allows (see TrackMath.gapAlong)
-        val along = TrackMath.gapAlong(a.progress, a.dist, b.progress, b.dist, straight) ?: return false
+        // both ends on the route, forwards, and near what the straight line allows
+        val along = gapAlong(a.progress, a.dist, b.progress, b.dist, straight) ?: return false
         n.tripDist += along
         evTrack(speed, along)
         return true
+    }
+
+    /**
+     * The distance along the route between the fix before a gap ([prevProg] metres along it, [prevDist] off it) and the one after, or
+     * null when it can't be trusted: either end off the route (a detour), backwards, or far from what the straight line allows.
+     */
+    private fun gapAlong(prevProg: Double, prevDist: Double, curProg: Double, curDist: Double, straight: Double): Double? {
+        if (prevDist > 50.0 || curDist > 50.0) return null
+        val along = curProg - prevProg
+        return along.takeIf { it >= 0.0 && it >= straight * 0.5 - 200.0 && it <= straight * 1.5 + 200.0 }
     }
 
     /** The saved state is read before anything uses it: after a restart the estimate can be asked for before the first drive. */
@@ -334,13 +315,13 @@ internal class EvEstimate(private val n: NavEngine) {
         // how you drive against the limit: for every car (it also goes into the arrival time and a fuel car's range)
         val lim = n.speedLimit
         if (lim != null && lim > 5.0 && speedMs > lim * 0.6 && speedMs > 8.0) { evStyleSum += speedMs / lim * d; evStyleM += d }
-        else if (lim == null && n.noLimit && kmh > 90.0) { evFreeSum += kmh * d; evFreeM += d }
+        else if (lim == null && kmh > 100.0 && n.detectedCountry.equals("DE", true)) { evFreeSum += kmh * d; evFreeM += d }
         if (!isEv) return
         // the road's own use (speed, cold, wind, rain), then the hill climbed or gone down since the last point
         val wx = n.routeWx.takeIf { it.isNotEmpty() && n.route != null }?.minByOrNull { abs(it.off - n.curProgress) }
         val flatK = d / 1000.0 * evBaseKwhPerKm() * EvModel.speedFactor(kmh) * EvModel.tempFactor(evTempHere()) *
             EvModel.vehicleFactor(kmh, evDragExtra(), evMass(), EvModel.massFor(evBatteryKwh())) *
-            (if (wx != null) EvModel.wxFactor(EvModel.Wx(wx.off, wx.windKmh, wx.windFrom, wx.wet, wx.snow), kmh, n.fix?.heading?.toDouble()) else 1.0)
+            (if (wx != null) EvModel.wxFactor(EvModel.Wx(wx.off, wx.windKmh, wx.windFrom, wx.wet, wx.snow), kmh, n.fix?.heading) else 1.0)
         // heating / air conditioning: by the time since the last point (also standing in a jam), at most a minute at a time
         val nowT = System.currentTimeMillis()
         val dtS = if (evTrackAt > 0) ((nowT - evTrackAt) / 1000.0).coerceIn(0.0, 60.0) else 0.0
@@ -405,7 +386,7 @@ internal class EvEstimate(private val n: NavEngine) {
                 // what the battery really lost against what the model said (without its buffer and corrections)
                 val actual = drop / 100.0 * evBatteryKwh()
                 // one learning step (see EvModel.learnStep: the recovery downhill is taken off, a mostly downhill stretch isn't learned)
-                if (evLearner()) EvModel.learnStep(evLearned(), evRefModelB, actual, evRefAux, evRefUp, evRefDown)?.let { n.prefs.put(PreferenceKeys.EV_LEARN, EvModel.formatLearned(it)) }
+                if (evLearner()) EvModel.learnStep(evLearned(), evRefModelB, actual, evRefAux, evRefUp, evRefDown)?.let { n.prefs.put(PreferenceKeys.EV_LEARNED, EvModel.formatLearned(it)) }
                 evStartRef(pct)
             }
         }
@@ -419,47 +400,77 @@ internal class EvEstimate(private val n: NavEngine) {
      */
     internal fun evRegen(): Double = 0.0
 
-    /** The weight: an ordinary car of this battery, or the motorhome / car with trailer from Settings > Fahrzeug when that is heavier. */
+    /** The weight: an ordinary car of this battery, or the vehicle from Settings > Routes > Vehicle when that is heavier. */
     internal fun evMass(): Double {
         val car = EvModel.massFor(evBatteryKwh())
-        val v = Vehicle.from(n.prefs)
-        return if (v.isCar) car else maxOf(car, v.weightKg.toDouble())
+        return if (Vehicle.lorry) maxOf(car, Vehicle.weightT10 * 100.0) else car
     }
 
-    /** Extra air drag: a motorhome 70 %, a car with a trailer 60 %, none for a car. */
-    internal fun evDragExtra(): Double = when (Vehicle.from(n.prefs).kind) { "camper" -> 0.7; "lorry" -> 0.6; else -> 0.0 }
+    /** Extra air drag: 60 % for a lorry or a car with a trailer, none for a car. */
+    internal fun evDragExtra(): Double = if (Vehicle.lorry) 0.6 else 0.0
 
     /** The hills and the weather along [r], for the estimate. */
     internal fun evEnv(r: Route): EvModel.Env {
         val prof = r.elev
-        if (prof == null) evLoadElev(r)
         val wx = (if (n.route === r || n.routes.getOrNull(0) === r) n.routeWx else emptyList()).map { EvModel.Wx(it.off, it.windKmh, it.windFrom, it.wet, it.snow, it.temp) }
         return EvModel.Env(prof?.off ?: DoubleArray(0), prof?.h ?: DoubleArray(0), evMass(), evRegen(), wx, { off -> n.pointAt(r, off).second },
             evDragExtra(), EvModel.massFor(evBatteryKwh()), r.delays)
     }
 
-    internal var elevAskedFor: Route? = null
-
-    /** Loads the heights along [r] once (in the background), when online. */
-    internal fun evLoadElev(r: Route) {
-        if (r.elev != null || elevAskedFor === r || !n.online()) return
-        elevAskedFor = r
-        val tok = if (n.hasMapbox) n.mbToken else null
-        n.scope.launch { r.elev = withContext(Dispatchers.IO) { try { Elevation.along(r, tok) { n.pointAt(r, it).first } } catch (e: Exception) { null } } }
+    /** Fetches the heights along [r], [len] metres on its own scale, when they aren't there yet and there's a connection. */
+    internal suspend fun evLoadElev(r: Route, len: Double) {
+        if (r.elev != null || len < 3000.0 || !n.online()) return
+        r.elev = withContext(Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(15_000L) { try { Elevation.along(len) { n.pointAt(r, it).first } } catch (e: Exception) { null } } }
     }
 
-    /** Waits (up to 15 s) for the heights along [r], for planning the charging stops. */
-    internal suspend fun evElevNow(r: Route) {
-        if (r.elev != null || !n.online()) return
-        elevAskedFor = r
-        val tok = if (n.hasMapbox) n.mbToken else null
-        r.elev = withContext(Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(15_000L) { try { Elevation.along(r, tok) { n.pointAt(r, it).first } } catch (e: Exception) { null } } }
+    /** What [evCurve] is worked out from, as text: when it changes, so does the route's use. */
+    internal fun evCurveKey(r: Route): String = listOf(System.identityHashCode(r.limits), System.identityHashCode(r.delays), System.identityHashCode(r.elev),
+        System.identityHashCode(n.routeWx), Math.round(evStyle() * 20), Math.round(evFreeKmh() / 5), Math.round(evAccelF() * 20), evBaseKwhPerKm(), evBatteryKwh(),
+        evTemp()?.let { Math.round(it / 2) }, evLearned().joinToString(",")).joinToString("|")
+
+    /** The battery use along [r], [len] metres on its own scale: your speed against the limits, the weather, the hills, the traffic and what's been learned. */
+    internal fun evCurve(r: Route, len: Double): DoubleArray = EvModel.curve(len, r.limits, (r.len / r.time.coerceAtLeast(1.0) * 3.6).coerceIn(20.0, 140.0),
+        evStyle(), evFreeKmh(), evBaseKwhPerKm(), evTemp(), evLearned(), evEnv(r), evAccelF())
+
+    /** What TomTom's eco route is told about the car. */
+    internal fun evTomTom(): String = EvModel.tomTom(evBaseKwhPerKm(), evTemp(), evLearned(), evMass(), evBatteryKwh() * evNowEstimatePct().coerceIn(5.0, 100.0) / 100.0, evBatteryKwh())
+
+    /** Charging: standing still while a new reading is higher than the last one. It ends when the car moves off. */
+    internal fun evWatchCharging(speedMs: Double) {
+        if (!isEv) return
+        evEnsureLoaded()
+        val readAt = EvWidget.readAt(n.prefs)
+        if (readAt != evChargeReadAt) {
+            evChargeReadAt = readAt
+            evNowPct()?.let { pct ->
+                evChargingNow = evChargeLastPct >= 0 && pct > evChargeLastPct && speedMs < 1.0
+                if (evChargingNow) evChargingAt = System.currentTimeMillis()
+                evChargeLastPct = pct.toDouble()
+            }
+            evSave()
+        }
+        if (speedMs > 3.0 && evChargingNow) { evChargingNow = false; evSave() }
+    }
+
+    /** A route is over: how you drove is kept for the next trips (blended in). */
+    internal fun evTripDone() {
+        // with Android Auto the car's engine learns from the trip; the phone following it would count it a second time
+        if (evLearner()) {
+            fun blend(key: String, start: Double, now: Double, lo: Double, hi: Double) {
+                val old = n.prefs.s(key, "").toDoubleOrNull() ?: start
+                n.prefs.put(key, String.format(Locale.US, "%.3f", (old * 0.6 + now * 0.4).coerceIn(lo, hi)))
+            }
+            if (evStyleM > 5000) blend(PreferenceKeys.EV_STYLE, 1.0, evStyleSum / evStyleM, 0.8, 1.3)
+            if (evAccT > 120.0) blend(PreferenceKeys.EV_ACCEL, 1.2, evAccSum / evAccT, 0.4, 3.0)
+            if (evFreeM > 5000) blend(PreferenceKeys.EV_FREE_KMH, 140.0, evFreeSum / evFreeM, 100.0, 250.0)
+        }
+        evStyleSum = 0.0; evStyleM = 0.0; evFreeSum = 0.0; evFreeM = 0.0; evAccSum = 0.0; evAccT = 0.0; evSinceNav = 0.0
+        if (evLoaded) evSave()
     }
 
     /** Clears what's been learned about your driving and your car's use. */
     fun resetLearned() {
-        listOf(PreferenceKeys.EV_LEARN, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_FREE_KMH, PreferenceKeys.EV_REGEN, PreferenceKeys.ETA_PACE, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_STATE).forEach { n.prefs.put(it, "") }
-        n.paceReal = 0.0; n.pacePred = 0.0
+        listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_FREE_KMH, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_STATE).forEach { n.prefs.put(it, "") }
         evStyleSum = 0.0; evStyleM = 0.0; evFreeSum = 0.0; evFreeM = 0.0; evAccSum = 0.0; evAccT = 0.0
     }
 
@@ -469,7 +480,6 @@ internal class EvEstimate(private val n: NavEngine) {
         val out = ArrayList<Pair<String, String>>()
         out += Lang.t("Tempo gegenüber Limit", "Speed against the limit") to String.format(Locale.getDefault(), "%+.0f %%", (evStyle() - 1.0) * 100)
         out += Lang.t("Tempo ohne Limit", "Speed with no limit") to "${Math.round(evFreeKmh())} km/h"
-        out += Lang.t("Fahrzeit gegenüber Routenplan", "Driving time against the route's") to String.format(Locale.getDefault(), "%+.0f %%", (n.etaPace() - 1.0) * 100)
         if (isEv) {
             out += Lang.t("Verbrauch Stadt / Land / Autobahn", "Use town / country / motorway") to l.joinToString(" / ") { String.format(Locale.getDefault(), "%+.0f %%", (it - 1.0) * 100) }
         }

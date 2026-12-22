@@ -19,6 +19,8 @@ object OfflinePlaces {
     private fun file(ctx: Context) = File(ctx.filesDir, "offline_places.tsv")
 
     fun installed(ctx: Context): Boolean = file(ctx).let { it.exists() && it.length() > 1000 }
+    /** How long ago the town names were downloaded (ms; 0 when they aren't). */
+    fun ageMs(ctx: Context): Long = file(ctx).let { if (it.exists()) System.currentTimeMillis() - it.lastModified() else 0L }
     fun sizeMb(ctx: Context): Double = file(ctx).length() / 1048576.0
 
     private fun load(ctx: Context): List<Entry> {
@@ -34,7 +36,7 @@ object OfflinePlaces {
                     if (la != null && lo != null) out += Entry(p[0], p[0].lowercase(), LL(la, lo), p[3].toIntOrNull() ?: 0, p[4])
                 }
             }
-        } catch (e: Exception) { softFail(e) }
+        } catch (e: Exception) { }
         cache = out
         return out
     }
@@ -51,31 +53,38 @@ object OfflinePlaces {
             // names that start with what you typed come first, then bigger places, then closer ones
             starts * 1e9 - e.pop.toDouble() * 10.0 + far
         }.take(8).map { e ->
-            Place(e.name, (if (e.kind == "PPLC" || e.kind.startsWith("PPLA")) Lang.t("Stadt", "Town / city") else Lang.t("Ort / Gebiet", "Village / area")) + SearchRank.OFFLINE, e.pos).town(true)
+            Place(e.name, L.t(if (e.kind == "PPLC" || e.kind.startsWith("PPLA")) "Town / city" else "Village / area") + L.t(" · offline"), e.pos)
         }
     }
 
-    /** Downloads one country's populated places ([cc], e.g. "GB", "FR", "US") and keeps only what is needed (a few MB). Returns the number of places, or throws. */
+    /**
+     * Downloads by itself places shared by one offline pack: towns for [cc] only missed the other countries in it (Singapore and
+     * Brunei in the Malaysia pack, Qatar and the rest in the Gulf pack...).
+     */
+    private val sharedPacks = mapOf(
+        "MY" to listOf("MY", "SG", "BN"),
+        "AE" to listOf("AE", "SA", "QA", "KW", "BH", "OM"),
+        "BA" to listOf("BA"),
+        "DO" to listOf("DO", "HT"),
+        "IL" to listOf("IL", "PS"),
+        "SN" to listOf("SN", "GM"),
+        "ST" to listOf("ST"),
+        "WF" to listOf("WF"),
+        "GU" to listOf("GU", "AS", "MP"),
+    )
+
+    /** Downloads the populated places of [cc]'s country (and of the others in its offline pack, if it shares one) and keeps only what
+     *  is needed (a few MB). Returns the number of places, or throws. */
     fun download(ctx: Context, cc: String = "GB"): Int {
-        val code = cc.uppercase().ifBlank { "GB" }
-        val c = URL("https://download.geonames.org/export/dump/$code.zip").openConnection() as HttpURLConnection
-        c.connectTimeout = 20000; c.readTimeout = 60000
-        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+        val first = cc.uppercase().ifBlank { "GB" }
+        val codes = sharedPacks[first] ?: listOf(first)
         val tmp = File(ctx.filesDir, "offline_places.tmp")
         var n = 0
-        ZipInputStream(c.inputStream.buffered()).use { zin ->
-            var e = zin.nextEntry
-            while (e != null && e.name != "$code.txt") { e = zin.nextEntry }
-            if (e == null) throw java.io.IOException("Unexpected download contents")
-            tmp.bufferedWriter().use { w ->
-                zin.bufferedReader().forEachLine { line ->
-                    val f = line.split('\t')
-                    // columns: 1 name, 4 lat, 5 lon, 6 feature class, 7 feature code, 14 population
-                    if (f.size > 14 && f[6] == "P") {
-                        w.write(f[1].replace('\t', ' ') + "\t" + f[4] + "\t" + f[5] + "\t" + f[14] + "\t" + f[7]); w.newLine(); n++
-                    }
-                }
+        tmp.bufferedWriter().use { w ->
+            for (code in codes) {
+                try { n += downloadOne(code, w) }
+                // (one of the extra countries failing isn't a reason to lose the main one)
+                catch (e: Exception) { if (code == first) { tmp.delete(); throw e } }
             }
         }
         if (n < 50) { tmp.delete(); throw java.io.IOException("Download looked incomplete") }
@@ -83,6 +92,29 @@ object OfflinePlaces {
         dst.delete()
         tmp.renameTo(dst)
         cache = null
+        return n
+    }
+
+    private fun downloadOne(code: String, w: java.io.Writer): Int {
+        val c = URL("https://download.geonames.org/export/dump/$code.zip").openConnection() as HttpURLConnection
+        c.connectTimeout = 20000; c.readTimeout = 60000
+        c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+        if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+        var n = 0
+        ZipInputStream(c.inputStream.buffered()).use { zin ->
+            var e = zin.nextEntry
+            while (e != null && e.name != "$code.txt") { e = zin.nextEntry }
+            if (e == null) throw java.io.IOException("Unexpected download contents")
+            val r = zin.bufferedReader()
+            while (true) {
+                val line = r.readLine() ?: break
+                val f = line.split('\t')
+                // columns: 1 name, 4 lat, 5 lon, 6 feature class, 7 feature code, 14 population
+                if (f.size > 14 && f[6] == "P") {
+                    w.write(f[1].replace('\t', ' ') + "\t" + f[4] + "\t" + f[5] + "\t" + f[14] + "\t" + f[7]); w.write("\n"); n++
+                }
+            }
+        }
         return n
     }
 

@@ -1,7 +1,6 @@
 package com.headunit.launcher.ui
 
-import com.headunit.launcher.Lang
-import com.headunit.launcher.softFail
+import com.headunit.launcher.L
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -13,6 +12,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.composed
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +55,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.shadow
@@ -71,7 +72,7 @@ fun Modifier.pressClick(onClick: () -> Unit): Modifier = this.composed {
     val s by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.93f else 1f, androidx.compose.animation.core.tween(90), label = "press")
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     this.graphicsLayer { scaleX = s; scaleY = s }.clickable(interactionSource = src, indication = null, onClick = {
-        try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (e: Exception) { softFail(e) }
+        try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
         onClick()
     })
 }
@@ -112,7 +113,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? 
 fun IconBadge(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val c = LocalVw.current
     val wash = if (tint == c.text) c.tile else androidx.compose.ui.graphics.lerp(c.tile, tint, if (c.dark) 0.18f else 0.16f)
-    Box(
+    // (the Horizon theme: the same coloured square as the places on the map screen)
+    if (c.rich && tint != c.text) Box(modifier) { PlaceBadge(icon, tint, size, size * 0.55f) }
+    else Box(
         modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(wash),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.55f)) }
@@ -163,18 +166,39 @@ fun RollText(
     ) { t -> Text(t, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
 }
 
+/**
+ * Example figures for the speedometer in the Settings preview (limit and speed in metres a second, and whether it stands for the car
+ * screen), so the preview draws the app's own speedometer, with every speed setting, without a real drive. [onLeft]: it sits on the
+ * preview's left side (its limit sign then goes on its right). Null on the real screens.
+ */
+class SpeedDemo(val limit: Double?, val speed: Double, val car: Boolean, val onLeft: Boolean)
+val LocalSpeedDemo = androidx.compose.runtime.staticCompositionLocalOf<SpeedDemo?> { null }
+
+// what the speedometer shows: the example figures in the Settings preview, else the real ones
+// (the preview has no next limit, is never over the limit, and its limit is never a guess)
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownLimit(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.limit else engine.speedLimit }
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownSpeed(engine: com.headunit.launcher.NavEngine): Double? = LocalSpeedDemo.current.let { if (it != null) it.speed else engine.fix?.speed }
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownNext(engine: com.headunit.launcher.NavEngine): Pair<Double, Double>? = if (LocalSpeedDemo.current != null) null else engine.nextLimit
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownOver(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.overLimit
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownEstimated(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current == null && engine.limitEstimated
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+fun shownCar(engine: com.headunit.launcher.NavEngine): Boolean = LocalSpeedDemo.current.let { if (it != null) it.car else engine.isCar }
+
 /** Speed colour that warms from white to amber as you near the limit (red once over it); null when there is no reason to tint. */
 @Composable
 fun speedTint(engine: com.headunit.launcher.NavEngine): Color? {
-    if (engine.overLimit) return Bad
-    val lim = engine.speedLimit ?: return null
-    if (engine.fix == null) return null
-    val sp = engine.shownSpeed
-    if (engine.limitEstimated || lim <= 0) return null
+    if (shownOver(engine)) return Bad
+    val lim = shownLimit(engine) ?: return null
+    val sp = shownSpeed(engine) ?: return null
+    if (shownEstimated(engine) || lim <= 0) return null
     val r = (sp / lim).toFloat()
-    // normal colour up to the limit, amber once over it (it used to warm up from 85% of the limit)
-    if (r <= 1.0f) return null
-    return Warn
+    if (r < 0.85f) return null
+    return androidx.compose.ui.graphics.lerp(LocalVw.current.text, Warn, ((r - 0.85f) / 0.12f).coerceIn(0f, 1f))
 }
 
 @Composable
@@ -198,12 +222,14 @@ fun Pill(
 }
 
 @Composable
-fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0) {
+fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0, hidden: Boolean = false) {
     val dens by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalDensity.current.density)
     val tint = LocalVw.current.mapTint
-    Box(modifier) {
+    // (kept inside its own edges: the arrow picture laid over the map could hang over the top, which showed in the camera strip
+    // once Android 15 and newer let the app reach the top of the screen, GitHub)
+    Box(modifier.clipToBounds()) {
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         factory = { ctx ->
             FrameLayout(ctx).apply {
                 if (cornerDp > 0) {
@@ -213,33 +239,52 @@ fun MapHost(map: MapBinding, modifier: Modifier = Modifier, cornerDp: Int = 0) {
                         }
                     }
                     clipToOutline = true
+                } else {
+                    // (square corners: still trimmed to its own edges, so nothing drawn over the map hangs outside it)
+                    outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+                    clipToOutline = true
                 }
-                // the map view moves between the map screen and the small preview in the settings. Now and then its drawing surface
-                // kept the small size after the move, so only the top part of the map showed and the rest stayed black. After a move
-                // the view is resized by one pixel and back, which makes the map take the size of its new place.
-                val moved = map.mapView.parent != null
                 (map.mapView.parent as? ViewGroup)?.removeView(map.mapView)
                 addView(map.mapView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                if (moved) post {
-                    val v = map.mapView
-                    if (v.parent === this && height > 2) {
-                        v.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height - 1)
-                        post { if (v.parent === this) v.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
-                    }
-                }
-                // the 3D locator sits just above the map (it's moved to the car's spot on screen as the camera moves)
+                // (hidden: the beam, the 3D locator and the road name go over the map shown in its place instead, see MapLibreEngine)
+                if (!hidden) {                // the headlight beam, then the 3D locator, sit just above the map (moved to the car's spot on screen as the camera moves)
+                (map.beamView.parent as? ViewGroup)?.removeView(map.beamView)
+                addView(map.beamView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 (map.roadView.parent as? ViewGroup)?.removeView(map.roadView)
                 addView(map.roadView, FrameLayout.LayoutParams(1, 1))
                 (map.locatorView.parent as? ViewGroup)?.removeView(map.locatorView)
                 addView(map.locatorView, FrameLayout.LayoutParams(1, 1))
                 post { map.placeLocator() }
+                }
+                // The map is moved between this screen and the small preview in Settings. Now and then the map engine missed the
+                // new size while it was being moved and kept drawing at the old one: only the top of the screen showed the map,
+                // the rest stayed black until the app was restarted (GitHub). So once the move has settled, and whenever this
+                // frame changes size, the map is given its size again: one pixel shorter for a moment, then back.
+                val frame = this
+                val nudge = Runnable {
+                    val mv = map.mapView
+                    if (mv.parent !== frame || frame.width < 2 || frame.height < 2) return@Runnable
+                    mv.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, frame.height - 1)
+                    frame.post {
+                        if (mv.parent === frame) mv.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
+                }
+                addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oR, ob ->
+                    if (r - l != oR - ol || b - t != ob - ot) { removeCallbacks(nudge); postDelayed(nudge, 350L) }
+                }
+                addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: android.view.View) { removeCallbacks(nudge); postDelayed(nudge, 350L) }
+                    override fun onViewDetachedFromWindow(v: android.view.View) { removeCallbacks(nudge) }
+                })
             }
         },
-        update = { it.invalidateOutline() },
+        // (hidden: another map shows in its place. It keeps its size, so the camera it works out still fits the screen, but draws nothing)
+        update = { it.invalidateOutline(); it.visibility = if (hidden) android.view.View.INVISIBLE else android.view.View.VISIBLE },
         onRelease = { it.removeAllViews() },
     )
+    androidx.compose.runtime.DisposableEffect(hidden) { map.hideDrawing(hidden); onDispose { if (hidden) map.hideDrawing(false) } }
     // colour wash so the map matches the chosen look; touches pass straight through to the map
-    if (tint.alpha > 0f) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(cornerDp.dp)).background(tint))
+    if (tint.alpha > 0f && !hidden) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(cornerDp.dp)).background(tint))
     }
 }
 
@@ -250,6 +295,21 @@ fun roundaboutTurn(inBearing: Double, outBearing: Double): Float {
     if (d > 180.0) d -= 360.0
     if (d <= -180.0) d += 360.0
     return d.toFloat()
+}
+
+/**
+ * The roads that really leave a roundabout besides the exit taken, as angles from straight on (0 ahead, 90 right) set to the nearest
+ * 45 degrees, for the faded stubs on the turn card. A road's two directions count as one. Null when the route data doesn't know the
+ * roundabout, so the card keeps its plain left, ahead and right stubs (desko1973, #613).
+ */
+fun roundaboutArms(inBearing: Double, outBearing: Double, others: List<Double>): List<Double>? {
+    if (inBearing < 0.0 || outBearing < 0.0) return null
+    val exit = roundaboutTurn(inBearing, outBearing).toDouble()
+    val rel = others.map { b -> var d = (b - inBearing) % 360.0; if (d > 180.0) d -= 360.0; if (d <= -180.0) d += 360.0; d }
+        .filter { Math.abs(it) < 160.0 && Math.abs(it - exit) > 20.0 }.sorted()
+    val roads = ArrayList<Double>()
+    for (a in rel) if (roads.isEmpty() || a - roads.last() > 25.0) roads += a
+    return roads.map { (Math.round(it / 45.0) * 45.0).coerceIn(-135.0, 135.0) }.distinct()
 }
 
 /** Turn arrow drawn from the manoeuvre name (no image assets needed). */
@@ -263,24 +323,22 @@ fun ManeuverArrow(
     roundaboutClockwise: Boolean = true,
     /** The real exit direction at a roundabout (degrees, 0 ahead, 90 right), when the route data has it. */
     exitAngle: Float = Float.NaN,
-    /** The roundabout's other arms (degrees like [exitAngle]), drawn as grey stubs so the exits can be counted. */
-    otherExits: List<Float> = emptyList(),
+    /** At a roundabout: the exit's number, written large inside a bigger ring (0 = no number, the plain smaller ring). */
+    exitNumber: Int = 0,
+    /** The junction's other roads (degrees from straight on), drawn faintly; null = not known, so none are drawn. */
+    sides: List<Double>? = null,
 ) {
-    Canvas(modifier) { drawManeuverArrow(maneuver, angle, color, roundaboutExit, roundaboutClockwise, exitAngle, otherExits) }
+    Canvas(modifier) { drawManeuver(maneuver, angle, color, roundaboutClockwise, exitAngle, exitNumber, sides) }
 }
 
-/** The turn arrow drawn into [this] (the phone's turn card, and the Android Auto picture via [maneuverBitmap]). */
-fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuverArrow(
-    maneuver: String,
-    angle: Float,
-    color: Color,
-    roundaboutExit: Int,
-    roundaboutClockwise: Boolean,
-    exitAngle: Float,
-    otherExits: List<Float>,
-) {
+/**
+ * The turn arrow itself, drawn into any canvas: the turn card's (above) and the picture sent to Android Auto (CarNav), so both
+ * look the same.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: String, angle: Float, color: Color, roundaboutClockwise: Boolean,
+                                                                exitAngle: Float, exitNumber: Int, sides: List<Double>? = null) {
     val s = size.minDimension / 48f
-    val sw = 5f * s
+    val sw = 7f * s
     val u = maneuver.uppercase()
     val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun p(x: Float, y: Float) = Offset(x * s, y * s)
@@ -292,9 +350,10 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuverArrow(
         return
     }
     if (u == "MAKE_UTURN" || u == "ROUNDABOUT_BACK" || u == "LEFT_U_TURN" || u == "RIGHT_U_TURN") {
-        // Direction-specific U-turns: the road stem and return curve mirror for left/right
-        // manoeuvres, while a generic U-turn retains the standard left-return symbol.
-        val rightReturn = u == "RIGHT_U_TURN"
+        // Direction-specific U-turns: the road stem and return curve mirror for left/right manoeuvres. A plain U-turn goes round
+        // the way the traffic does: to the right where they drive on the left (India, Britain…), where it was always drawn going
+        // round to the left (Srikanth1022v, #474)
+        val rightReturn = u == "RIGHT_U_TURN" || (u != "LEFT_U_TURN" && roundaboutClockwise)
         val x = if (rightReturn) 16f else 32f
         val otherX = if (rightReturn) 32f else 16f
         val startAngle = if (rightReturn) 180f else 0f
@@ -313,103 +372,139 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuverArrow(
         drawPath(head, color)
         return
     }
+    // (the faded parts, the roads you're not taking, are drawn solid into a layer that is then faded as a whole, so where
+    // they cross or meet the ring nothing shows darker or lighter: one even colour)
+    fun faded(alpha: Float, block: () -> Unit) {
+        val pnt = androidx.compose.ui.graphics.Paint().apply { this.alpha = alpha }
+        drawContext.canvas.saveLayer(Rect(Offset.Zero, size), pnt)
+        block()
+        drawContext.canvas.restore()
+    }
+    // the arrowhead: a point with a notch cut into its back, corners slightly rounded
+    fun notched(ex: Float, ey: Float, ux: Float, uy: Float, len: Float = 11f, wing: Float = 9.5f) {
+        val px = -uy; val py = ux
+        val head = Path().apply {
+            moveTo((ex + ux * len) * s, (ey + uy * len) * s)
+            lineTo((ex + px * wing) * s, (ey + py * wing) * s)
+            lineTo((ex + ux * 2.5f) * s, (ey + uy * 2.5f) * s)
+            lineTo((ex - px * wing) * s, (ey - py * wing) * s)
+            close()
+        }
+        drawPath(head, color)
+        drawPath(head, color, style = Stroke(width = 1.5f * s, join = StrokeJoin.Round))
+    }
     if (u.startsWith("ROUNDABOUT")) {
         // The ring with the road you come in on (bottom) and the exit you take, drawn in the direction the real exit
         // points ([exitAngle] from the route's road bearings when known, otherwise the manoeuvre's left/right/ahead).
         // The highlighted arc follows the traffic: clockwise where people keep left (UK), anticlockwise elsewhere.
         // (The exit's number isn't used for the direction: a "2nd exit" can point anywhere, depending on the roundabout.)
-        // with an exit number the ring is bigger, so the number fits inside it
-        val cx = 24f; val cy = 25f; val rr = if (roundaboutExit > 0) 10f else 8f
+        // The other roads (left, ahead, right) show faded, and the exit's number sits in the middle on a half-faded disc
+        // (karthikeyansr's redesign, #188)
+        val numbered = exitNumber in 1..20
+        val cx = 24f; val cy = 23f; val rr = 10.5f
         val ringRect = Rect(Offset((cx - rr) * s, (cy - rr) * s), Size(rr * 2f * s, rr * 2f * s))
-        val ringStroke = Stroke(width = 3.5f * s, cap = StrokeCap.Round)
-        drawCircle(color.copy(alpha = 0.3f), rr * s, p(cx, cy), style = ringStroke)
-        for (o0 in otherExits) if (o0.isFinite()) {
-            // the faded roads sit at the nearest 45 degrees (the side they really are on), like the arrow's own angles
-            val o = Math.round(o0 / 45f) * 45f
-            val a = Math.toRadians((o - 90f).toDouble())
-            val ox = kotlin.math.cos(a).toFloat(); val oy = kotlin.math.sin(a).toFloat()
-            drawLine(color.copy(alpha = 0.4f), p(cx + ox * (rr + 1.5f), cy + oy * (rr + 1.5f)), p(cx + ox * (rr + 9f), cy + oy * (rr + 9f)), 3.5f * s, StrokeCap.Round)
-        }
-        drawLine(color, p(24f, 46f), p(24f, cy + rr), sw, StrokeCap.Round)
-        val turn = if (exitAngle.isFinite()) exitAngle else angle
+        // the exit's real direction, set to the nearest tidy angle (every 45 degrees) and never further back than 135: drawn at its
+        // exact angle, an exit just off ahead ran into the faded road beside it, and one far back put the arrow's head over the road
+        // you come in on, so neither could be read (karthikeyansr-lgtm #578)
+        val raw = if (exitAngle.isFinite()) exitAngle else angle
+        val r180 = ((raw % 360f) + 540f) % 360f - 180f
+        val turn = (Math.round(r180 / 45f) * 45f).toFloat().coerceIn(-135f, 135f)
+        fun wrap(d: Float) = ((d % 360f) + 360f) % 360f
         // screen angle of the exit on the ring (0 = right, 90 = down, where you come in)
         val exitDeg = turn - 90f
-        fun wrap(d: Float) = ((d % 360f) + 360f) % 360f
         var sweep = if (roundaboutClockwise) wrap(exitDeg - 90f) else -wrap(90f - exitDeg)
         if (kotlin.math.abs(sweep) < 25f) sweep = if (roundaboutClockwise) 335f else -335f // all the way round
-        drawArc(color, 90f, sweep, false, ringRect.topLeft, ringRect.size, style = ringStroke)
-        // the exit's number, large, in the middle of the ring
-        if (roundaboutExit > 0) {
-            val argb = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
-            val paint = android.graphics.Paint().apply {
-                this.color = argb; textSize = 14f * s; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true; isAntiAlias = true
-            }
-            val centre = p(cx, cy)
-            // a soft disc behind the number
-            drawCircle(color.copy(alpha = 0.16f), (rr - 2.5f) * s, centre)
-            // centred on the digits themselves (the font's box leaves space under them, so they used to sit high)
-            val txt = roundaboutExit.toString()
-            val bounds = android.graphics.Rect()
-            paint.getTextBounds(txt, 0, txt.length, bounds)
-            drawContext.canvas.nativeCanvas.drawText(txt, centre.x, centre.y - (bounds.top + bounds.bottom) / 2f, paint)
-        }
         val endDeg = Math.toRadians((90f + sweep).toDouble())
         val dx = kotlin.math.cos(endDeg).toFloat()
         val dy = kotlin.math.sin(endDeg).toFloat()
-        // the stem leaves the ring with a gap, and the head sits clear of the ring at its end, inside the icon: so it reads as an arrow
-        val tipR = 22.5f
-        val bcR = tipR - 5f
-        drawLine(color, p(cx + dx * (rr + 2.5f), cy + dy * (rr + 2.5f)), p(cx + dx * bcR, cy + dy * bcR), sw, StrokeCap.Round)
-        val tip = p(cx + dx * tipR, cy + dy * tipR)
-        val bx = cx + dx * bcR; val by = cy + dy * bcR
-        val px = -dy; val py = dx
-        val h1 = p(bx + px * 3.5f, by + py * 3.5f)
-        val h2 = p(bx - px * 3.5f, by - py * 3.5f)
-        drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(h1.x, h1.y); lineTo(h2.x, h2.y); close() }, color)
+        faded(0.3f) {
+            drawCircle(color, rr * s, p(cx, cy), style = Stroke(width = 5f * s))
+            // (the roundabout's real roads when the route data has them, otherwise left, ahead and right)
+            for (g in (if (sides != null) sides.map { it.toFloat() } else listOf(-90f, 0f, 90f))) {
+                // (not where the exit taken already is)
+                val diff = kotlin.math.abs(((g - turn + 540f) % 360f) - 180f)
+                if (diff < 35f) continue
+                val gd = Math.toRadians((g - 90f).toDouble())
+                val gx = kotlin.math.cos(gd).toFloat(); val gy = kotlin.math.sin(gd).toFloat()
+                drawLine(color, p(cx + gx * rr, cy + gy * rr), p(cx + gx * (rr + 10f), cy + gy * (rr + 10f)), 6f * s, StrokeCap.Round)
+            }
+        }
+        val drive = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawLine(color, p(24f, 46f), p(24f, cy + rr), sw, StrokeCap.Round)
+        drawArc(color, 90f, sweep, false, ringRect.topLeft, ringRect.size, style = drive)
+        // (the head sits out on a short stem, a little slimmer than a turn's: right against the ring, the back of it ran into the
+        // ring's bright and faded parts and it no longer read as an arrow)
+        val ex = cx + dx * (rr + 3.6f); val ey = cy + dy * (rr + 3.6f)
+        drawLine(color, p(cx + dx * rr, cy + dy * rr), p(ex, ey), sw, StrokeCap.Round)
+        notched(ex, ey, dx, dy, len = 9f, wing = 7.5f)
+        if (numbered) {
+            // the number knocked out of the disc, so it shows in the turn card's own colour whatever the theme; centred on the
+            // digits themselves (centring on the font's full height left it sitting high)
+            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
+            drawCircle(color.copy(alpha = color.alpha * 0.65f), 6f * s, p(cx, cy))
+            drawContext.canvas.nativeCanvas.apply {
+                val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    textSize = (if (exitNumber >= 10) 7f else 9f) * s
+                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+                }
+                val t = exitNumber.toString()
+                val b = android.graphics.Rect()
+                tp.getTextBounds(t, 0, t.length, b)
+                drawText(t, cx * s, cy * s - (b.top + b.bottom) / 2f, tp)
+            }
+            drawContext.canvas.restore()
+        }
         return
     }
+    // an ordinary turn: the road you leave faded behind it (straight on, or the other branch at a fork), then the arrow,
+    // which bends in a curve rather than a sharp corner, with a notched head
     val r = Math.toRadians(angle.toDouble())
-    val x1 = 24f; val y1 = 28f; val len = 16f
     val ux = sin(r).toFloat(); val uy = -cos(r).toFloat()
-    val x2 = x1 + ux * len; val y2 = y1 + uy * len
-    if (u.startsWith("ROUNDABOUT")) drawCircle(color, 6f * s, p(24f, 38f), style = Stroke(width = 3f * s))
-    // the road you're leaving, faint, going on straight behind the arrow
-    drawLine(color.copy(alpha = 0.3f), p(24f, 46f), p(24f, 6f), 4.5f * s, StrokeCap.Round)
-    // the arrow: bolder, bending in a smooth curve from the road you come in on to the head
-    val boldStroke = Stroke(width = 6.5f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val bend = Path().apply { moveTo(24 * s, 44 * s); quadraticBezierTo(x1 * s, y1 * s, x2 * s, y2 * s) }
-    drawPath(bend, color, style = boldStroke)
-    // the head with a notch in its back
-    val px = -uy; val py = ux
-    val hl = 12f; val hw = 10f
-    val tip = p(x2 + ux * hl * 0.6f, y2 + uy * hl * 0.6f)
-    val b1 = p(x2 - ux * hl * 0.4f + px * hw * 0.55f, y2 - uy * hl * 0.4f + py * hw * 0.55f)
-    val notch = p(x2 - ux * hl * 0.05f, y2 - uy * hl * 0.05f)
-    val b2 = p(x2 - ux * hl * 0.4f - px * hw * 0.55f, y2 - uy * hl * 0.4f - py * hw * 0.55f)
-    val head = Path().apply { moveTo(tip.x, tip.y); lineTo(b1.x, b1.y); lineTo(notch.x, notch.y); lineTo(b2.x, b2.y); close() }
-    drawPath(head, color)
-}
-
-/**
- * The same turn arrow as on the phone, as a picture [px] pixels square (white on clear): Android Auto shows it on its turn card,
- * with the roundabout's real exit and number.
- */
-fun maneuverBitmap(
-    px: Int,
-    maneuver: String,
-    angle: Float,
-    roundaboutExit: Int = 0,
-    roundaboutClockwise: Boolean = true,
-    exitAngle: Float = Float.NaN,
-    otherExits: List<Float> = emptyList(),
-    color: Color = Color.White,
-): android.graphics.Bitmap {
-    val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(bmp))
-    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-        androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr, canvas, Size(px.toFloat(), px.toFloat()),
-    ) { drawManeuverArrow(maneuver, angle, color, roundaboutExit, roundaboutClockwise, exitAngle, otherExits) }
-    return bmp
+    val by = 30f
+    val keep = u.startsWith("KEEP_") || u.contains("FORK")
+    // The faint roads: at a fork, the branch not taken; at any other turn, only the roads that really meet the junction (from the
+    // route data), so a T-junction has no road straight on (mjdshibly #237). Not known: none, rather than a guess.
+    // The arrow itself is drawn at a set angle for its kind of turn (a right turn straight across, 90 degrees), but the roads come
+    // at their real angles, so a road at 70 degrees sat oddly against it. They're set to the nearest tidy angle (every 45 degrees),
+    // kept on the side they really are (left or right of straight on), and dropped where they'd sit on the arrow or behind you
+    val realSides = if (keep) emptyList() else sides.orEmpty().mapNotNull { d ->
+        if (kotlin.math.abs(d) >= 160.0) return@mapNotNull null
+        var q = Math.round(d / 45.0) * 45.0
+        if (q == 0.0 && kotlin.math.abs(d) > 15.0) q = if (d < 0) -45.0 else 45.0
+        q = q.coerceIn(-135.0, 135.0)
+        if (kotlin.math.abs(((q - angle + 540.0) % 360.0) - 180.0) < 40.0) null else q
+    }.distinct()
+    if (keep || realSides.isNotEmpty()) faded(0.25f) {
+        for (d in realSides) {
+            val a = Math.toRadians(d)
+            val sx = sin(a).toFloat(); val sy = -cos(a).toFloat()
+            // (from the turn point outwards, about as long as the arrow's own arm)
+            drawLine(color, p(24f, by), p(24f + sx * 21f, by + sy * 21f), sw, StrokeCap.Round)
+        }
+        if (keep) {
+            val o = Math.toRadians((if (angle < 0f) 30.0 else -30.0))
+            val ox = sin(o).toFloat(); val oy = -cos(o).toFloat()
+            drawPath(Path().apply {
+                moveTo(24 * s, 46 * s); lineTo(24 * s, (by + 4f) * s)
+                quadraticTo(24 * s, by * s, (24f + ox * 4f) * s, (by + oy * 4f) * s)
+                lineTo((24f + ox * 13f) * s, (by + oy * 13f) * s)
+            }, color, style = stroke)
+        }
+    }
+    val ex = 24f + ux * 11f; val ey = by + uy * 11f
+    val shaft = Path().apply {
+        moveTo(24 * s, 45 * s)
+        if (kotlin.math.abs(angle) < 1f) lineTo(24 * s, ey * s)
+        else {
+            lineTo(24 * s, (by + 4f) * s)
+            quadraticTo(24 * s, by * s, (24f + ux * 4f) * s, (by + uy * 4f) * s)
+            lineTo(ex * s, ey * s)
+        }
+    }
+    drawPath(shaft, color, style = stroke)
+    notched(ex, ey, ux, uy)
 }
 
 /** Returns a function that opens the system speech recogniser and passes back the first result. */
@@ -428,10 +523,12 @@ fun rememberVoiceInput(prompt: String, onResult: (String) -> Unit): () -> Unit {
             launcher.launch(
                 android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    // (listens in the app's language, so a Dutch, German, French or Spanish command is heard right)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, L.locale.toLanguageTag())
                     .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt),
             )
         } catch (e: Exception) {
-            android.widget.Toast.makeText(ctx, Lang.t("Keine Spracherkennungs-App auf diesem Gerät gefunden", "No voice recognition app found on this device"), android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(ctx, L.t("No voice recognition app found on this device"), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -440,8 +537,10 @@ fun rememberVoiceInput(prompt: String, onResult: (String) -> Unit): () -> Unit {
 @Composable
 fun Modifier.floating(radius: Dp = 24.dp): Modifier {
     val c = LocalVw.current
-    val shape = RoundedCornerShape(radius)
-    return (if (c.surface.alpha >= 0.99f) this.shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else this).clip(shape).background(c.surface).border(1.dp, if (c.surface.alpha < 0.9f || Neon.on) c.line else c.line.copy(alpha = 0.07f), shape)
+    val shape = if (c.dock && radius < 40.dp) RoundedCornerShape(30.dp) else RoundedCornerShape(radius)
+    // (the Horizon theme: flat, with a soft shadow and no outline, as every card on the map)
+    if (c.rich || c.dock) return this.panel(if (c.dock) 10.dp else 6.dp, shape, c.surface)
+    return (if (c.surface.alpha >= 0.99f) this.shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)) else this).clip(shape).background(c.surface).border(1.dp, if (c.surface.alpha < 0.9f) c.line else c.line.copy(alpha = 0.07f), shape)
 }
 
 /**
@@ -470,4 +569,16 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit) {
             uncheckedThumbColor = c.sub, uncheckedTrackColor = c.tile, uncheckedBorderColor = c.line,
         ),
     )
+}
+
+/**
+ * Small text that is never drawn smaller than 11 sp as the user sees it ([ScreenFit.legibleSp]): the app draws everything at 85% of
+ * Android's size or less, so a 12 sp label came out near 10 sp, and about 9 sp on a small phone. For the trip sheet's labels; not for
+ * the car screen, whose units are its own.
+ */
+@androidx.compose.runtime.Composable
+internal fun legible(sp: Float): androidx.compose.ui.unit.TextUnit {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val sys = android.content.res.Resources.getSystem().displayMetrics.density
+    return com.headunit.launcher.ScreenFit.legibleSp(sp, d.density, sys).sp
 }

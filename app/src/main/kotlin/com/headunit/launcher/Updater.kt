@@ -16,8 +16,6 @@ import java.net.URL
  */
 object Updater {
     class Update(val version: String, val build: Int, val url: String, val sha256: String, val releaseNotes: String = "")
-    /** GitHub answered the update check with an error ([code] is the HTTP status). */
-    class CheckFailed(val code: Int) : java.io.IOException("GitHub answered $code")
     private const val MAX_RELEASE_JSON_BYTES = 1024 * 1024
     private const val MAX_CHECKSUM_BYTES = 1024
     private const val DOWNLOAD_POLL_INTERVAL_MS = 700L
@@ -25,7 +23,7 @@ object Updater {
     private const val MAX_DOWNLOAD_WAIT_MS = 30L * 60L * 1000L
     private const val MAX_APK_BYTES = 500L * 1024L * 1024L
 
-    // only the GitHub build updates itself; the Google Play build is updated by Play
+    // (the Google Play edition never updates itself: Play does that)
     val enabled: Boolean get() = BuildConfig.SELF_UPDATE && BuildConfig.UPDATE_REPO.isNotBlank()
 
     /** The build number of this app (each GitHub build counts up; versionCode is 100 + build). */
@@ -34,13 +32,12 @@ object Updater {
     /** Asks GitHub for the published app. Returns it when it's newer than this one, null when it isn't (or can't be checked). */
     fun check(): Update? {
         if (!enabled) return null
-        val c = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/tags/app").openConnection() as HttpURLConnection
+        val c = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/tags/app").also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 20000
         c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")
         c.setRequestProperty("Accept", "application/vnd.github+json")
         try {
-            // not "no update": a private repository, a missing "app" release or GitHub's rate limit must not look like the latest version
-            if (c.responseCode !in 200..299) throw CheckFailed(c.responseCode)
+            if (c.responseCode !in 200..299) return null
             // GitHub release metadata should be small; cap it to avoid unbounded memory use on malformed responses.
             val bytes = c.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -56,7 +53,7 @@ object Updater {
                 out.toByteArray()
             }
             val j = JSONObject(String(bytes, Charsets.UTF_8))
-            val releaseNotes = j.optString("body").trim().take(1200)
+            val releaseNotes = cleanReleaseNotes(j.optString("body")).take(4000)
             val assets = j.optJSONArray("assets") ?: return null
             var url = ""
             var checksumUrl = ""
@@ -104,119 +101,36 @@ object Updater {
         } finally { c.disconnect() }
     }
 
-    /** Fetches notes for published versions after the previously seen build, up to this installed build.
-     * Always fetch the installed tag directly first so the card still has useful notes if the releases-list
-     * endpoint is rate-limited, unavailable, or its first page does not include the target release.
+    /**
+     * What an update would bring: every change after this build, up to [version], from the changelog in the repository ("" when it
+     * can't be read; the update's own notes are shown then). Only the top of the file is read, down to this version, and it doesn't use GitHub's
+     * API, which only answers a few requests an hour and lists the map downloads among the versions.
      */
-    fun installedReleaseNotes(version: String = BuildConfig.VERSION_NAME, previouslySeenVersion: String = "", ctx: android.content.Context? = null): String {
-        // (the Google Play build has no self-update, but it still shows the notes built into the app: it only skips GitHub)
-        if (!version.matches(Regex("1\\.0\\.\\d+"))) return ""
-        val installedBuild = version.substringAfterLast('.').toIntOrNull() ?: return ""
-        val previousBuild = previouslySeenVersion.takeIf { it.matches(Regex("1\\.0\\.\\d+")) }
-            ?.substringAfterLast('.')?.toIntOrNull() ?: (installedBuild - 1)
-        if (previousBuild >= installedBuild) return ""
-
-        // This version's notes are built into the app (the build puts them in as whatsnew.md), so they show straight away, with no
-        // connection, and without GitHub's API: that only allows 60 requests an hour per connection, and once update checks had
-        // used them up the card came up with no notes at all. The API is only asked for the notes of versions in between.
-        val bundled = try { ctx?.assets?.open("whatsnew.md")?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-            ?.takeIf { it.isNotBlank() }?.let { cleanReleaseNotes(it) }
-        if (bundled != null && previousBuild == installedBuild - 1) return bundled
-        // the Play build doesn't reach GitHub at all: it shows the notes of this version only
-        if (!enabled) return bundled.orEmpty()
-
-        // Direct tag endpoint is more reliable for the installed release than depending on list pagination.
-        val installedFallback = bundled ?: fetchReleaseBody("v$version")?.let { cleanReleaseNotes(it) }
-            ?.takeIf { it.isNotBlank() }
-
-        // A normal one-version update only needs the installed release; avoid the list API entirely.
-        if (previousBuild == installedBuild - 1) return installedFallback.orEmpty()
-
-        // For multi-version upgrades, collect all available version-tag notes. If the list request fails,
-        // fall back to the installed tag instead of showing the generic empty-notes message.
-        val releases = try {
-            val c = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=100").openConnection() as HttpURLConnection
-            c.connectTimeout = 7000; c.readTimeout = 12000
-            c.setRequestProperty("User-Agent", "HorizonNav/$version")
-            c.setRequestProperty("Accept", "application/vnd.github+json")
-            try {
-                if (c.responseCode !in 200..299) null else {
-                    val bytes = c.inputStream.use { input ->
-                        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(4096)
-                        while (true) { val n = input.read(buf); if (n < 0) break; if (out.size() + n > 1024 * 1024) break; out.write(buf, 0, n) }
-                        out.toByteArray()
-                    }
-                    org.json.JSONArray(String(bytes, Charsets.UTF_8))
-                }
-            } finally { c.disconnect() }
-        } catch (_: Exception) { null }
-
-        if (releases == null) return installedFallback.orEmpty()
-        val notes = mutableListOf<Pair<Int, String>>()
-        for (i in 0 until releases.length()) {
-            val release = releases.optJSONObject(i) ?: continue
-            val tag = release.optString("tag_name")
-            val match = Regex("v?1\\.0\\.(\\d+)").matchEntire(tag) ?: continue
-            val build = match.groupValues[1].toIntOrNull() ?: continue
-            if (build <= previousBuild || build > installedBuild) continue
-            val body = cleanReleaseNotes(release.optString("body"))
-            if (body.isNotBlank()) notes += build to body
-        }
-        if (notes.none { it.first == installedBuild } && !installedFallback.isNullOrBlank()) {
-            notes += installedBuild to installedFallback
-        }
-        // (only the notes themselves: joining the pairs printed "(1023, ..." on the card)
-        return notes.sortedBy { it.first }.joinToString("\n\n") { it.second }.take(4000).ifBlank { installedFallback.orEmpty() }
-    }
-
-    /** Fetches a single immutable GitHub release tag; returns null for network/API failures. */
-    private fun fetchReleaseBody(tag: String): String? {
-        val c = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/tags/$tag").openConnection() as HttpURLConnection
+    fun notesUpTo(version: String): String {
+        if (!enabled) return ""
+        val to = ReleaseNotes.buildOf(version); val from = ReleaseNotes.buildOf(BuildConfig.VERSION_NAME)
+        if (to < 0 || from < 0 || to <= from) return ""
+        val c = URL("https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/main/CHANGELOG.md").also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 12000
         c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")
-        c.setRequestProperty("Accept", "application/vnd.github+json")
         try {
-            if (c.responseCode !in 200..299) return null
-            val bytes = c.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(4096)
-                while (true) { val n = input.read(buf); if (n < 0) break; if (out.size() + n > 1024 * 1024) return@use out.toByteArray(); out.write(buf, 0, n) }
-                out.toByteArray()
-            }
-            return org.json.JSONObject(String(bytes, Charsets.UTF_8)).optString("body").take(8000)
-        } catch (_: Exception) { return null }
+            if (c.responseCode !in 200..299) return ""
+            var left = 400_000   // (never more than this, whatever comes back)
+            val all = c.inputStream.bufferedReader().use { r -> ReleaseNotes.parse(r.lineSequence().takeWhile { left -= it.length; left > 0 }, from) }
+            // (just published, before the changelog has been filed: the update's own notes)
+            if (all.none { it.build == to }) return ""
+            return ReleaseNotes.unseen(ReleaseNotes.forEdition(ReleaseNotes.inLanguage(ReleaseNotes.since(all, from, to), Lang.de), false), "")
+        } catch (_: Exception) { return "" }
         finally { c.disconnect() }
     }
 
     /** Removes release boilerplate and unfinished changelog templates before showing notes in the UI. */
-    /**
-     * A change may carry its English under it, on an indented "EN: Headline: what it does" line. In English that line replaces
-     * the German one before it; in German it is dropped.
-     */
-    internal fun pickLanguage(raw: String, german: Boolean = Lang.de): String {
-        val out = ArrayList<String>()
-        for (line in raw.lines()) {
-            val t = line.trim()
-            if (t.startsWith("EN:", ignoreCase = true)) {
-                if (!german) {
-                    val i = out.indexOfLast { val p = it.trimStart(); p.startsWith("- ") || p.startsWith("* ") || p.startsWith("• ") }
-                    if (i >= 0) { out[i] = "- " + t.substring(3).trim(); while (out.size > i + 1) out.removeAt(out.size - 1) }
-                }
-                continue
-            }
-            out += line
-        }
-        return out.joinToString("\n")
-    }
-
-    private fun cleanReleaseNotes(raw0: String): String {
-        val raw = pickLanguage(raw0)
+    private fun cleanReleaseNotes(raw: String): String {
         val withoutComments = raw.replace(Regex("<!--[\\s\\S]*?-->"), "")
         val cleaned = withoutComments.lineSequence()
             .filterNot { line ->
                 val value = line.trim()
                 value.startsWith("Horizon Nav 1.0.") ||
-                    // a version heading ("### 1.0.567", or a stray "(567, ### 1.0.567" from a joined list) is not a note
-                    Regex("^[(\\[]?\\d*,?\\s*#*\\s*1\\.0\\.\\d+\\b.*").matches(value) ||
                     value.startsWith("## Horizon Nav 1.0.") ||
                     value.startsWith("### Downloads", ignoreCase = true) ||
                     value.startsWith("**HorizonNav-public.apk", ignoreCase = true) ||
@@ -231,14 +145,17 @@ object Updater {
                     value.contains("Describe an improvement", ignoreCase = true) ||
                     value.contains("Describe a bug fix", ignoreCase = true) ||
                     value.contains("Add entries here before the next publish", ignoreCase = true) ||
+                    // (what the build writes when a release has no new notes: not a change to show on the What's new card)
+                    value.equals("This release contains the latest Horizon Nav build.", ignoreCase = true) ||
+                    value.equals("No release notes were found in CHANGELOG.md.", ignoreCase = true) ||
+                    value.equals("Small fixes and improvements.", ignoreCase = true) ||
                     value == "DON CL" || value == "JON CLOS"
             }
             .joinToString("\n")
             // (### New / Improved / Fixed headings are kept: the What's new card sorts the changes by them)
             .replace(Regex("(?m)^[-•⁃]\\s*$"), "")
             .trim()
-        return cleaned.takeIf { it.isNotBlank() }
-            ?: Lang.t("Für diese Version wurden keine Hinweise veröffentlicht.", "No feature notes were published for this version. Check the project's changelog for the changes included in this build.")
+        return cleaned
     }
 
     private fun readSmallText(address: String): String {
@@ -284,91 +201,116 @@ object Updater {
      * Downloads the new APK with Android's download service (it carries on in the background and copes with signal drops),
      * waiting here until it's done, then opens the installer. [progress] gets short status lines. Throws when it can't.
      */
-    fun downloadAndInstall(ctx: Context, u: Update, toDownloads: Boolean = false, progress: (String) -> Unit) {
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: throw IllegalStateException("No download service")
-        val dir = ctx.getExternalFilesDir(null) ?: throw IllegalStateException("No storage")
-        require(UpdaterPolicy.isHttpsUrl(u.url)) { "Update URL must use HTTPS" }
-        require(UpdaterPolicy.parseSha256(u.sha256) != null) { "Update checksum is invalid" }
+    fun downloadAndInstall(ctx: Context, u: Update, toDownloads: Boolean = false, attempt: Int = 0, progress: (String) -> Unit) {
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: throw IllegalStateException(L.t("No download service"))
+        val dir = ctx.getExternalFilesDir(null) ?: throw IllegalStateException(L.t("No storage"))
+        require(UpdaterPolicy.isHttpsUrl(u.url)) { L.t("Update URL must use HTTPS") }
+        require(UpdaterPolicy.parseSha256(u.sha256) != null) { L.t("Update checksum is invalid") }
         val name = "HorizonNav-${u.version}.apk"
-        // A fresh file name for every attempt: if an earlier download of this version is still lying around (the installer was
-        // cancelled), the download service would otherwise save next to it and the installer could be handed the wrong file.
-        val fileName = "HorizonNav-${u.version}-${System.currentTimeMillis()}.apk"
-        dir.listFiles()?.filter { it.name.startsWith("HorizonNav-${u.version}") }?.forEach { it.delete() }
+        // a file left from an earlier try (of this version or another) goes first: with one already there, Android saves the new
+        // download as "HorizonNav-1.0.355-1.apk", and the tidy-up below then deleted that new file as "not the one we wanted",
+        // so every later try failed with "open failed: ENOENT (No such file or directory)"
+        try { dir.listFiles()?.filter { it.name.startsWith("HorizonNav-") && it.name.endsWith(".apk") }?.forEach { it.delete() } } catch (e: Exception) { }
         val req = DownloadManager.Request(Uri.parse(u.url))
-            .setTitle("Horizon Nav ${u.version}")
+            .setTitle(L.t("Horizon Nav {0}", u.version))
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-            .setDestinationInExternalFilesDir(ctx, null, fileName)
+            .setDestinationInExternalFilesDir(ctx, null, name)
         val id = dm.enqueue(req)
         val startedAt = android.os.SystemClock.elapsedRealtime()
-        progress(Lang.t("Wird heruntergeladen…", "Downloading…"))
+        progress(L.t("Downloading…"))
         try {
           while (true) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException("Update download interrupted")
             if (android.os.SystemClock.elapsedRealtime() - startedAt > MAX_DOWNLOAD_WAIT_MS) {
                 dm.remove(id)
-                throw IllegalStateException("Download timed out; please try again")
+                throw IllegalStateException(L.t("Download timed out; please try again"))
             }
             Thread.sleep(DOWNLOAD_POLL_INTERVAL_MS)
             dm.query(DownloadManager.Query().setFilterById(id)).use { cur ->
-                if (cur == null || !cur.moveToFirst()) throw IllegalStateException("Download was cancelled")
+                if (cur == null || !cur.moveToFirst()) throw IllegalStateException(L.t("Download was cancelled"))
                 val status = cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                 val done = cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                 val total = cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                 when (status) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
-                        val local = cur.getString(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
-                        val apk = local?.let { Uri.parse(it).path }?.let { java.io.File(it) }?.takeIf { it.isFile } ?: java.io.File(dir, fileName)
-                        if (!apk.isFile) throw IllegalStateException("Download missing")
-                        // the installer reads the checked file itself, through the app's own file provider
-                        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", apk)
-                        progress(Lang.t("Download wird geprüft…", "Verifying download…"))
+                        val uri = dm.getUriForDownloadedFile(id) ?: throw IllegalStateException(L.t("Download missing"))
+                        // the name Android actually saved it under (it can differ from the one asked for)
+                        val savedAs = try { cur.getString(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))?.let { Uri.parse(it).lastPathSegment } } catch (e: Exception) { null }
+                        progress(L.t("Verifying download…"))
                         val digest = java.security.MessageDigest.getInstance("SHA-256")
                         var bytesRead = 0L
-                        apk.inputStream().use { input ->
+                        ctx.contentResolver.openInputStream(uri)?.use { input ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 bytesRead += n
-                                if (bytesRead > MAX_APK_BYTES) throw IllegalStateException("Downloaded APK is unexpectedly large")
+                                if (bytesRead > MAX_APK_BYTES) throw IllegalStateException(L.t("Downloaded APK is unexpectedly large"))
                                 digest.update(buffer, 0, n)
                             }
-                        }
+                        } ?: throw IllegalStateException(L.t("Could not read downloaded APK"))
                         val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                         if (!actualSha256.equals(u.sha256, ignoreCase = true)) {
-                            dm.remove(id)
-                            throw IllegalStateException("APK checksum verification failed; download removed")
+                            // The release's files are replaced one by one when a version is published, so for a few seconds the
+                            // checksum and the APK can be from different versions: asking now for the update again gets the pair that
+                            // belong together. The file is kept if it matches that fresh checksum; otherwise the download is tried
+                            // once more a little later, and only then does it fail
+                            val fresh = try { check() } catch (e: Exception) { null }
+                            if (fresh != null && fresh.sha256.equals(actualSha256, ignoreCase = true)) {
+                                // (matches the checksum the release now carries: carry on with this file)
+                            } else {
+                                dm.remove(id)
+                                if (attempt < 1) {
+                                    progress(L.t("Verifying download…"))
+                                    try { Thread.sleep(20_000L) } catch (e: InterruptedException) { Thread.currentThread().interrupt() }
+                                    downloadAndInstall(ctx, fresh ?: u, toDownloads, attempt + 1, progress)
+                                    return
+                                }
+                                throw IllegalStateException(L.t("APK checksum verification failed; download removed"))
+                            }
                         }
                         // Keep the previous APK until this download has passed verification.
-                        dir.listFiles()?.filter { it.name.startsWith("HorizonNav-") && it.name.endsWith(".apk") && it.name != apk.name }?.forEach { it.delete() }
+                        // (never the file just downloaded, whatever name it ended up with)
+                        dir.listFiles()?.filter { it.name.startsWith("HorizonNav-") && it.name.endsWith(".apk") && it.name != name && it.name != savedAs }?.forEach { it.delete() }
                         // installed with AAEnabler: the checked file goes to Downloads for AAEnabler to install, so the app stays in
                         // Android Auto (installing it here would take it out)
                         if (toDownloads && android.os.Build.VERSION.SDK_INT >= 29) {
-                            progress(Lang.t("Wird in Downloads gespeichert…", "Saving to Downloads…"))
+                            progress(L.t("Saving to Downloads…"))
                             saveToDownloads(ctx, uri, name)
                             return
                         }
-                        progress(Lang.t("Installationsprogramm wird geöffnet…", "Opening the installer…"))
-                        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                        progress(L.t("Opening the installer…"))
+                        // Android Auto only lists an app outside Google Play when its install record says Play installed it (and the
+                        // system installer did the installing). Opening the installer the ordinary way recorded the system installer
+                        // instead, so updating from here took Horizon Nav out of Android Auto. Asking the installer to record Play as
+                        // the installer keeps it there (found by marcocebrian, GitHub #96). The plain way stays as a fallback.
+                        val install = Intent(INSTALL_ACTION).setDataAndType(uri, "application/vnd.android.package-archive")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            // Ask the installer to record Google Play as the installer: Android Auto lists an app from outside the
-                            // Play Store only when its installer is Play, and an update from here would otherwise drop it from Android Auto
-                            .putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, PLAY_STORE)
-                        // Explicit ClipData helps the package installer receive the content-URI read grant
-                        // consistently across Android versions and installer implementations.
-                        i.clipData = android.content.ClipData.newRawUri(Lang.t("Horizon-Nav-Update", "Horizon Nav update"), uri)
-                        ctx.startActivity(i)
+                            .putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, "com.android.vending")
+                        install.clipData = android.content.ClipData.newRawUri("Horizon Nav update", uri)
+                        try {
+                            ctx.startActivity(install)
+                            // (so the next update knows "installed by Play" came from here, not from AAEnabler)
+                            try { ctx.getSharedPreferences("updater", Context.MODE_PRIVATE).edit().putBoolean("selfAsPlay", true).apply() } catch (e: Exception) { }
+                        } catch (e: android.content.ActivityNotFoundException) {
+                            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            // Explicit ClipData helps the package installer receive the content-URI read grant
+                            // consistently across Android versions and installer implementations.
+                            i.clipData = android.content.ClipData.newRawUri("Horizon Nav update", uri)
+                            ctx.startActivity(i)
+                        }
                         return
                     }
-                    DownloadManager.STATUS_FAILED -> { dm.remove(id); throw IllegalStateException("Download failed") }
+                    DownloadManager.STATUS_FAILED -> { dm.remove(id); throw IllegalStateException(L.t("Download failed")) }
                     else -> if (total > 0) {
                         val percent = (done * 100 / total).coerceIn(0, 100)
                         val doneMb = done / (1024.0 * 1024.0)
                         val totalMb = total / (1024.0 * 1024.0)
-                        progress(Lang.t("Wird heruntergeladen… ", "Downloading… ") + "$percent% (${"%.1f".format(java.util.Locale.UK, doneMb)} / ${"%.1f".format(java.util.Locale.UK, totalMb)} MB)")
+                        progress(L.t("Downloading… {0}% ({1} / {2} MB)", percent, "%.1f".format(java.util.Locale.UK, doneMb), "%.1f".format(java.util.Locale.UK, totalMb)))
                     } else if (done > 0) {
-                        progress(Lang.t("Wird heruntergeladen… ", "Downloading… ") + "${"%.1f".format(java.util.Locale.UK, done / (1024.0 * 1024.0))} MB")
+                        progress(L.t("Downloading… {0} MB", "%.1f".format(java.util.Locale.UK, done / (1024.0 * 1024.0))))
                     }
                 }
             }
@@ -376,7 +318,7 @@ object Updater {
         } catch (e: InterruptedException) {
             dm.remove(id)
             Thread.currentThread().interrupt()
-            throw IllegalStateException("Update download cancelled", e)
+            throw IllegalStateException(L.t("Update download cancelled"), e)
         } catch (e: Exception) {
             // Avoid leaving partial/failed downloads behind when querying or verification fails.
             dm.remove(id)
@@ -388,15 +330,28 @@ object Updater {
      * Horizon Nav isn't on Google Play, so "installed by Google Play" means a tool like AAEnabler installed it, to get it into
      * Android Auto. Android Auto drops an app that then updates itself.
      */
-    fun installedViaAaTool(ctx: Context): Boolean = installerPackage(ctx) == PLAY_STORE
+    // (Intent.ACTION_INSTALL_PACKAGE: marked old, but the only way to tell the installer which installer to record)
+    @Suppress("DEPRECATION")
+    private val INSTALL_ACTION: String = Intent.ACTION_INSTALL_PACKAGE
 
-    /** The package that installed this app as Android records it (null when unknown or installed from a file). */
-    fun installerPackage(ctx: Context): String? = try {
-        if (android.os.Build.VERSION.SDK_INT >= 30) ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName
-        else @Suppress("DEPRECATION") ctx.packageManager.getInstallerPackageName(ctx.packageName)
-    } catch (e: Exception) { null }
+    fun installedViaAaTool(ctx: Context): Boolean = try {
+        val inst = if (android.os.Build.VERSION.SDK_INT >= 30) ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName
+            else @Suppress("DEPRECATION") ctx.packageManager.getInstallerPackageName(ctx.packageName)
+        // (the app's own updater now records Play as the installer too, which keeps it in Android Auto by itself: then there's no
+        // need to go round by AAEnabler)
+        inst == "com.android.vending" && !ctx.getSharedPreferences("updater", Context.MODE_PRIVATE).getBoolean("selfAsPlay", false)
+    } catch (e: Exception) { false }
 
-    private const val PLAY_STORE = "com.android.vending"
+    /** The install record Android Auto checks, for the problem report: "installer=… · initiating=…". */
+    fun installRecord(ctx: Context): String = try {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val s = ctx.packageManager.getInstallSourceInfo(ctx.packageName)
+            "installer=${s.installingPackageName ?: "none"} · initiating=${s.initiatingPackageName ?: "none"}"
+        } else {
+            @Suppress("DEPRECATION") val inst = ctx.packageManager.getInstallerPackageName(ctx.packageName)
+            "installer=${inst ?: "none"}"
+        }
+    } catch (e: Exception) { "unknown" }
 
     /** Copies the checked update into the phone's Downloads folder (Android 10 and newer: no permission needed). */
     @androidx.annotation.RequiresApi(29)
@@ -408,13 +363,13 @@ object Updater {
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
             put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val out = res.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IllegalStateException("Couldn't save to Downloads")
+        val out = res.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IllegalStateException(L.t("Couldn't save to Downloads"))
         try {
-            val o = res.openOutputStream(out) ?: throw IllegalStateException("Couldn't save to Downloads")
-            o.use { os -> (res.openInputStream(src) ?: throw IllegalStateException("Could not read downloaded APK")).use { it.copyTo(os) } }
+            val o = res.openOutputStream(out) ?: throw IllegalStateException(L.t("Couldn't save to Downloads"))
+            o.use { os -> (res.openInputStream(src) ?: throw IllegalStateException(L.t("Could not read downloaded APK"))).use { it.copyTo(os) } }
             res.update(out, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
-            try { res.delete(out, null, null) } catch (x: Exception) { softFail(x) }
+            try { res.delete(out, null, null) } catch (x: Exception) { }
             throw e
         }
     }

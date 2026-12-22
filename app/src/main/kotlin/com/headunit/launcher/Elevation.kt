@@ -5,7 +5,7 @@ import java.io.IOException
 
 /**
  * The heights along a route, for the battery estimate (climbing costs, going down gives some back). From Open-Meteo's elevation
- * service (free, no key, about 90 m grid), and Mapbox's terrain data when that fails and a Mapbox token is set.
+ * service (free, no key, about 90 m grid).
  */
 object Elevation {
     class Profile(val off: DoubleArray, val h: DoubleArray)
@@ -19,20 +19,14 @@ object Elevation {
     }
 
     /**
-     * The height profile of [r] ([at]: a point and its direction at a distance along it), or null when no service answered. The
+     * The height profile of a route of [len] metres ([at]: a point and its direction at a distance along it), or null when no service answered. The
      * heights are smoothed over about 1.5 km, so the grid's bumps (a bridge, a cutting) are not taken for hills.
      */
-    fun along(r: Route, mapboxToken: String?, at: (Double) -> LL): Profile? {
-        val offs = sampleOffsets(r.len, 400)
+    fun along(len: Double, at: (Double) -> LL): Profile? {
+        val offs = sampleOffsets(len, 400)
         if (offs.size < 2) return null
         val pts = offs.map(at)
         val h = try { openMeteo(pts) } catch (e: Exception) { null }
-            ?: mapboxToken?.takeIf { it.isNotBlank() }?.let { tok ->
-                // Mapbox answers one point per request: a coarser profile (at most 60 points)
-                val o2 = sampleOffsets(r.len, 60)
-                val hs = try { mapbox(o2.map(at), tok) } catch (e: Exception) { null }
-                if (hs != null) return Profile(o2, smooth(hs, o2)) else null
-            }
             ?: return null
         // steep stretches (more than 40 m up or down between two points far apart, as on a long route): asked again every ~250 m
         // there, in one extra request of at most 100 points, so a pass or a long climb is measured and not just its two ends
@@ -73,7 +67,7 @@ object Elevation {
             val chunk = pts.subList(i, minOf(pts.size, i + 100))
             val lat = chunk.joinToString(",") { String.format(java.util.Locale.US, "%.5f", it.lat) }
             val lon = chunk.joinToString(",") { String.format(java.util.Locale.US, "%.5f", it.lon) }
-            val arr = JSONObject(Http.get("https://api.open-meteo.com/v1/elevation?latitude=$lat&longitude=$lon", 8000, 12000)).getJSONArray("elevation")
+            val arr = JSONObject(Http.text("https://api.open-meteo.com/v1/elevation?latitude=$lat&longitude=$lon", connectMs = 8000, readMs = 12000, what = "open-meteo elevation")).getJSONArray("elevation")
             if (arr.length() != chunk.size) throw IOException("short answer")
             for (k in chunk.indices) {
                 val v = arr.optDouble(k, Double.NaN)
@@ -81,24 +75,6 @@ object Elevation {
                 out[i + k] = v
             }
             i += chunk.size
-        }
-        return out
-    }
-
-    /** Heights from Mapbox's contour lines at each point (the highest contour there). */
-    private fun mapbox(pts: List<LL>, token: String): DoubleArray {
-        val out = DoubleArray(pts.size)
-        for ((k, p) in pts.withIndex()) {
-            val url = String.format(java.util.Locale.US,
-                "https://api.mapbox.com/v4/mapbox.mapbox-terrain-v2/tilequery/%.5f,%.5f.json?layers=contour&limit=50&access_token=%s", p.lon, p.lat, token)
-            val f = JSONObject(Http.get(url, 8000, 12000)).optJSONArray("features") ?: throw IOException("no data")
-            var best = Double.NaN
-            for (j in 0 until f.length()) {
-                val e = f.optJSONObject(j)?.optJSONObject("properties")?.optDouble("ele", Double.NaN) ?: continue
-                if (!e.isNaN() && (best.isNaN() || e > best)) best = e
-            }
-            if (best.isNaN()) throw IOException("no height")
-            out[k] = best
         }
         return out
     }

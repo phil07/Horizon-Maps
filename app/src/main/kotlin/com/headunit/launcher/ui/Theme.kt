@@ -22,6 +22,10 @@ data class Vw(
     val onBg: Color = text, val onBgSub: Color = sub,
     /** Wash laid over the map so it matches non-default looks. */
     val mapTint: Color = Color.Transparent,
+    /** Settings › Screen › App theme › Horizon: flat cards and rounded-square buttons, after Mapbox's navigation demo (see [richVw] and [btnShape]). */
+    val rich: Boolean = false,
+    /** Settings › Screen › App theme › Horizon: the map's own layout with floating capsules (see DockUi.kt). Never on the car screen. */
+    val dock: Boolean = false,
 )
 
 val DarkVw = Vw(true, Color(0xFF08090B), Color(0xFF232326), Color(0xFF303034), Color(0xFFF4F5F7), Color(0xFF9A9AA3), Color(0xFF3FA9F5), Color(0xFF3C3C41), Color(0xFF2A2A2D), Color(0xFF151517))
@@ -35,28 +39,39 @@ val Good = Color(0xFF34C759)
 val Warn = Color(0xFFFFB020)
 val Bad = Color(0xFFFF4D4D)
 
-@Composable
-fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: Boolean = false, system: Boolean = isSystemInDarkTheme(),
-                nightFrom: String = "19:00", dayFrom: String = "07:00", lamps: Boolean? = null, phone: Boolean = false): Boolean {
-    val sun = if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else null
-    return when (mode) {
-        "day" -> false
-        "night" -> true
-        // your own times (for a unit with no GPS fix to work out sunset from, or if you just prefer them)
-        "times" -> isNightByClock(nowMs, nightFrom, dayFrom)
-        "sun" -> if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else system
-        // headlights: a lights setting the head unit itself exposes (Teyes, FYT) is followed when it has been learned; head units that
-        // switch their own night mode with the lights (the illumination wire) are followed next; until then, sunrise and sunset stand in
-        "lights" -> if (lamps != null) lamps else if (system) true else if (sysSeen) false else if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else false
-        // auto: the head unit's own night mode once it has been seen switching to it; sunrise and sunset until then (many units never
-        // switch their system mode, and auto then never went dark)
-        // a phone simply follows its own light or dark setting; Sun times is the choice for sunrise and sunset
-        else -> if (phone) system else if (system) true else if (sysSeen) false else sun ?: false
+/** The time-left colour (on time, a few minutes late, very late). On a light card the bright green and amber are hard to read
+ *  (magnazan, #112), so deeper shades are used there. [surface]: the card's own colour. */
+fun delayTint(delayMin: Int, surface: Color): Color {
+    val light = surface.luminance() > 0.5f
+    return when {
+        delayMin >= 10 -> if (light) Color(0xFFD32F2F) else Bad
+        delayMin >= 1 -> if (light) Color(0xFFB26A00) else Warn
+        else -> if (light) Color(0xFF1B873A) else Good
     }
 }
 
-/** A phone (it has a telephony feature; head units don't), so the Day and night rules for phones apply. */
-fun isPhoneDevice(ctx: android.content.Context): Boolean = try { ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) } catch (e: Exception) { false }
+@Composable
+fun resolveDark(mode: String, lat: Double?, lon: Double?, nowMs: Long, sysSeen: Boolean = false, system: Boolean = isSystemInDarkTheme(),
+                nightFrom: String = "19:00", dayFrom: String = "07:00"): Boolean {
+    return when (mode) {
+        "day" -> false
+        "night" -> true
+        // (dusk: the map in the evening light all the time, with the cards dark to match, #559)
+        "dusk" -> true
+        // (dawn: the dark dawn all the time, with the cards dark to match)
+        "dawn" -> true
+        // your own times (for a unit with no GPS fix to work out sunset from, or if you just prefer them)
+        "times" -> isNightByClock(nowMs, nightFrom, dayFrom)
+        "sun" -> if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs) else system
+        // headlights: head units that switch their own night mode with the lights (the illumination wire) are followed; until this
+        // unit has been seen doing that, sunrise and sunset stand in
+        "lights" -> if (system) true else if (sysSeen) false else if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs, 25.0) else false
+        // auto: the head unit's own night mode once it has been seen switching to it; sunrise and sunset until then (many units never
+        // switch their system mode, and auto then never went dark)
+        // (a head unit's own screens switch about 45 minutes after sunrise and a few minutes after sunset: GitHub #523)
+        else -> if (system) true else if (sysSeen) false else if (lat != null && lon != null) !Sun.isDay(lat, lon, nowMs, 45.0, 10.0) else false
+    }
+}
 
 /** Whether [nowMs] falls between [nightFrom] and [dayFrom] ("HH:MM", local time; the night runs over midnight when it starts later). */
 fun isNightByClock(nowMs: Long, nightFrom: String, dayFrom: String): Boolean {
@@ -77,48 +92,80 @@ fun isNightByClock(nowMs: Long, nightFrom: String, dayFrom: String): Boolean {
  * switch it with the headlights without telling the app it changed, so the map stayed in day mode.
  */
 @Composable
-fun rememberSystemNight(): Boolean {
+fun rememberSystemNight(useLamps: Boolean = false): Boolean {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val fromConfig = isSystemInDarkTheme()
-    var polled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(readSystemNight(ctx)) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500L); polled = readSystemNight(ctx) } }
+    fun read() = readSystemNight(ctx) || (useLamps && readLampsNight(ctx) == true)
+    var polled by androidx.compose.runtime.remember(useLamps) { androidx.compose.runtime.mutableStateOf(read()) }
+    // checked every 1.5 s (it was every 4 s), and straight away when the system's night mode setting itself changes: some units
+    // set that first and only change the screen's mode later
+    androidx.compose.runtime.LaunchedEffect(useLamps) { while (true) { kotlinx.coroutines.delay(1500L); polled = read() } }
+    androidx.compose.runtime.DisposableEffect(useLamps) {
+        val cr = ctx.applicationContext.contentResolver
+        val obs = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { polled = read() }
+        }
+        try { cr.registerContentObserver(android.provider.Settings.Secure.getUriFor("ui_night_mode"), false, obs) } catch (e: Throwable) { }
+        if (useLamps) try { cr.registerContentObserver(android.provider.Settings.System.getUriFor("car_mode"), false, obs) } catch (e: Throwable) { }
+        onDispose { try { cr.unregisterContentObserver(obs) } catch (e: Throwable) { } }
+    }
+    NightWatch.note(fromConfig, "screen")
     return fromConfig || polled
 }
 
 /**
- * Whether the app on the phone is dark right now, worked out without a screen (for Android Auto's "Same as your phone"): the phone's
- * own Day and night setting, with the same rules as [resolveDark].
+ * The headlight (illumination, "ILL") wire as some head units pass it on without switching Android's night mode: Teyes and FYT-type
+ * units keep it in the system setting "car_mode" (0 = lights off). Null when this unit has no such setting. A few units have it the
+ * other way round: Settings > Map > "Lights signal is reversed" swaps it.
  */
-fun phoneDark(ctx: android.content.Context, prefs: com.headunit.launcher.Prefs, nowMs: Long = System.currentTimeMillis()): Boolean {
-    val lat = prefs.s(com.headunit.launcher.PreferenceKeys.LASTLAT, "").toDoubleOrNull()
-    val lon = prefs.s(com.headunit.launcher.PreferenceKeys.LASTLON, "").toDoubleOrNull()
-    val system = readSystemNight(ctx)
-    val seen = prefs.b(com.headunit.launcher.PreferenceKeys.SYSDARKSEEN, false)
-    val sun = if (lat != null && lon != null) !com.headunit.launcher.Sun.isDay(lat, lon, nowMs) else null
-    return when (prefs.s(com.headunit.launcher.PreferenceKeys.THEME, "auto")) {
-        "day" -> false
-        "night" -> true
-        "times" -> isNightByClock(nowMs, prefs.s(com.headunit.launcher.PreferenceKeys.NIGHT_FROM, "19:00"), prefs.s(com.headunit.launcher.PreferenceKeys.DAY_FROM, "07:00"))
-        "sun" -> sun ?: system
-        "lights" -> VendorLight.current(ctx, prefs) ?: if (system) true else if (seen) false else sun ?: false
-        // a phone simply follows its own light or dark setting; Sun times is the choice for sunrise and sunset
-        // on a phone Auto follows sunrise and sunset (a phone with dark mode on used to stay dark all day)
-        "phone" -> system
-        else -> if (isPhoneDevice(ctx)) sun ?: system else if (system) true else if (seen) false else sun ?: false
+fun readLampsNight(ctx: android.content.Context): Boolean? = try {
+    val v = android.provider.Settings.System.getInt(ctx.applicationContext.contentResolver, "car_mode", Int.MIN_VALUE)
+    if (v == Int.MIN_VALUE || v < 0) null else {
+        val inv = com.headunit.launcher.Prefs(ctx.applicationContext).b(com.headunit.launcher.PreferenceKeys.LAMPS_INVERT, false)
+        val night = (v != 0) != inv
+        NightWatch.lamps = v
+        NightWatch.note(night, "lights")
+        night
     }
-}
+} catch (e: Throwable) { null }
 
 fun readSystemNight(ctx: android.content.Context): Boolean = try {
     val cfg = ctx.applicationContext.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
     val um = (ctx.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager)?.nightMode
+    NightWatch.note(cfg == android.content.res.Configuration.UI_MODE_NIGHT_YES, "config")
+    NightWatch.note(um == android.app.UiModeManager.MODE_NIGHT_YES, "setting")
+    NightWatch.setting = when (um) { android.app.UiModeManager.MODE_NIGHT_YES -> "night"; android.app.UiModeManager.MODE_NIGHT_NO -> "day"; android.app.UiModeManager.MODE_NIGHT_AUTO -> "auto"; null -> "?"; else -> "custom" }
     cfg == android.content.res.Configuration.UI_MODE_NIGHT_YES || um == android.app.UiModeManager.MODE_NIGHT_YES
 } catch (e: Throwable) { false }
 
+/**
+ * For the feedback report: when each of the head unit's night signals last changed, so a slow day / night switch shows which
+ * signal was late (the screen's mode, the system setting, or both).
+ */
+object NightWatch {
+    @Volatile var setting = "?"
+    /** The unit's headlight setting ("car_mode") as last read, or null when it has none. */
+    @Volatile var lamps: Int? = null
+    private val last = java.util.concurrent.ConcurrentHashMap<String, Pair<Boolean, Long>>()
+
+    fun note(night: Boolean, what: String) {
+        val p = last[what]
+        if (p == null || p.first != night) last[what] = night to System.currentTimeMillis()
+    }
+
+    fun line(): String {
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK)
+        return "Night signals: system setting $setting" + (lamps?.let { " · car_mode $it" } ?: "") + " · " + listOf("screen", "config", "setting", "lights").filter { it != "lights" || last.containsKey(it) }.joinToString(" · ") { k ->
+            val p = last[k]
+            if (p == null) "$k ?" else "$k ${if (p.first) "night" else "day"} since ${fmt.format(java.util.Date(p.second))}"
+        }
+    }
+}
+
 @Composable
 fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val neon = Neon.accent
-    val dark = dark || neon != null
-    var v = if (neon != null) Neon.vw(DarkVw, neon) else if (dark) DarkVw else LightVw
+    // (read here, so every screen under this one is redrawn when the App theme setting changes)
+    var v = (if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock)
     // text that sits directly on the background always takes whichever of white or near-black reads best
     run {
         fun cr(a: Color, b: Color): Float {
@@ -131,12 +178,9 @@ fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
         if (cr(sub, v.bg) < 4.5f) sub = on
         v = v.copy(onBg = on, onBgSub = sub)
     }
-    v = CustomLook.apply(v)
-    val scheme = if (dark) darkColorScheme(primary = v.accent, onPrimary = if (neon != null) Neon.onAccent else Color(0xFF003258), background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
+    val scheme = if (dark) darkColorScheme(primary = v.accent, background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
     else lightColorScheme(primary = v.accent, background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
-    CompositionLocalProvider(LocalVw provides v) {
-        if (neon != null) MaterialTheme(colorScheme = scheme, typography = Neon.typography(), content = content) else MaterialTheme(colorScheme = scheme, content = content)
-    }
+    CompositionLocalProvider(LocalVw provides v) { MaterialTheme(colorScheme = scheme, content = content) }
 }
 
 val NavBlue = Color(0xFF4DA3FF)

@@ -1,9 +1,6 @@
 package com.headunit.launcher.ui
 
-import com.headunit.launcher.R
-import com.headunit.launcher.Lang
-import com.headunit.launcher.PreferenceKeys
-import androidx.compose.ui.res.stringResource
+import com.headunit.launcher.L
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -13,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Eco
@@ -47,10 +48,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -67,43 +68,46 @@ import androidx.compose.ui.unit.sp
 import com.headunit.launcher.AlertInfo
 import com.headunit.launcher.NavEngine
 
-private fun alertColor(kind: String): Color = when (kind) {
+internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway" -> Bad
     "plan" -> NavBlue
     "rain" -> NavBlue
     "zone" -> Good
+    "bend", "bend-l" -> Color(0xFFFACC15)
     else -> Warn
 }
 
 private fun alertLabel(kind: String): String = when (kind) {
-    "camera" -> Lang.t("BLITZER", "SPEED CAMERA")
-    "limit" -> Lang.t("TEMPOLIMIT", "SPEED LIMIT")
-    "incident" -> Lang.t("GEFAHR VORAUS", "HAZARD AHEAD")
-    "rain" -> Lang.t("WETTER", "WEATHER")
-    "break" -> Lang.t("PAUSE MACHEN", "TAKE A BREAK")
-    "avg" -> Lang.t("ABSCHNITTSKONTROLLE", "AVERAGE SPEED CHECK")
-    "bump" -> Lang.t("BODENWELLE", "SPEED BUMP")
-    "rail" -> Lang.t("BAHNÜBERGANG", "LEVEL CROSSING")
-    "ford" -> Lang.t("FURT", "FORD")
-    "school" -> Lang.t("SCHULE", "SCHOOL")
-    "bend" -> Lang.t("SCHARFE KURVE", "SHARP BEND")
-    "zone" -> Lang.t("UMWELTZONE", "CLEAN AIR ZONE")
-    "report" -> Lang.t("GEMELDET VORAUS", "REPORTED AHEAD")
-    "wrongway" -> Lang.t("FALSCHE RICHTUNG", "WRONG WAY")
-    "plan" -> Lang.t("GEPLANTE FAHRT", "PLANNED TRIP")
-    else -> Lang.t("HINWEIS", "ALERT")
+    "camera" -> L.t("SPEED CAMERA")
+    "limit" -> L.t("SPEED LIMIT")
+    "incident" -> L.t("HAZARD AHEAD")
+    "jam" -> L.t("Traffic jam").uppercase(L.locale)
+    "rain" -> "WEATHER"
+    "break" -> L.t("TAKE A BREAK")
+    "avg" -> L.t("AVERAGE SPEED CHECK")
+    "bump" -> L.t("SPEED BUMP")
+    "rail" -> L.t("LEVEL CROSSING")
+    "ford" -> "FORD"
+    "school" -> "SCHOOL"
+    "zone" -> L.t("CLEAN AIR ZONE")
+    "report" -> L.t("REPORTED AHEAD")
+    "wrongway" -> L.t("WRONG WAY")
+    "plan" -> L.t("PLANNED TRIP")
+    "bend", "bend-l" -> L.t("SHARP BEND")
+    else -> "ALERT"
 }
 
 private fun alertIcon(a: AlertInfo): ImageVector {
     val t = a.text.lowercase()
     return when (a.kind) {
         "camera" -> Icons.Rounded.CameraAlt
+        "jam" -> Icons.Rounded.Traffic
         "incident" -> when {
-            t.contains("work") || t.contains("baustelle") -> Icons.Rounded.Construction
-            t.contains("accident") || t.contains("crash") || t.contains("collision") || t.contains("unfall") -> Icons.Rounded.CarCrash
+            t.contains("work") -> Icons.Rounded.Construction
+            t.contains("accident") || t.contains("crash") || t.contains("collision") -> Icons.Rounded.CarCrash
             else -> Icons.Rounded.PriorityHigh
         }
-        "rain" -> if (t.startsWith("snow") || t.startsWith("schnee")) Icons.Rounded.AcUnit else Icons.Rounded.WaterDrop
+        "rain" -> if (t.startsWith("snow")) Icons.Rounded.AcUnit else Icons.Rounded.WaterDrop
         "break" -> Icons.Rounded.Coffee
         "avg" -> Icons.Rounded.Speed
         "bump" -> Icons.Rounded.Warning
@@ -117,7 +121,7 @@ private fun alertIcon(a: AlertInfo): ImageVector {
 
 /** A road-sign style badge for an alert: speed-limit roundel, warning triangle, or a coloured disc. */
 @Composable
-fun AlertSign(a: AlertInfo, size: Dp) {
+fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
     val col = alertColor(a.kind)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         when (a.kind) {
@@ -144,26 +148,26 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                     drawPath(oct(r), Color.White)
                     drawPath(oct(r * 0.86f), Color(0xFFC8102E))
                 }
-                Text(Lang.t("STOPP", "STOP"), color = Color.White, fontSize = (size.value * 0.26f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("STOP", color = Color.White, fontSize = (size.value * 0.26f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            "bend", "bend-l" -> {
+                // the chevron sign: yellow, with a black chevron pointing the way the road bends
+                val right = a.kind == "bend"
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    drawRoundRect(Color(0xFFFACC15), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.14f))
+                    val p = Path().apply {
+                        if (right) { moveTo(w * 0.36f, h * 0.24f); lineTo(w * 0.64f, h * 0.5f); lineTo(w * 0.36f, h * 0.76f) }
+                        else { moveTo(w * 0.64f, h * 0.24f); lineTo(w * 0.36f, h * 0.5f); lineTo(w * 0.64f, h * 0.76f) }
+                    }
+                    drawPath(p, Color.Black, style = Stroke(w * 0.13f, join = StrokeJoin.Miter))
+                }
             }
             "wrongway" -> {
                 // the no-entry sign
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Bad).border(size * 0.05f, Color.White, CircleShape), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = size * 0.62f, height = size * 0.16f).background(Color.White))
-                }
-            }
-            // a sharp bend: the yellow chevron sign
-            "bend" -> {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = this.size.width
-                    val h = this.size.height
-                    drawRoundRect(Color(0xFFFFCC00), Offset(w * 0.06f, h * 0.18f), androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f))
-                    drawRoundRect(Color.Black, Offset(w * 0.06f, h * 0.18f), androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = Stroke(w * 0.05f))
-                    for (i in 0..1) {
-                        val x0 = w * (0.30f + i * 0.24f)
-                        val ch = Path().apply { moveTo(x0, h * 0.30f); lineTo(x0 + w * 0.16f, h * 0.50f); lineTo(x0, h * 0.70f) }
-                        drawPath(ch, Color.Black, style = Stroke(w * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round))
-                    }
                 }
             }
             // UK warning signs drawn in full: a level crossing (gate) and a ford (water)
@@ -196,7 +200,30 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                     }
                 }
             }
-            "camera", "incident", "bump", "school", "report", "avg" -> {
+            // the school sign (two children) and the speed-bump sign (a hump), drawn in full like the level crossing (#621)
+            "school", "bump" -> {
+                val school = a.kind == "school"
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    val h = this.size.height
+                    val p = Path().apply { moveTo(w * 0.5f, h * 0.08f); lineTo(w * 0.95f, h * 0.90f); lineTo(w * 0.05f, h * 0.90f); close() }
+                    drawPath(p, Color.White)
+                    drawPath(p, Bad, style = Stroke(w * 0.09f, join = StrokeJoin.Round))
+                    val sw = w * 0.06f
+                    if (school) {
+                        // a grown-up and a child, holding hands
+                        drawCircle(Color.Black, w * 0.055f, Offset(w * 0.40f, h * 0.45f))
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.53f), Offset(w * 0.40f, h * 0.80f), sw)
+                        drawCircle(Color.Black, w * 0.045f, Offset(w * 0.60f, h * 0.55f))
+                        drawLine(Color.Black, Offset(w * 0.60f, h * 0.62f), Offset(w * 0.60f, h * 0.80f), sw)
+                        drawLine(Color.Black, Offset(w * 0.40f, h * 0.64f), Offset(w * 0.60f, h * 0.67f), sw * 0.7f)
+                    } else {
+                        val hump = Path().apply { moveTo(w * 0.24f, h * 0.80f); quadraticTo(w * 0.5f, h * 0.44f, w * 0.76f, h * 0.80f); close() }
+                        drawPath(hump, Color.Black)
+                    }
+                }
+            }
+            "camera", "incident", "jam", "report", "avg" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width
                     val h = this.size.height
@@ -212,7 +239,8 @@ fun AlertSign(a: AlertInfo, size: Dp) {
                 Icon(alertIcon(a), null, tint = Color.Black, modifier = Modifier.size(size * 0.40f).offset(y = size * 0.10f))
             }
             else -> {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(col.copy(alpha = 0.18f)).border(2.dp, col, CircleShape), contentAlignment = Alignment.Center) {
+                // ([onStrip]: on a strip of the warning's own colour, where a picture in that colour couldn't be seen)
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(if (onStrip) Color(0xFF14161D) else col.copy(alpha = 0.18f)).border(2.dp, if (onStrip) Color(0xFF14161D) else col, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(alertIcon(a), null, tint = col, modifier = Modifier.size(size * 0.54f))
                 }
             }
@@ -222,38 +250,31 @@ fun AlertSign(a: AlertInfo, size: Dp) {
 
 /** Large alert banner with a road-sign badge and a countdown bar. */
 @Composable
-fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier) {
+fun AlertBanner(a: AlertInfo, modifier: Modifier = Modifier, compact: Boolean = false, car: Boolean = false, onVote: ((String, Boolean) -> Unit)? = null) {
     val col = alertColor(a.kind)
     val prog = remember(a) { Animatable(1f) }
     LaunchedEffect(a) { prog.animateTo(0f, tween(a.ms.toInt().coerceAtLeast(500), easing = LinearEasing)) }
-    // compact, so it fits between the turn card and the buttons on the right without covering either
-    val shape = RoundedCornerShape(24.dp)
+    val dock = LocalVw.current.dock
+    val shape = RoundedCornerShape(if (compact) 18.dp else if (dock) 30.dp else 24.dp)
     Column(
-        modifier.widthIn(max = 420.dp).shadow(14.dp, shape).clip(shape)
-            .background(Color(0xF2121922)).border(1.5.dp, col.copy(alpha = 0.7f), shape),
+        modifier.widthIn(max = if (compact) 330.dp else 420.dp).width(IntrinsicSize.Max).shadow(if (compact) 8.dp else 14.dp, shape).clip(shape)
+            .background(if (dock) Color(0xFF14161D) else Color(0xF2121922)).then(if (dock) Modifier else Modifier.border(if (compact) 1.dp else 1.5.dp, col.copy(alpha = 0.7f), shape)),
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 18.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AlertSign(a, 54.dp)
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(alertLabel(a.kind), color = col, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
-                Text(a.text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp)
+        Row(Modifier.padding(start = if (compact) 8.dp else 12.dp, end = if (compact) 12.dp else 18.dp,
+            top = if (compact) 6.dp else 10.dp, bottom = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AlertSign(a, if (compact) 36.dp else 54.dp)
+            Column(Modifier.padding(start = if (compact) 8.dp else 12.dp)) {
+                Text(alertLabel(a.kind), color = col, fontSize = if (compact) 9.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
+                Text(a.text, color = Color.White, fontSize = if (compact) 14.sp else 18.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis, lineHeight = if (compact) 17.sp else 22.sp)
+                if (a.sub.isNotBlank()) Text(a.sub, color = Color(0xFF9FB0C2), fontSize = if (compact) 11.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.08f))) {
+        // another driver's report: big Still there / Gone buttons, easy to hit on a head unit (64 dp; 56 on Android Auto)
+        if (a.voteId.isNotBlank() && onVote != null) VoteButtons(a.voteId, car, onVote)
+        Box(Modifier.fillMaxWidth().height(if (compact) 3.dp else 4.dp).background(Color.White.copy(alpha = 0.08f))) {
             Box(Modifier.fillMaxWidth(prog.value).fillMaxHeight().background(col))
         }
-    }
-}
-
-/** The same alert as one short line under the turn card: its road sign and what it is, no banner or countdown. */
-@Composable
-fun AlertLine(a: AlertInfo, modifier: Modifier = Modifier) {
-    val c = navVw(LocalVw.current)
-    val shape = RoundedCornerShape(50)
-    Row(modifier.fillMaxWidth().panel(6.dp, shape, c.surface).border(1.dp, alertColor(a.kind).copy(alpha = 0.6f), shape)
-        .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        AlertSign(a, 26.dp)
-        Text(a.text, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f, fill = false))
     }
 }
 
@@ -273,75 +294,42 @@ fun HazardBadge(kind: String, label: String, dist: String) {
     }
 }
 
-/**
- * The speed limit sign for the current road. A small amber dot on its edge means the sources don't agree; on the phone a tap
- * shows what each source said ("Schild 50 · TomTom 70 · OSM 50").
- */
-@Composable
-fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    var panel by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // Settings > Screen & sizes > Speed display > Show speed limits: switched off, no limit sign
-    if (!engine.prefs.b(PreferenceKeys.SHOW_LIMITS, true)) return
-    val tap: (() -> Unit)? = onClick ?: if (!engine.isCar) ({ panel = !panel }) else null
-    Box(modifier) {
-        SpeedLimitFace(engine, size, Modifier, tap)
-        if (panel) androidx.compose.ui.window.Popup(alignment = Alignment.TopCenter, offset = androidx.compose.ui.unit.IntOffset(0, -20),
-            onDismissRequest = { panel = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-            LimitPanel(engine) { panel = false }
-        }
-        if (engine.limitDisputed && (engine.speedLimit != null || engine.noLimit)) Box(
-            Modifier.align(Alignment.TopEnd).size(size * 0.24f).shadow(3.dp, CircleShape).clip(CircleShape)
-                .background(Color(0xFFFFB300)).border(1.5.dp, Color.White, CircleShape)
-        )
-    }
-}
-
-/** What each source said about the limit, and buttons to report the right one (shared with other drivers). */
-@Composable
-private fun LimitPanel(engine: NavEngine, close: () -> Unit) {
-    val c = LocalVw.current
-    val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.widthIn(max = 340.dp).padding(horizontal = 12.dp).shadow(14.dp, shape).clip(shape).background(c.surface).padding(14.dp)) {
-        Text(Lang.t("Quellen", "Sources"), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text(engine.limitDetails.ifBlank { Lang.t("Keine Angaben der Quellen", "No details from the sources") }, color = c.text, fontSize = 15.sp,
-            modifier = Modifier.padding(top = 4.dp))
-        if (engine.limitDisputed) Text(Lang.t("Die Quellen sind sich nicht einig.", "The sources don't agree."), color = Color(0xFFFFB300), fontSize = 13.sp,
-            modifier = Modifier.padding(top = 4.dp))
-        Text(Lang.t("Welches Tempolimit gilt hier?", "Which limit applies here?"), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-            modifier = Modifier.padding(top = 12.dp))
-        val shown = engine.speedLimit?.let { Math.round(it * 3.6).toInt() } ?: if (engine.noLimit) 0 else null
-        if (shown != null) LimitChip(engine, close, Lang.t("Stimmt (${if (shown == 0) "frei" else shown})", "Right (${if (shown == 0) "none" else shown})"), null, true, Modifier.fillMaxWidth().padding(top = 6.dp))
-        val vals = listOf(30, 50, 60, 70, 80, 100, 120, 0)
-        for (row in vals.chunked(4)) Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-            for (v in row) LimitChip(engine, close, if (v == 0) Lang.t("frei", "none") else "$v", v, mod = Modifier.weight(1f))
-        }
-        Text(Lang.t("Meldungen werden anonym geteilt. Je mehr Fahrer dasselbe melden, desto stärker zählt es.", "Reports are shared anonymously. The more drivers report the same, the more it counts."),
-            color = c.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-    }
-}
-
-@Composable
-private fun LimitChip(engine: NavEngine, close: () -> Unit, label: String, v: Int?, accent: Boolean = false, mod: Modifier = Modifier) {
-    val c = LocalVw.current
-    Box(mod.padding(3.dp).height(42.dp).clip(RoundedCornerShape(21.dp)).background(if (accent) Color(0xFF2E7D32) else c.line)
-        .clickable { engine.reportLimit(v); close() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (accent) Color.White else c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
 /** UK-style speed limit roundel for the current road; pulses when the limit changes and tints when you're over it. */
 @Composable
-private fun SpeedLimitFace(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val l = engine.speedLimit ?: run { if (engine.noLimit) NoLimitSign(size, modifier, onClick); return }
+fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val l = shownLimit(engine) ?: return
     val k = if (engine.imperial) 2.23694 else 3.6
     val n = (Math.round(l * k / 5.0) * 5).toInt()
-    val pulse by rememberPulse(engine.limitPulse, 450, 1f, 1.18f)
-    val sc = if (engine.limitPulse) pulse else 1f
-    val over = engine.overLimit
+    // (the Settings preview's example sign never pulses or flashes)
+    val demo = LocalSpeedDemo.current != null
+    val pulsing = engine.limitPulse && !demo
+    val pulse by rememberPulse(pulsing, 450, 1f, 1.18f)
+    val sc = if (pulsing) pulse else 1f
+    val over = shownOver(engine)
+    val est = shownEstimated(engine)
     val board = engine.limitSignStyle
-    if (board != "round") { LimitBoard(n, board == "ca", over, engine.limitEstimated, size, sc, modifier, onClick); return }
+    // flashing while you're over by more than the margin set in Settings › Alerts (desko1973 #323); read while drawing, so the
+    // flash repaints the sign without recomposing it
+    val flash = rememberPulse(engine.flashOver && !demo, 420, 1f, 0.25f)
+    val fm = modifier.graphicsLayer { alpha = flash.value }
+    if (board != "round") { LimitBoard(n, board == "ca", over, est, size, sc, fm, onClick); return }
+    Roundel(n, size, over, est, fm.graphicsLayer { scaleX = sc; scaleY = sc }, onClick)
+}
+
+/**
+ * Any speed limit as a sign that looks like the main one: the roundel, or the white board in the US and Canada ([board] is
+ * NavEngine.limitSignStyle). Used for the next limit ahead too, so it matches the sign it's next to.
+ */
+@Composable
+fun LimitSignFace(n: Int, board: String, size: Dp, modifier: Modifier = Modifier) {
+    if (board != "round") LimitBoard(n, board == "ca", false, false, size, 1f, modifier, null)
+    else Roundel(n, size, false, false, modifier, null)
+}
+
+@Composable
+private fun Roundel(n: Int, size: Dp, over: Boolean, estimated: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
     Box(
-        modifier.graphicsLayer { scaleX = sc; scaleY = sc; alpha = if (engine.limitEstimated) 0.62f else 1f }.size(size).shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+        modifier.graphicsLayer { alpha = if (estimated) 0.62f else 1f }.size(size).shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -361,47 +349,25 @@ private fun SpeedLimitFace(engine: NavEngine, size: Dp, modifier: Modifier = Mod
             drawArc(Color.White.copy(alpha = 0.35f), 200f, 140f, false, topLeft = Offset(ctr.x - r * 0.88f, ctr.y - r * 0.88f),
                 size = androidx.compose.ui.geometry.Size(r * 1.76f, r * 1.76f), style = Stroke(width = r * 0.05f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
-        Text("$n", color = if (engine.limitEstimated) Color(0xFF4A4A4A) else Color(0xFF111111), fontSize = (size.value * (if (n >= 100) 0.31f else 0.39f)).sp, fontWeight = FontWeight.Black, maxLines = 1,
-            letterSpacing = (-0.5).sp, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x33000000), Offset(0f, 1.5f), 2f),
-                // centred on the digits (the font's line box puts them high)
-                lineHeight = (size.value * (if (n >= 100) 0.31f else 0.39f)).sp,
-                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
-                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))
-    }
-}
-
-/**
- * No general speed limit (an unrestricted Autobahn): the German "end of all restrictions" sign, a white disc with a thin grey
- * rim and five thin dark stripes running from top right to bottom left.
- */
-@Composable
-private fun NoLimitSign(size: Dp, modifier: Modifier, onClick: (() -> Unit)?) {
-    Box(
-        modifier.size(size).shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-    ) {
+        // the number, drawn centred on the digits themselves: as text it sat a little high, as the line's space includes room
+        // below the digits for letters like g and y (karthikeyansr, #188). Sized from the sign, not the text-size setting.
+        val ink = if (estimated) 0xFF4A4A4A.toInt() else 0xFF111111.toInt()
         Canvas(Modifier.fillMaxSize()) {
-            val r = this.size.minDimension / 2
-            val ctr = center
-            drawCircle(Color(0xFF8E9096), r, ctr)
-            val face = r * 0.93f
-            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
-                listOf(Color.White, Color(0xFFF1F1F3), Color(0xFFE1E2E6)),
-                center = Offset(ctr.x - face * 0.25f, ctr.y - face * 0.35f), radius = face * 1.5f,
-            ), face, ctr)
-            // five stripes across the face, each a chord running from top right to bottom left (along (-1, 1)), side by side along (1, 1)
-            val k = 0.70710677f
-            val sw = r * 0.055f
-            val gap = r * 0.15f
-            for (i in -2..2) {
-                val d = i * gap
-                val half = kotlin.math.sqrt((face * face - d * d).coerceAtLeast(0f)) - sw
-                if (half <= 0f) continue
-                val mx = ctr.x + d * k; val my = ctr.y + d * k
-                drawLine(Color(0xFF2B2D31), Offset(mx + half * k, my - half * k), Offset(mx - half * k, my + half * k), sw)
+            drawContext.canvas.nativeCanvas.apply {
+                val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = ink
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    textSize = this@Canvas.size.minDimension * (if (n >= 100) 0.31f else 0.39f)
+                    typeface = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 900, false)
+                        else android.graphics.Typeface.DEFAULT_BOLD
+                    letterSpacing = -0.03f
+                    setShadowLayer(2f, 0f, 1.5f, 0x33000000)
+                }
+                val t = n.toString()
+                val b = android.graphics.Rect()
+                tp.getTextBounds(t, 0, t.length, b)
+                drawText(t, center.x, center.y - (b.top + b.bottom) / 2f, tp)
             }
-            drawArc(Color.White.copy(alpha = 0.35f), 200f, 140f, false, topLeft = Offset(ctr.x - r * 0.88f, ctr.y - r * 0.88f),
-                size = androidx.compose.ui.geometry.Size(r * 1.76f, r * 1.76f), style = Stroke(width = r * 0.04f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
     }
 }
@@ -421,19 +387,40 @@ private fun LimitBoard(n: Int, canada: Boolean, over: Boolean, estimated: Boolea
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        // the words and figures are sized from the sign itself: the car's own larger text size used to squash them
+        // (text sized from the sign itself, ignoring the screen's text-size setting: on the car screen a larger text size made the
+        // words overflow the board and squashed it; no extra space above and below the letters either)
         val dens = androidx.compose.ui.platform.LocalDensity.current
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density, 1f)) {
+        fun sz(f: Float) = with(dens) { (size * f).toSp() }
+        val tight = androidx.compose.ui.text.TextStyle(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both))
         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-            val head = (size.value * 0.12f).sp
-            if (canada) Text(Lang.t("MAXIMUM", "MAXIMUM"), color = Color(0xFF151515), fontSize = (size.value * 0.105f).sp, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = head)
+            val head = sz(0.12f)
+            if (canada) Text("MAXIMUM", color = Color(0xFF151515), fontSize = sz(0.105f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = head, style = tight)
             else {
-                Text(Lang.t("TEMPO", "SPEED"), color = Color(0xFF151515), fontSize = head, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = head)
-                Text(Lang.t("LIMIT", "LIMIT"), color = Color(0xFF151515), fontSize = head, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = head)
+                Text("SPEED", color = Color(0xFF151515), fontSize = head, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = head, style = tight)
+                Text("LIMIT", color = Color(0xFF151515), fontSize = head, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = head, style = tight)
             }
-            Text("$n", color = if (estimated) Color(0xFF4A4A4A) else Color(0xFF111111), fontSize = (size.value * (if (n >= 100) 0.3f else 0.38f)).sp,
-                fontWeight = FontWeight.Black, maxLines = 1, lineHeight = (size.value * 0.4f).sp)
+            Text("$n", color = if (estimated) Color(0xFF4A4A4A) else Color(0xFF111111), fontSize = sz(if (n >= 100) 0.3f else 0.38f),
+                fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, lineHeight = sz(0.4f), style = tight)
         }
+    }
+}
+
+/** The two buttons on another driver's report: Still there (green) and Gone. */
+@Composable
+internal fun VoteButtons(id: String, car: Boolean, onVote: (String, Boolean) -> Unit) {
+    val h = if (car) 56.dp else 64.dp
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (still in listOf(true, false)) {
+            val shape = RoundedCornerShape(16.dp)
+            val tap: () -> Unit = { onVote(id, still) }
+            Box(Modifier.weight(1f).height(h).clip(shape).background(if (still) Good else Color(0xFF243140))
+                .then(if (still) Modifier else Modifier.border(1.5.dp, Color(0xFF5B6B7C), shape))
+                .then(if (car) Modifier.carTap("vote-" + (if (still) "still" else "gone")) { tap() } else Modifier.clickable(onClick = tap)),
+                contentAlignment = Alignment.Center) {
+                Text(L.t(if (still) "Still there" else "Gone"), color = if (still) Color(0xFF0B1A10) else Color.White,
+                    fontSize = if (car) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

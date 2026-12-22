@@ -6,6 +6,7 @@ package com.headunit.launcher
  * the same large source file.
  */
 class Fix(val pos: LL, val heading: Double, val speed: Double, val alt: Double, val acc: Double = 0.0)
+/** The forecast [off] metres along the route, for when you will be there. */
 class RouteWx(val minutes: Int, val code: Int, val temp: Double, val rain: Int, val off: Double = 0.0, val windKmh: Double = 0.0, val windFrom: Double = 0.0) {
     val snow: Boolean get() = code in 71..77 || code in 85..86
     val wet: Boolean get() = code in 51..67 || code in 80..82 || code in 95..99
@@ -25,54 +26,77 @@ class TurnInfo(
     val thenGap: Double = 0.0,
     /** Roundabout exit for the following manoeuvre shown in the "then" cue. */
     val thenExit: Int = 0,
-    /** The motorway junction on the card: "Frankfurter Kreuz", or "Ausfahrt 17 Weiterstadt" for a plain exit (blank when not known). */
-    val junction: String = "",
-    /** The junction's bare name ("Frankfurter Kreuz", "Weiterstadt"), for when the exit number is shown elsewhere on the card. */
-    val junctionName: String = "",
+    /** Mapbox's picture of this junction, when there is one (Settings > Turn card & lanes > Junction pictures). */
+    val junctionPic: String = "",
+    /** "At the lights" / "At the stop sign" when the turn is at one (Settings > Sound & voice > Landmarks in directions); "" otherwise. */
+    val landmark: String = "",
+    /** The road the following manoeuvre goes onto (for the short "then" line, with a roundabout's exit number in its icon). */
+    val thenStreet: String = "",
+    /** The other roads at the junction (degrees from straight on), for the turn arrow's faint roads; null when unknown. */
+    val sides: List<Double>? = null,
+    /** Road numbers beside the street names (this turn's road, and the one after it); "" when there is none. */
+    val ref: String = "", val thenRef: String = "",
+    /** The roundabout after this turn ("Then at the roundabout, take the 4th exit"): the way you come in and the way the exit leaves it
+     *  (bearings; -1 when unknown), so its small picture points where that exit really goes. */
+    val thenRbIn: Double = -1.0, val thenRbOut: Double = -1.0,
+    /** How far it is to the end of the lanes shown: the turn, or a junction before it that you go straight on through. */
+    val laneDist: Double = dist,
 )
 /** Countries that use miles for road distances and speeds. */
+val MILES_COUNTRIES = setOf("GB", "US", "PR", "LR", "MM", "IM", "GG", "JE", "VG", "VI", "AG", "DM", "GD", "KN", "LC", "VC", "BS", "KY", "FK", "SH", "WS", "GU", "AS", "MP")
 /** Countries that use Fahrenheit. */
 val FAHRENHEIT_COUNTRIES = setOf("US", "PR", "VI", "GU", "AS", "MP", "LR", "BS", "KY", "BZ", "PW", "FM", "MH")
 
 /** Countries that drive on the left (right-hand drive cars), where the screen keeps its normal layout. */
 /** Countries where warning drivers about speed cameras isn't allowed (camera alerts switch off there unless you choose otherwise). */
-val CAMERA_BANNED = mapOf("FR" to Lang.t("Frankreich", "France"), "DE" to Lang.t("Deutschland", "Germany"), "CH" to Lang.t("Schweiz", "Switzerland"))
+val CAMERA_BANNED = mapOf("FR" to "France", "DE" to "Germany", "CH" to "Switzerland")
 val KEEP_LEFT = setOf("GB", "IE", "IM", "GG", "JE", "MT", "CY", "AU", "NZ", "JP", "IN", "ZA", "HK", "MO", "SG", "MY", "TH", "ID", "KE", "TZ", "UG",
     "ZM", "ZW", "BW", "NA", "MZ", "MW", "LS", "SZ", "PK", "BD", "LK", "NP", "BT", "JM", "TT", "BB", "BS", "GY", "SR", "FJ", "PG", "MU", "SC", "BN", "TL", "KY", "BM", "VG", "AG", "DM", "GD", "KN", "LC", "VC", "FK", "SH", "MV", "KI", "SB", "TO", "TV", "WS", "NR")
-class AlertInfo(val kind: String, val text: String, val ms: Long = 5000)
+class AlertInfo(val kind: String, val text: String, val ms: Long = 5000,
+    /** Another driver's report: its id, for the Still there / Gone buttons on the pop-up ("" for every other pop-up). */
+    val voteId: String = "",
+    /** A small line under the text ("From another driver · 12 min ago"), or "". */
+    val sub: String = "")
+
+/** A lorry's limit ahead that it's over: [title] "Low bridge", the [sign] text ("4.1m"), how far, and the line under it. */
+class LorryWarn(val kind: String, val title: String, val sign: String, val dist: Double, val detail: String)
 /** Shown after you arrive: how the trip went. */
-class ArrivalInfo(val place: Place?, val name: String, val dist: Double, val secs: Double, val avgMs: Double, val side: String = "")
+class ArrivalInfo(val place: Place?, val name: String, val dist: Double, val secs: Double, val avgMs: Double, val side: String = "", val fuelCost: Double? = null)
 /** Another way to the destination, drawn grey on the map while you drive, with how it compares (minutes, negative = quicker). */
 /** Another way to go while you drive: how many minutes it saves or costs, and [traffic] -1 less, 0 similar, 1 more than yours. */
 class LiveAlt(val route: Route, val diffMin: Int, val bubble: LL, val divergeOff: Double, val traffic: Int = 0, val divIdx: Int = 0) {
     /** The line to draw: only from where it leaves your road, at full detail (every other point cut corners across houses). */
     fun line(): List<LL> = route.pts.subList(maxOf(0, divIdx), route.pts.size)
 }
-
 /** Something in the next couple of miles for the hazard radar: what it is and how far away (m). */
 class RadarItem(val kind: String, val dist: Double, val label: String)
 /** "Work · 23 min · light traffic": where you are probably going now, with the live time. */
 class Prediction(val place: Place, val title: String, val mins: Int, val delayMin: Int, val note: String)
 class IncidentAhead(val label: String, val dist: Double, val delaySec: Int)
-/** [chargeSecs]: of [secs], the time at the charging stops still ahead (charging, and getting off and back on the road). */
-class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int, val chargeSecs: Double = 0.0)
+class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int)
+/** A stop on the way: when you get there, how far it is along the route (m) and how long that takes (s). */
+class StopEta(val place: Place, val arrive: String, val dist: Double, val secs: Double)
 
-/** Fahrzeugtypen mit Höhen-, Breiten- und Gewichtsbeschränkungen: Pkw, Wohnmobil, Anhänger, Lastkraftwagen. */
-enum class VehicleType(val label: String) {
-    CAR(Lang.t("Pkw", "Car")),
-    RV(Lang.t("Wohnmobil", "Motorhome")),
-    TRAILER("Anhänger"),
-    LORRY(Lang.t("Lastkraftwagen", "Lorry"))
+/** Tracks real GPS independently while demo drive temporarily supplies synthetic positions. */
+internal class DemoGpsFixState {
+    var latest: Fix? = null
+        private set
+    private var atDemoStart: Fix? = null
+
+    fun update(fix: Fix) {
+        latest = fix
+    }
+
+    /** Capture a safe fallback before demo positions begin replacing the engine's displayed fix. */
+    fun begin(currentFix: Fix?): Fix? {
+        atDemoStart = latest ?: currentFix
+        return atDemoStart
+    }
+
+    /** Prefer a real fix received during the demo; otherwise restore the pre-demo position. */
+    fun finish(): Fix? {
+        val result = latest ?: atDemoStart
+        atDemoStart = null
+        return result
+    }
 }
-
-/** Fahrzeugabmessungen in Metern und Tonnen (für Brücken-, Durchfahrts- und Gewichtswarnungen). */
-class VehicleDimensions(
-    val heightM: Double = 0.0,      // Höhe in m
-    val widthM: Double = 0.0,       // Breite in m
-    val lengthM: Double = 0.0,      // Länge in m
-    val weightTons: Double = 0.0,   // Gesamtgewicht in Tonnen
-    val axleWeightTons: Double = 0.0 // Achslast in Tonnen
-) {
-    val hasLimits: Boolean get() = heightM > 0 || widthM > 0 || lengthM > 0 || weightTons > 0 || axleWeightTons > 0
-}
-

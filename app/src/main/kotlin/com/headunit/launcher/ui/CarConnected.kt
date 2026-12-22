@@ -1,8 +1,6 @@
 package com.headunit.launcher.ui
 
-import com.headunit.launcher.R
-import com.headunit.launcher.Lang
-import androidx.compose.ui.res.stringResource
+import com.headunit.launcher.L
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Close
@@ -45,30 +44,46 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
     val e = engine.eta
     Box(Modifier.fillMaxSize().background(c.bg).padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(Modifier.size(84.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.DirectionsCar, null, tint = c.accent, modifier = Modifier.size(44.dp))
-            }
-            Text(if (guiding) Lang.t("Navigation auf dem Autobildschirm", "Navigating on your car screen") else Lang.t("Horizon Nav läuft auf dem Autobildschirm", "Horizon Nav is on your car screen"), color = c.text, fontSize = 24.sp,
+            PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 84.dp, 44.dp, 0.16f)
+            Text(if (guiding) L.t("Navigating on your car screen") else L.t("Horizon Nav is on your car screen"), color = c.text, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (guiding && e != null) {
-                val dc = if (e.delayMin >= 10) Bad else if (e.delayMin >= 1) Warn else Good
+                val dc = delayTint(e.delayMin, c.surface)
                 Column(Modifier.panel(10.dp, RoundedCornerShape(24.dp), c.surface).padding(horizontal = 22.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(engine.dest?.name ?: Lang.t("Dein Ziel", "Your destination"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(engine.dest?.name ?: L.t("Your destination"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) Lang.t("+${e.delayMin} Min. Verkehr", "+${e.delayMin} min traffic") else Lang.t("Restzeit", "time left"), dc)
-                        ImmStat(e.arrive, Lang.t("Ankunft", "arrival"), c.text)
-                        ImmStat(Geo.fmtDist(e.dist, engine.imperial), Lang.t("verbleibend", "to go"), c.text)
+                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc)
+                        ImmStat(e.arrive, L.t("arrival"), c.text)
+                        ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text)
                     }
                 }
-                ImmPill(Lang.t("Route beenden", "End route"), { engine.endRoute() }, icon = Icons.Rounded.Close)
+                ImmPill(L.t("End route"), { engine.endRoute() }, icon = Icons.Rounded.Close)
             } else {
-                Text(Lang.t("Ziel auf dem Autodisplay auswählen oder einen Ort aus einer beliebigen App an Horizon Nav teilen, dann erscheint er dort.", "Pick where to go on the car screen, or share a place to Horizon Nav from any app and it appears there."),
+                Text(L.t("Pick where to go on the car screen, or share a place to Horizon Nav from any app and it appears there."),
                     color = c.sub, fontSize = 15.sp, textAlign = TextAlign.Center)
             }
+            // A car whose reported screen size doesn't match its resolution (so its text can come out too small or too big): asked once
+            // per car screen, and the size adjusted to the answer
+            val key = engine.prefs.s(com.headunit.launcher.PreferenceKeys.CAR_SCREEN_KEY, "")
+            if (engine.prefs.s(com.headunit.launcher.PreferenceKeys.CAR_DPI_DOUBT, "").isNotEmpty() && key.isNotEmpty() && engine.prefs.s(com.headunit.launcher.PreferenceKeys.CAR_DPI_ANSWERED, "") != key) {
+                fun answer(factor: Double) {
+                    if (factor != 1.0) engine.prefs.put(com.headunit.launcher.PreferenceKeys.CARSCALE, Math.round(engine.prefs.i(com.headunit.launcher.PreferenceKeys.CARSCALE, 100) * factor).toInt().coerceIn(40, 300))
+                    engine.prefs.put(com.headunit.launcher.PreferenceKeys.CAR_DPI_ANSWERED, key)
+                }
+                Column(Modifier.panel(10.dp, RoundedCornerShape(24.dp), c.surface).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(L.t("Is the car screen's text the right size?"), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(L.t("Your car reports a screen size that doesn't match its resolution, so the text can come out too small or too big. Tell me which and I'll adjust it."), color = c.sub, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ImmPill(L.t("Too small"), { answer(1.35) })
+                        ImmPill(L.t("Too big"), { answer(0.75) })
+                        ImmPill(L.t("It's fine"), { answer(1.0) })
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ImmPill(Lang.t("Karte hier anzeigen", "Show the map here"), onShowMap, icon = Icons.Rounded.Map)
-                ImmPill(Lang.t("Einstellungen", "Settings"), onSettings, icon = Icons.Rounded.Settings)
+                ImmPill(L.t("Show the map here"), onShowMap, icon = Icons.Rounded.Map)
+                ImmPill(L.t("Settings"), onSettings, icon = Icons.Rounded.Settings)
             }
         }
     }

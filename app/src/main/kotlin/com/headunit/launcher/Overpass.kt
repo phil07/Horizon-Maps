@@ -3,33 +3,21 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /** A place found nearby or along the route. [price] is pence per litre (fuel), [detourMin] the rough extra time to call there (-1 when not known). */
 /** [price] is in pence or cents a litre; [unit] says which ("p" or "€"), so it can be shown the local way (139.9p, €1.789). */
-data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p", val kw: Int? = null, val op: String? = null,
-    /** Car parks: free spaces now (null: no live count), all spaces, and whether it is open. */
-    val free: Int? = null, val total: Int? = null, val open: Boolean? = null)
+data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p",
+                  /** A charger's id for TomTom's live availability (empty when not known). */
+                  val chargeId: String = "",
+                  /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
+                  val free: String = "")
 
-/** A fuel price the local way: "139.9p" in the UK, "1,789 €" in Germany ("€1.789" in English). [price] is in pence or cents a litre. */
-fun fmtFuelPrice(price: Double, unit: String): String =
-    if (unit == "€") (if (Lang.de) String.format(java.util.Locale.GERMANY, "%.3f €", price / 100.0) else String.format(java.util.Locale.UK, "€%.3f", price / 100.0))
-    else String.format(java.util.Locale.UK, "%.1fp", price)
-
-/** The currency of a country (by its code), euros when it isn't known. */
-fun currencyOf(cc: String): java.util.Currency =
-    try { java.util.Currency.getInstance(java.util.Locale("", cc.uppercase())) } catch (e: Exception) { java.util.Currency.getInstance("EUR") }
-
-/** Pound, euro and dollar countries: prices are whole cents or pence, a decimal under 10 is whole units. Elsewhere a price is as written. */
-fun centsStyle(cc: String): Boolean = currencyOf(cc).currencyCode in setOf("EUR", "GBP", "USD")
-
-/** An amount of money in the country's currency, the local way ("12,30 €", "£12.30", "₹12.30"). */
-fun moneyText(amount: Double, cc: String): String {
-    val nf = java.text.NumberFormat.getCurrencyInstance(if (Lang.de) java.util.Locale.GERMANY else java.util.Locale.UK)
-    nf.currency = currencyOf(cc)
-    return nf.format(amount)
+/** A fuel price the local way: "139.9p" in the UK, "€1.789" in the euro countries. [price] is in pence or cents a litre. */
+fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {
+    "€" -> String.format(java.util.Locale.UK, "€%.3f", price / 100.0)
+    "c" -> String.format(java.util.Locale.UK, "%.1fc", price)
+    else -> String.format(java.util.Locale.UK, "%.1fp", price)
 }
 
 /** Free OpenStreetMap queries: speed limits, speed cameras and nearby fuel / charging / parking. */
@@ -50,55 +38,101 @@ object Overpass {
     /** Runs a query for other parts of the app (route extras, zones). */
     fun query(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size): JSONArray = run(q, connectMs, readMs, tries)
 
-    /** Asks the servers, and when every one fails (a dropped connection, a busy server) tries the round again: three rounds, a pause between. */
-    /** Queries running right now, by their text: a second caller with the same query waits for the first one's answer. */
-    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.FutureTask<JSONArray>>()
+    /** Big background area queries (the test map's lanes and trees) go one at a time: the servers turn away a phone asking for two at once. */
+    private val heavyLock = java.util.concurrent.Semaphore(1)
+
+    /** Held while an [urgent] big query runs: the others wait for it before starting. */
+    private val urgentLock = java.util.concurrent.Semaphore(1)
+
+    /**
+     * Like [query], for a big background area query: one at a time. An [urgent] one (what the user is looking at, like the lanes) doesn't
+     * wait behind the others, which can take minutes when the servers are slow; the others wait for it.
+     */
+    fun heavyQuery(q: String, connectMs: Int = 10000, readMs: Int = 30000, tries: Int = endpoints.size, urgent: Boolean = false): JSONArray {
+        if (urgent) {
+            urgentLock.acquire()
+            // (not held back by the pause after the others failed: a busy spell for the trees kept the lanes away for up to ten minutes.
+            // The lanes wait longer between tries by themselves)
+            try { return run(q, connectMs, readMs, tries) } finally { urgentLock.release() }
+        }
+        heavyLock.acquire()
+        try {
+            urgentLock.acquire(); urgentLock.release()
+            return heavyRun(q, connectMs, readMs, tries)
+        } finally { heavyLock.release() }
+    }
+
+    /** No big background query before this (elapsedRealtime ms): after every server turned one away, so they aren't asked again and again. */
+    @Volatile private var heavyPauseUntil = 0L
+    @Volatile private var heavyFails = 0
+
+    private fun heavyRun(q: String, connectMs: Int, readMs: Int, tries: Int): JSONArray {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now < heavyPauseUntil) throw IOException("servers busy, waiting ${(heavyPauseUntil - now + 999) / 1000} s (" + lastNote.take(120) + ")")
+        try {
+            val r = run(q, connectMs, readMs, tries)
+            heavyFails = 0
+            return r
+        } catch (e: IOException) {
+            // (1, 2, 4, 8 minutes, then 10)
+            heavyFails++
+            heavyPauseUntil = android.os.SystemClock.elapsedRealtime() + Math.min(10 * 60_000L, 60_000L shl Math.min(heavyFails - 1, 4))
+            throw e
+        }
+    }
+
+    /** A few words on why a server failed, so every server's reason fits on the status line. */
+    internal fun brief(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "name not found"
+        is java.net.SocketTimeoutException -> "no answer in time"
+        is java.net.ConnectException -> "refused (too many requests?)"
+        is javax.net.ssl.SSLException -> "secure link failed"
+        else -> (e.message ?: e.javaClass.simpleName).take(40)
+    }
+
+    /** When each server last failed (elapsedRealtime ms, 0 = not lately). */
+    private val failedAt = java.util.concurrent.atomic.AtomicLongArray(endpoints.size)
+    /** A server that has just failed is tried after the others for this long. */
+    private const val COOL_MS = 3 * 60_000L
+
+    /** A short name for the settings page and reports (kumi and private.coffee both start "overpass.", which read as overpass-api.de). */
+    private fun label(host: String): String = when {
+        host.startsWith("overpass-api.") -> "overpass-api"
+        host.endsWith("kumi.systems") -> "kumi"
+        host.endsWith("private.coffee") -> "private.coffee"
+        host.endsWith("mail.ru") -> "mail.ru"
+        else -> host.removePrefix("www.").substringBefore('.')
+    }
+
+    /**
+     * The servers in the order to try: the one that answered last first, then the rest, with any that failed in the last few minutes
+     * at the back (longest ago first, so each search moves on to others). A search with two tries only ever asked the same two
+     * servers, so with those two down every search failed and the other two were never asked (GitHub #271).
+     */
+    internal fun order(preferred: Int, failedAt: LongArray, now: Long): List<Int> {
+        val all = failedAt.indices.map { (preferred + it) % failedAt.size }
+        val (cool, fresh) = all.partition { failedAt[it] != 0L && now - failedAt[it] < COOL_MS }
+        return fresh + cool.sortedBy { failedAt[it] }
+    }
 
     private fun run(query: String, connectMs: Int = 8000, readMs: Int = 18000, tries: Int = endpoints.size): JSONArray {
-        val task = java.util.concurrent.FutureTask { rounds(query, connectMs, readMs, tries) }
-        val running = inFlight.putIfAbsent(query, task)
-        if (running != null) return unwrap { running.get() }
-        try {
-            task.run()
-            return unwrap { task.get() }
-        } finally {
-            inFlight.remove(query, task)
-        }
-    }
-
-    private fun unwrap(get: () -> JSONArray): JSONArray = try { get() } catch (e: java.util.concurrent.ExecutionException) {
-        when (val c = e.cause) { is IOException -> throw c; is RuntimeException -> throw c; else -> throw IOException(c) }
-    } catch (e: InterruptedException) { throw IOException("interrupted") }
-
-    private fun rounds(query: String, connectMs: Int, readMs: Int, tries: Int): JSONArray {
-        var last: IOException? = null
-        for (round in 1..3) {
-            try { return runOnce(query, connectMs, readMs, tries) } catch (e: IOException) {
-                last = e
-                if (round < 3) try { Thread.sleep(2000L) } catch (ie: InterruptedException) { break }
-            }
-        }
-        throw last ?: IOException("no answer from the servers")
-    }
-
-    private fun runOnce(query: String, connectMs: Int, readMs: Int, tries: Int): JSONArray {
         val errors = ArrayList<String>()
-        for (n in 0 until minOf(tries, endpoints.size)) {
-            val idx = (preferred + n) % endpoints.size
+        val order = order(preferred, LongArray(endpoints.size) { failedAt.get(it) }, android.os.SystemClock.elapsedRealtime())
+        for (idx in order.take(minOf(tries, endpoints.size))) {
             val ep = endpoints[idx]
             val host = ep.removePrefix("https://").substringBefore('/')
             try {
-                val c = URL(ep).openConnection() as HttpURLConnection
-                c.connectTimeout = connectMs
-                c.readTimeout = readMs
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.setRequestProperty("User-Agent", "HorizonNav/1.0 (Android navigation app)")
-                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                c.outputStream.use { it.write(("data=" + URLEncoder.encode(query, "UTF-8")).toByteArray()) }
-                val code = c.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code")
-                val body = c.inputStream.bufferedReader().readText()
+                val body = Http.text(ep, "POST", "data=" + URLEncoder.encode(query, "UTF-8"), "application/x-www-form-urlencoded",
+                    connectMs = connectMs, readMs = readMs, what = "Overpass " + label(host))
+                // (a server that turns a query away answers with a page instead of data: say why in plain words)
+                if (body.trimStart().startsWith("<")) {
+                    if (body.contains("rate_limited", true) || body.contains("Too Many Requests", true)) {
+                        // (asking it again soon only makes it worse: left alone for ten minutes)
+                        failedAt.set(idx, android.os.SystemClock.elapsedRealtime() + 7 * 60_000L)
+                        throw IOException("too many requests")
+                    }
+                    throw IOException(if (body.contains("timeout", true) || body.contains("timed out", true)) "too busy" else "error page")
+                }
                 val j = JSONObject(body)
                 // a busy server often answers "OK" with no results and a note saying it gave up: that's a failure, not "nothing here"
                 val remark = j.optString("remark")
@@ -106,13 +140,53 @@ object Overpass {
                     throw IOException("busy (" + remark.take(50) + ")")
                 val els = j.optJSONArray("elements") ?: JSONArray()
                 preferred = idx
-                lastNote = host.removePrefix("www.").substringBefore('.') + " ok"
+                failedAt.set(idx, 0L)
+                lastNote = label(host) + " ok"
                 return els
-            } catch (e: Exception) { errors += host.removePrefix("www.").substringBefore('.') + ": " + (e.message ?: e.javaClass.simpleName) }
+            } catch (e: Exception) {
+                if (failedAt.get(idx) <= android.os.SystemClock.elapsedRealtime()) failedAt.set(idx, android.os.SystemClock.elapsedRealtime())
+                errors += label(host) + ": " + brief(e)
+            }
         }
         lastNote = errors.joinToString("; ")
         throw IOException(errors.joinToString("; "))
     }
+
+    /**
+     * The street a house address is on, from its name: "12 Acacia Avenue" (or "12a", "Flat 3, 12 Acacia Avenue") and
+     * "Hauptstraße 12" both give the street; null when the name isn't a house number and a street.
+     */
+    fun streetOf(name: String): String? {
+        val t = name.trim()
+        val a = Regex("^(?:.*?,\\s*)?\\d+[A-Za-z]?(?:[-/]\\d+[A-Za-z]?)?\\s+([^,\\d][^,]*)$").find(t)?.groupValues?.get(1)
+            ?: Regex("^([^,\\d][^,]*?)\\s+\\d+[A-Za-z]?$").find(t)?.groupValues?.get(1)
+        return a?.trim()?.takeIf { it.length >= 3 && it.any { ch -> ch.isLetter() } }
+    }
+
+    /**
+     * The nearest point on a road called [street] within [radius] m of [p], or null. For a house address: the address point is
+     * often in the middle of the plot, and the route then ended on whichever road was nearest to that, which could be the one
+     * behind the house rather than the one it's on. A few seconds at most (it's asked before the route is planned).
+     */
+    fun nearestOnStreet(p: LL, street: String, radius: Int = 150): LL? = try {
+        val esc = street.replace("\\", "\\\\").replace("\"", "\\\"")
+        val els = run("[out:json][timeout:5];way(around:$radius,${p.lat},${p.lon})[\"highway\"][\"name\"=\"$esc\"];out geom;", 2500, 4000, 2)
+        val kx = 111320.0 * Math.cos(Math.toRadians(p.lat)); val ky = 110540.0
+        var best: LL? = null; var bd = Double.MAX_VALUE
+        for (i in 0 until els.length()) {
+            val g = els.optJSONObject(i)?.optJSONArray("geometry") ?: continue
+            for (k in 0 until g.length() - 1) {
+                val a = g.optJSONObject(k) ?: continue; val b = g.optJSONObject(k + 1) ?: continue
+                val ax = (a.optDouble("lon") - p.lon) * kx; val ay = (a.optDouble("lat") - p.lat) * ky
+                val bx = (b.optDouble("lon") - p.lon) * kx; val by = (b.optDouble("lat") - p.lat) * ky
+                val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
+                val f = if (l2 <= 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+                val x = ax + dx * f; val y = ay + dy * f; val d = x * x + y * y
+                if (d < bd) { bd = d; best = LL(p.lat + y / ky, p.lon + x / kx) }
+            }
+        }
+        best
+    } catch (e: Exception) { null }
 
     private const val MPH = 0.44704
 
@@ -120,10 +194,19 @@ object Overpass {
     fun countryAt(p: LL): String {
         val inGb = p.lat in 49.8..60.9 && p.lon in -8.7..1.8 &&
             !(p.lon < -5.4 && (p.lat < 54.0 || p.lon < -8.2 || (p.lon < -7.25 && p.lat > 54.65)))
-        // (blank when it isn't Britain: the device's language setting used to stand in, so a head unit set to English (UK) read an
-        // unmarked "60" as mph anywhere until the country was known)
-        return if (inGb) "GB" else ""
+        // elsewhere: the country found from your position (it used to fall back to the phone's language region, so an English (UK)
+        // phone in France got British speed-limit rules, GitHub)
+        return if (inGb) "GB" else knownCountry.ifBlank { java.util.Locale.getDefault().country }
     }
+
+    /** The country you're in, as found from your position (set by the app as soon as it knows). */
+    /** Like [countryAt] but with no guess from the phone's language: blank when the country isn't known yet. */
+    fun countryHere(p: LL): String {
+        val c = countryAt(p)
+        return if (c == "GB" || knownCountry.isNotBlank()) c else ""
+    }
+
+    @Volatile var knownCountry: String = ""
 
     /** UK limits are only ever 20, 30, 40, 50, 60 or 70 mph (plus 5, 10, 15 in car parks and yards). */
     private val gbMph = intArrayOf(5, 10, 15, 20, 30, 40, 50, 60, 70)
@@ -148,8 +231,6 @@ object Overpass {
         val unit = m.groupValues[2]
         // in Britain every limit is in mph, even when the mapper left the unit off
         if (country == "GB") return snapGb(if (unit == "mph" || unit.isEmpty()) v * MPH else v / 3.6)
-        // in the US every unitless limit is in mph (as in Britain); elsewhere it is km/h
-        if (country == "US" && unit.isEmpty()) return v * MPH
         return if (unit == "mph") v * MPH else v / 3.6
     }
 
@@ -158,40 +239,10 @@ object Overpass {
      * [names] holds its name and road numbers (to check another source is talking about the same road), and [sure] says the
      * road was matched closely and runs the way you are heading.
      */
-    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false,
-                /** No general limit at all (maxspeed=none, or an Autobahn in Germany with no limit posted): shown as the "end of all restrictions" sign. */
-                val noLimit: Boolean = false,
-                /** A motorway or trunk road (Schnellstraße): with no limit tagged here, a posted limit before it has ended. */
-                val major: Boolean = false,
-                /** From a rule for certain times (maxspeed:conditional): other sources don't know these, so it wins over them. */
-                val timed: Boolean = false,
-                /** The limits of this road's time rules that don't apply right now (m/s): another source saying one of these is likely that rule. */
-                val idle: List<Double> = emptyList(),
-                /** When this road was last checked or changed in OpenStreetMap, in days since 2000-01-01 (0 when not known), and whether it is a check date. */
-                val refDays: Int = 0, val refCheck: Boolean = false)
+    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false)
 
-    private val dayFmt = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-    private fun daysOf(date: String): Int {
-        // "2023-05-01", "2023-05" or "2023" (also an OpenStreetMap timestamp "2023-05-01T10:00:00Z": the first ten characters)
-        val m = Regex("^(\\d{4})(?:-(\\d{1,2}))?(?:-(\\d{1,2}))?").find(date.trim()) ?: return 0
-        val y = m.groupValues[1].toInt(); val mo = m.groupValues[2].toIntOrNull() ?: 7; val d = m.groupValues[3].toIntOrNull() ?: 1
-        if (y < 2005 || y > 2100 || mo !in 1..12 || d !in 1..31) return 0
-        synchronized(dayFmt) { dayFmt.clear(); dayFmt.set(y, mo - 1, d); return (dayFmt.timeInMillis / 86_400_000L - 10957L).toInt() }
-    }
-
-    /**
-     * How up to date a road's limit is: the date of a check (check_date, survey:date, ...) when the road has one, else the day it was
-     * last changed in OpenStreetMap ("hn:ts" from the online query, "hn:days" from a downloaded area). Days since 2000-01-01, 0 = unknown.
-     */
-    fun refOf(t: JSONObject): Pair<Int, Boolean> {
-        for (k in listOf("check_date:maxspeed", "maxspeed:check_date", "check_date", "survey:date")) {
-            val d = daysOf(t.optString(k)); if (d > 0) return d to true
-        }
-        val off = t.optInt("hn:days", 0)
-        if (off > 0) return off to (t.optInt("hn:chk", 0) == 1)
-        val ts = daysOf(t.optString("hn:ts"))
-        return ts to false
-    }
+    /** The last speed-limit lookup was answered from a downloaded area (not the network), for the problem report. */
+    @Volatile var lastLocal = false
 
     /** Set when the last speed-limit lookup failed (no network, server busy…), null when it worked. */
     @Volatile var lastError: String? = null
@@ -220,17 +271,6 @@ object Overpass {
                 "living_street" -> 20 * mph
                 "service" -> 10 * mph
                 else -> 30 * mph
-            }
-            // Germany: 50 km/h in towns, 100 km/h outside; no general limit on the Autobahn or on other roads outside towns with
-            // two lanes each way split by a central reserve (130 km/h there is only the advised speed, never a limit to show)
-            "DE" -> when (base) {
-                "motorway" -> if (link) 60 * kmh else null
-                "trunk", "primary" -> if (link) 60 * kmh else if (lit) 50 * kmh
-                    else if (oneway || (tags.optString("lanes").toIntOrNull() ?: 0) >= 4) null else 100 * kmh
-                "secondary", "tertiary", "unclassified" -> if (link) 50 * kmh else if (lit) 50 * kmh else 100 * kmh
-                "residential" -> 30 * kmh
-                "living_street" -> 10 * kmh
-                else -> 50 * kmh
             }
             "US" -> when (base) {
                 "motorway" -> if (link) 45 * mph else 65 * mph
@@ -273,15 +313,16 @@ object Overpass {
         return (Math.toDegrees(Math.atan2(dx, dy)) + 360.0) % 360.0
     }
 
-    /** Loads the roads around [p] once and keeps them, so the next few hundred metres of lookups need no network at all. */
+    /** Loads the roads around [p] once and keeps them, so the next few hundred metres of lookups need no network at all. (280 m round:
+     *  with no route, a slow server left the next stretch unknown and the limit changed late, GitHub #600; up to 260 roads, as many
+     *  more as the bigger area holds, so a busy town centre doesn't lose the road you're on) */
     private fun loadWays(centre: LL): List<Way> {
-        val els = run("[out:json][timeout:10];way(around:220,${centre.lat},${centre.lon})[\"highway\"];out meta geom 160;")
+        val els = run("[out:json][timeout:10];way(around:280,${centre.lat},${centre.lon})[\"highway\"];out tags geom 260;")
         val out = ArrayList<Way>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
             val tags = e.optJSONObject("tags") ?: continue
             if (tags.optString("highway") !in driveable) continue
-            e.optString("timestamp").takeIf { it.isNotBlank() }?.let { tags.put("hn:ts", it) }   // when the road was last changed
             val g = e.optJSONArray("geometry") ?: continue
             val pts = (0 until g.length()).mapNotNull { n -> g.optJSONObject(n)?.let { o -> LL(o.getDouble("lat"), o.getDouble("lon")) } }
             if (pts.size >= 2) out += Way(e.optLong("id", 0L), tags, pts)
@@ -295,7 +336,8 @@ object Overpass {
      */
     fun speedLimit(p: LL, heading: Double = -1.0, country: String = countryAt(p)): Limit? = try {
         // a downloaded area with speed limits covers this spot: its roads, straight from the file (no network)
-        val local = try { localWays?.invoke(p) } catch (e: Exception) { null }
+        val local = try { localWays?.invoke(p) } catch (e: Throwable) { null }
+        lastLocal = local != null
         if (local != null) { cacheWays = local; cacheAt = null }
         val c0 = cacheAt
         if (local == null && (c0 == null || Geo.dist(c0, p) > 150.0)) {
@@ -305,11 +347,20 @@ object Overpass {
             try { cacheWays = loadWays(ahead); cacheAt = ahead }
             catch (e: Exception) { if (c0 == null || Geo.dist(c0, p) > 210.0) throw e }
         }
+        lastError = null
+        matchLimit(cacheWays, p, heading, country)
+    } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+
+    /**
+     * The limit of the road among [ways] that [p] is on, heading [heading] (degrees, or negative when unknown): the posted one when
+     * OpenStreetMap has it, otherwise the usual limit for that kind of road. Null when no road is close enough.
+     */
+    fun matchLimit(ways: List<Way>, p: LL, heading: Double, country: String): Limit? {
         var best: Way? = null
         var bd = 1e9; var bDist = 1e9; var bDiff = 90.0; var bAligned = false
         val mLat = 111320.0
         val mLon = 111320.0 * Math.cos(Math.toRadians(p.lat))
-        for (w in cacheWays) {
+        for (w in ways) {
             var d = 1e9; var brg = 0.0
             for (n in 0 until w.g.size - 1) {
                 val a = w.g[n]; val b = w.g[n + 1]
@@ -330,67 +381,63 @@ object Overpass {
                 val oneway = w.tags.optString("oneway") == "yes"
                 aligned = if (oneway) diff <= 30.0 else (diff >= 150.0 || diff <= 30.0)
                 val back = oneway && diff >= 150.0
-                // a road crossing yours (a side road at a junction) is heavily penalised, so its limit is not picked up as you pass it
-                if (back) pen += 40.0 else if (!aligned) pen += if (diff in 50.0..130.0) 35.0 else 12.0
+                // Never borrow a crossing road's limit, or the limit of a one-way road running against us.
+                // A short period with no limit is safer than showing a nearby road's unrelated limit.
+                if (back || diff in 55.0..125.0) continue
+                // (a road only a little off our heading, on a bend or with a shaky heading at low speed, is marked down rather than
+                // dropped: dropping it left no road at all, so the limit disappeared in slow traffic and at junctions)
+                if (!aligned) pen += 12.0
             }
             if (d + pen < bd) { bd = d + pen; best = w; bDist = d; bDiff = diff; bAligned = aligned }
         }
-        lastError = null
-        val w = if (bd <= 30.0) best else null
-        if (w == null) null
-        else {
-            val t = w.tags
+        val w = (if (bd <= 30.0) best else null) ?: return null
+        return w.tags.let { t ->
             // a limit that differs by direction: forward is the way the road is drawn
             val dirKey = if (heading >= 0 && bDiff > 90.0) "maxspeed:backward" else "maxspeed:forward"
-            // "none" (no limit, as on much of the Autobahn), "signals"/"variable" (overhead signs that change): there is no fixed
-            // number to show, and guessing one from the road type would put a made-up limit (130 on an Autobahn) on the sign
-            val rawMs = t.optString(dirKey).ifBlank { t.optString("maxspeed") }.trim().lowercase()
-            val noNumber = setOf("none", "signals", "variable", "de:motorway")
-            val unposted = rawMs in noNumber ||
-                (rawMs.isBlank() && t.optString("maxspeed:type").ifBlank { t.optString("source:maxspeed") }.trim().lowercase() in noNumber)
-            val posted = parseSpeed(t.optString(dirKey), country)
+            // heading not known: if the two directions differ, the lower is the safer one to show
+            val bothWays = if (heading < 0) listOfNotNull(parseSpeed(t.optString("maxspeed:forward"), country), parseSpeed(t.optString("maxspeed:backward"), country)).minOrNull() else null
+            val posted = bothWays ?: parseSpeed(t.optString(dirKey), country)
                 ?: parseSpeed(t.optString("maxspeed"), country)
                 ?: parseSpeed(t.optString("maxspeed:type"), country)
                 ?: parseSpeed(t.optString("source:maxspeed"), country)
                 ?: zoneSpeed(t.optString("maxspeed").ifBlank { t.optString("zone:maxspeed").ifBlank { t.optString("source:maxspeed") } }, country)
-                // ("DE:rural" is often only in maxspeed:type: it was missed, and the 70 before it stayed on the sign)
-                ?: zoneSpeed(t.optString("maxspeed:type"), country)
             val ref = t.optString("ref").split(";").firstOrNull()?.trim().orEmpty()
             val nm = t.optString("name").trim()
             val major = t.optString("highway") in setOf("motorway", "trunk", "primary", "motorway_link", "trunk_link")
             val road = if (major && ref.isNotBlank()) ref else nm.ifBlank { ref }
             val names = (listOf(nm) + t.optString("ref").split(";").map { it.trim() }).filter { it.isNotBlank() }
             val sure = bDist <= 18.0 && bAligned
-            // explicitly no limit ("none" anywhere, "DE:motorway" in Germany); "signals"/"variable" stay unknown (the overhead signs decide)
-            val unType = if (rawMs.isBlank()) t.optString("maxspeed:type").ifBlank { t.optString("source:maxspeed") }.trim().lowercase() else rawMs
-            // (only really in Germany: the country can lag at a border, and Austrian or Swiss motorways do have a limit)
-            val inDe = country == "DE" && Zones.inGermany(p)
-            val none = unType == "none" || (unType == "de:motorway" && inDe)
-            // Germany: "no limit" off the Autobahn is the general limit outside towns, 100 km/h (it showed as no limit, or nothing)
-            val deOpenRoad = none && inDe && t.optString("highway") !in setOf("motorway", "motorway_link")
-            // a limit only at certain times ("30 @ (22:00-06:00)", "Mo-Fr 07:00-17:00"): while it applies it replaces the plain one
-            // (worked out on every lookup from the road's tags, so it changes at the right minute)
-            val condKey = if (dirKey == "maxspeed:backward") "maxspeed:backward:conditional" else "maxspeed:forward:conditional"
-            val cond = try {
-                t.optString(condKey).ifBlank { t.optString("maxspeed:conditional") }.takeIf { it.isNotBlank() }
-                    ?.let { ConditionalLimit.at(it, country, java.util.Calendar.getInstance()) }
-            } catch (e: Exception) { null }
-            val idle = if (cond != null) emptyList() else try {
-                t.optString(condKey).ifBlank { t.optString("maxspeed:conditional") }.takeIf { it.isNotBlank() }?.let { ConditionalLimit.values(it, country) } ?: emptyList()
-            } catch (e: Exception) { emptyList() }
-            val rf = refOf(t)
-            if (cond != null) { if (cond < 0) Limit(-1.0, false, road, w.id, names, sure, noLimit = true, timed = true, refDays = rf.first, refCheck = rf.second) else Limit(cond, false, road, w.id, names, sure, timed = true, refDays = rf.first, refCheck = rf.second) }
-            else if (posted != null) Limit(posted, false, road, w.id, names, sure, idle = idle, refDays = rf.first, refCheck = rf.second)
-            else if (deOpenRoad) Limit(100.0 / 3.6, false, road, w.id, names, sure, refDays = rf.first, refCheck = rf.second)
-            else if (unposted) Limit(-1.0, false, road, w.id, names, sure, noLimit = none, refDays = rf.first, refCheck = rf.second)
-            else {
-                val isMajor = t.optString("highway") in setOf("motorway", "trunk", "motorway_link", "trunk_link")
-                estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure, major = isMajor) }
-                    // a German Autobahn with no limit mapped: no general limit there
-                    ?: Limit(-1.0, true, road, w.id, names, sure, noLimit = inDe && t.optString("highway") == "motorway", major = isMajor)
-            }
+            // Germany: "no limit" (maxspeed=none) on a road that isn't a motorway is the 100 km/h of the open road, not "no limit": without
+            // this the 70 before the sign stayed up, or nothing showed (TheHairforce, GitHub #351)
+            val deOpen = if (posted == null && country == "DE" && t.optString("maxspeed").trim().lowercase() == "none" &&
+                t.optString("highway") !in setOf("motorway", "motorway_link", "trunk", "trunk_link")) 100.0 / 3.6 else null
+            if (posted != null) Limit(posted, false, road, w.id, names, sure)
+            else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure)
+            else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure) }
+                ?: Limit(-1.0, true, road, w.id, names, sure)
         }
-    } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null }
+    }
+
+    /**
+     * The roads along [line] (a stretch of route ahead), in one small request, so the limits on the way can be read before you get
+     * there (for the sign on the map where the limit changes, when the route itself came without limits). Only roads cars use are asked
+     * for: footpaths and cycleways took up most of the answer in a town.
+     */
+    fun waysAlong(line: List<LL>): List<Way> {
+        if (line.size < 2) return emptyList()
+        val coords = line.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
+        val els = run("[out:json][timeout:15];way(around:25,$coords)[\"highway\"~\"^(${driveable.joinToString("|")})$\"];out tags geom 1200;", 10000, 20000, 2)
+        val out = ArrayList<Way>()
+        for (i in 0 until els.length()) {
+            val e = els.getJSONObject(i)
+            val tags = e.optJSONObject("tags") ?: continue
+            if (tags.optString("highway") !in driveable) continue
+            val g = e.optJSONArray("geometry") ?: continue
+            val pts = (0 until g.length()).mapNotNull { n -> g.optJSONObject(n)?.let { o -> LL(o.getDouble("lat"), o.getDouble("lon")) } }
+            if (pts.size >= 2) out += Way(e.optLong("id", 0L), tags, pts)
+        }
+        return out
+    }
 
     /** Limits given as a zone ("DE:urban", "FR:rural", "DE:zone30"): the usual urban limit is 50 km/h almost everywhere in Europe. */
     private fun zoneSpeed(v: String, country: String): Double? {
@@ -401,11 +448,11 @@ object Overpass {
         if (country == "GB" || country == "US") return null
         return when (kind) {
             "urban" -> 50.0 / 3.6
-            "living_street" -> when (country) { "DE", "AT" -> null; else -> 20.0 / 3.6 }   // Germany/Austria: walking pace, no number
+            "living_street" -> 20.0 / 3.6
             "motorway" -> when (country) { "DE" -> null; else -> 130.0 / 3.6 }
-            // "rural" differs too much between countries to guess, except where the law sets it
-            "rural" -> when (country) { "DE", "AT" -> 100.0 / 3.6; else -> null }
-            else -> null
+            // (Germany: outside towns the limit for cars is 100 km/h, which is what "DE:rural" and the end-of-all-limits sign mean on an ordinary road, GitHub #351)
+            "rural" -> if (country == "DE") 100.0 / 3.6 else null
+            else -> null      // "rural" differs too much between countries to guess
         }
     }
 
@@ -418,10 +465,18 @@ object Overpass {
         if (ways.isEmpty()) return null
         val mLat = 111320.0
         val mLon = 111320.0 * Math.cos(Math.toRadians(p.lat))
-        var best: LL? = null; var bd = 24.0
+        // a road your way is looked for up to 45 m off: beyond 24 m it's only taken when the nearer road is the other carriageway of
+        // a divided road (a GPS drifting towards the middle put the arrow on the opposite side, going against the traffic)
+        var best: LL? = null; var bd = 45.0
+        var againstNear = false
         for (w in ways) {
             val b = w.box
             if (p.lat < b[0] - 0.0005 || p.lat > b[2] + 0.0005 || p.lon < b[1] - 0.0008 || p.lon > b[3] + 0.0008) continue
+            // a one-way road (each side of a dual carriageway is mapped as one) only counts going its own way, so the arrow goes
+            // on your side of a divided road instead of whichever side the GPS happened to be nearer
+            val ow = w.tags.optString("oneway")
+            val hw = w.tags.optString("highway")
+            val oneway = ow == "yes" || ow == "true" || ow == "1" || ow == "-1" || hw == "motorway"
             for (n in 0 until w.g.size - 1) {
                 val a = w.g[n]; val c = w.g[n + 1]
                 val ax = (a.lon - p.lon) * mLon; val ay = (a.lat - p.lat) * mLat
@@ -435,28 +490,24 @@ object Overpass {
                 var diff = Math.abs(bearingOf(a, c) - heading) % 360.0
                 if (diff > 180.0) diff = 360.0 - diff
                 if (diff > 35.0 && diff < 145.0) continue
-                // a one-way road running against you is the other carriageway, not yours: a GPS drifting towards the middle of a
-                // divided road used to put the arrow over there
-                if (isOneway(w.tags)) { val agst = if (w.tags.optString("oneway") == "-1") diff <= 35.0 else diff >= 145.0; if (agst) continue }
+                if (oneway && (if (ow == "-1") diff <= 35.0 else diff >= 145.0)) { if (d < 24.0) againstNear = true; continue }
                 bd = d
                 best = LL(p.lat + (ay + dy * t) / mLat, p.lon + (ax + dx * t) / mLon)
             }
         }
+        if (bd > 24.0) {
+            // only the other carriageway close by and nothing your way: stay where the GPS says rather than letting the map's own
+            // road snapping (which doesn't know one-way roads) put the arrow on the wrong side
+            if (best == null) return if (againstNear) p else null
+            if (!againstNear) return null
+        }
         return best
     }
 
-    /** A road going your way within this many metres means you are not on the wrong side (see [wrongWay]). */
-    private const val WRONG_WAY_CLEAR = 30.0
-
     /**
-     * True when the nearest road under you is one-way and you are heading against it, with no road going your way within 30 m.
+     * True when the nearest road under you is one-way and you are heading against it, with no road going your way just as close.
      * Uses the roads already loaded for the speed limit, so it needs no extra download.
      */
-    private fun isOneway(t: JSONObject): Boolean {
-        val ow = t.optString("oneway"); val hw = t.optString("highway"); val jn = t.optString("junction")
-        return ow == "yes" || ow == "true" || ow == "1" || ow == "-1" || jn == "roundabout" || jn == "circular" || hw == "motorway" || hw == "motorway_link"
-    }
-
     fun wrongWay(p: LL, heading: Double): Boolean {
         val ways = cacheWays
         if (ways.isEmpty()) return false
@@ -475,7 +526,7 @@ object Overpass {
                 val dd = Math.hypot(ax + t * dx, ay + t * dy)
                 if (dd < d) { d = dd; brg = bearingOf(a, b) }
             }
-            if (d > WRONG_WAY_CLEAR) continue
+            if (d > 40.0) continue
             val ow = w.tags.optString("oneway")
             val hw = w.tags.optString("highway")
             val jn = w.tags.optString("junction")
@@ -486,9 +537,9 @@ object Overpass {
             else if (diff <= 35.0) aligned = minOf(aligned, d)
             else if (diff >= 150.0) against = minOf(against, d)
         }
-        // no road going your way anywhere near: on a divided road the other carriageway is a few metres away, and a GPS drifting towards
-        // the middle is nearer to it than to yours
-        return against < 8.0 && aligned > WRONG_WAY_CLEAR
+        // right on a one-way road going against it, with no road your way anywhere near (a divided road's own side is usually within
+        // 15-30 m: GPS drifting towards the middle used to put you "on" the other side and warn about going the wrong way)
+        return against < 6.0 && aligned > 40.0
     }
 
     /** Traffic signals inside a box (used to draw traffic lights on the map). */
@@ -499,22 +550,11 @@ object Overpass {
         }
     }
 
-    /** Stop signs (true) and give-way signs (false) inside a box. */
-    fun yieldSigns(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<Pair<LL, Boolean>> = run("[out:json][timeout:15];node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"~\"^(stop|give_way)$\"];out body;", 10000, 20000, 2).let { els ->
-        (0 until els.length()).map {
-            val e = els.getJSONObject(it)
-            LL(e.getDouble("lat"), e.getDouble("lon")) to (e.getJSONObject("tags").getString("highway") == "stop")
-        }
-    }
-
     /**
      * Which way each known speed camera checks traffic (degrees, 0 = north), from OpenStreetMap's direction tag, keyed by [camKey].
      * Cameras without one aren't in here (they count for both directions).
      */
     val camDir = java.util.concurrent.ConcurrentHashMap<Long, Double>()
-
-    /** The cameras found so far that belong to an average speed check (tagged enforcement=average_speed), keyed by [camKey]. */
-    val avgCams = java.util.concurrent.ConcurrentHashMap<Long, LL>()
 
     fun camKey(p: LL): Long = Math.round(p.lat * 1e5) * 1000003L + Math.round(p.lon * 1e5)
 
@@ -529,178 +569,179 @@ object Overpass {
         return t.toDoubleOrNull()?.let { ((it % 360.0) + 360.0) % 360.0 }
     }
 
+    /** Cameras that check traffic lights (enforcement=traffic_signals), by [camKey]: drawn and announced as red-light cameras (GitHub #529). */
+    val redLight: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    fun isRedLight(p: LL) = camKey(p) in redLight
+
     private fun noteDir(p: LL, tags: JSONObject?) {
+        if (tags?.optString("enforcement") == "traffic_signals") redLight.add(camKey(p))
         val d = parseDir(tags?.optString("direction")?.ifBlank { null } ?: tags?.optString("camera:direction"))
         if (d != null) camDir[camKey(p)] = d
-        // a camera of an average speed check is no spot camera: remembered, so it isn't warned about as one
-        if (tags?.optString("enforcement") == "average_speed") avgCams[camKey(p)] = p
+    }
+
+    /**
+     * Most red-light cameras on OpenStreetMap are an enforcement relation (type=enforcement, enforcement=traffic_signals) whose
+     * "device" member is the camera, rather than a tag on the camera itself (GitHub #529). This query part finds those relations in
+     * [area] (an Overpass filter such as "(around:500,52.1,4.3)") and their cameras; with [redLightIds] the results are told apart.
+     */
+    private fun redLightRels(area: String) =
+        "rel$area[\"type\"=\"enforcement\"][\"enforcement\"=\"traffic_signals\"]->.rl;.rl out;node(r.rl:\"device\");out;"
+
+    /** The node ids that red-light relations in [els] name as their camera. */
+    private fun redLightIds(els: org.json.JSONArray): Set<Long> {
+        val ids = HashSet<Long>()
+        for (i in 0 until els.length()) {
+            val e = els.optJSONObject(i) ?: continue
+            if (e.optString("type") != "relation") continue
+            val m = e.optJSONArray("members") ?: continue
+            for (j in 0 until m.length()) {
+                val x = m.optJSONObject(j) ?: continue
+                if (x.optString("type") == "node" && x.optString("role") == "device") ids += x.optLong("ref")
+            }
+        }
+        return ids
+    }
+
+    /** The cameras in [els] (nodes with a position), noting each one's direction and whether it is a red-light camera. */
+    private fun cameraNodes(els: org.json.JSONArray): List<LL> {
+        val red = redLightIds(els)
+        val seen = HashSet<Long>()
+        val out = ArrayList<LL>()
+        for (i in 0 until els.length()) {
+            val e = els.optJSONObject(i) ?: continue
+            if (!e.has("lat") || !e.has("lon")) continue
+            if (e.has("id") && !seen.add(e.optLong("id"))) continue
+            val p = LL(e.getDouble("lat"), e.getDouble("lon"))
+            if (e.optLong("id", -1L) in red) redLight.add(camKey(p))
+            noteDir(p, e.optJSONObject("tags"))
+            out += p
+        }
+        return out
     }
 
     /** Big background searches (along the route) go one at a time, so they don't crowd out the quick ones or get the app refused. */
     private val bgGate = java.util.concurrent.Semaphore(1, true)
 
     /** Traffic lights and speed cameras within [radius] metres of the line through [pts], in one request. Throws on failure. */
-    /**
-     * The point on the named street [street] nearest to [p] (within about 200 m), for a house address: the route ends on the street
-     * the house is on, not in the middle of its plot. Null when no such street is mapped there.
-     */
-    fun nearestNamedRoadPoint(p: LL, street: String): LL? {
-        val safe = street.replace("\\", "\\\\").replace("\"", "\\\"")
-        val q = "[out:json][timeout:20];way(around:200,${String.format(java.util.Locale.US, "%.6f,%.6f", p.lat, p.lon)})[\"highway\"][\"name\"=\"$safe\"];out geom 40;"
-        bgGate.acquire()
-        val els = try { run(q, 10000, 25000) } finally { bgGate.release() }
-        val k = Math.cos(Math.toRadians(p.lat)) * 111320.0; val k2 = 111320.0
-        var best: LL? = null; var bd = 200.0
-        for (i in 0 until els.length()) {
-            val geo = els.getJSONObject(i).optJSONArray("geometry") ?: continue
-            for (j in 0 until geo.length() - 1) {
-                val a = geo.getJSONObject(j); val b = geo.getJSONObject(j + 1)
-                val ax = (a.getDouble("lon") - p.lon) * k; val ay = (a.getDouble("lat") - p.lat) * k2
-                val dx = (b.getDouble("lon") - p.lon) * k - ax; val dy = (b.getDouble("lat") - p.lat) * k2 - ay
-                val l2 = dx * dx + dy * dy
-                val t = if (l2 < 0.01) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
-                val d = Math.hypot(ax + dx * t, ay + dy * t)
-                if (d < bd) {
-                    bd = d
-                    best = LL(a.getDouble("lat") + (b.getDouble("lat") - a.getDouble("lat")) * t, a.getDouble("lon") + (b.getDouble("lon") - a.getDouble("lon")) * t)
-                }
-            }
-        }
-        return best
-    }
-
     fun routeFeatures(pts: List<LL>, radius: Int): Pair<List<LL>, List<LL>> {
         val line = pts.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
-        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];);out 3000;"
+        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];node(around:$radius,$line)[\"enforcement\"=\"traffic_signals\"];);out 3000;${redLightRels("(around:$radius,$line)")}"
         bgGate.acquire()
         val els = try { run(q, 12000, 35000) } finally { bgGate.release() }
         val sig = ArrayList<LL>(); val cam = ArrayList<LL>()
+        val red = redLightIds(els)
+        val seen = HashSet<Long>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
             if (!e.has("lat") || !e.has("lon")) continue
+            if (e.has("id") && !seen.add(e.optLong("id"))) continue
             val p = LL(e.getDouble("lat"), e.getDouble("lon"))
-            if (e.optJSONObject("tags")?.optString("highway") == "speed_camera") { cam += p; noteDir(p, e.optJSONObject("tags")) } else sig += p
+            val tags = e.optJSONObject("tags")
+            val hw = tags?.optString("highway")
+            // (red-light cameras are mapped as enforcement=traffic_signals on the camera or traffic light itself, or as the camera of
+            // an enforcement relation, GitHub #529)
+            val relCam = e.optLong("id", -1L) in red
+            if (relCam) redLight.add(camKey(p))
+            val redLight = tags?.optString("enforcement") == "traffic_signals"
+            if (hw == "speed_camera" || redLight || relCam) { cam += p; noteDir(p, tags) }
+            if (hw == "traffic_signals") sig += p
         }
         return sig to cam
     }
 
     /** Speed cameras within [radius] m of [p]; null when the lookup failed (so the ones already shown are kept, not wiped). */
     fun cameras(p: LL, radius: Int): List<LL>? = try {
-        val els = run("[out:json][timeout:15];node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];out;", 10000, 20000)
+        val els = run("[out:json][timeout:15];(node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];node(around:$radius,${p.lat},${p.lon})[\"enforcement\"=\"traffic_signals\"];);out;${redLightRels("(around:$radius,${p.lat},${p.lon})")}", 10000, 20000)
+        cameraNodes(els)
+    } catch (e: Exception) { null }
+
+    /**
+     * Number-plate (ALPR) cameras within [radius] m of [p], such as Flock's, as mapped on OpenStreetMap (man_made=surveillance with
+     * surveillance:type=ALPR), each with what it is ("Flock Safety"). Null when the lookup failed.
+     */
+    fun alpr(p: LL, radius: Int): List<Pair<LL, String>>? = try {
+        val els = run("[out:json][timeout:15];node(around:$radius,${p.lat},${p.lon})[\"surveillance:type\"=\"ALPR\"];out;", 10000, 20000)
         (0 until els.length()).mapNotNull {
             val e = els.getJSONObject(it)
-            if (e.has("lat") && e.has("lon")) LL(e.getDouble("lat"), e.getDouble("lon")).also { c -> noteDir(c, e.optJSONObject("tags")) } else null
+            if (!e.has("lat") || !e.has("lon")) return@mapNotNull null
+            val t = e.optJSONObject("tags")
+            val who = listOf("manufacturer", "brand", "operator").firstNotNullOfOrNull { k -> t?.optString(k)?.takeIf { v -> v.isNotBlank() } }.orEmpty()
+            LL(e.getDouble("lat"), e.getDouble("lon")) to who
         }
     } catch (e: Exception) { null }
 
-    /** OpenStreetMap filter for each kind of place that can be searched for nearby or along the route. */
-    /** The "services" kind: only motorway services, without the rest and picnic areas (Settings > Routes), set before each search. */
-    @Volatile var motorwayServicesOnly = false
+    /** Speed cameras inside a bounding box (used to find the ones along a route). */
+    fun camerasIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<LL> = try {
+        val els = run("[out:json][timeout:15];(node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"=\"speed_camera\"];node($minLat,$minLon,$maxLat,$maxLon)[\"enforcement\"=\"traffic_signals\"];);out;${redLightRels("($minLat,$minLon,$maxLat,$maxLon)")}")
+        cameraNodes(els)
+    } catch (e: Exception) { emptyList() }
 
-    private fun filterOf(kind: String): String = when (kind) {
+    /** OpenStreetMap filter for each kind of place that can be searched for nearby or along the route. */
+    private fun filterOf(kind: String): String = filtersOf(kind).first()
+
+    /** A kind can need more than one filter (lorry parks: car parks for lorries, and services that take them). */
+    private fun filtersOf(kind: String): List<String> = when (kind) {
+        "lorrypark" -> listOf("[\"amenity\"=\"parking\"][\"hgv\"~\"^(designated|yes)$\"]", "[\"highway\"=\"services\"][\"hgv\"~\"^(designated|yes)$\"]",
+            "[\"amenity\"=\"parking\"][\"parking\"=\"truck\"]")
+        else -> listOf(oneFilter(kind))
+    }
+
+    private fun oneFilter(kind: String): String = when (kind) {
         "fuel" -> "[\"amenity\"=\"fuel\"]"
         // stations mapped as selling bioethanol (E85)
         "fuel_e85" -> "[\"amenity\"=\"fuel\"][\"fuel:e85\"=\"yes\"]"
-        // stations mapped as selling LPG (Autogas)
+        // stations mapped as selling LPG (autogas)
         "fuel_lpg" -> "[\"amenity\"=\"fuel\"][\"fuel:lpg\"=\"yes\"]"
         "charging" -> "[\"amenity\"=\"charging_station\"]"
         "food" -> "[\"amenity\"~\"^(restaurant|fast_food)$\"]"
         "coffee" -> "[\"amenity\"=\"cafe\"]"
+        "groceries" -> "[\"shop\"~\"^(supermarket|convenience|grocery)$\"]"
         "toilets" -> "[\"amenity\"=\"toilets\"]"
-        "services" -> if (motorwayServicesOnly) "[\"highway\"=\"services\"][\"name\"]" else "[\"highway\"~\"^(services|rest_area)$\"]"
-        // for a motorhome: pitches and camp sites, waste water and fresh water, LPG (Autogas) and gas bottles
-        "camp" -> "[\"tourism\"~\"^(caravan_site|camp_site)$\"]"
-        "dump" -> "[\"amenity\"~\"^(sanitary_dump_station|water_point)$\"]"
-        "lpg" -> "[\"amenity\"=\"fuel\"][\"fuel:lpg\"=\"yes\"]"
-        else -> "[\"amenity\"=\"parking\"]"
+        "services" -> "[\"highway\"~\"^(services|rest_area)$\"]"
+        // motorway service areas only, without rest areas and lay-bys (the Motorway services filter, #446)
+        "services_mw" -> "[\"highway\"=\"services\"]"
+        // (only the ones anyone can use: see PublicParking)
+        else -> "[\"amenity\"=\"parking\"][\"access\"!~\"${PublicParking.SHUT}\"][\"parking\"!~\"${PublicParking.OWN}\"]"
     }
 
     fun kindLabel(kind: String): String = when (kind) {
-        "fuel" -> Lang.t("Tankstelle", "Fuel station"); "fuel_e85" -> Lang.t("E85-Tankstelle", "E85 station"); "fuel_lpg" -> Lang.t("Autogas-Tankstelle", "LPG station"); "charging" -> Lang.t("Ladesäule", "Charging point")
-        "food" -> Lang.t("Essen", "Food"); "coffee" -> Lang.t("Kaffee", "Coffee")
-        "toilets" -> Lang.t("Toiletten", "Toilets"); "services" -> Lang.t("Raststätte", "Services")
-        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver-/Entsorgung", "Water / waste"); "lpg" -> Lang.t("Autogas", "LPG")
-        else -> Lang.t("Parkplatz", "Car park")
-    }
-
-    /** A place with a height limit (a bridge, an underpass, a tunnel), with its limit in metres. */
-    class Clearance(val pos: LL, val heightM: Double, val name: String, val widthM: Double = 0.0, val weightTons: Double = 0.0, val axleWeightTons: Double = 0.0)
-
-    /**
-     * The dimension limits within [radius] metres of [line] (the route ahead): roads and bridges tagged maxheight, maxwidth,
-     * maxweight, maxaxleweight, and barriers (restrictors) with one. Null when the servers didn't answer.
-     */
-    fun clearances(line: List<LL>, radius: Int = 20): List<Clearance>? {
-        if (line.size < 2) return emptyList()
-        val poly = line.joinToString(",") { String.format(java.util.Locale.US, "%.5f,%.5f", it.lat, it.lon) }
-        val q = "[out:json][timeout:25];(way(around:$radius,$poly)[\"maxheight\"];node(around:$radius,$poly)[\"maxheight\"];" +
-            "way(around:$radius,$poly)[\"maxheight:physical\"];way(around:$radius,$poly)[\"maxwidth\"];way(around:$radius,$poly)[\"maxweight\"];way(around:$radius,$poly)[\"maxaxleweight\"];);out center tags 300;"
-        val els = try { run(q, 6000, 20000, 2) } catch (e: Exception) { return null }
-        val out = ArrayList<Clearance>()
-        for (i in 0 until els.length()) {
-            val e = els.optJSONObject(i) ?: continue
-            val t = e.optJSONObject("tags") ?: continue
-            val h = parseHeight(t.optString("maxheight").ifBlank { t.optString("maxheight:physical") })
-            val w = parseDistance(t.optString("maxwidth"))
-            val wt = parseWeight(t.optString("maxweight"))
-            val awt = parseWeight(t.optString("maxaxleweight"))
-            if (h == null && w == null && wt == null && awt == null) continue
-            val c = e.optJSONObject("center")
-            val pos = if (c != null) LL(c.optDouble("lat"), c.optDouble("lon")) else if (e.has("lat")) LL(e.optDouble("lat"), e.optDouble("lon")) else continue
-            out += Clearance(pos, h ?: 0.0, t.optString("name").ifBlank { t.optString("ref") }, w ?: 0.0, wt ?: 0.0, awt ?: 0.0)
-        }
-        return out
-    }
-
-    /** "3.5", "3,8 m", "3.5 m", "12'6\"" → metres; nonsense → null. */
-    fun parseDistance(v: String): Double? {
-        val s = v.trim().lowercase()
-        if (s.isEmpty()) return null
-        Regex("^(\\d+)'\\s*(\\d+)?\"?$").find(s)?.let { m -> return (m.groupValues[1].toInt() * 12 + (m.groupValues[2].toIntOrNull() ?: 0)) * 0.0254 }
-        val n = Regex("^(\\d+(?:[.,]\\d+)?)\\s*(m)?$").find(s)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() ?: return null
-        return n.takeIf { it in 0.5..5.0 }
-    }
-
-    /** "7.5", "7,5 t", "7.5 t", "7500 kg" → tonnes; nonsense → null. */
-    fun parseWeight(v: String): Double? {
-        val s = v.trim().lowercase()
-        if (s.isEmpty()) return null
-        val n = Regex("^(\\d+(?:[.,]\\d+)?)\\s*([tk]g?)?$").find(s)?.let { m ->
-            val num = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
-            val unit = m.groupValues[2]
-            when {
-                unit.isEmpty() -> num
-                unit in setOf("kg", "k") -> num / 1000.0
-                unit in setOf("t", "tg") -> num
-                else -> return null
-            }
-        } ?: return null
-        return n.takeIf { it in 0.5..100.0 }
-    }
-
-    /** "3.5", "3,8 m", "4.0 m", "12'6\"" → metres; "default", "none", "below_default" and nonsense → null. */
-    fun parseHeight(v: String): Double? {
-        val s = v.trim().lowercase()
-        if (s.isEmpty()) return null
-        Regex("^(\\d+)'\\s*(\\d+)?\"?$").find(s)?.let { m -> return (m.groupValues[1].toInt() * 12 + (m.groupValues[2].toIntOrNull() ?: 0)) * 0.0254 }
-        val n = Regex("^(\\d+(?:[.,]\\d+)?)\\s*(m)?$").find(s)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull() ?: return null
-        return n.takeIf { it in 1.0..6.0 }
+        "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
+        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
     fun nearby(kind: String, c: LL, radius: Int): List<Nearby> {
-        val f = filterOf(kind)
-        val q = "[out:json][timeout:20];(node(around:$radius,${c.lat},${c.lon})$f;way(around:$radius,${c.lat},${c.lon})$f;);out center tags 80;"
+        val parts = filtersOf(kind).joinToString("") { f -> "node(around:$radius,${c.lat},${c.lon})$f;way(around:$radius,${c.lat},${c.lon})$f;" }
+        val q = "[out:json][timeout:20];($parts);out center tags ${if (kind == "parking") 300 else 80};"
         return parseNearby(run(q, 6000, 12000, 2), kind, c).sortedBy { it.dist }.take(40)
     }
 
     /** Places within [radius] metres of a line (the route ahead), in no particular order. */
     fun nearbyAlong(kind: String, line: List<LL>, radius: Int): List<Nearby> {
         if (line.size < 2) return emptyList()
-        val f = filterOf(kind)
         val poly = line.joinToString(",") { String.format(java.util.Locale.US, "%.5f,%.5f", it.lat, it.lon) }
-        val q = "[out:json][timeout:25];(node(around:$radius,$poly)$f;way(around:$radius,$poly)$f;);out center tags 150;"
+        val parts = filtersOf(kind).joinToString("") { f -> "node(around:$radius,$poly)$f;way(around:$radius,$poly)$f;" }
+        val q = "[out:json][timeout:25];($parts);out center tags 150;"
         return parseNearby(run(q, 6000, 15000, 2), kind, line.first())
+    }
+
+    /** A car park's price from OpenStreetMap's charge tag ("1.80 GBP/hour", "£1.80/hour"...) as "£1.80/hr"; null when it can't be read. */
+    fun priceText(raw: String?): String? {
+        val v = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val first = v.split(';').first().trim()
+        val m = Regex("""^([£€$]?)\s*(\d+(?:\.\d+)?)\s*([A-Z]{3})?\s*(?:/|per)\s*(hour|hr|h|day|d|night)$""", RegexOption.IGNORE_CASE).find(first) ?: return null
+        val sym = m.groupValues[1].ifBlank { when (m.groupValues[3].uppercase()) { "GBP" -> "£"; "EUR" -> "€"; "USD", "AUD", "CAD", "NZD" -> "$"; else -> "" } }
+        val per = when (m.groupValues[4].lowercase()) { "day", "d" -> "day"; "night" -> "night"; else -> "hr" }
+        val num = m.groupValues[2].toDoubleOrNull() ?: return null
+        val amount = if (num % 1.0 == 0.0) num.toInt().toString() else String.format(java.util.Locale.UK, "%.2f", num)
+        return if (sym.isNotEmpty()) "$sym$amount/$per" else "$amount ${m.groupValues[3]}/$per".trim()
+    }
+
+    /** Opening hours made short: "open 24 h", or the hours as mapped when they're short enough to read at a glance. */
+    fun hoursText(raw: String?): String? {
+        val v = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (v == "24/7" || v.equals("Mo-Su 00:00-24:00", true)) return "open 24 h"
+        return if (v.length <= 22) v else null
     }
 
     private fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
@@ -710,11 +751,10 @@ object Overpass {
             val tags = e.optJSONObject("tags") ?: JSONObject()
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon"))
             else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
+            if (kind == "parking" && !PublicParking.isPublic { tags.optString(it) }) continue
             val label = kindLabel(kind)
             val name = tags.optString("name").ifBlank { tags.optString("brand") }.ifBlank { tags.optString("operator") }.ifBlank { label }
             val extra = ArrayList<String>()
-            var kw: Int? = null
-            var op: String? = null
             when (kind) {
                 "fuel", "fuel_e85", "fuel_lpg" -> {
                     tags.optString("brand").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
@@ -722,98 +762,55 @@ object Overpass {
                 }
                 "charging" -> {
                     val sockets = ArrayList<String>()
+                    var maxKw = 0.0
                     val it2 = tags.keys()
                     while (it2.hasNext()) {
                         val k = it2.next()
+                        // the speed where it's mapped ("socket:type2_combo:output" = "150 kW"), for the charger speed filter
+                        if (k.startsWith("socket:") && k.endsWith(":output")) Regex("(\\d+(?:\\.\\d+)?)\\s*(kW|W)?", RegexOption.IGNORE_CASE).find(tags.optString(k))?.let { m ->
+                            val v = m.groupValues[1].toDoubleOrNull() ?: 0.0
+                            maxKw = kotlin.math.max(maxKw, if (m.groupValues[2].equals("W", true)) v / 1000.0 else v)
+                        }
                         if (k.startsWith("socket:") && k.count { ch -> ch == ':' } == 1) {
                             val nice = k.removePrefix("socket:").replace("_", " ")
                             val cnt = tags.optString(k)
                             sockets += if (cnt.toIntOrNull() != null) "$nice ×$cnt" else nice
                         }
                     }
+                    if (maxKw > 0) extra += "${Math.round(maxKw)} kW"
                     if (sockets.isNotEmpty()) extra += sockets.take(3).joinToString(", ")
-                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += Lang.t("$it Ladepunkte", "$it points") }
+                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it points" }
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
-                    kw = maxKw(tags)
-                    // who runs it, for preferred operators and the charge price: operator, else the brand or network it is sold under
-                    op = listOf("operator", "brand", "network").map { k -> tags.optString(k).trim() }.firstOrNull { v -> v.isNotEmpty() }
                 }
                 "parking" -> {
-                    when (tags.optString("fee")) { "yes" -> extra += Lang.t("Kostenpflichtig", "Paid"); "no" -> extra += Lang.t("Kostenlos", "Free") }
-                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += Lang.t("$it Stellplätze", "$it spaces") }
-                    when (tags.optString("parking")) { "multi-storey" -> extra += Lang.t("Parkhaus", "Multi-storey"); "underground" -> extra += Lang.t("Tiefgarage", "Underground") }
+                    // the price where it's mapped ("£1.80/hr"), else just paid or free; then opening hours and spaces
+                    val charge = priceText(tags.optString("charge"))
+                    if (charge != null) extra += charge else when (tags.optString("fee")) { "yes" -> extra += "Paid"; "no" -> extra += "Free" }
+                    hoursText(tags.optString("opening_hours"))?.let { extra += it }
+                    tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
+                    when (tags.optString("parking")) { "multi-storey" -> extra += "Multi-storey"; "underground" -> extra += "Underground" }
+                }
+                "lorrypark" -> {
+                    if (tags.optString("highway") == "services") extra += "Services"
+                    hoursText(tags.optString("opening_hours"))?.let { extra += it }
+                    (tags.optString("capacity:hgv").ifBlank { tags.optString("capacity") }).takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
+                    if (tags.optString("shower") == "yes" || tags.optString("amenity:shower") == "yes") extra += "Showers"
+                    priceText(tags.optString("charge"))?.let { extra += it }
                 }
                 "food", "coffee" -> {
                     tags.optString("cuisine").takeIf { it.isNotBlank() }?.let { extra += it.replace("_", " ").replace(";", ", ") }
                     tags.optString("opening_hours").takeIf { it.isNotBlank() }?.let { extra += it }
                 }
                 "toilets" -> {
-                    when (tags.optString("fee")) { "yes" -> extra += Lang.t("Kostenpflichtig", "Paid"); "no" -> extra += Lang.t("Kostenlos", "Free") }
-                    if (tags.optString("wheelchair") == "yes") extra += Lang.t("Barrierefrei", "Accessible")
+                    when (tags.optString("fee")) { "yes" -> extra += "Paid"; "no" -> extra += "Free" }
+                    if (tags.optString("wheelchair") == "yes") extra += "Accessible"
                 }
                 else -> {
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
                 }
             }
-            out += Nearby(Place(name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "), kw = kw, op = op)
+            out += Nearby(Place(name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "))
         }
         return out
-    }
-
-    /** Traffic/ALPR cameras along a route: location and type. Null when the servers didn't answer. */
-    fun cameras(line: List<LL>, radius: Int = 50): List<Camera>? {
-        if (line.size < 2) return emptyList()
-        val poly = line.joinToString(",") { String.format(java.util.Locale.US, "%.5f,%.5f", it.lat, it.lon) }
-        val q = "[out:json][timeout:15];(node(around:$radius,$poly)[\"amenity\"=\"camera\"];node(around:$radius,$poly)[\"man_made\"=\"surveillance\"];way(around:$radius,$poly)[\"amenity\"=\"camera\"];way(around:$radius,$poly)[\"man_made\"=\"surveillance\"];);out center tags 100;"
-        val els = try { run(q, 6000, 12000, 2) } catch (e: Exception) { return null }
-        val out = ArrayList<Camera>()
-        for (i in 0 until els.length()) {
-            val e = els.optJSONObject(i) ?: continue
-            val t = e.optJSONObject("tags") ?: continue
-            val c = e.optJSONObject("center")
-            val pos = if (c != null) LL(c.optDouble("lat"), c.optDouble("lon")) else if (e.has("lat")) LL(e.optDouble("lat"), e.optDouble("lon")) else continue
-            val type = when {
-                t.optString("camera:type").contains("speed") -> "speed"
-                t.optString("camera:purpose").contains("traffic") -> "traffic"
-                t.optString("enforcement") == "yes" -> "speed"
-                t.optString("traffic_signals:camera") == "yes" -> "traffic"
-                else -> "camera"
-            }
-            out += Camera(pos, type, t.optString("ref").ifBlank { t.optString("name") })
-        }
-        return out
-    }
-
-    data class Camera(val pos: LL, val type: String, val ref: String)
-
-    // (a number followed by "x" is a count, as in "2x150 kW")
-    private val KW_RE = Regex("([0-9]+(?:[.,][0-9]+)?)\\s*(kw|mw|w)?(?![0-9x×])", RegexOption.IGNORE_CASE)
-
-    /** A charging station's top power (kW) from its tags, or null if none is mapped. Values come as "150 kW", "150kW;50 kW" or "50000 W". */
-    private fun maxKw(tags: JSONObject): Int? {
-        var best = 0.0
-        val keys = tags.keys()
-        while (keys.hasNext()) {
-            val k = keys.next()
-            val power = k == "charging_station:output" || k == "maxpower" || (k.startsWith("socket:") && k.endsWith(":output"))
-            if (!power) continue
-            for (part in tags.optString(k).split(';')) {
-                for (m in KW_RE.findAll(part.trim())) {
-                    val unit = m.groupValues[2].lowercase()
-                    val raw = m.groupValues[1]
-                    // "50,000 W" / "50.000 W": a separator before exactly three digits groups thousands
-                    val n = (if (unit != "kw" && unit != "mw" && Regex("^[0-9]{1,3}[.,][0-9]{3}$").matches(raw)) raw.replace(",", "").replace(".", "") else raw.replace(',', '.')).toDoubleOrNull() ?: continue
-                    val kwv = when (unit) {
-                        "w" -> n / 1000.0
-                        "mw" -> n * 1000.0
-                        "kw" -> n
-                        // no unit: a big number is surely watts
-                        else -> if (n > 1000) n / 1000.0 else n
-                    }
-                    if (kwv in 1.0..1500.0 && kwv > best) best = kwv
-                }
-            }
-        }
-        return if (best > 0) Math.round(best).toInt() else null
     }
 }

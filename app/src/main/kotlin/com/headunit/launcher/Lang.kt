@@ -1,11 +1,9 @@
 package com.headunit.launcher
 
-import java.util.Locale
-
-/** For texts written in code rather than in strings.xml: German on German devices, English on all others
- *  (the same rule Android uses to pick values-de/ or values/). */
+/** Texts of the features that exist only in this app, written in German and English next to each other (German when the app's
+ *  language is German, English in every other one). Everything else goes through [L]. */
 object Lang {
-    val de: Boolean get() = Locale.getDefault().language == "de"
+    val de: Boolean get() = L.lang == "de"
     fun t(de: String, en: String): String = if (this.de) de else en
     /** A text with placeholders (%1$s, %2$d…): the German or English text, filled in with [a]. */
     fun f(de: String, en: String, vararg a: Any): String = String.format(if (this.de) de else en, *a)
