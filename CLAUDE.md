@@ -15,3 +15,4 @@
 - Battery use: `EvModel.kt` (the sums, no Android) and `EvEstimate.kt` (the live estimate and what it learns). There is only this one model.
 - Settings of the app from before are converted in `SettingsMigration.kt`. A setting that is renamed, or changes its unit, goes there.
 - Driver reports and the offline search files come from the servers of the original project (`REPORT_SERVER` and `SEARCH_FILES` in `app/build.gradle.kts`).
+- `docs/datenschutz.md` is the privacy page linked from the Play Console and must stay at that path; GitHub Pages builds from `docs/`. Keep it and PRIVACY.md in step with the services the app contacts.

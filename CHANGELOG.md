@@ -5,6 +5,8 @@
   EN: New foundation: the app is now based on the current Horizon Maps by benbishop028-arch (free software, GPL-3.0), with no subscription and no donation card. New things include the Horizon look, the app's own map with no Mapbox account and with 3D landmarks, which also works offline, and reports from other drivers.
 - Online-Routen, Suche und Verkehr mit TomTom: Dafür reicht jetzt dein TomTom-Schlüssel, ein Mapbox-Token wird nicht mehr gebraucht. Ohne Schlüssel oder ohne Netz kommen die Routen aus dem geladenen Offline-Paket.
   EN: Online routes, search and traffic with TomTom: your TomTom key is all it takes now, a Mapbox token is no longer needed. Without a key or a connection, routes come from the downloaded offline pack.
+- Akkustand auf der Karte: Ladestand und Reichweite deines Elektroautos stehen wieder über dem Tempo, auf dem Handy und in Android Auto, und laufen zwischen zwei Messwerten mit der Verbrauchsrechnung weiter. Unter 20 % wird die Anzeige orange, unter 10 % rot.
+  EN: Battery level on the map: your electric car's charge and range are back above the speed, on the phone and in Android Auto, and keep moving between two readings with the battery use estimate. Under 20% the display turns amber, under 10% red.
 
 ### Improved
 - Akkustand und Verbrauch: Der Akkustand aus dem Widget deiner Auto-App ist weiter dabei, ebenso die ganze Verbrauchsrechnung mit Tempo, Kälte, Heizung, Steigung, Wind, Nässe und Stau und allem, was sie über dein Auto gelernt hat. Auch die Ladestopp-Vorschläge rechnen jetzt damit.

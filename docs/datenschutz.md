@@ -1,0 +1,74 @@
+# Datenschutzerklärung für Horizon Nav
+
+Stand: 22. Dezember 2026
+
+
+## Verantwortlicher
+
+Philipp Fischer
+iphilipp07@gmail.com
+
+## Grundsatz
+
+Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung und ohne Analyse- oder Tracking-Dienste. Sie baut auf dem freien Projekt [Horizon Maps von benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps) auf, unten „Originalprojekt“ genannt. Einstellungen, Favoriten, Fahrten und eigene Meldungen werden nur auf deinem Gerät gespeichert. Damit die Navigation funktioniert, schickt die App aber Anfragen an die unten genannten Dienste. Dabei werden je nach Funktion dein ungefährer oder genauer Standort, ein Suchbegriff oder eine Route übertragen, außerdem technisch bedingt deine IP-Adresse.
+
+## Berechtigungen
+
+- **Standort (genau und ungefähr):** für Kartenposition, Routenführung, Warnungen und die Suche in der Nähe. Während einer Navigation nutzt die App den Standort auch, wenn sie im Hintergrund läuft; dafür zeigt Android eine dauerhafte Benachrichtigung.
+- **Benachrichtigungen:** für die Navigations-Benachrichtigung.
+- **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Er bleibt auf dem Gerät.
+- **Installierte Apps sehen (nur GitHub-Version):** um die Widgets für den Ladestand aufzulisten. Die Liste verlässt das Gerät nicht.
+- **Mikrofon:** nur für die Sprachsuche, wenn du sie antippst. Die Sprache wandelt der Spracherkennungsdienst deines Geräts in Text um.
+- **Benachrichtigungszugriff (freiwillig):** um Titel und Bild des laufenden Lieds in der Medienleiste zu zeigen. Das bleibt auf dem Gerät.
+- **Internet:** für Karten, Routen und die unten genannten Dienste.
+
+## Dienste, mit denen die App Daten austauscht
+
+| Dienst | Wofür | Was übertragen wird |
+| --- | --- | --- |
+| OpenFreeMap | Karte | Kartenausschnitt |
+| EOX (Sentinel-2) | Satellitenbilder ohne TomTom-Schlüssel | Kartenausschnitt |
+| TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
+| Mapbox (nur wenn ein eigener Token gespeichert ist) | Fuß- und Radwege | Start und Ziel |
+| OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems, overpass.private.coffee und ersatzweise maps.mail.ru, Russland), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
+| Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
+| Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
+| Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
+| DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
+| Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
+| Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß) bzw. Gebiete geladen werden; keine Suchbegriffe |
+| ntfy.sh (nur wenn du Handy und Radio koppelst) | Ziele vom Handy ans Radio senden | Das Ziel, verschlüsselt mit deinem Kopplungscode |
+| GitHub (GitHub Inc., USA) | Offline-Pakete, 3D-Wahrzeichen, Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
+| GeoNames | Ortsnamen für die Offline-Suche | Nur der Abruf der Dateien |
+
+Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. Einige sitzen in den USA; dorthin werden Daten dann auf Grundlage der jeweiligen Garantien des Anbieters (z. B. Standardvertragsklauseln, EU-US Data Privacy Framework) übermittelt.
+
+## Ladestand aus dem Widget
+
+Für ein Elektroauto kannst du das Widget der App deines Autoherstellers auswählen. Die App liest Ladestand und Reichweite daraus auf deinem Gerät und sendet sie an keinen eigenen Dienst. Ist „Widget automatisch aktualisieren“ eingeschaltet, stößt die App das Widget regelmäßig an; dann fragt die App des Herstellers bei dessen Server nach, nach dessen Datenschutzbestimmungen.
+
+## Geteilte Meldungen
+
+Der Meldungs-Server wird vom Entwickler des Originalprojekts betrieben, nicht vom Verantwortlichen dieser App.
+
+- **Meldungen anderer sehen (Standard: an):** Die App fragt den Server nach dem Gebiet, das die Karte zeigt, und nach der Strecke vor dir, in einem groben Raster von etwa 10 km.
+- **Eigene Meldungen teilen (nur wenn du zustimmst):** Gesendet werden Art, Ort, Fahrtrichtung und eine zufällige Kennung, die auf deinem Gerät erzeugt wird. Mit derselben Kennung werden Antworten wie „Noch da“ oder „Weg“ gesendet. In den Einstellungen kannst du eine neue Kennung erzeugen. Der Server speichert sie nur verschlüsselt in einer Form, die täglich wechselt.
+- **Löschung:** Meldungen werden gelöscht, wenn sie ablaufen (je nach Art nach unter einer Stunde bis zu einigen Tagen), Antworten nach 15 Tagen.
+
+Sehen und Teilen schaltest du unter Einstellungen > Warnungen ab. Sind beide aus, baut die App dafür keine Verbindung zum Server auf.
+
+## Fehlerberichte
+
+Die App sendet keine Absturzberichte automatisch. Wenn du in den Einstellungen selbst ein Problem meldest, öffnet die App ein vorausgefülltes Formular auf GitHub; was du dort absendest, bestimmst du selbst.
+
+## Speicherdauer und Löschen
+
+Alle lokal gespeicherten Daten löschst du, indem du die App-Daten in den Android-Einstellungen löschst oder die App deinstallierst.
+
+## Deine Rechte
+
+Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Wende dich dazu an die oben genannte Kontaktadresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.
+
+## Rechtsgrundlage
+
+Die Verarbeitung erfolgt, um die von dir genutzten Funktionen bereitzustellen (Art. 6 Abs. 1 lit. b DSGVO), und beim Teilen eigener Meldungen mit deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO).

@@ -1859,31 +1859,55 @@ private fun ImmCompass(engine: NavEngine) {
 /** Speed limit sign beside a large readout of your current speed. */
 @Composable
 internal fun ImmSpeed(engine: NavEngine) {
-    // a clock with the speedometer (Settings › While driving › Clock on the map): on the side away from the screen edge it sits against, so
-    // it never pushes the speedometer off the screen. Not on the car screen, which has its own clock (bijindas)
-    if (!shownCar(engine) && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)) {
-        val atTop = LocalSpeedAtTop.current
-        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-            if (!atTop) MapClock()
-            ImmSpeedOnly(engine)
-            if (atTop) MapClock()
-        }
-        return
+    val car = shownCar(engine)
+    // what goes with the speedometer: a clock (Settings › While driving › Clock on the map; not on the car screen, which has its own
+    // clock, bijindas), the phone's battery level on the car screen (Settings › Android Auto › Phone battery, joel941703-hash #430) and
+    // the electric car's battery. On the side away from the screen edge it sits against, so it never pushes the speedometer off the screen
+    val clock = !car && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)
+    val phone = car && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)
+    val ev = engine.isEv && (car || com.headunit.launcher.EvWidget.readAt(engine.prefs) > 0)
+    if (!clock && !phone && !ev) { ImmSpeedOnly(engine); return }
+    val extras: @Composable () -> Unit = {
+        if (clock) MapClock()
+        if (phone) PhoneBattery()
+        if (ev) EvBattery(engine)
     }
-    // the phone's battery level with the speedometer on the car screen (Settings › Android Auto › Phone battery), the same way
-    // (joel941703-hash #430)
-    if (shownCar(engine) && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
-        val atTop = LocalSpeedAtTop.current
-        val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-            if (!atTop) PhoneBattery()
-            ImmSpeedOnly(engine)
-            if (atTop) PhoneBattery()
-        }
-        return
+    val atTop = LocalSpeedAtTop.current
+    val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
+        if (!atTop) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) { extras() }
+        ImmSpeedOnly(engine)
+        if (atTop) extras()
     }
-    ImmSpeedOnly(engine)
+}
+
+/** What the electric car's battery pill says: the level (%), the range (km), whether it's charging and how old the reading is (minutes). */
+private data class EvNow(val pct: Int, val km: Int?, val charging: Boolean, val ageMin: Long)
+
+/**
+ * The electric car's battery level and range: the last reading (car maker's widget or the car) moved on by what has been driven or
+ * charged since. Amber under 20 %, red under 10 %; "ca." and the reading's age once it's over 10 minutes old. Dashes on the car
+ * screen until there is a reading, so the pill is never just missing.
+ */
+@Composable
+private fun EvBattery(engine: NavEngine) {
+    val c = LocalVw.current
+    val now by androidx.compose.runtime.produceState<EvNow?>(null, engine) {
+        while (true) {
+            value = if (com.headunit.launcher.EvWidget.readAt(engine.prefs) <= 0) null
+                else EvNow(Math.round(engine.ev.evNowEstimatePct()).toInt(), engine.ev.evEstimateKm(), engine.ev.evCharging(), engine.ev.evNowAgeMin() ?: 0L)
+            delay(2000L)
+        }
+    }
+    val e = now
+    val col = when { e == null -> c.sub; e.charging -> Good; e.pct < 10 -> Bad; e.pct < 20 -> Warn; else -> c.text }
+    val old = e != null && e.ageMin > 10
+    Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (e?.charging == true) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
+        Text((if (old) "ca. " else "") + "${e?.pct ?: "–"} %", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        e?.km?.let { Text("· " + Geo.fmtDist(it * 1000.0, engine.imperial), color = c.text, fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
+        if (old && e != null) Text("· ${if (e.ageMin < 120) "${e.ageMin} min" else "${e.ageMin / 60} h"}", color = if (e.ageMin > 60) Warn else c.sub, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+    }
 }
 
 /** The phone's battery level in a small pill, with a bolt while it's charging. Read once a minute (a sticky system broadcast, no receiver kept). */
