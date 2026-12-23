@@ -24,8 +24,8 @@ internal class VoiceChoice(private val prefs: Prefs) {
             val key = "$want|$loc"
             if (key != keptFor) {
                 val all = installed(t, loc); val own = t.voice
-                kept = all.firstOrNull { it.name == want } ?: all.firstOrNull { !it.isNetworkConnectionRequired && it.locale.country == (own?.locale ?: loc).country }
-                    ?.takeIf { own == null || it.quality > own.quality }
+                kept = all.firstOrNull { it.name == want } ?: all.firstOrNull { !it.isNetworkConnectionRequired && sameCountry(it.locale, countryFor(loc, all.map { v -> v.locale }, own?.locale)) }
+                    ?.takeIf { own == null || it.quality > own.quality || !sameCountry(it.locale, own.locale) }
                 if (all.isNotEmpty()) keptFor = key
             }
             kept?.let { t.voice = it }
@@ -34,5 +34,17 @@ internal class VoiceChoice(private val prefs: Prefs) {
 
     private fun sameLanguage(a: Locale, b: Locale) = try { a.isO3Language == b.isO3Language } catch (e: Exception) { a.language == b.language }
 
-    companion object { const val SYSTEM = "system" }
+    companion object {
+        const val SYSTEM = "system"
+
+        // (some engines give the country as three letters: BRA)
+        private fun country(l: Locale) = try { l.isO3Country } catch (e: Exception) { l.country }.uppercase()
+        internal fun sameCountry(a: Locale, b: Locale) = country(a).take(3).let { x -> val y = country(b); x == y || a.country.equals(b.country, true) }
+
+        /**
+         * The locale whose country the voice is to be from: the one asked for ([loc]) where there is a voice for it among [there] (some
+         * engines answer Brazilian Portuguese with Portugal's voice although they have both, original #703), else the engine's own.
+         */
+        internal fun countryFor(loc: Locale, there: List<Locale>, own: Locale?): Locale = if (own == null || there.any { sameCountry(it, loc) }) loc else own
+    }
 }

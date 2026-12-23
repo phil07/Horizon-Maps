@@ -37,6 +37,18 @@ class RoundaboutLineTest {
         for (off in listOf(-20.0, -10.0, 0.0, 10.0)) assertEquals(-90.0, shown(left, off), 0.01)
     }
 
+    @Test fun theRingIsLeftWhereTheLineLeavesIt() {
+        // (the ring is joined about 155 m along; the straight road away starts at the 11th and the 17th point)
+        for (off in listOf(-10.0, 0.0)) {
+            assertEquals(straight.second[10], Roundabouts.leftAt(straight.first, straight.second, 155.0 + off, 9e9, false), 8.0)
+            assertEquals(left.second[16], Roundabouts.leftAt(left.first, left.second, 155.0 + off, 9e9, false), 8.0)
+        }
+        // the next turn comes first, and a line that doesn't bend
+        assertEquals(170.0, Roundabouts.leftAt(left.first, left.second, 155.0, 170.0, false), 0.01)
+        val flat = line(49.70, 8.47, 49.71, 8.47)
+        assertEquals(160.0, Roundabouts.leftAt(flat.first, flat.second, 100.0, 9e9, false), 0.01)
+    }
+
     @Test fun allTheWayRoundIsATurnBack() {
         for (off in listOf(-20.0, 0.0, 10.0)) assertEquals(-180.0, shown(back, off), 0.01)
     }

@@ -1555,6 +1555,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
     private val poll = object : Runnable {
         override fun run() {
             val e = holder.engine
+            voiceTick()
             val r = e?.results ?: emptyList()
             // the answer to what was asked (or nothing after 8 s: then the list says so instead of searching for ever)
             if (waiting && (r !== stale || android.os.SystemClock.uptimeMillis() - askedMs > 8_000L)) {
@@ -1582,6 +1583,29 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
 
     private val typed = Runnable { typedPending = false; if (query.length >= 3 && query != asked) ask(query) }
 
+    /** The microphone button beside the search box (original #699: many cars' own search screen has none). What was said is searched for on a fresh screen, as the words in the box can't be changed on this one. */
+    private val voice = CarVoice(carContext, onNoMic = {}) { said ->
+        val sm = screenManager
+        try { sm.pop(); sm.push(SearchScreen(carContext, holder, said, keyboard = false, mode = mode)) } catch (x: Exception) { android.util.Log.w("CarNav", "search: voice", x) }
+    }
+    private var heardShown = false
+    /** Listening has started or stopped by itself: the screen says so. */
+    private fun voiceTick() {
+        val on = com.headunit.launcher.ui.CarSearch.listening
+        if (on == heardShown) return
+        heardShown = on
+        val note = com.headunit.launcher.ui.CarSearch.note
+        if (!on && note.isNotBlank()) try { androidx.car.app.CarToast.makeText(carContext, note, androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
+        invalidate()
+    }
+    private fun toggleVoice() {
+        handler.removeCallbacks(typed); typedPending = false
+        com.headunit.launcher.ui.CarSearch.note = ""
+        voice.toggle(); heardShown = false
+        if (com.headunit.launcher.ui.CarSearch.listening) voiceTick()
+        else { com.headunit.launcher.ui.CarSearch.note.takeIf { it.isNotBlank() }?.let { n -> try { androidx.car.app.CarToast.makeText(carContext, n, androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { } }; invalidate() }
+    }
+
     /**
      * Searches for [q]. Every search goes through here, so the screen knows what was last searched for: a search that was
      * still waiting for typing to pause when Android Auto stopped the screen (its voice input comes in front of it) used to be
@@ -1601,7 +1625,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.post(poll) }
             // (a search waiting for typing to pause is kept: it runs, and the list is brought up to date when the screen is back)
-            override fun onStop(owner: LifecycleOwner) { handler.removeCallbacks(poll) }
+            override fun onStop(owner: LifecycleOwner) { handler.removeCallbacks(poll); if (com.headunit.launcher.ui.CarSearch.listening) voice.finish("") }
             override fun onDestroy(owner: LifecycleOwner) { handler.removeCallbacks(poll); handler.removeCallbacks(typed) }
         })
     }
@@ -1679,6 +1703,11 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         // emptied the search box, so after three letters what had been typed was gone and the search never got further
         // (Dry-Secretary2456)
         if (waiting && query.length >= 3) list.setNoItemsMessage(L.t("Searching…"))
+        val listening = com.headunit.launcher.ui.CarSearch.listening
+        b.setActionStrip(androidx.car.app.model.ActionStrip.Builder().addAction(Action.Builder()
+            .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, if (listening) R.drawable.ic_car_close else R.drawable.ic_car_mic)).build())
+            .setOnClickListener { toggleVoice() }.build()).build())
+        if (listening) return b.setSearchHint(L.t("Listening…")).setShowKeyboardByDefault(false).setItemList(ItemList.Builder().setNoItemsMessage(L.t("Listening…")).build()).build()
         return b.setItemList(list.build()).build()
     }
 }

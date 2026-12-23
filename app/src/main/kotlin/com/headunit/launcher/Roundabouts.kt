@@ -156,11 +156,16 @@ object Roundabouts {
      */
     fun ringOnLine(pts: List<LL>, cum: DoubleArray, entry: Double, exitAt: Double, limitAt: Double, leftTraffic: Boolean): Double? {
         if (pts.size < 2 || cum.size != pts.size) return null
-        val len = cum.last()
-        val e = entry.coerceIn(0.0, len)
-        val limit = minOf(len, e + 250.0, limitAt)
+        val e = entry.coerceIn(0.0, cum.last())
+        val limit = minOf(cum.last(), e + 250.0, limitAt)
         if (limit <= e + 6.0) return null
         if (exitAt > e && exitAt <= limit) return ringArc(pts, cum, e, exitAt, leftTraffic)
+        val out = lineLeaves(pts, cum, e, limit, leftTraffic) ?: return null
+        return ringArc(pts, cum, e, out, leftTraffic)
+    }
+
+    /** Where (metres along the line) the line stops turning round the ring it comes onto at about [e]; null when it doesn't go round one before [limit]. */
+    private fun lineLeaves(pts: List<LL>, cum: DoubleArray, e: Double, limit: Double, leftTraffic: Boolean): Double? {
         val step = 4.0
         val hs = ArrayList<Double>()
         var o = e
@@ -172,12 +177,22 @@ object Roundabouts {
             val d = sign * dlt(hs[i], hs[i + 1])
             if (turned >= 15.0) {
                 val still = i + 5 <= hs.size - 1 && (i until i + 5).all { j -> sign * dlt(hs[j], hs[j + 1]) <= 1.0 }
-                if (d < -2.0 || still) return if (turned >= 30.0) ringArc(pts, cum, e, e + i * step, leftTraffic) else null
+                if (d < -2.0 || still) return if (turned >= 30.0) e + i * step else null
             }
             if (d > 0) turned += d
         }
         return null
     }
+
+    /**
+     * Where the route has left the roundabout of the step at [entry] (metres along the route), the next step being at [nextAt]: from
+     * the route's own line, else (a mini roundabout, or a way round that hardly bends) [UNMEASURED_M] after the step.
+     */
+    fun leftAt(pts: List<LL>, cum: DoubleArray, entry: Double, nextAt: Double, leftTraffic: Boolean): Double {
+        val out = if (pts.size < 2 || cum.size != pts.size) null else lineLeaves(pts, cum, entry.coerceIn(0.0, cum.last()), minOf(cum.last(), entry + 250.0, nextAt), leftTraffic)
+        return minOf(nextAt, out ?: (entry + UNMEASURED_M))
+    }
+    private const val UNMEASURED_M = 60.0
 
     private val rings = java.util.concurrent.ConcurrentHashMap<Long, Ring>()
     @Volatile private var loaded = false

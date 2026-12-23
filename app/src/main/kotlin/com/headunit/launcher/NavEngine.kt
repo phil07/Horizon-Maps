@@ -8048,9 +8048,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val lmK = "$sk|${(progress / 20).toInt()}"
             if (lmK != lmKey) { lmKey = lmK; lmVal = if (d <= 600 && !arriving) (try { landmarkAt(r, cur, progress) } catch (e: Throwable) { 0 }) else 0 }
             val lm = lmVal
-            // going round a roundabout: the roundabout symbol stays until you leave it, instead of jumping to the next turn as soon as
+            // going round a roundabout: the roundabout symbol stays until you leave it (and no longer, original #674), instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
-            val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
+            val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && progress < ringLeft(r, it, cur.off) + 5.0 }
             if (ringsAskedFor !== r) { ringsAskedFor = r; searchScope.launch { try { Roundabouts.fetchFor(ctx, r) } catch (e: Exception) { softFail(e) } } }
             val rb = Roundabouts.withArms(ctx, r, inRb ?: cur, roundaboutClockwise)
             val newTurn = TurnInfo(
@@ -9876,8 +9876,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         paintSec?.let { return it }
         val now = android.os.SystemClock.uptimeMillis()
         if (d > (if (laneFast) 1500.0 else 800.0) || d < 30.0 || paintTries >= 15 || now - paintAskAt < 3000L) return null
-        paintAskAt = now; paintTries++
+        paintAskAt = now
         val at = listOf(20.0, 40.0).filter { cur.off - it > 0.0 }.map { pointAt(r, cur.off - it) }
+        // (a try only counts once the roads there have loaded: waiting at lights with a slow signal used them all up, and that turn
+        // never got its lanes, on a car screen above all)
+        if (at.none { (p, _) -> LaneLines.knows(p.lat, p.lon) }) return null
+        paintTries++
         val off = cur.off; val man = cur.maneuver
         scope.launch {
             val found = withContext(Dispatchers.Default) {
@@ -9886,6 +9890,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (found != null && paintFor?.first === r && paintFor?.second == off) paintSec = found
         }
         return null
+    }
+
+    private var ringLeftFor: Pair<Route, Double>? = null
+    private var ringLeftAt = 0.0
+    /** Where the route has left the roundabout of [s] (worked out once for each), with the next turn at [nextAt]. */
+    private fun ringLeft(r: Route, s: Step, nextAt: Double): Double {
+        if (ringLeftFor?.first !== r || ringLeftFor?.second != s.off) { ringLeftFor = r to s.off; ringLeftAt = Roundabouts.leftAt(r.pts, r.cum, s.off, nextAt, roundaboutClockwise) }
+        return ringLeftAt
     }
 
     /** Paints the lane arrows on the road ahead of the junction (approximate: placed across the route line). */

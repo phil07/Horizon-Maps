@@ -1,10 +1,16 @@
 ## Unreleased
 
-### Improved
-- Tag und Nacht in Android Auto lässt sich jetzt auch am Handy einstellen (Einstellungen › Android Auto), zum Beispiel nach Sonnenzeiten. Hattest du früher „Sonnenzeiten auf Android Auto“ an, gilt das wieder.
-  EN: Day and night on Android Auto can now be set on the phone too (Settings › Android Auto), for example by sun times. If you had "Sun times on Android Auto" on before, it applies again.
-- Bei der Ersteinrichtung steht jetzt dabei, dass der API-Schlüssel von TomTom kommt.
-  EN: First-time setup now says that the API key is a TomTom key.
+### New
+- Android Auto: Die Suche hat jetzt eine Mikrofon-Taste. Dafür muss das Mikrofon am Handy erlaubt sein (Einstellungen › Android Auto).
+  EN: Android Auto: the search screen now has a microphone button. The microphone has to be allowed on the phone for it (Settings › Android Auto).
+
+### Fixed
+- Nach einem Kreisverkehr zeigt die Abbiegekarte gleich das nächste Manöver und nicht weiter den Kreisverkehr.
+  EN: After a roundabout, the turn card shows the next turn straight away instead of still showing the roundabout.
+- Die Spuranzeige fehlt nicht mehr, wenn die Straßendaten bei schlechtem Empfang erst spät geladen werden.
+  EN: Lane guidance no longer goes missing when the road data loads late on a poor signal.
+- Sprachansagen nutzen die Stimme aus dem eingestellten Land, wenn sie installiert ist, etwa brasilianisches statt europäisches Portugiesisch.
+  EN: Spoken directions use the voice of the country you've set when it is installed, for example Brazilian rather than European Portuguese.
 
 ## 1.0.246 — 2026-10-28
 

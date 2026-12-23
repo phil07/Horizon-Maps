@@ -97,6 +97,9 @@ object LaneLines {
         return LaneShapes.turnsAt(ways, lat, lon, heading)
     }
 
+    /** Whether the roads round a place are here, so [turnsAt] can tell. */
+    fun knows(lat: Double, lon: Double): Boolean { val s = sq(lat, lon); return synchronized(squares) { squares.containsKey(name(s[0], s[1])) } }
+
     private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
         // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces
