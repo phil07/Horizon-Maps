@@ -82,6 +82,7 @@ internal object CarCloud {
     private suspend fun trySignIn(ctx: Context, p: Prefs, signIn: suspend () -> Unit) {
         try {
             signIn()
+            p.put(PreferenceKeys.CLOUD_CAR, VehicleProfiles.activeId(p))
             refresh(p, force = true)
             start(ctx)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -172,7 +173,7 @@ internal object CarCloud {
 
     private fun forget(p: Prefs) {
         for (k in listOf(PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_CONTAINER,
-            PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CHARGING, PreferenceKeys.CLOUD_CHARGE_MIN, PreferenceKeys.CLOUD_AT)) p.put(k, "")
+            PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CHARGING, PreferenceKeys.CLOUD_CHARGE_MIN, PreferenceKeys.CLOUD_AT, PreferenceKeys.CLOUD_CAR)) p.put(k, "")
     }
 
     // ---- tokens (only inside [busy]) ----
@@ -213,12 +214,14 @@ internal object CarCloud {
     private suspend fun refresh(p: Prefs, force: Boolean = false) = busy.withLock {
         val m = CarMaker.of(p)
         if (m == null || !signedIn(p) || !keysOk(p, m)) return@withLock
+        // (the account's car isn't the one in use: its battery says nothing about this one)
+        if (!VehicleProfiles.cloudIsHere(p)) { status = ""; return@withLock }
         if (!force && EvWidget.source(p) != "cloud" && System.currentTimeMillis() - EvWidget.readAt(p) < 10 * 60_000L) return@withLock
         lastTry = System.currentTimeMillis()
         status = try {
             val t = token(p, m)
             val r = when (m) { CarMaker.VOLVO -> VolvoCloud.read(p, t); CarMaker.BMW -> BmwCloud.read(p, t); CarMaker.SMARTCAR -> SmartcarCloud.read(p, t) }
-            if (r == null) Lang.t("Das Auto meldet keinen Akkustand", "The car sends no battery level") else { take(p, r); describe(r) }
+            if (r == null) Lang.t("Das Auto meldet keinen Akkustand", "The car sends no battery level") else { if (VehicleProfiles.cloudIsHere(p)) take(p, r); describe(r) }
         } catch (e: Exception) { Lang.t("Abruf fehlgeschlagen: ", "Request failed: ") + e.message.orEmpty() }
     }
 
@@ -233,7 +236,7 @@ internal object CarCloud {
         r.at?.let { Lang.t("vom Auto gemeldet ", "reported by the car ") + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)) }).joinToString(" · ")
 
     /** The maker says the car is charging, asked in the last 30 minutes. */
-    fun charging(p: Prefs): Boolean = p.s(PreferenceKeys.CLOUD_CHARGING, "") == "1" && System.currentTimeMillis() - (p.s(PreferenceKeys.CLOUD_AT, "").toLongOrNull() ?: 0L) in 0..30 * 60_000L
+    fun charging(p: Prefs): Boolean = VehicleProfiles.cloudIsHere(p) && p.s(PreferenceKeys.CLOUD_CHARGING, "") == "1" && System.currentTimeMillis() - (p.s(PreferenceKeys.CLOUD_AT, "").toLongOrNull() ?: 0L) in 0..30 * 60_000L
 
     /** The minutes of charging left, as the maker said, less those gone by since. */
     fun chargeMinLeft(p: Prefs): Int? = if (!charging(p)) null else p.s(PreferenceKeys.CLOUD_CHARGE_MIN, "").toIntOrNull()

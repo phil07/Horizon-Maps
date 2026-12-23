@@ -28,6 +28,8 @@ object EvWidget {
     private const val TAG_AT = "evwidgetat"
     private const val TAG_PROVIDER = "evwidgetprov"
     private const val TAG_SRC = "evsrc"
+    /** What belongs to one car (VehicleProfiles): its widget (the id first) and the last reading. */
+    internal val CAR_KEYS = listOf(TAG_ID, TAG_PROVIDER, TAG_AT, TAG_SRC, PreferenceKeys.EV_NOW_PCT, PreferenceKeys.EV_NOW_KM)
 
     private var host: AppWidgetHost? = null
     private var view: AppWidgetHostView? = null
@@ -91,7 +93,7 @@ object EvWidget {
     /** Saves the bound widget [id] (dropping any earlier one) and starts reading it. */
     fun finishBind(ctx: Context, p: Prefs, id: Int) {
         val old = widgetId(p)
-        if (old >= 0 && old != id) try { host(ctx).deleteAppWidgetId(old) } catch (e: Exception) { softFail(e) }
+        if (old >= 0 && old != id && !VehicleProfiles.widgetUsedElsewhere(p, old)) try { host(ctx).deleteAppWidgetId(old) } catch (e: Exception) { softFail(e) }
         val info = try { AppWidgetManager.getInstance(ctx).getAppWidgetInfo(id) } catch (e: Exception) { null }
         // a different widget: the reading of the old one doesn't apply to it
         if (old != id) { p.put(PreferenceKeys.EV_NOW_PCT, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); p.put(TAG_AT, "") }
@@ -105,8 +107,15 @@ object EvWidget {
     fun remove(ctx: Context, p: Prefs) {
         val id = widgetId(p)
         stop()
-        if (id >= 0) try { host(ctx).deleteAppWidgetId(id) } catch (e: Exception) { softFail(e) }
+        if (id >= 0 && !VehicleProfiles.widgetUsedElsewhere(p, id)) try { host(ctx).deleteAppWidgetId(id) } catch (e: Exception) { softFail(e) }
         p.put(TAG_ID, -1); p.put(TAG_AT, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); lastPct = null; lastAt = 0L
+    }
+
+    /** Another car is in use: its own last reading is shown, and its widget is read from the next [start]. */
+    internal fun carSwitched(p: Prefs) {
+        stop()
+        nowPct = p.s(PreferenceKeys.EV_NOW_PCT, "").toIntOrNull(); nowKm = p.s(PreferenceKeys.EV_NOW_KM, "").toIntOrNull()
+        lastPct = nowPct; lastAt = readAt(p); lastTexts = emptyList(); liveAt = 0L
     }
 
     /** Starts listening to the chosen widget (if there is one). Safe to call more than once. */
@@ -118,7 +127,7 @@ object EvWidget {
                 val info = AppWidgetManager.getInstance(app).getAppWidgetInfo(id) ?: return@post
                 val h = host(app)
                 val v = h.createView(app, id, info)
-                (v as? ReadingView)?.onRead = { pct, km -> onPct(p, pct, km) }
+                (v as? ReadingView)?.onRead = { pct, km -> if (widgetId(p) == id) onPct(p, pct, km) }
                 firstAfterStart = true
                 view = v
                 h.startListening()
@@ -163,7 +172,7 @@ object EvWidget {
             // (switched off in Settings meanwhile: no tap, but it keeps checking, so switching it back on works at once)
             // checked every minute, so starting or ending a route switches between the two intervals straight away
             val now = System.currentTimeMillis()
-            if (p.b(PreferenceKeys.EV_AUTOREFRESH, true) && now - lastTapAt >= 55_000L) { lastTapAt = now; tapRefresh() }
+            if (widgetId(p) >= 0 && p.b(PreferenceKeys.EV_AUTOREFRESH, true) && now - lastTapAt >= 55_000L) { lastTapAt = now; tapRefresh() }
             main.postDelayed(this, 60_000L)
             if (view == null) try { appCtx?.let { start(it, p) } } catch (e: Exception) { softFail(e) }
         }
@@ -173,7 +182,7 @@ object EvWidget {
     /** Android Auto connected: taps the widget's refresh button now and then (Settings > battery widget). Safe to call more than once. */
     fun autoRefreshStart(ctx: Context, p: Prefs) {
         main.post {
-            if (!p.b(PreferenceKeys.EV_AUTOREFRESH, true) || widgetId(p) < 0) return@post
+            if (!p.b(PreferenceKeys.EV_AUTOREFRESH, true)) return@post
             appCtx = ctx.applicationContext; tapPrefs = p
             start(ctx, p)
             main.removeCallbacks(tapJob)

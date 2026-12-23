@@ -455,6 +455,7 @@ class CarNavSession : Session() {
         }
         // back in the car: the "Your car" spot on the phone isn't needed any more
         try { prefs.put(PreferenceKeys.PARKED_SPOT, "") } catch (e: Exception) { }
+        com.headunit.launcher.CarBluetooth.carStarted(prefs)
         holder.map = map; holder.engine = engine
         surface.engine = engine
         // the weather's light, and (Reddit) the rain and snow falling and the haze to the horizon, which were only ever put on the

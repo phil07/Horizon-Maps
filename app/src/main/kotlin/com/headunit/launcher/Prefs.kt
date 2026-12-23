@@ -627,6 +627,21 @@ internal object PreferenceKeys {
     const val CLOUD_CHARGING = "cloudcharging"
     const val CLOUD_CHARGE_MIN = "cloudchargemin"
     const val CLOUD_AT = "cloudat"
+    /** The car the account belongs to (an id of VehicleProfiles), blank with only one car. */
+    const val CLOUD_CAR = "cloudcar"
+    // several cars (VehicleProfiles.kt): the cars, the one in use, and the Bluetooth devices asked about or not to be asked about
+    const val VEH_PROFILES = "vehprofiles"
+    const val VEH_ACTIVE = "vehactive"
+    const val VEH_PENDING = "vehpending"
+    const val VEH_IGNORED = "vehignored"
+    /** Recognise the car by its Bluetooth, and remember where you parked when it disconnects (CarBluetooth.kt). */
+    const val PARK_BLUETOOTH = "parkbt"
+    const val CAR_BT_DEVICES = "carbtdevices"
+    const val CAR_BT_LAST = "carbtlast"
+    /** The running parking time (ParkTimer.kt). */
+    const val PARK_UNTIL = "parkuntil"
+    /** The trips marked as business, by their start times. */
+    const val TRIP_BUSINESS = "tripbusiness"
     const val CHARGERS_ON_MAP = "chargersonmap"
     /** Charger files for France, the Netherlands and Brussels (big, so only when switched on). */
     const val CHARGERS_ABROAD = "frchargers"
@@ -699,7 +714,9 @@ class Prefs(ctx: Context) {
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
         val NOT_BACKED_UP = setOf(PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
-            PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER)
+            PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER, PreferenceKeys.CLOUD_CAR,
+            // (what only holds for this phone, now)
+            PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL)
         /** What this app starts with where the code it's built on starts differently (until you choose yourself). */
         val OWN_DEFAULTS = mapOf(
             // (in Germany a camera warning may not be on by itself while driving, and the other warnings are asked for, not given)
@@ -757,6 +774,13 @@ class Prefs(ctx: Context) {
         // (a backup from before the app was rebuilt has the names and units of then)
         SettingsMigration.run(pending).forEach { (k, v) -> put(k, v) }
         return pending.size
+    }
+
+    /** Forgets [k], so its default holds again. */
+    fun clear(k: String) {
+        synchronized(LOCK) { if (raw.remove(k) == null) return }
+        state(k).value = null
+        (if (k in OFTEN_KEYS) spOften else sp).edit().remove(k).apply()
     }
 
     fun put(k: String, v: Any) {

@@ -1,0 +1,62 @@
+package com.headunit.launcher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VehicleProfilesTest {
+    private fun car(id: String, vararg d: Pair<String, String>, full: Boolean = true) = VehicleProfiles.Car(id, id, emptyList(), mapOf(*d), full)
+    private fun changes(target: VehicleProfiles.Car, others: List<VehicleProfiles.Car>, vararg now: Pair<String, String>) =
+        mapOf(*now).let { n -> VehicleProfiles.changes(target, others) { n[it].orEmpty() } }
+
+    @Test fun nothingOfTheCarBeforeIsLeftOver() {
+        val petrol = car("b", "fuel_type_of_test" to "x", PreferenceKeys.FUEL_TYPE to "E10")
+        val now = arrayOf(PreferenceKeys.FUEL_TYPE to "EV", PreferenceKeys.EV_CAR to "ID.3", PreferenceKeys.EV_LEARNED to "1,2", "evwidget" to "7", PreferenceKeys.EV_NOW_PCT to "63")
+        val c = changes(petrol, listOf(car("a", *now)), *now)
+        assertEquals("E10", c[PreferenceKeys.FUEL_TYPE])
+        for (k in listOf(PreferenceKeys.EV_CAR, PreferenceKeys.EV_LEARNED, "evwidget", PreferenceKeys.EV_NOW_PCT)) assertEquals("", c[k])
+    }
+
+    @Test fun switchingThereAndBackGivesTheSameSettings() {
+        val a = mapOf(PreferenceKeys.FUEL_TYPE to "EV", "evwidget" to "7", "evwidgetat" to "1700", PreferenceKeys.EV_STATE to "{\"refPct\":60}")
+        val b = car("b", PreferenceKeys.FUEL_TYPE to "Diesel", PreferenceKeys.VEHICLE to "lorry")
+        val now = HashMap(a)
+        val kept = VehicleProfiles.Car("a", "a", emptyList(), VehicleProfiles.snapshot { now[it].orEmpty() })
+        now.putAll(VehicleProfiles.changes(b, listOf(kept)) { now[it].orEmpty() })
+        now.putAll(VehicleProfiles.changes(kept, listOf(b)) { now[it].orEmpty() })
+        assertEquals(a, now.filterValues { it.isNotEmpty() })
+    }
+
+    @Test fun aWidgetNoCarHasKeptIsNotLost() {
+        val now = arrayOf("evwidget" to "7", PreferenceKeys.EV_NOW_PCT to "63")
+        assertTrue(changes(car("b"), emptyList(), *now).isEmpty())
+        // (unless the car has one of its own)
+        assertEquals("9", changes(car("b", "evwidget" to "9"), emptyList(), *now)["evwidget"])
+    }
+
+    @Test fun carsOfTheAppFromBeforeGetTodaysNames() {
+        val old = """[{"id":"car1","name":"Golf","bt":["AA:BB"],"data":{"evlearn":"1.0,1.1","evcar":"ID.3","vehicle":"camper","veh_camper_h":"3.1"}}]"""
+        val c = VehicleProfiles.read(old).single()
+        assertFalse(c.full)
+        assertEquals("1.0,1.1", c.data[PreferenceKeys.EV_LEARNED]); assertEquals("car", c.data[PreferenceKeys.VEHICLE]); assertNull(c.data["evlearn"]); assertNull(c.data["veh_camper_h"])
+        assertEquals(listOf("AA:BB"), c.bt)
+        // what it doesn't say stays as it is, and being kept again unchanged it is still a car from before
+        assertNull(changes(c, emptyList(), PreferenceKeys.EV_BATTERY_KWH to "58")[PreferenceKeys.EV_BATTERY_KWH])
+        assertEquals(c, VehicleProfiles.read(VehicleProfiles.write(listOf(c))).single())
+    }
+
+    @Test fun todaysCarsAreReadAsWritten() {
+        val c = car("a", PreferenceKeys.EV_LEARN to "false", PreferenceKeys.EV_LEARNED to "1,2")
+        assertEquals(listOf(c), VehicleProfiles.read(VehicleProfiles.write(listOf(c))))
+        assertTrue(VehicleProfiles.read("broken").isEmpty())
+    }
+
+    @Test fun onlyCarsAreAskedAboutAndOnlyFreshPlacesKept() {
+        assertTrue(CarBluetooth.isCarClass(0x400, 0x420)); assertTrue(CarBluetooth.isCarClass(0x400, 0x408))
+        assertFalse(CarBluetooth.isCarClass(0x400, 0x418))   // headphones
+        assertTrue(CarBluetooth.usable(0.5f, 1_000L, 200_000L))
+        assertFalse(CarBluetooth.usable(8f, 1_000L, 2_000L)); assertFalse(CarBluetooth.usable(0f, 1_000L, 400_000L))
+    }
+}

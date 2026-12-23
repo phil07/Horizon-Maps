@@ -16,6 +16,10 @@ Horizon Maps is a navigation app for phones, car head units and Android Auto. Th
 
 The app stores your home, work and saved places, recent searches and destinations, your trip log, imported GPX tracks and your settings. These stay on your device. Uninstalling the app, or clearing its storage, deletes them.
 
+If you allow Bluetooth, the app also stores the name and Bluetooth address of your cars, to recognise which one you are in, and your last known position when a car disconnects, to remember where you parked. A parking time you start is stored with the place of your car. All of this stays on your device; your cars are part of a backup only if you make one yourself. You can switch Bluetooth off in Settings.
+
+You can export the trip log as a PDF or a table. The file goes only to the app you choose to send it with.
+
 ## Information sent to services the app uses
 
 To work, the app sends requests to these services. A request contains only what is needed to answer it, such as a position, an area of the map, a route's start and end, or the words you searched for. Like any internet request, each service also sees your device's IP address.

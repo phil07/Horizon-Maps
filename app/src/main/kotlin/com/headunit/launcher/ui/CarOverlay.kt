@@ -785,6 +785,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         if (engine.askShare && !searching && !settingsOpen) ShareReportsCard(engine, car = true,
             Modifier.align(Alignment.Center).padding(start = left, top = top, end = insR + 8.dp, bottom = bottom))
 
+        // a car's Bluetooth that isn't known yet: which car is it?
+        else if (!guiding && !searching && !settingsOpen) WhichCarCard(engine.prefs, car = true,
+            Modifier.align(Alignment.Center).padding(start = left, top = top, end = insR + 8.dp, bottom = bottom))
+
         // the search card: over the map from the left edge to Android Auto's zoom buttons (its other buttons give way to one
         // Close button while it's open, see MapScreen)
         if (searching) CarSearchPanel(engine, actions, small, Modifier.padding(start = left, top = top, end = insR + 8.dp, bottom = bottom).fillMaxSize())

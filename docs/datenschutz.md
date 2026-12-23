@@ -15,8 +15,10 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 ## Berechtigungen
 
 - **Standort (genau und ungefähr):** für Kartenposition, Routenführung, Warnungen und die Suche in der Nähe. Während einer Navigation nutzt die App den Standort auch, wenn sie im Hintergrund läuft; dafür zeigt Android eine dauerhafte Benachrichtigung.
-- **Benachrichtigungen:** für die Navigations-Benachrichtigung.
+- **Benachrichtigungen:** für die Navigations-Benachrichtigung und die Parkzeit mit ihrer Erinnerung.
 - **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Er bleibt auf dem Gerät.
+- **Bluetooth (freiwillig):** um zu erkennen, mit welchem Auto sich das Handy verbindet, und um dir beim Trennen die zuletzt bekannte Position als Parkplatz zu merken. Gespeichert werden Name und Bluetooth-Adresse des Autos; beides bleibt auf dem Gerät und steht nur in einer Sicherung, die du selbst erstellst. In den Einstellungen abschaltbar.
+- **Start nach dem Einschalten:** nur damit eine laufende Parkzeit und ihre Erinnerung einen Neustart des Handys überstehen.
 - **Installierte Apps sehen (nur GitHub-Version):** um die Widgets für den Ladestand aufzulisten. Die Liste verlässt das Gerät nicht.
 - **Mikrofon:** nur für die Sprachsuche, wenn du sie antippst. Die Sprache wandelt der Spracherkennungsdienst deines Geräts in Text um.
 - **Benachrichtigungszugriff (freiwillig):** um Titel und Bild des laufenden Lieds in der Medienleiste zu zeigen. Das bleibt auf dem Gerät.

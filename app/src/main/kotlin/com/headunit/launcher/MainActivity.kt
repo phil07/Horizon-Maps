@@ -323,6 +323,15 @@ class MainActivity : ComponentActivity() {
         // the Close button on the notification (desko1973, #439): as Close Horizon Nav in the app's menu
         if (i?.action == NavService.ACTION_CLOSE) { closeApp(); return }
         if (CarCloud.handle(applicationContext, engine.prefs, i)) return
+        // "To the car" in the parking reminder (after a wait for a first position, as below)
+        ParkTimer.walkTo(i)?.let { car ->
+            lifecycleScope.launch {
+                var n = 0
+                while (engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
+                engine.walkTo(car, L.t("Your car"), car = true)
+            }
+            return
+        }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true

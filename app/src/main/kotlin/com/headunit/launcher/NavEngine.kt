@@ -806,6 +806,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         scope.launch { delay(1500); RouteSync.register(this@NavEngine) }
         // the battery level from the car maker's widget, and what the app from before kept elsewhere (your own routes and 3D model)
         scope.launch {
+            VehicleProfiles.listeners.addIfAbsent(carSwitch)
             try { evWidgetStart() } catch (e: Exception) { softFail(e) }
             withContext(Dispatchers.IO) { try { MyRoutes.importOld(ctx, prefs); OwnModel.importOld(ctx, prefs) } catch (e: Exception) { softFail(e) } }
         }
@@ -1173,6 +1174,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     fun shutdown() {
         RouteSync.unregister(this)
+        VehicleProfiles.listeners.remove(carSwitch)
         stopLocation(); simJob?.cancel(); tts?.shutdown(); try { clearVia() } catch (e: Exception) { }
         // everything this engine had running (its timers, lookups and the map glide) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
@@ -1797,6 +1799,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         else if (route != null && !previewing && glideOnRoute &&
             NavigationPolicy.shouldRejectNetworkPositionOnRoute(if (l.hasAccuracy()) l.accuracy.toDouble() else null, now - lastGpsTime)) return
         val cur = LL(l.latitude, l.longitude)
+        if (!stale && simMode == 0 && (!l.hasAccuracy() || l.accuracy < 60f)) CarBluetooth.noteFix(cur, if (l.hasSpeed()) l.speed else 0f)
         var h = demoGpsFix.latest?.heading ?: fix?.heading ?: 0.0
         if (l.hasBearing() && l.hasSpeed() && l.speed > 1.0f) h = l.bearing.toDouble()
         else lastRaw?.let { if (Geo.dist(it, cur) > 6) h = Geo.bearing(it, cur) }
@@ -9055,6 +9058,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (an unchanged figure after using more than 1 % is the old one shown again, not a new reading)
         EvWidget.staleCheck = { ev.evSinceRead / ev.evBatteryKwh() * 100.0 >= 1.0 }
         EvWidget.start(ctx, prefs)
+    }
+
+    /** Another car (VehicleProfiles): what this engine learned is saved with the one before, and the new one's state is taken up. */
+    private val carSwitch = object : VehicleProfiles.Listener {
+        override fun beforeSwitch() { if (ev.evLoaded) ev.evSave() }
+        override fun afterSwitch() { ev.carSwitched(); evReadAt = 0L; evWidgetStart(); refreshEvPlan() }
     }
 
     /** The battery level or the reserve changed on the route options: the charging stops are planned again. */

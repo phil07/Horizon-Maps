@@ -49,6 +49,7 @@ import com.headunit.launcher.MapBinding
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.VehicleProfiles
 import com.headunit.launcher.arrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
@@ -491,6 +492,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     }
     // the first report: may it be shared with other drivers? (asked once)
     if (engine.askShare) ShareReportsDialog(engine)
+    // a car's Bluetooth that isn't known yet
+    if (VehicleProfiles.pending(prefs) != null) androidx.compose.ui.window.Dialog(onDismissRequest = { VehicleProfiles.answerLater(prefs) }) { WhichCarCard(prefs, car = false) }
     if (whatsNewVisible) WhatsNewDialog(dark, installedVersion, whatsNewNotes, whatsNewAll) {
         // (looked at from Settings, nothing is ticked off: a card still waiting to be shown stays waiting)
         if (whatsNewNotes.isNotBlank()) {

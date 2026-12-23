@@ -13,6 +13,7 @@ import com.headunit.launcher.CarMaker
 import com.headunit.launcher.Lang
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.Prefs
+import com.headunit.launcher.VehicleProfiles
 
 /** Settings › Fuel › Your electric car: the battery level from the maker's account, with the driver's own sign-in and keys (CarCloud.kt). */
 @Composable
@@ -45,6 +46,8 @@ internal fun CarAccountItems(prefs: Prefs) {
         prefs.put(PreferenceKeys.CLOUD_RATE + m.id, it)
     }
     val signed = CarCloud.signedIn(prefs)
+    if (signed && !VehicleProfiles.cloudIsHere(prefs)) SNote(Lang.t("Das Konto gehört zu „${VehicleProfiles.cloudCarName(prefs)}“ und wird für dieses Auto nicht abgefragt.",
+        "The account belongs to \"${VehicleProfiles.cloudCarName(prefs)}\" and isn't asked for this car."))
     SItem(Lang.t("Anmeldung", "Sign-in"), CarCloud.status.ifBlank { if (signed) Lang.t("Angemeldet", "Signed in") else Lang.t("Nicht angemeldet", "Not signed in") })
     Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (signed) {

@@ -90,6 +90,7 @@ import com.headunit.launcher.FuelFinder
 import com.headunit.launcher.Geo
 import com.headunit.launcher.GreenLane
 import com.headunit.launcher.L
+import com.headunit.launcher.Lang
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.OfflinePlaces
 import com.headunit.launcher.OwnModel
@@ -740,6 +741,7 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
     VehicleGroup(prefs, engine.imperial)
+    VehiclesGroup(prefs)
     SGroup(L.t("Avoid"), footer = L.t("Changes apply to the next route you plan. \"Avoid this road\" on the map only lasts for that trip.")) {
         SToggle(prefs, L.t("Avoid toll roads"), "avoid_toll", false, if (prefs.b(PreferenceKeys.AVOID_TOLL, false)) L.t("Everywhere") else null)
         // ...or only in some countries: a route that would use a toll road in one of them is planned without toll roads
@@ -1318,13 +1320,18 @@ private fun TripsGroup(engine: NavEngine) {
     }
     SGroup(L.t("Trip log")) {
         if (shown.isEmpty()) SNote(L.t("No trips yet. Every drive is recorded here when you park."))
-        else SItem("${shown.size} trips", Geo.fmtDist(shown.sumOf { it.dist }, engine.imperial) + L.t(" in all")) { SButton(L.t("Clear"), danger = true) { engine.trips.clear(); shown = emptyList() } }
+        else SItem("${shown.size} trips", Geo.fmtDist(shown.sumOf { it.dist }, engine.imperial) + L.t(" in all")) { SButton(L.t("Clear"), danger = true) { engine.trips.clear(); engine.prefs.put(PreferenceKeys.TRIP_BUSINESS, ""); shown = emptyList() } }
+        if (shown.isNotEmpty()) TripExportItem(engine, shown)
+        val business = com.headunit.launcher.TripExport.business(engine.prefs)
         shown.take(50).forEach { t ->
             val mins = ((t.end - t.start) / 60000L).toInt()
             SItem(
                 fmt.format(java.util.Date(t.start)) + (if (t.to.isNotBlank()) " → ${t.to}" else ""),
                 L.t("{0} · moving {1} · top {2} {3}", Geo.fmtDur(mins * 60.0), Geo.fmtDur(t.moving.toDouble()), Math.round(t.maxSpeed * k), unit),
             ) { Text(Geo.fmtDist(t.dist, engine.imperial), color = LocalVw.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            Row(Modifier.padding(bottom = 6.dp)) {
+                Pill(Lang.t("Dienstlich", "Business"), t.start in business, { com.headunit.launcher.TripExport.toggleBusiness(engine.prefs, t.start, shown) })
+            }
             when (roads[t.start]) {
                 1 -> Row(Modifier.padding(bottom = 6.dp)) { SButton(L.t("Save as my route"), primary = true) { uiScope.launch { naming = t to engine.tripRouteName(t) } } }
                 2 -> Text(L.t("Saved") + " ✓", color = LocalVw.current.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))

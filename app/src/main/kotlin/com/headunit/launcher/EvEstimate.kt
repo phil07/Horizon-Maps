@@ -468,6 +468,15 @@ internal class EvEstimate(private val n: NavEngine) {
         if (evLoaded) evSave()
     }
 
+    /** Another car is in use: its own state is loaded at the next use, and what this trip has shown about the one before is dropped. */
+    internal fun carSwitched() {
+        evRefPct = -1; evRefDist = 0.0; evRefModel = 0.0; evRefModelB.fill(0.0); evRefAux = 0.0; evRefUp = 0.0; evRefDown = 0.0; evRefKm.fill(0.0)
+        evReadSeen = 0L; evSinceRead = 0.0; evSinceNav = 0.0; evSinceCharge = 0.0; evDriven = 0.0; evChargeRefPct = -1.0; evChargeRefAt = 0L
+        evGapBad = false; evPrevPct = -1; evChargeReadAt = 0L; evChargeLastPct = -1.0; evChargingNow = false; evChargingAt = 0L
+        evStyleSum = 0.0; evStyleM = 0.0; evFreeSum = 0.0; evFreeM = 0.0; evAccSum = 0.0; evAccT = 0.0
+        evLoaded = false
+    }
+
     /** Clears what's been learned about your driving and your car's use. */
     fun resetLearned() {
         listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_FREE_KMH, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_STATE).forEach { n.prefs.put(it, "") }
