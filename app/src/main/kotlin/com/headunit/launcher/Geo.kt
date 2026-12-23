@@ -660,6 +660,7 @@ object TomTomRest {
         val d = if (x.has("dist")) x.optDouble("dist", 0.0) else Geo.dist(from, p)
         // chargers: the fastest power and the plug types ("350 kW · CCS, Type 2"), and the id for live availability
         var chargeId = ""
+        var kwMax: Int? = null
         if (kind == "charging") {
             chargeId = x.optJSONObject("dataSources")?.optJSONObject("chargingAvailability")?.optString("id").orEmpty()
             val cons = x.optJSONObject("chargingPark")?.optJSONArray("connectors")
@@ -672,11 +673,12 @@ object TomTomRest {
                     plugName(cn.optString("connectorType"))?.let { types += it }
                 }
                 // Preserve the provider/brand collected above for the EV provider filter.
-                if (kw > 0) extra += "${Math.round(kw)} kW"
+                if (kw > 0) { kwMax = Math.round(kw).toInt(); extra += "$kwMax kW" }
                 if (types.isNotEmpty()) extra += types.take(3).joinToString(", ")
             }
         }
-        return Nearby(Place(name, street, p), d, extra.joinToString(" · "), chargeId = chargeId)
+        return Nearby(Place(name, street, p), d, extra.joinToString(" · "), chargeId = chargeId, kw = kwMax,
+            op = if (kind == "charging") poi?.optJSONArray("brands")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() } else null)
     }
 
     private fun plugName(t: String): String? = when {

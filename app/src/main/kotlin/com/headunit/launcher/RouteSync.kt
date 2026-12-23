@@ -13,9 +13,12 @@ import java.util.WeakHashMap
 object RouteSync {
     private val engines: MutableSet<NavEngine> = Collections.newSetFromMap(WeakHashMap())
     @Volatile private var applying = false
-    /** The trip under way (destination and stops), so an engine that starts later joins it. */
-    @Volatile var current: Pair<Place, List<Place>>? = null
-        private set
+    /** A trip: where to, the stops, and which of them are charging stops (and for how long). */
+    private class Trip(val dest: Place, val via: List<Place>, val charging: List<EvStop>) {
+        fun same(o: Trip) = Geo.dist(dest.pos, o.dest.pos) < 30.0 && via.size == o.via.size && via.zip(o.via).all { (a, b) -> Geo.dist(a.pos, b.pos) < 30.0 }
+    }
+    /** The trip under way, so an engine that starts later joins it. */
+    @Volatile private var current: Trip? = null
 
     /** True while an Android Auto screen is connected (for the phone's "navigating on your car" screen). */
     var carOn by androidx.compose.runtime.mutableStateOf(false)
@@ -37,7 +40,7 @@ object RouteSync {
         synchronized(engines) { engines.add(e) }
         noteCar()
         val cur = current
-        if (cur != null && e.route == null) apply { e.followRoute(cur.first, cur.second) }
+        if (cur != null && e.route == null) apply { e.followRoute(cur.dest, cur.via, cur.charging) }
     }
 
     fun unregister(e: NavEngine) {
@@ -66,11 +69,14 @@ object RouteSync {
         try { block() } finally { applying = false }
     }
 
-    /** [from] has started guidance to [dest]: the others follow. */
-    fun started(from: NavEngine, dest: Place, via: List<Place>) {
+    /** [from] has started guidance to [dest], or changed the stops on the way: the others follow. */
+    fun started(from: NavEngine, dest: Place, via: List<Place>, charging: List<EvStop> = emptyList()) {
         if (applying) return
-        current = dest to via
-        for (e in others(from)) apply { e.followRoute(dest, via) }
+        val trip = Trip(dest, via, charging)
+        // (a screen that only joined this trip says the same again: the one it came from may have passed a stop meanwhile)
+        if (current?.same(trip) == true && others(from).none { it.route == null || it.previewing }) return
+        current = trip
+        for (e in others(from)) apply { e.followRoute(dest, via, charging) }
     }
 
     /** True when some engine still connected is guiding (so the background GPS service must stay on). */

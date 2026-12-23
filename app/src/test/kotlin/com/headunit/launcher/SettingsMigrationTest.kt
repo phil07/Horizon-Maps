@@ -36,5 +36,11 @@ class SettingsMigrationTest {
         assertEquals("100", once["savediconsize"]); assertEquals("{\"a\":1}", once["evlearned"]); assertNull(once["evlearn"])
     }
 
+    @Test fun theTickedNetworksBecomeNames() {
+        val n = SettingsMigration.run(mapOf("charger_only_ops" to "tesla,ionity"))
+        assertEquals("ionity, tesla", n["evproviders"]); assertNull(n["charger_only_ops"])
+        assertNull(SettingsMigration.run(mapOf("charger_only_ops" to ""))["evproviders"])
+    }
+
     @Test fun aValueSavedUnderTodaysNameWins() = assertEquals("both", run("camhow" to "both", "cam_warn_mode" to "chime")["camhow"])
 }

@@ -1333,8 +1333,11 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
             val label = L.t(if (r.mine.isNotBlank()) "Your route" else if (i == fastest) "Fastest" else if (rs[i].mainRoads) "Main roads" else if (rs[i].simpler) "Simplest" else if (i == shortest) "Shortest" else "Alternative")
             Column(Modifier.weight(1f).inset(18.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Text(label.uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
-                Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))}", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (electric: with the charging the route needs)
+                val secs = r.time + engine.charge.extraSecs(r)
+                Text(Geo.fmtDur(secs), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (secs * 1000).toLong())))}", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (ev) ChargingLine(engine, r)
                 val via = viaOf(r)
                 val delayMin = Math.round(r.delay / 60.0).toInt()
                 val mine = mineLine(rs, r)
@@ -1417,11 +1420,13 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 val via = viaOf(r)
                 val delayMin = Math.round(r.delay / 60.0).toInt()
                 Column(Modifier.fillMaxWidth().inset(14.dp, if (sel) c.accent else null).carTap("route-$i") { engine.selectRoute(i) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    val secs = r.time + engine.charge.extraSecs(r)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(Geo.fmtDur(r.time), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("${Geo.fmtDist(r.len, engine.imperial)} · ${fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong()))}", color = c.sub, fontSize = 13.sp, maxLines = 1,
+                        Text(Geo.fmtDur(secs), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("${Geo.fmtDist(r.len, engine.imperial)} · ${fmt.format(java.util.Date(baseMs + (secs * 1000).toLong()))}", color = c.sub, fontSize = 13.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
                     }
+                    if (ev) ChargingLine(engine, r)
                     val mine = mineLine(rs, r)
                     Text(mine ?: (label + " · " + (if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else if (via.isNotEmpty()) L.t("via {0}", via) else L.t("No delays"))),
                         color = if (mine != null) Good else if (delayMin >= 10) Bad else if (delayMin >= 1) Warn else if (sel) c.accent else c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

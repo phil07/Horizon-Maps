@@ -1,0 +1,151 @@
+package com.headunit.launcher.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.headunit.launcher.ChargeOperators
+import com.headunit.launcher.ChargerInfo
+import com.headunit.launcher.EvTrip
+import com.headunit.launcher.Geo
+import com.headunit.launcher.Lang
+import com.headunit.launcher.NavEngine
+import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.Prefs
+import com.headunit.launcher.Route
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private fun stopsText(count: Int, minutes: Int) =
+    if (count == 1) Lang.t("1 Ladestopp · $minutes Min. laden", "1 charging stop · $minutes min charging")
+    else Lang.t("$count Ladestopps · $minutes Min. laden", "$count charging stops · $minutes min charging")
+
+/** On a route's card: the charging it needs (its time and arrival count it), or that it's still being planned. */
+@Composable
+internal fun ChargingLine(engine: NavEngine, r: Route) {
+    val charge = engine.charge
+    if (!charge.on) return
+    val planned = charge.planned
+    val plan = if (planned.isEmpty()) charge.planFor(r) else null
+    val (text, color) = when {
+        planned.isNotEmpty() -> stopsText(planned.size, planned.sumOf { it.minutes }) to Good
+        plan?.short != null -> Lang.t("Akku reicht nicht", "Battery falls short") to Bad
+        plan == null -> if (charge.pending) Lang.t("Ladestopps werden geplant …", "Planning the charging …") to LocalVw.current.sub else return
+        plan.stops.isEmpty() -> return
+        else -> stopsText(plan.stops.size, plan.minutes) to Good
+    }
+    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** Under the route options: the charging stops of the chosen route, with the charge on arrival and how long each takes, and a warning when they don't get you there. */
+@Composable
+internal fun ChargingPlanRow(engine: NavEngine) {
+    val charge = engine.charge
+    val r = engine.route
+    if (!charge.on || r == null) return
+    val plan = charge.planFor(r)
+    val stops = charge.planned.ifEmpty { plan?.stops.orEmpty() }
+    val short = plan?.short
+    if (stops.isEmpty() && short == null) return
+    val c = LocalVw.current
+    Column(Modifier.floating(24.dp).padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // (a long list scrolls by itself, so the routes and Start stay in view)
+        Column(Modifier.heightIn(max = 96.dp).verticalScroll(rememberScrollState())) {
+            stops.forEachIndexed { i, s ->
+                // the network first (unless the name already says it), with a star for one of the preferred ones
+                val op = ChargeOperators.label(s.n)?.takeUnless { s.n.place.name.contains(it, ignoreCase = true) }
+                Text(listOfNotNull("${i + 1}. " + (if (s.preferred) "★ " else "") + s.n.place.name, op, Geo.fmtDist(s.n.dist, engine.imperial), s.n.kw?.let { "$it kW" },
+                    Lang.t("Ankunft ${s.arrPct} %, laden auf ${s.toPct} % (${s.minutes} Min.)", "arrive ${s.arrPct}%, charge to ${s.toPct}% (${s.minutes} min)")).joinToString(" · "),
+                    color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (short != null) Text(charge.warning(short), color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Settings › Fuel › Your electric car: how the charging stops are planned. */
+@Composable
+internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
+    SToggle(prefs, Lang.t("Ladestopps planen", "Plan charging stops"), PreferenceKeys.SMARTFUEL, true,
+        Lang.t("Plant für jede Route die nötigen Ladestopps, rechnet die Ladezeit mit ein und plant unterwegs neu, wenn der Akku anders reicht als gedacht",
+            "Plans the charging stops each route needs, counts the charging time, and plans again on the way when the battery lasts differently from what was expected"))
+    if (!prefs.b(PreferenceKeys.SMARTFUEL, true)) return
+    fun distances(vararg km: Int) = km.map { it.toString() to Geo.fmtDist(it * 1000.0, imperial) }
+    fun choice(key: String, usual: Int) = prefs.i(key, usual).toString()
+    fun pick(key: String): (String) -> Unit = { v -> v.toIntOrNull()?.let { prefs.put(key, it) } }
+    SChoice(Lang.t("Reserve am Ziel", "Left at the destination"), distances(10, 30, 50, 100, 150), choice(PreferenceKeys.EV_DEST_KM, EvTrip.DEST_KM),
+        Lang.t("So viel Reichweite soll bei der Ankunft übrig sein", "The range to have left when you arrive"), onPick = pick(PreferenceKeys.EV_DEST_KM))
+    SChoice(Lang.t("Reserve am Ladestopp", "Left at each charger"), distances(10, 20, 30, 50, 80), choice(PreferenceKeys.EV_CHARGER_KM, EvTrip.CHARGER_KM),
+        Lang.t("So viel Reichweite soll an jeder Ladesäule noch übrig sein", "The range to have left when you get to a charger"), onPick = pick(PreferenceKeys.EV_CHARGER_KM))
+    PreferredNetworksItem(prefs)
+    if (ChargeOperators.selected(prefs).isNotEmpty())
+        SChoice(Lang.t("Mehrzeit für bevorzugte Anbieter", "Extra time for preferred networks"), listOf(0, 5, 10, 20, 30).map { it.toString() to "$it min" }, choice(PreferenceKeys.EV_PREF_MIN, EvTrip.PREF_MIN),
+            Lang.t("So viel länger darf die Fahrt dafür höchstens dauern", "How much longer the trip may take for them at most"), onPick = pick(PreferenceKeys.EV_PREF_MIN))
+    OpenChargeMapItem(prefs)
+}
+
+/** The preferred charging networks, ticked in a drop-down list that stays open, so several can be picked in one go. */
+@Composable
+private fun PreferredNetworksItem(prefs: Prefs) {
+    val c = LocalVw.current
+    var open by remember { mutableStateOf(false) }
+    val sel = ChargeOperators.selected(prefs)
+    val names = ChargeOperators.all.filter { it.id in sel }.map { it.label }
+    val chosen = when {
+        names.isEmpty() -> Lang.t("Noch keine ausgewählt", "None chosen yet")
+        names.size <= 4 -> names.joinToString(", ")
+        else -> names.take(3).joinToString(", ") + " + ${names.size - 3}"
+    }
+    SItem(Lang.t("Bevorzugte Ladeanbieter", "Preferred charging networks"), chosen + ". " + Lang.t("Sie werden genommen, wenn es kaum länger dauert", "They're used when it hardly takes longer"), onClick = { open = true }) {
+        SButton(if (names.isEmpty()) Lang.t("Auswählen", "Choose") else Lang.t("Ändern", "Change")) { open = true }
+        // limited height and scrolling: the car's screen is short
+        DropdownMenu(open, { open = false }, Modifier.heightIn(max = 360.dp).widthIn(min = 260.dp), containerColor = c.panel) {
+            if (sel.isNotEmpty()) DropdownMenuItem({ Text(Lang.t("Alle abwählen", "Clear all"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                onClick = { ChargeOperators.setSelected(prefs, emptySet()) })
+            for (o in ChargeOperators.all) {
+                val toggle = { ChargeOperators.setSelected(prefs, if (o.id in sel) sel - o.id else sel + o.id) }
+                DropdownMenuItem({ Text(o.label, color = c.text, fontSize = 15.sp) }, onClick = toggle, leadingIcon = {
+                    Checkbox(o.id in sel, { toggle() }, colors = CheckboxDefaults.colors(checkedColor = c.accent, uncheckedColor = c.sub, checkmarkColor = onAccent()))
+                })
+            }
+        }
+    }
+}
+
+/** The own key for Open Charge Map, with a test, and where the planner's chargers come from (both registers ask to be named). */
+@Composable
+private fun OpenChargeMapItem(prefs: Prefs) {
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf("") }
+    SFieldItem(Lang.t("Open-Charge-Map-Schlüssel", "Open Charge Map key"), prefs.s(PreferenceKeys.OCM_KEY, ""),
+        Lang.t("Freiwillig: mehr Ladesäulen mit Leistung, auch außerhalb Deutschlands. Kostenlos auf openchargemap.org", "Optional: more chargers with their power, outside Germany too. Free at openchargemap.org"),
+        placeholder = Lang.t("Schlüssel einfügen", "Paste the key"), password = true) { prefs.put(PreferenceKeys.OCM_KEY, it.trim()); result = "" }
+    SItem(Lang.t("Quellen der Ladesäulen", "Where the chargers come from"),
+        result.ifBlank { Lang.t("TomTom, OpenStreetMap, Ladesäulenregister der Bundesnetzagentur (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0)",
+            "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0)") }) {
+        if (prefs.s(PreferenceKeys.OCM_KEY, "").isNotBlank()) SButton(Lang.t("Schlüssel testen", "Test key")) {
+            result = Lang.t("Wird geprüft …", "Checking …")
+            scope.launch { result = withContext(Dispatchers.IO) { ChargerInfo.testOcm(prefs.s(PreferenceKeys.OCM_KEY, "")) } }
+        }
+    }
+}

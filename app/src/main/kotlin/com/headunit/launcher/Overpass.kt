@@ -11,7 +11,9 @@ data class Nearby(val place: Place, val dist: Double, val extra: String, val pri
                   /** A charger's id for TomTom's live availability (empty when not known). */
                   val chargeId: String = "",
                   /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
-                  val free: String = "")
+                  val free: String = "",
+                  /** A charger's power (kW) and network, where known. */
+                  val kw: Int? = null, val op: String? = null)
 
 /** A fuel price the local way: "139.9p" in the UK, "€1.789" in the euro countries. [price] is in pence or cents a litre. */
 fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {
@@ -755,6 +757,7 @@ object Overpass {
             val label = kindLabel(kind)
             val name = tags.optString("name").ifBlank { tags.optString("brand") }.ifBlank { tags.optString("operator") }.ifBlank { label }
             val extra = ArrayList<String>()
+            var kw: Int? = null; var op: String? = null
             when (kind) {
                 "fuel", "fuel_e85", "fuel_lpg" -> {
                     tags.optString("brand").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
@@ -777,7 +780,8 @@ object Overpass {
                             sockets += if (cnt.toIntOrNull() != null) "$nice ×$cnt" else nice
                         }
                     }
-                    if (maxKw > 0) extra += "${Math.round(maxKw)} kW"
+                    if (maxKw > 0) { kw = Math.round(maxKw).toInt(); extra += "$kw kW" }
+                    op = listOf("operator", "network", "brand").map { tags.optString(it) }.firstOrNull { it.isNotBlank() }
                     if (sockets.isNotEmpty()) extra += sockets.take(3).joinToString(", ")
                     tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it points" }
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
@@ -809,7 +813,7 @@ object Overpass {
                     tags.optString("operator").takeIf { it.isNotBlank() && it != name }?.let { extra += it }
                 }
             }
-            out += Nearby(Place(name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "))
+            out += Nearby(Place(name, tags.optString("addr:street"), pos), Geo.dist(c, pos), extra.joinToString(" · "), kw = kw, op = op)
         }
         return out
     }

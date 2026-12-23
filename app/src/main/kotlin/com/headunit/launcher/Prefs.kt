@@ -593,7 +593,14 @@ internal object PreferenceKeys {
     const val EV_NOW_KM = "evnowkm"
     /** On Android Auto: tap the widget's own refresh button now and then. */
     const val EV_AUTOREFRESH = "evautorefresh"
-    const val EV_MIN_ARRIVE = "evminarr"
+    /** Charging stops: the km to have left at the destination and on arrival at each charger. */
+    const val EV_DEST_KM = "evdestkm"
+    const val EV_CHARGER_KM = "evchargerkm"
+    /** The preferred charging networks (ids of ChargeOperators), and the most extra minutes they may cost. */
+    const val EV_PREF_OPS = "evprefops"
+    const val EV_PREF_MIN = "evprefmin"
+    /** Your own free Open Charge Map key: more chargers and their power, outside Germany too. */
+    const val OCM_KEY = "ocmkey"
     const val EV_MIN_KW = "evminkw"
     const val EV_PROVIDERS = "evproviders"
     /** Chargers along a route: the most minutes of detour to show, 0 for the usual (#343). */
@@ -656,7 +663,7 @@ class Prefs(ctx: Context) {
         val SEALED_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
-            "herekey", "esrikey", "maptilerkey", "mapillarykey", PreferenceKeys.TANKERKOENIG_KEY, "ocmkey",
+            "herekey", "esrikey", "maptilerkey", "mapillarykey", PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
             "cloudsecret", "cloudvcc", "cloudaccess", "cloudrefresh", "cloudverifier", "cloudscuser", "cloudscconn")
         /** What this app starts with where the code it's built on starts differently (until you choose yourself). */
         val OWN_DEFAULTS = mapOf(

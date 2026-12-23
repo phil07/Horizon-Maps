@@ -1,20 +1,18 @@
 ## Unreleased
 
 ### New
-- Neuer Unterbau: Die App baut jetzt auf dem aktuellen Horizon Maps von benbishop028-arch auf (freie Software, GPL-3.0), ohne Abo und ohne Spendenaufruf. Neu sind unter anderem das Horizon-Design, eine eigene Karte ohne Mapbox-Konto mit 3D-Wahrzeichen, die auch offline geht, und Meldungen anderer Fahrer.
-  EN: New foundation: the app is now based on the current Horizon Maps by benbishop028-arch (free software, GPL-3.0), with no subscription and no donation card. New things include the Horizon look, the app's own map with no Mapbox account and with 3D landmarks, which also works offline, and reports from other drivers.
-- Online-Routen, Suche und Verkehr mit TomTom: Dafür reicht jetzt dein TomTom-Schlüssel, ein Mapbox-Token wird nicht mehr gebraucht. Ohne Schlüssel oder ohne Netz kommen die Routen aus dem geladenen Offline-Paket.
-  EN: Online routes, search and traffic with TomTom: your TomTom key is all it takes now, a Mapbox token is no longer needed. Without a key or a connection, routes come from the downloaded offline pack.
-- Akkustand auf der Karte: Ladestand und Reichweite deines Elektroautos stehen wieder über dem Tempo, auf dem Handy und in Android Auto, und laufen zwischen zwei Messwerten mit der Verbrauchsrechnung weiter. Unter 20 % wird die Anzeige orange, unter 10 % rot.
-  EN: Battery level on the map: your electric car's charge and range are back above the speed, on the phone and in Android Auto, and keep moving between two readings with the battery use estimate. Under 20% the display turns amber, under 10% red.
+- Ladestopps planen: Reicht der Akku nicht bis zum Ziel, plant die App wieder alle nötigen Ladestopps, bis zu sechs pro Strecke. Du siehst für jede Route Anzahl und Ladezeit, für die gewählte auch jede Ladesäule mit Ankunft in Prozent, Ladeziel und Minuten. Beim Start kommen die Stopps von selbst auf die Route.
+  EN: Charging stops: when the battery won't reach the destination, the app again plans every charging stop you need, up to six per trip. Each route shows how many and how long, and the chosen one lists every charger with the charge on arrival, the charge to leave with and the minutes. The stops go onto the route by themselves when you start.
+- Bevorzugte Ladeanbieter: Unter Einstellungen > Tanken und Laden > Ihr Elektroauto wählst du deine Anbieter und wie viel länger die Fahrt für sie dauern darf. Dort stellst du auch die Reserve am Ziel und am Ladestopp ein. Deine bisherigen Werte gelten weiter.
+  EN: Preferred charging networks: in Settings > Fuel & charging > Your electric car, choose your networks and how much longer the trip may take for them. The range to keep at the destination and at each charger is set there too. Your earlier values still apply.
+- Mehr Ladesäulen mit Leistung und Anbieter: aus dem Ladesäulenregister der Bundesnetzagentur und, mit eigenem kostenlosem Schlüssel, von Open Charge Map.
+  EN: More chargers with their power and network: from Germany's official charger register and, with your own free key, from Open Charge Map.
 
 ### Improved
-- Akkustand und Verbrauch: Der Akkustand aus dem Widget deiner Auto-App ist weiter dabei, ebenso die ganze Verbrauchsrechnung mit Tempo, Kälte, Heizung, Steigung, Wind, Nässe und Stau und allem, was sie über dein Auto gelernt hat. Auch die Ladestopp-Vorschläge rechnen jetzt damit.
-  EN: Battery level and use: the battery level from your car app's widget is still there, and so is the whole estimate with speed, cold, heating, hills, wind, wet roads and traffic, and everything it has learned about your car. The charging stop suggestions use it now too.
-- Deine Einstellungen, Orte, Schlüssel, eigenen Routen und Offline-Pakete werden übernommen.
-  EN: Your settings, places, keys, own routes and offline packs are carried over.
-- Einige Funktionen der bisherigen App fehlen noch und kommen mit den nächsten Updates zurück, zum Beispiel die Planung mehrerer Ladestopps, der Parkschein-Timer und die Fahrzeugprofile.
-  EN: Some features of the previous app are still missing and return with the next updates, such as planning several charging stops, the parking timer and the vehicle profiles.
+- Ankunftszeit und Akku am Ziel rechnen die geplanten Ladestopps mit ein.
+  EN: The arrival time and the battery on arrival count the planned charging stops.
+- Unterwegs prüft die App die Ladestopps neu, wenn der Akkustand abweicht oder du eine andere Strecke fährst, und ändert sie nur, wenn es nötig ist. Handy und Android Auto bleiben dabei auf demselben Stand.
+  EN: On the way, the charging stops are checked again when the battery level turns out different or you take another road, and only changed when needed. The phone and Android Auto stay in step.
 
 ## 1.0.246 — 2026-10-28
 

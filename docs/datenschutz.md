@@ -1,6 +1,6 @@
 # Datenschutzerklärung für Horizon Nav
 
-Stand: 22. Dezember 2026
+Stand: 23. Dezember 2026
 
 
 ## Verantwortlicher
@@ -34,6 +34,8 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
 | Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
+| Ladesäulenregister der Bundesnetzagentur (abgefragt beim Kartendienst ArcGIS Online von Esri, USA) | Ladesäulen für die Planung der Ladestopps, nur bei Elektroautos und wenn der Akku nicht bis zum Ziel reicht | Die Route als Linie, ohne Start- und Zieladresse |
+| Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen für die Planung der Ladestopps | Die Route als Linie, dein Schlüssel |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß) bzw. Gebiete geladen werden; keine Suchbegriffe |

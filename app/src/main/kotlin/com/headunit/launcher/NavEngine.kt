@@ -34,6 +34,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     /** The battery level and what the drive takes from it (EvEstimate.kt). */
     internal val ev = EvEstimate(this)
+    /** The charging stops of an electric trip (EvTrip.kt). */
+    internal val charge = EvTrip(this)
     /** Place searches run here, apart from everything else, so one stuck on a slow server can just be left behind. */
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -3787,7 +3789,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         if (!fromTrack && !keepVia) stopTrackDrive()
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
         resume = null
-        if (!keepVia) via = emptyList()
+        if (!keepVia) { via = emptyList(); charge.newTrip() }
         if (!hasOnline && !OfflineRouter.installed(ctx)) { toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000); return }
         val from = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
@@ -3853,6 +3855,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 // a saved (or sent) route: the choice that goes the same way as before, when one does
                 active = if (preferVia.isBlank()) 0 else rs.indexOfFirst { com.headunit.launcher.ui.viaOf(it) == preferVia }.coerceAtLeast(0)
                 prediction = null; predictionAt = 0L
+                charge.routesOffered(picked = preferVia.isNotBlank() || mineRs.isNotEmpty())
                 updateRouteZones()
                 said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
                 turn = null; eta = null; routeFracBase = progressBase.coerceIn(0f, 1f); routeFrac = routeFracBase
@@ -3873,7 +3876,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 waitingFor = null; waitJob?.cancel()
                 // changing stops while already driving carries straight on, without the route options in between
                 // (and Settings › My routes › Start on it: straight onto your own route)
-                if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation()
+                if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation(atOnce = startNow)
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
                 val m = e.message ?: ""
@@ -3889,8 +3892,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
     }
 
-    fun selectRoute(i: Int) {
+    fun selectRoute(i: Int, byUser: Boolean = true) {
         if (i !in routes.indices) return
+        if (byUser) charge.userPicked = true
         map.stopFly()
         active = i; lastIdx = 0
         updateRouteZones()
@@ -3919,10 +3923,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The route's own time when this trip set off (offline routes), so the real time can be learnt on arrival; 0: not learnt. */
     private var tripBase = 0.0
 
-    fun beginNavigation() {
+    /** Starts the chosen route. An electric trip waits for its charging stops first, unless it is to go on [atOnce] (stops changed on the way, say). */
+    fun beginNavigation(atOnce: Boolean = false) {
         if (!previewing) return
         // (asked to drive while Walk or Cycle was chosen, by voice say: driving it is)
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
+        if (!atOnce && charge.holdStart()) return
         voiceHold = false
         map.stopFly()
         previewing = false
@@ -3930,7 +3936,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
         // the other screen (phone or car) follows onto the same trip
-        dest?.let { d -> try { RouteSync.started(this, d, via) } catch (e: Exception) { } }
+        dest?.let { d -> try { RouteSync.started(this, d, via, charge.planned) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist; ev.evSinceNav = 0.0
         try { startDriven() } catch (e: Exception) { }
@@ -4191,9 +4197,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                         if (over()) return@launch
                         if (rs.isNotEmpty()) shortRoute = offlineNow && OfflineRouter.endsShort
                         if (rs.isNotEmpty()) {
-                            // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
-                            routeFracBase = routeFrac.coerceIn(0f, 1f); routeFrac = routeFracBase
-                            routes = rs; active = 0; said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0; clearLiveAlts(); drawRoutes(); cardsForStartAlts(); err = null; break
+                            swapRoute(rs); err = null; charge.rerouted(); break
                         }
                         err = "no route found"
                     } catch (e: Exception) { err = e.message ?: "unknown error" }
@@ -4202,6 +4206,55 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             } finally { rerouting = false; lastReroute = System.currentTimeMillis() }
             // it keeps trying on its own while you are still off the route, so this is only a heads-up
             if (err != null && !over()) toast(if (err.contains("signal")) L.t("Rerouting: weak signal, still trying…") + NetHealth.clockHint() else L.t("Reroute failed ({0}), trying again…", err), 3500)
+        }
+    }
+
+    /** Carries on with [rs], worked out from where the car is now. */
+    private fun swapRoute(rs: List<Route>) {
+        // #287: the new route starts at the car, so its local progress must be added to the trip already completed.
+        routeFracBase = routeFrac.coerceIn(0f, 1f); routeFrac = routeFracBase
+        routes = rs; active = 0; said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0; clearLiveAlts(); drawRoutes(); cardsForStartAlts()
+    }
+
+    /** The quickest way from here to the destination through [stops], without changing anything; null when there's none. */
+    internal suspend fun wayThrough(stops: List<Place>): Route? {
+        val f = fix ?: return null
+        val d = dest ?: return null
+        if (!online()) return null
+        return fetchReroute(f.pos, d.pos, stops.map { it.pos }, if (f.speed > 2.0) f.heading else -1.0).first.minByOrNull { it.time }
+    }
+
+    /** The trip chosen on the route options starts, through [stops], the way picked as far as they allow. */
+    internal fun startWithStops(stops: List<Place>) {
+        val d = dest ?: return
+        via = stops
+        startRoute(d, departMin, keepVia = true, startNow = true, preferVia = route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty())
+    }
+
+    /**
+     * Other stops while driving, without starting afresh: the way through them is worked out from here and the guidance carries on.
+     * [changed] runs as they go on the trip; when no way is found the trip stays as it is. [tell]: the other screen follows.
+     */
+    internal fun changeStopsLive(stops: List<Place>, tell: Boolean = true, changed: () -> Unit = {}) {
+        val d = dest ?: return
+        val f = fix ?: return
+        if (previewing || route == null || rerouting || busy) return
+        rerouting = true
+        val plan = planGen
+        val was = via
+        scope.launch {
+            try {
+                val (rs, offline) = fetchReroute(f.pos, d.pos, stops.map { it.pos } + trackVia.drop(trackPassed.coerceAtMost(trackVia.size)), if (f.speed > 2.0) f.heading else -1.0)
+                // (ended, planned again, or a stop reached or changed meanwhile: left alone)
+                if (plan != planGen || dest?.pos != d.pos || previewing || route == null || via !== was) return@launch
+                if (rs.isEmpty()) return@launch
+                changed()
+                via = stops
+                shortRoute = offline && OfflineRouter.endsShort
+                swapRoute(rs)
+                if (tell) RouteSync.started(this@NavEngine, d, via, charge.planned)
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; softFail(e) }
+            finally { rerouting = false; lastReroute = System.currentTimeMillis() }
         }
     }
 
@@ -4238,7 +4291,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         incMatches = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
         routeCams = emptyList(); camsRoute = null; camsAt = 0L; camsCount = -1; hazardSig = 0; policeSig = 0; map.setHazards(emptyList())
         clearRouteLimitIfNeeded(); routeFracBase = 0f
-        via = emptyList(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
+        via = emptyList(); charge.reset(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
         try { refreshRoad() } catch (e: Exception) { }
         departMin = 0; departAtMs = 0L
@@ -5197,7 +5250,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             try {
                 // the planned trip goes along when it's to this place: the stops and the road picked
                 val trip = route != null && dest?.let { Geo.dist(it.pos, p.pos) < 30.0 } == true
-                val stops = if (trip) via else emptyList()
+                val stops = if (trip) charge.ownStops() else emptyList()
                 val road = if (trip) route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty() else ""
                 withContext(Dispatchers.IO) { CarLink.send(code, p, stops, road) }
                 toast(L.t("Sent to your car: {0}", p.name), 3500)
@@ -5223,7 +5276,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     private fun rememberMultiStopJourney() {
         val d = dest ?: return
-        val stops = via.toList()
+        // (the planned charging stops are worked out afresh next time)
+        val stops = charge.ownStops()
         if (stops.isEmpty()) return
         val old = journeyHistory().filterNot { h ->
             Geo.dist(h.dest.pos, d.pos) < 30.0 && h.stops.size == stops.size &&
@@ -5240,6 +5294,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
 
     fun startJourneyHistory(journey: JourneyHistory) {
+        charge.reset()
         via = journey.stops.toList()
         startRoute(journey.dest, keepVia = true)
     }
@@ -5307,6 +5362,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
 
     /** Plans a saved route again: the same stops, and the choice that goes the same way (with today's traffic). */
     fun startSavedRoute(r: SavedRoute) {
+        charge.reset()
         via = r.stops
         startRoute(r.dest, keepVia = true, preferVia = r.via)
     }
@@ -5319,7 +5375,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun takePhoneDest(go: Boolean) {
         val p = phoneDest ?: return
         phoneDest = null
-        if (go) { via = phoneStops; startRoute(p, keepVia = true, preferVia = phoneVia) }
+        if (go) { charge.reset(); via = phoneStops; startRoute(p, keepVia = true, preferVia = phoneVia) }
     }
 
     /** A search failure in plain words (it used to show the servers' own errors, like "HTTP 429" or "HTTP 502"). */
@@ -5341,7 +5397,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         listOfNotNull(p?.let { FuelFinder.ageText(it.updated).let { a -> if (a.isNotBlank()) "updated $a" else null } }, if (motorway) "Motorway services" else null).joinToString(" · ")
 
     /** Rough extra minutes to call somewhere [off] metres from the route: there and back at town speed, plus a minute. */
-    private fun detour(off: Double): Int = Math.round((2.0 * off / 11.0 + 60.0) / 60.0).toInt()
+    internal fun detour(off: Double): Int = Math.round((2.0 * off / 11.0 + 60.0) / 60.0).toInt()
 
     /** The charger filter from Settings, as one line for the list ("50 kW+ · Ionity, Tesla"), or empty when none is set (Seali7Aut, #343). */
     fun chargerFilterText(): String {
@@ -5357,6 +5413,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val kw = if (minKw > 0) kwRe.find(text)?.groupValues?.get(1)?.toDoubleOrNull() else null
         return (minKw <= 0 || kw == null || kw >= minKw) && (names.isEmpty() || names.any { it in text })
     }
+    /** A charger is from one of the providers chosen in Settings (or none are). */
+    internal fun chargerProviderOk(c: Nearby): Boolean = chargerPlaceOk(c.place, minKw = 0, extra = c.op.orEmpty() + " " + c.extra)
     private val kwRe = Regex("(\\d+(?:\\.\\d+)?)\\s*kW", RegexOption.IGNORE_CASE)
     private fun chargerNames() = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
@@ -8047,8 +8105,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         ) { p -> remainFrom(r, p) }
         return estimates.mapNotNull { estimate ->
             val place = via.getOrNull(estimate.index) ?: return@mapNotNull null
-            StopEta(place, Clock.hm(departAtMs + (estimate.travelSeconds * 1000.0).toLong()),
-                estimate.distanceMeters, estimate.travelSeconds)
+            val secs = estimate.travelSeconds + charge.secsAtStops(estimate.index)
+            StopEta(place, Clock.hm(departAtMs + (secs * 1000.0).toLong()), estimate.distanceMeters, secs)
         }
     }
 
@@ -8070,9 +8128,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // the road (a pin in the middle of a car park) was never within 80 m, stayed on the list, and the next time the route
             // was worked out again it went back there
             if (via.isNotEmpty()) {
-                val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < 80 } == true
+                // (a charging site is a large car park)
+                val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < (if (charge.isCharging(via[0])) 150 else 80) } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); via = via.drop(1) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); charge.reached(via[0]); via = via.drop(1) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
@@ -8118,9 +8177,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
             }
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
-            val arrive = Clock.hm(nowMs + (secs * 1000).toLong())
+            // (the time at the charging stops still ahead comes on top; it is no part of the drive the traffic is compared with)
+            val charging = charge.secsAtStops()
+            val arrive = Clock.hm(nowMs + ((secs + charging) * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, secs, delayMin)
+            eta = EtaInfo(arrive, rem, secs + charging, delayMin)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }
@@ -8130,7 +8191,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val now = System.currentTimeMillis()
                 stopEtas = via.mapIndexed { n, v ->
                     val o = offs.getOrElse(n) { r.len }
-                    val s = if (base > 0) secs * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0
+                    val s = (if (base > 0) secs * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0) + charge.secsAtStops(n)
                     StopEta(v, Clock.hm(now + (s * 1000).toLong()), max(0.0, o - progress), s)
                 }
             }
@@ -8928,12 +8989,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val e = eta ?: return null
         val r = route
         val pl = evCum
-        val kwh = if (r != null && pl != null && evPlanFor === r && evLen(r) > 0.0) {
+        val now = ev.evNowEstimatePct()
+        val pct = if (r != null && pl != null && evPlanFor === r && evLen(r) > 0.0) {
             // (the remaining distance is on the route's own length scale)
             val len = evLen(r)
-            EvModel.between(pl, len, (r.len - e.dist).coerceIn(0.0, len), len)
-        } else e.dist / 1000.0 * ev.evBaseKwhPerKm()
-        return Math.round(ev.evNowEstimatePct() - kwh * 1.10 / ev.evBatteryKwh() * 100.0).toInt().coerceIn(-50, 100)
+            charge.arrivalPct(r, pl, len, (r.len - e.dist).coerceIn(0.0, len), now, safety = 1.10)
+        } else now - e.dist / 1000.0 * ev.evBaseKwhPerKm() * 1.10 / ev.evBatteryKwh() * 100.0
+        return Math.round(pct).toInt().coerceIn(-50, 100)
     }
 
     /** The length the battery plan is laid out on: the distance of the route's last point, which is what route progress is measured in. */
@@ -8945,7 +9007,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private var evPlanKey = ""
     private var evPlanAt = 0L
     private var evHeightsTriedAt = 0L
-    /** The route's use when a charging stop was last looked for. */
+    /** The route's use when the charging was last looked at. */
     private var evAskedKwh = 0.0
     private var evJob: kotlinx.coroutines.Deferred<DoubleArray?>? = null
 
@@ -8965,8 +9027,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 val e = withContext(Dispatchers.Default) { ev.evCurve(r, len) }
                 if (evPlanFor === r) {
                     evCum = e; evPlanKey = key
-                    // the route takes clearly more or less than when a charging stop was looked for: look again, so the old answer doesn't stay
-                    if (evAskedKwh > 0.0 && abs(e.last() - evAskedKwh) > 0.03 * evAskedKwh && route === r && prefs.b(PreferenceKeys.SMARTFUEL, true)) scope.launch { if (route === r) suggestFuel(r) }
+                    // the route takes clearly more or less than when the charging was last looked at: look again
+                    if (evAskedKwh <= 0.0) evAskedKwh = e.last()
+                    else if (abs(e.last() - evAskedKwh) > 0.03 * evAskedKwh) { evAskedKwh = e.last(); charge.recheck() }
                 }
                 e
             } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; softFail(e); null }
@@ -8987,11 +9050,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         ev.evWatchCharging(speed)
         if (!isEv || !evLive) return
-        // a reading that differs from the estimate looks for the charging stop again (not every reading does: it searches online)
+        // a reading that differs from the estimate has the charging stops looked at again (not every reading does: it may search online)
         val at = EvWidget.readAt(prefs); val now = evNowPct()
         val surprise = at != evReadAt && evReadAt > 0L && abs(now - evLast) >= 3
         evReadAt = at; evLast = now
-        if (surprise && prefs.b(PreferenceKeys.SMARTFUEL, true)) refreshEvPlan()
+        if (surprise) charge.recheck()
     }
 
     /** Starts reading the car maker's battery widget, if one was chosen. */
@@ -9001,69 +9064,14 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         EvWidget.start(ctx, prefs)
     }
 
-    /** The battery level or the charge to arrive with changed on the route options: look again for a charging stop. */
-    fun refreshEvPlan() { val r = route ?: return; fuelSuggestion = null; suggestFuel(r) }
-
-    /** Counts the charging-stop searches, so an older one that finishes late can't replace a newer answer. */
-    @Volatile private var evSearchGen = 0
+    /** The battery level or the reserve changed on the route options: the charging stops are planned again. */
+    fun refreshEvPlan() = charge.settingsChanged()
 
     private fun suggestFuel(r: Route) {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
-        if (fuel != "EV" && r.len < 150_000) return
-        var a = r.len * 0.35; var b = r.len * 0.75
-        // electric: a charger before the battery gets down to the charge you want to keep (Settings > Fuel), with the shortest
-        // detour, and how much you'll have when you get there. Only when the trip needs one.
-        if (fuel == "EV") {
-            val cons = ev.evBaseKwhPerKm(); val batt = ev.evBatteryKwh()
-            val minPct = prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20).coerceIn(0, 60)
-            val gen = ++evSearchGen
-            scope.launch {
-                // the route's own battery use (speed, cold, hills) when it can be worked out, else the flat figure
-                val plan = try { evPlanStart(r).await() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; null }
-                val len = evLen(r)
-                val p0 = if (navStartMs > 0L && route === r) curProgress.coerceIn(0.0, len) else 0.0
-                // (the level is read now, after the wait, with the position)
-                val startPct = ev.evNowEstimatePct()
-                if (plan != null) evAskedKwh = plan.last()
-                val usable = max(0.0, (startPct - minPct) / 100.0 * batt)
-                val rangeM = if (plan != null) EvModel.reach(plan, len, p0, usable) else p0 + usable / cons * 1000.0
-                if (len <= rangeM) { if (route === r && gen == evSearchGen) fuelSuggestion = null; return@launch }
-                a = max(5_000.0, p0 + (rangeM - p0) * 0.5); b = max(a + 5_000.0, p0 + (rangeM - p0) * 0.92)
-                val best = withContext(Dispatchers.IO) {
-                    try {
-                        val out = ArrayList<Nearby>()
-                        if (hasKey && online()) {
-                            val line = RouteExtras.line(r, a, b, 800.0, 140)
-                            try {
-                                for ((n, secs) in TomTomRest.poiAlong(apiKey, "charging", line, 600)) {
-                                    val pr = RouteExtras.project(r, n.place.pos, 3000.0) ?: continue
-                                    out += n.copy(dist = pr.first, detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else detour(pr.second), ahead = true)
-                                }
-                            } catch (e: Exception) { }
-                        }
-                        if (out.isEmpty() && online()) {
-                            val line = RouteExtras.line(r, a, b, 1500.0, 45)
-                            for (n in Overpass.nearbyAlong("charging", line, 900)) {
-                                val pr = RouteExtras.project(r, n.place.pos, 1200.0) ?: continue
-                                if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
-                            }
-                        }
-                        out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }?.let { n ->
-                            val used = if (plan != null) EvModel.between(plan, len, p0, n.dist) else (n.dist - p0) / 1000.0 * cons
-                            val arr = Math.round(startPct - used / batt * 100.0).toInt().coerceAtLeast(0)
-                            // by the car's own charging curve, the charger's power and the cold (a battery warmed by 100 km of driving takes more)
-                            val mins = EvCars.chargeMinutes(prefs, arr.toDouble(), 80.0.coerceAtLeast(arr + 10.0), batt, Regex("(\\d{2,3}) ?kW").find(n.extra)?.groupValues?.get(1)?.toIntOrNull(),
-                                EvModel.chargeTempFactor(ev.evTemp(), warm = n.dist - p0 >= 100_000.0))
-                            // how many are free there now, where the operator shares it
-                            val freeNow = if (n.chargeId.isNotBlank() && hasKey) TomTomRest.chargingFree(apiKey, n.chargeId)?.let { (f, t) -> " · $f of $t free now" } ?: "" else ""
-                            n.copy(extra = "arrive about $arr% · charge to 80%, about $mins min$freeNow")
-                        }
-                    } catch (e: Exception) { null }
-                }
-                if (route === r && gen == evSearchGen) fuelSuggestion = best
-            }
-            return
-        }
+        // (an electric car's charging stops are planned by EvTrip)
+        if (fuel == "EV" || r.len < 150_000) return
+        val a = r.len * 0.35; val b = r.len * 0.75
         scope.launch {
             val best = withContext(Dispatchers.IO) {
                 try {
@@ -9578,7 +9586,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile var isCar = false
 
     /** The phone keeps quiet while the car screen is connected: the car says the directions and alerts. */
-    private fun quiet() = !isCar && RouteSync.carConnected()
+    internal fun quiet() = !isCar && RouteSync.carConnected()
 
     /**
      * The car screen with another app in front of Horizon (Waze, music) and no Horizon route: its engine keeps running, so it kept
@@ -9599,17 +9607,22 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun shadow() = quiet() && !showingMap
 
     /** Joins a trip started on the other screen (the phone or the car): the same destination and stops, straight into guidance. */
-    fun followRoute(to: Place, stops: List<Place>) {
+    fun followRoute(to: Place, stops: List<Place>, charging: List<EvStop> = emptyList()) {
         val d = dest
         if (d != null && Geo.dist(d.pos, to.pos) < 30.0 && route != null) {
-            // already showing this route's choice (a place shared to both screens): set off with it
-            if (previewing) beginNavigation()
+            val same = via.size == stops.size && via.zip(stops).all { (a, b) -> Geo.dist(a.pos, b.pos) < 30.0 }
+            if (previewing) {
+                // already showing this route's choice (a place shared to both screens): set off with it, through the stops chosen there
+                charge.join(charging)
+                if (same) beginNavigation(atOnce = true) else startWithStops(stops)
+            } else if (!same) changeStopsLive(stops, tell = false) { charge.join(charging) }
             return
         }
         scope.launch {
             // a screen that has only just started may not know where it is yet: give the GPS a moment first
             var n = 0
             while (fix == null && n < 40) { delay(500); n++ }
+            charge.join(charging)
             via = stops
             startRoute(to, keepVia = true, startNow = true)
         }

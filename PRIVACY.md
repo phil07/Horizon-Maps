@@ -1,6 +1,6 @@
 # Horizon Maps privacy policy
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 Horizon Maps is a navigation app for phones, car head units and Android Auto. This policy explains what information the app uses, where it goes, and the choices you have. It also applies to Horizon Nav, the same app published on GitHub. The app is based on [Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps); "the original project" below means that project and its developer.
 
@@ -23,6 +23,8 @@ To work, the app sends requests to these services. A request contains only what 
 - **OpenFreeMap:** map tiles, fonts and symbols. It receives the area of the map you're looking at, plus your IP address, as any website does. [OpenFreeMap](https://openfreemap.org)
 - **EOX:** free satellite photos, used when no TomTom key is set. It receives the area of satellite photo you're looking at, plus your IP address. [EOX](https://s2maps.eu)
 - **TomTom:** routes, traffic, search and satellite photos. [TomTom privacy notice](https://www.tomtom.com/privacy/)
+- **Germany's charger register (Bundesnetzagentur, on Esri's ArcGIS Online):** chargers for planning charging stops, only for an electric car whose battery doesn't reach the destination, on routes through Germany. It receives the line of your route and your IP address.
+- **Open Charge Map:** more chargers for the same planning, only when you have entered your own free key. It receives the line of your route, the key and your IP address. [Open Charge Map](https://openchargemap.org)
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.
 - **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you, and which country you are in (asked with a rounded position).
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area. With Live weather switched on, an electric car also asks Open-Meteo for the temperature where you are, and for the heights of about 100 points spread along your route (to work out how hills and cold change the battery use). Those points are the route's shape, so Open-Meteo can see where you are heading. Nothing else about you is sent.

@@ -47,8 +47,11 @@ internal object SettingsMigration {
     /** Written by every version of the app from before (and by no other app). */
     private const val FROM_BEFORE = "arrowmerged"
 
+    /** The networks ticked for "Only these providers", by their ids; today their names are typed in. */
+    private const val ONLY_NETWORKS = "charger_only_ops"
+
     fun needed(all: Map<String, String>): Boolean =
-        FROM_BEFORE in all || all.keys.any { it in renamed || it in sizes || it in valued }
+        FROM_BEFORE in all || ONLY_NETWORKS in all || all.keys.any { it in renamed || it in sizes || it in valued }
 
     /** The settings [old] under today's names, with today's values; [old] itself when they are today's already. */
     fun run(old: Map<String, String>): Map<String, String> {
@@ -79,6 +82,10 @@ internal object SettingsMigration {
         change("fuelmpg") { v -> number(v)?.let { String.format(Locale.US, "%.2f", 282.481 / it) } }
         // what the app from before had learned about the car's battery use; today's "evlearn" is a switch
         move("evlearn", "evlearned") { it.takeIf { v -> v.isNotBlank() } }
+        move(ONLY_NETWORKS, "evproviders") { v ->
+            val ids = v.split(',').map { it.trim() }
+            ChargeOperators.all.filter { it.id in ids }.joinToString(", ") { it.aliases.first() }.takeIf { it.isNotEmpty() }
+        }
         // choices that don't exist any more
         change("vehicle") { v -> if (v == "camper") "car" else v }
         change("lanestyle") { v -> v.takeIf { it != "hero" } }

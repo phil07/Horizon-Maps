@@ -268,14 +268,13 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         if (openPart == "stops") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { stopsPart() }
     }
-    // electric: the battery now, the least you want to arrive with, and the eco route; a charging stop is then suggested
-    // below if the trip needs one
+    // electric: the battery now, the distance to have left on arrival, and the eco route; the charging stops are planned from them
     if (ev && driving) Row(
         Modifier.floating(50.dp).horizontalScroll(rememberScrollState()).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val pct = engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100)
-        val minArr = engine.prefs.i(PreferenceKeys.EV_MIN_ARRIVE, 20)
+        val destKm = engine.prefs.i(PreferenceKeys.EV_DEST_KM, com.headunit.launcher.EvTrip.DEST_KM)
         Text(L.t("Battery now"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp))
         // (1% a tap, and held down it runs on: it went in tens, so 32% or 35% couldn't be set, Dry-Secretary2456)
         val setPct = { d: Int -> engine.prefs.put(PreferenceKeys.EV_CHARGE_PCT, (engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100) + d).coerceIn(5, 100)) }
@@ -286,12 +285,12 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             Text("$pct%", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
             StepPill("+", { setPct(1) }, { engine.refreshEvPlan() })
         }
-        Text(L.t("Arrive with at least"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, end = 4.dp))
-        for (m in listOf(10, 20, 30)) Pill("$m%", minArr == m, { engine.prefs.put(PreferenceKeys.EV_MIN_ARRIVE, m); engine.refreshEvPlan() })
+        Text(com.headunit.launcher.Lang.t("Am Ziel übrig", "Left on arrival"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, end = 4.dp))
+        for (km in listOf(30, 50, 100)) Pill(Geo.fmtDist(km * 1000.0, engine.imperial), destKm == km, { engine.prefs.put(PreferenceKeys.EV_DEST_KM, km); engine.refreshEvPlan() })
         val eco = engine.prefs.b(PreferenceKeys.ROUTE_ECO, false)
         Pill(if (eco) L.t("Eco route ✓") else L.t("Eco route"), eco, { engine.prefs.put(PreferenceKeys.ROUTE_ECO, !eco); engine.rerouteForSettings() })
     }
-    if (driving) FuelSuggestionRow(engine)
+    if (driving) { if (ev) ChargingPlanRow(engine) else FuelSuggestionRow(engine) }
     // landscape: everything in one row. Portrait (narrow): destination on top, the route choices across, Start underneath.
     val narrowP = conf.screenWidthDp < 720 || sideways
     val destPart: @Composable (Modifier) -> Unit = { m ->
@@ -347,14 +346,17 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val sel = i == engine.active
         Text(routeLabel(i).uppercase(), color = if (sel) c.accent else c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = if (narrowP) 0.3.sp else 1.sp,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (r.time * 1000).toLong())))
+        // (electric: with the charging the route needs, so the routes compare as they'd really go)
+        val secs = r.time + engine.charge.extraSecs(r)
+        val distLine = L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (secs * 1000).toLong())))
         if (compact) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Geo.fmtDur(r.time), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(Geo.fmtDur(secs), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
         } else {
-            Text(Geo.fmtDur(r.time), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(Geo.fmtDur(secs), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(distLine, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (ev && driving) ChargingLine(engine, r)
         // Show each intermediate stop's own distance and arrival time for this route option (#405).
         val stopEtas = remember(r, engine.via, baseMs) { engine.previewStopEtas(r, baseMs) }
         stopEtas.forEach { stop ->
