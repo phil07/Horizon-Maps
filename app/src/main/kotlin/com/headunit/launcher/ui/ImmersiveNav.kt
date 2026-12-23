@@ -321,7 +321,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             null -> { q = said; engine.search(said) }
             "share" -> shareEta()
             "" -> {}
-            else -> if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; engine.search(w) }
+            else -> if (r.startsWith("stop:")) {
+                val w = r.removePrefix("stop:")
+                // (a stop on the way, while there is a way)
+                if (engine.route != null && engine.dest != null) engine.openStopSearch(w) else { q = w; engine.search(w) }
+            } else if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; engine.search(w) }
         }
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }

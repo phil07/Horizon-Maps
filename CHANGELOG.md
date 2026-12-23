@@ -1,16 +1,26 @@
 ## Unreleased
 
 ### New
-- Aussehen „Neon“ ist zurück: dunkle Stadt mit leuchtenden Straßen, roten Gebäuden, gelber Route, eckigen Karten und eigener Schrift, in Gelb, Cyan oder Magenta. Zu finden unter Einstellungen › „Bildschirm und Design“, auch für Android Auto.
-  EN: The Neon look is back: a dark city with glowing roads, red buildings, a yellow route, cut corners and its own typeface, in yellow, cyan or magenta. Under Settings › Screen & theme, for Android Auto too.
-- Satellitenbilder ohne Schlüssel sind in Deutschland jetzt scharf: Die Karte zeigt die amtlichen Luftbilder der Landesämter.
-  EN: Satellite photos without a key are now sharp in Germany: the map shows the state surveying offices' official aerial photos.
-- Die Quelle der Satellitenbilder lässt sich auswählen: Landesämter, TomTom, Esri, MapTiler oder EOX. Lehnt eine Quelle deinen Schlüssel ab, nimmt die Automatik die nächste.
-  EN: You can choose where satellite photos come from: state surveys, TomTom, Esri, MapTiler or EOX. If a source refuses your key, the next one is used.
-- Mit eingeschaltetem Satellit lädt die App die Luftbilder deiner Route im WLAN vorab, für Funklöcher unterwegs. Abschaltbar in den Einstellungen.
-  EN: With Satellite on, the app downloads your route's aerial photos ahead on Wi-Fi, for dead spots on the way. Can be switched off in Settings.
-- Wie kräftig Straßen und Namen über dem Satellitenbild erscheinen, ist einstellbar.
-  EN: You can set how strongly roads and names stand out over the satellite photos.
+- Automatisch umleiten: Ab 5 Minuten Ersparnis wechselt die App mit Ansage auf die schnellere Route. „Alte Route“ macht es rückgängig, und eine selbst gewählte Route bleibt. Einstellbar oder abschaltbar.
+  EN: Automatic rerouting: from 5 minutes saved, the app switches to the faster route and says so. "Old route" undoes it, and a route you picked yourself is kept. Adjustable, and can be switched off.
+- Die Ansagestimme lässt sich auswählen, mit Probe beim Antippen. Automatisch nimmt die beste installierte Stimme.
+  EN: You can choose the voice for spoken directions and hear a sample. Automatic takes the best voice installed.
+- Benziner und Diesel: Reicht der Tank nur noch für unter 80 km, warnt die App und nennt die nächste Tankstelle. Das geht bei Autos, die den Füllstand über Android Auto melden.
+  EN: Petrol and diesel: when the tank has under 80 km left, the app warns you and names the nearest station. This works in cars that report their fuel level over Android Auto.
+- Kreisverkehre: Die Turn-Karte zeigt die Ausfahrt in der Richtung, in der sie wirklich liegt, dazu die übrigen Straßen am Kreisel.
+  EN: Roundabouts: the turn card shows the exit in its real direction, along with the other roads off the roundabout.
+- Mehr Sprachbefehle auf Deutsch, zum Beispiel „Zwischenstopp in Mannheim“, „Wo steht mein Auto?“, „Satellitenkarte an“ oder „Wie schnell darf ich hier fahren?“.
+  EN: More voice commands in German, plus new ones in English such as "add a stop at…", "where is my car", "satellite on" and "speed limit".
+- Schlagwörter für Favoriten, zum Beispiel „Kunden“ oder „Urlaub“, zum Filtern der Liste.
+  EN: Tags for favourites, such as "Customers" or "Holiday", to filter the list.
+- Eigene Akzentfarbe, und die Karte lässt sich für Tag und Nacht heller oder dunkler stellen.
+  EN: Your own accent colour, and the map can be made lighter or darker for day and night.
+- Die 3D-Fahnen am Ziel wehen im Wind, sobald sie nah genug sind.
+  EN: The 3D flags at your destination wave in the wind once they are close.
+
+### Improved
+- Tanken & Laden ist aufgeräumt: Doppelte Einstellungen sind zusammengelegt, und deine Ladeanbieter stehen nur noch an einer Stelle. Deine bisherige Auswahl bleibt erhalten.
+  EN: Fuel & charging is tidied up: duplicate settings are merged and your charging networks are in one place. Your choices are kept.
 
 ## 1.0.246 — 2026-10-28
 

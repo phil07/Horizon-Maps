@@ -242,7 +242,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     }
 
     /** The style is being replaced: nothing is sent to it until the new one is installed. */
-    fun detach() { st = null }
+    fun detach() { st = null; ui.removeCallbacks(flagTick) }
 
     override fun camera(lat: Double, lon: Double, zoom: Double, bearing: Double, tilt: Double, padL: Double, padT: Double, padR: Double, padB: Double) {
         if (elsewhere { camera(lat, lon, zoom, bearing, tilt, padL, padT, padR, padB) }) return
@@ -533,8 +533,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             Point.fromLngLat(p.lon + x1 * kx, p.lat + y1 * ky), Point.fromLngLat(p.lon + x0 * kx, p.lat + y1 * ky), Point.fromLngLat(p.lon + x0 * kx, p.lat + y0 * ky))))
         val w = h / 45.0
         val pole = Feature.fromGeometry(box(-0.5 * w, -0.5 * w, 0.5 * w, 0.5 * w)).also { it.addStringProperty("part", "pole"); it.addStringProperty("kind", kind); it.addNumberProperty("base", 0.0); it.addNumberProperty("top", h) }
-        val flag = Feature.fromGeometry(box(0.5 * w, -0.25 * w, h * 0.22, 0.25 * w)).also { it.addStringProperty("part", "flag"); it.addStringProperty("kind", kind); it.addNumberProperty("base", h * 0.74); it.addNumberProperty("top", h * 0.98) }
-        return listOf(pole, flag)
+        fun cloth(x0: Double, y0: Double, x1: Double, y1: Double, sag: Double) = Feature.fromGeometry(box(x0, y0, x1, y1)).also {
+            it.addStringProperty("part", "flag"); it.addStringProperty("kind", kind); it.addNumberProperty("base", h * 0.74 - sag); it.addNumberProperty("top", h * 0.98 - sag) }
+        if (!flagWaves) return listOf(pole, cloth(0.5 * w, -0.25 * w, h * 0.22, 0.25 * w, 0.0))
+        // in the wind: the cloth in upright strips, each pushed aside by a wave that grows towards the free end
+        val n = 6; val dx = (h * 0.22 - 0.5 * w) / n
+        return listOf(pole) + (0 until n).map { i ->
+            val far = (i + 1.0) / n; val y = 0.045 * h * far * Math.sin(flagPhase - i * 0.9)
+            cloth(0.5 * w + i * dx, y - 0.3 * w, 0.5 * w + (i + 1) * dx, y + 0.3 * w, 0.012 * h * far * (1 + Math.cos(flagPhase - i * 0.9)))
+        }
     }
     private fun pushFlags() {
         try {
@@ -542,8 +549,26 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             val fs = ArrayList<Feature>()
             if (d != null) { fs += flagShapes(d, 42.0, "dest"); for (q in flagStops) fs += flagShapes(q, 28.0, "stop") }
             src("nav-flags")?.setGeoJson(FeatureCollection.fromFeatures(fs))
+            ui.removeCallbacks(flagTick)
+            if (d != null && st != null) ui.postDelayed(flagTick, 1000L)
         } catch (e: Throwable) { }
     }
+    // ---- the flags wave: moved on a few times a second, only zoomed in close and with one in reach ----
+    private var flagPhase = 0.0
+    private var flagWaves = false
+    private val flagTick = Runnable {
+        val was = flagWaves
+        flagWaves = AppLook.prefs?.let { it.b(PreferenceKeys.FLAGS_3D, true) && it.b(PreferenceKeys.FLAGS_WAVE, DeviceClass.strong()) } == true && flagNear()
+        if (flagWaves) flagPhase = (flagPhase + 0.5) % (2 * Math.PI)
+        // (drawn once more flat when it stops; that sets the next look in a second's time too)
+        if (flagWaves || was) pushFlags()
+        nextFlagLook(if (flagWaves) 200L else 1000L)
+    }
+    private fun nextFlagLook(ms: Long) { ui.removeCallbacks(flagTick); if (flagDest != null && st != null) ui.postDelayed(flagTick, ms) }
+    private fun flagNear(): Boolean = try {
+        val cp = map.cameraPosition; val at = cp.target
+        cp.zoom >= 14.0 && at != null && (flagStops + listOfNotNull(flagDest)).any { Geo.dist(it, LL(at.latitude, at.longitude)) < 1500.0 }
+    } catch (e: Throwable) { false }
 
     override fun arrowShown(on: Boolean) {
         if (elsewhere { arrowShown(on) }) return

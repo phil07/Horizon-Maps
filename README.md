@@ -29,11 +29,12 @@ This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/be
 - Lane guidance on the turn card, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
-- Faster-route suggestions while you drive
+- Faster-route suggestions while you drive, or rerouting by itself with an announcement and a way back
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries
 - Lorry (HGV) routes: enter your lorry's height, width, length and weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
 - Live fuel prices in the UK, France, Austria and Germany, plus E85
+- A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
 - One-tap stops along the route: fuel, charging, coffee, food, services and toilets
 - Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock

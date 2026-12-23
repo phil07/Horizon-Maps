@@ -36,10 +36,19 @@ class SettingsMigrationTest {
         assertEquals("100", once["savediconsize"]); assertEquals("{\"a\":1}", once["evlearned"]); assertNull(once["evlearn"])
     }
 
-    @Test fun theTickedNetworksBecomeNames() {
+    @Test fun theTickedNetworksStayTicked() {
         val n = SettingsMigration.run(mapOf("charger_only_ops" to "tesla,ionity"))
-        assertEquals("ionity, tesla", n["evproviders"]); assertNull(n["charger_only_ops"])
-        assertNull(SettingsMigration.run(mapOf("charger_only_ops" to ""))["evproviders"])
+        assertEquals(setOf("ionity", "tesla"), n["evprefops"]!!.split(',').toSet())
+        assertEquals("true", n["evprovidersonly"]); assertEquals("", n["evproviders"].orEmpty()); assertNull(n["charger_only_ops"])
+        assertNull(SettingsMigration.run(mapOf("charger_only_ops" to ""))["evprovidersonly"])
+    }
+
+    @Test fun typedNetworksAreSortedOnce() {
+        val once = SettingsMigration.run(mapOf("evproviders" to "Ionity, Stadtwerke Musterstadt"))
+        assertEquals("ionity", once["evprefops"]); assertEquals("Stadtwerke Musterstadt", once["evproviders"]); assertEquals("true", once["evprovidersonly"])
+        assertEquals(once, SettingsMigration.run(once))
+        val off = mapOf("evproviders" to "Ionity", "evprovidersonly" to "false")
+        assertEquals(off, SettingsMigration.run(off))
     }
 
     @Test fun theMapsChargerFilterCarriesOver() {

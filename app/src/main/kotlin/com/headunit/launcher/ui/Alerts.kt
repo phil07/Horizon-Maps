@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,6 +86,7 @@ private fun alertLabel(kind: String): String = when (kind) {
     "rain" -> com.headunit.launcher.Lang.t("WETTER", "WEATHER")
     "border" -> com.headunit.launcher.Lang.t("NÄCHSTES LAND", "NEXT COUNTRY")
     "holiday" -> com.headunit.launcher.Lang.t("FEIERTAG", "PUBLIC HOLIDAY")
+    "fuel" -> com.headunit.launcher.Lang.t("TANK", "FUEL")
     "toll" -> com.headunit.launcher.Lang.t("MAUT", "TOLL")
     "wrongdriver" -> com.headunit.launcher.Lang.t("FALSCHFAHRER", "WRONG-WAY DRIVER")
     "rescuelane" -> com.headunit.launcher.Lang.t("RETTUNGSGASSE", "RESCUE LANE")
@@ -114,6 +116,7 @@ private fun alertIcon(a: AlertInfo): ImageVector {
             else -> Icons.Rounded.PriorityHigh
         }
         "rain" -> if (t.startsWith("snow")) Icons.Rounded.AcUnit else Icons.Rounded.WaterDrop
+        "fuel" -> Icons.Rounded.LocalGasStation
         "break" -> Icons.Rounded.Coffee
         "avg" -> Icons.Rounded.Speed
         "bump" -> Icons.Rounded.Warning

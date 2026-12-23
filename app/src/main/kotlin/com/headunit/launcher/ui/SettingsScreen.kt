@@ -723,6 +723,8 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Route line")) {
         SToggle(prefs, L.t("3D flags"), PreferenceKeys.FLAGS_3D, true, L.t("A tall flag at where you're going, and smaller amber ones at your stops, standing above the buildings so you can see them from a distance"))
+        if (prefs.b(PreferenceKeys.FLAGS_3D, true)) SToggle(prefs, Lang.t("Fahnen wehen", "Waving flags"), PreferenceKeys.FLAGS_WAVE, com.headunit.launcher.DeviceClass.strong(),
+            Lang.t("Die Fahnen bewegen sich im Wind, sobald sie nah genug sind", "The flags move in the wind once they're close"))
         SToggle(prefs, L.t("Turn arrow on the route"), "turnarrows", true, L.t("A white arrow through the next junction or roundabout"))
         SToggle(prefs, L.t("Chevrons along the route"), "routechevrons", true, L.t("Small arrows along the line when zoomed in"))
         SToggle(prefs, L.t("Route glow"), "ribbon", com.headunit.launcher.DeviceClass.strong(), L.t("A soft glow round the route line. Off is lighter work for a slow head unit"))
@@ -799,6 +801,13 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
             L.t("Keeps to main roads rather than residential streets and lanes, even if it takes a few minutes longer (labelled Main roads). Online, it picks the route with the most main roads from those offered; offline car routes favour bigger roads"))
         SToggle(prefs, L.t("Offer faster routes"), "fasterroute", true)
         if (prefs.b(PreferenceKeys.FASTER_ROUTE, true)) SToggle(prefs, L.t("Keep other routes on the map"), "livealts", true, L.t("Grey lines with +/− minutes you can tap any time. Off shows a \"Faster route found\" card instead"))
+        if (prefs.b(PreferenceKeys.FASTER_ROUTE, true)) {
+            SToggle(prefs, Lang.t("Automatisch umleiten", "Reroute automatically"), PreferenceKeys.AUTO_REROUTE, true,
+                Lang.t("Wechselt mit Ansage auf eine schnellere Route. „Alte Route“ macht es rückgängig. Eine Route, die du selbst gewählt hast, bleibt",
+                    "Switches to a faster route and says so. \"Old route\" undoes it. A route you picked yourself is kept"))
+            if (prefs.b(PreferenceKeys.AUTO_REROUTE, true)) SChoice(Lang.t("Umleiten ab Ersparnis von", "Reroute when it saves at least"), listOf(3, 5, 10, 15).map { it.toString() to "$it min" },
+                prefs.i(PreferenceKeys.AUTO_REROUTE_MIN, com.headunit.launcher.AutoReroute.MIN_SAVED).toString()) { prefs.put(PreferenceKeys.AUTO_REROUTE_MIN, it) }
+        }
         SToggle(prefs, L.t("Arrive on your side of the road"), PreferenceKeys.ARRIVE_SIDE, true, L.t("The route brings you to the kerb side of where you're going, so you don't have to cross the traffic. Offline routes"))
     }
     SGroup(L.t("Starting a route")) {
@@ -1085,6 +1094,18 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
 
 // ------------------------------------------------------------------ Sound & voice
 
+/** The voice for the directions: automatic, the phone's own, or one of those installed (their names say little, so they're numbered). */
+@Composable
+private fun VoiceItem(prefs: Prefs, engine: NavEngine) {
+    // (asked again after a language change, and slow to answer: off the main thread)
+    val voices by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), L.lang) { value = withContext(Dispatchers.IO) { engine.installedVoices() } }
+    val now = prefs.s(PreferenceKeys.TTS_VOICE, "")
+    val list = voices.take(8).mapIndexed { i, (name, net) -> name to Lang.t("Stimme ", "Voice ") + (i + 1) + if (net) " · online" else "" }
+    val shown = if (now.isEmpty() || now == com.headunit.launcher.VoiceChoice.SYSTEM || list.any { it.first == now }) now else ""
+    SChoice(Lang.t("Ansagestimme", "Spoken voice"), listOf("" to Lang.t("Automatisch", "Automatic"), com.headunit.launcher.VoiceChoice.SYSTEM to Lang.t("Systemstimme", "System voice")) + list, shown,
+        Lang.t("Automatisch nimmt die beste installierte Stimme. Beim Antippen hörst du eine Probe", "Automatic takes the best voice installed. Tap one to hear it")) { engine.useVoice(it) }
+}
+
 @Composable
 private fun SoundSection(prefs: Prefs, engine: NavEngine) {
     val ctx = LocalContext.current
@@ -1107,6 +1128,7 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
             if (it > 0) prefs.put(PreferenceKeys.VOICE_VIA_APP, true)
             engine.testVoice()
         }
+        VoiceItem(prefs, engine)
         SItem(L.t("Voice and language"), L.t("Uses the system text-to-speech voice")) { SButton(L.t("Open")) { openSystemSettings(ctx, "com.android.settings.TTS_SETTINGS") } }
         SItem(L.t("Volume")) { SButton(L.t("Open")) { openSystemSettings(ctx, Settings.ACTION_SOUND_SETTINGS) } }
     }
@@ -1263,15 +1285,28 @@ private fun PlacesSection(engine: NavEngine) {
     }
     var renamingFav by remember { mutableStateOf<Place?>(null) }
     var slotFor by remember { mutableStateOf<Place?>(null) }
+    var taggingFav by remember { mutableStateOf<Place?>(null) }
+    var tagFilter by rememberSaveable { mutableStateOf("") }
+    val tagRaw = engine.prefs.s(PreferenceKeys.FAV_TAGS, "")
+    val tagOf = remember(favRaw, tagRaw) { pl.favTags() }
+    val tags = tagOf.values.distinct().sortedBy { it.lowercase() }
     SGroup(L.t("Favourites")) {
-
+        // your own tags ("Kunden", "Urlaub"): the list shows one tag's favourites at a time
+        if (tags.isNotEmpty()) SChoice(Lang.t("Schlagwort", "Tag"), listOf("" to L.t("All")) + tags.map { it to it }, tagFilter.takeIf { it in tags }.orEmpty()) { tagFilter = it }
         if (favs.size > 1) SItem(L.t("Sort favourites")) {
             SButton(L.t("A–Z"), primary = !favSortNearest) { favSortNearest = false; engine.prefs.put("favsortnearest", false) }
             SButton(L.t("Nearest"), primary = favSortNearest) { favSortNearest = true; engine.prefs.put("favsortnearest", true) }
         }
         if (favs.isEmpty()) SNote(L.t("No favourites yet. Tap the star on a destination to add one."))
-        favs.forEach { f ->
+        favs.filter { tagFilter !in tags || tagOf[it] == tagFilter }.forEach { f ->
             when {
+                taggingFav == f -> {
+                    var t by remember(f) { mutableStateOf(tagOf[f].orEmpty()) }
+                    SItemStacked(Lang.t("Schlagwort für ${f.name}", "Tag for ${f.name}")) {
+                        SField(t, { t = it.take(20) }, placeholder = Lang.t("z. B. Kunden", "e.g. Customers"), width = 220.dp)
+                        SButton(L.t("Save"), primary = true) { pl.setFavTag(f, t); taggingFav = null }
+                    }
+                }
                 renamingFav == f -> {
                     var t by remember(f) { mutableStateOf(f.name) }
                     SItemStacked(L.t("Rename {0}", f.name)) {
@@ -1284,8 +1319,9 @@ private fun PlacesSection(engine: NavEngine) {
                     SButton(L.t("Work"), primary = true) { pl.setSlot("work", f); slotFor = null; engine.toast(L.t("{0} is now Work", f.name), 2500) }
                     SButton(L.t("Cancel")) { slotFor = null }
                 }
-                else -> SItemStacked(f.name, f.sub) {
+                else -> SItemStacked(f.name, listOfNotNull(tagOf[f]?.let { "#$it" }, f.sub.takeIf { it.isNotBlank() }).joinToString(" · ")) {
                     SButton(L.t("Rename")) { renamingFav = f }
+                    SButton(Lang.t("Schlagwort", "Tag")) { taggingFav = f }
                     SButton(L.t("Make Home / Work")) { slotFor = f }
                     SButton(L.t("Move to Your places")) { pl.moveFavouriteToPlaces(f); engine.toast(L.t("{0} moved to Your places", f.name), 2500) }
                     SButton(L.t("Remove"), danger = true) { pl.toggleFavourite(f) }
@@ -1464,16 +1500,71 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
     fun fmt1(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.US, "%.1f", v)
     val ctx = LocalContext.current
     val sc = rememberCoroutineScope()
-    SGroup(L.t("Fuel prices"), footer = L.t("Live prices come from the government's Fuel Finder scheme. It's free: on gov.uk search \"Fuel Finder\", register as an information recipient with a GOV.UK One Login, then paste the client ID and secret here. Without them the fuel list still works, just without prices.")) {
+    val ev = prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    SGroup(Lang.t("Antrieb", "Engine")) {
         SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")), prefs.s(PreferenceKeys.FUEL_TYPE, "E10")) { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
-        if (prefs.s(PreferenceKeys.FUEL_TYPE, "E10") != "EV") SToggle(prefs, L.t("Suggest a fuel stop on long trips"), PreferenceKeys.SMARTFUEL, true, (if (mi) L.t("Over about 95 miles") else L.t("Over about 150 km")) + L.t(", the best-value station along the way"))
-        SFieldItem(L.t("Client ID"), prefs.s(PreferenceKeys.FFID, "")) { prefs.put(PreferenceKeys.FFID, it.trim()) }
-        SFieldItem(L.t("Client secret"), prefs.s(PreferenceKeys.FFSECRET, ""), password = true) { prefs.put(PreferenceKeys.FFSECRET, it.trim()) }
+        if (!ev) SToggle(prefs, L.t("Suggest a fuel stop on long trips"), PreferenceKeys.SMARTFUEL, true, (if (mi) L.t("Over about 95 miles") else L.t("Over about 150 km")) + L.t(", the best-value station along the way"))
+        if (!ev) SFieldItem(Lang.t("Tankinhalt (Liter)", "Tank size (litres)"), prefs.s(PreferenceKeys.FUEL_TANK_L, ""),
+            Lang.t("Für die Tank-Reichweite: Meldet dein Auto über Android Auto den Füllstand, warnt die App einmal unter 80 km und nennt die nächste Tankstelle",
+                "For the tank range: if your car reports its fuel level over Android Auto, the app warns once below 80 km and names the nearest station"),
+            placeholder = Lang.t("z. B. 50", "e.g. 50"), number = true) { s -> prefs.put(PreferenceKeys.FUEL_TANK_L, num(s).take(5)) }
+    }
+    if (ev) {
+        SGroup(L.t("Your electric car"), footer = L.t("With the efficiency and price filled in, each route shows roughly what it will cost to charge for. The efficiency and battery size also give the battery estimate on the trip card and the charging stop suggestions (set your battery level on the route options).")) {
+            EvWidgetItem(prefs)
+            CarAccountItems(prefs)
+            EvCarItem(prefs)
+            // (a chosen car model brings its battery size)
+            if (com.headunit.launcher.EvCars.batteryKwh(prefs) == null)
+                SFieldItem(L.t("Usable battery (kWh)"), prefs.s(PreferenceKeys.EV_BATTERY_KWH, ""), L.t("For the battery estimate and charging stops (60 if left blank)"), placeholder = L.t("e.g. 64"), number = true) { s -> prefs.put(PreferenceKeys.EV_BATTERY_KWH, s.filter { it.isDigit() || it == '.' }.take(5)) }
+            if (mi) SFieldItem(L.t("Efficiency (miles per kWh)"), prefs.s(PreferenceKeys.EVMPK, ""), L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 3.5"), number = true) { s -> prefs.put(PreferenceKeys.EVMPK, num(s).take(5)) }
+            else SFieldItem(L.t("Efficiency (km per kWh)"), prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { fmt1(it * 1.609344) } ?: "", L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 5.6"), number = true) { s ->
+                prefs.put(PreferenceKeys.EVMPK, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.3f", it / 1.609344) } ?: "")
+            }
+            SToggle(prefs, L.t("Learn from your driving"), PreferenceKeys.EV_LEARN, true, com.headunit.launcher.Lang.t("Lernt aus dem Akkustand (Widget oder Auto), wie viel dein Auto in der Stadt, auf Landstraßen und auf der Autobahn wirklich verbraucht", "Learns from the battery level (widget or car) what your car really uses in town, on country roads and on motorways"))
+            SToggle(prefs, L.t("Battery estimate on the trip card"), PreferenceKeys.EV_PCT_CARD, true, L.t("Roughly how much battery you'll arrive with, on the phone and Android Auto. It's worked out from your settings, not read from the car"))
+        }
+        SGroup(Lang.t("Ladesäulen", "Charge points")) {
+            ChargersOnMapItems(prefs)
+            NetworksItems(prefs)
+            SChoice(L.t("Charger speed"), listOf("0" to L.t("Any"), "22" to "22 kW+", "50" to "50 kW+", "150" to "150 kW+"), prefs.i(PreferenceKeys.EV_MIN_KW, 0).toString(),
+                L.t("Hide chargers slower than this. Chargers whose speed isn't known are still shown")) { prefs.put(PreferenceKeys.EV_MIN_KW, it.toIntOrNull() ?: 0) }
+            SChoice(L.t("Charger detour"), listOf("0" to L.t("Usual"), "5" to L.t("{0} min", 5), "10" to L.t("{0} min", 10), "15" to L.t("{0} min", 15)), prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0).toString(),
+                L.t("On a route, how many minutes off it a charger can be and still be listed. Bigger finds chargers further from the road")) { prefs.put(PreferenceKeys.EV_DETOUR_MIN, it.toIntOrNull() ?: 0) }
+            SToggle(prefs, L.t("Show petrol stations too"), PreferenceKeys.EV_SHOW_FUEL, false, L.t("The Fuel button on the map page (on the phone and Android Auto). Off: Charging takes its place"))
+        }
+        SGroup(Lang.t("Ladestopps", "Charging stops")) { ChargingPlanItems(prefs, mi) }
+    }
+    // what a trip costs: the price, and the running total
+    SGroup(if (ev) Lang.t("Stromkosten", "Electricity cost") else L.t("Fuel cost on the route options"), footer = if (ev) null else L.t("With both filled in, each route shows roughly what it will cost in fuel.")) {
+        // (in currencies where a kWh or a litre costs more than a few of the main unit, rupees or kroner say, the price is asked for
+        // as it's normally written, in that currency: bijindas)
+        val cur = moneyCurrency(prefs)
+        val small = smallUnitPrices(cur)
+        val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
+        if (ev) SFieldItem(if (!small) L.t("Electricity price per kWh ({0})", sym) else if (mi) L.t("Electricity price (pence per kWh)") else L.t("Electricity price (cents per kWh)"), prefs.s(PreferenceKeys.EVPPK, ""), placeholder = if (small) L.t("e.g. 28") else "", number = true) { s -> prefs.put(PreferenceKeys.EVPPK, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
+        else {
+            if (mi) SFieldItem(L.t("Fuel economy (miles per gallon)"), prefs.s(PreferenceKeys.FUELMPG, ""), placeholder = L.t("e.g. 45"), number = true) { s -> prefs.put(PreferenceKeys.FUELMPG, num(s).take(5)) }
+            // litres per 100 km: 282.48 / UK miles per gallon
+            else SFieldItem(L.t("Fuel use (litres per 100 km)"), prefs.s(PreferenceKeys.FUELMPG, "").toDoubleOrNull()?.takeIf { it > 0 }?.let { fmt1(282.481 / it) } ?: "", placeholder = L.t("e.g. 6.3"), number = true) { s ->
+                prefs.put(PreferenceKeys.FUELMPG, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.2f", 282.481 / it) } ?: "")
+            }
+            SFieldItem(if (!small) L.t("Fuel price per litre ({0})", sym) else if (mi) L.t("Fuel price (pence per litre)") else L.t("Fuel price (cents per litre)"), prefs.s(PreferenceKeys.FUELPPL, ""), placeholder = if (small) L.t("e.g. 139.9") else "", number = true) { s -> prefs.put(PreferenceKeys.FUELPPL, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
+        }
+        SToggle(prefs, if (ev) Lang.t("Laufende Stromkosten", "Live electricity cost") else L.t("Live fuel cost"), PreferenceKeys.LIVE_FUEL, false, L.t("What the trip has cost so far, from the distance you've really driven, under the trip card's figures, and the total when you arrive. Uses the economy and price above"))
+    }
+    EvLearnedGroup(engine)
+    // the keys for fuel prices, for a car that needs fuel (or shows the stations all the same)
+    if (engine.hideFuel) return
+    val uk = engine.detectedCountry.uppercase().let { it == "GB" || (it.isEmpty() && mi) } || prefs.s(PreferenceKeys.FFID, "").isNotBlank() || prefs.s(PreferenceKeys.FFSECRET, "").isNotBlank()
+    if (uk) SGroup(L.t("Fuel prices"), footer = L.t("Live prices come from the government's Fuel Finder scheme. It's free: on gov.uk search \"Fuel Finder\", register as an information recipient with a GOV.UK One Login, then paste the client ID and secret here. Without them the fuel list still works, just without prices.")) {
+        SFieldItem(Lang.t("Fuel-Finder-Client-ID", "Fuel Finder client ID"), prefs.s(PreferenceKeys.FFID, "")) { prefs.put(PreferenceKeys.FFID, it.trim()) }
+        SFieldItem(Lang.t("Fuel-Finder-Client-Secret", "Fuel Finder client secret"), prefs.s(PreferenceKeys.FFSECRET, ""), password = true) { prefs.put(PreferenceKeys.FFSECRET, it.trim()) }
         var st by remember { mutableStateOf(FuelFinder.status) }
         // (what's kept on the device, read off the main thread, when nothing has happened yet this session)
         LaunchedEffect(Unit) { if (st.isBlank()) st = withContext(Dispatchers.IO) { FuelFinder.savedStatus(ctx) } }
         var busy by remember { mutableStateOf(false) }
-        SItem(L.t("Prices"), st.ifBlank { if (FuelFinder.configured(prefs)) L.t("Not downloaded yet") else L.t("Add your details first") }) {
+        SItem(Lang.t("Fuel-Finder-Preise", "Fuel Finder prices"), st.ifBlank { if (FuelFinder.configured(prefs)) L.t("Not downloaded yet") else L.t("Add your details first") }) {
             SButton(if (busy) L.t("Updating…") else L.t("Update now"), primary = true) {
                 if (!busy && FuelFinder.configured(prefs)) {
                     busy = true; st = L.t("Downloading stations and prices (the first time takes a minute)…")
@@ -1490,48 +1581,6 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         SFieldItem(L.t("Tankerkönig key (Germany)"), prefs.s(PreferenceKeys.TANKERKOENIG_KEY, ""), placeholder = L.t("Paste the key"), password = true) { prefs.put(PreferenceKeys.TANKERKOENIG_KEY, it.trim()) }
         SFieldItem(L.t("FuelCheck API key (Australia)"), prefs.s(PreferenceKeys.NSW_FUEL_KEY, ""), sub = L.t("New South Wales and Tasmania"), placeholder = L.t("Paste the API key"), password = true) { prefs.put(PreferenceKeys.NSW_FUEL_KEY, it.trim()) }
         SFieldItem(L.t("FuelCheck API secret"), prefs.s(PreferenceKeys.NSW_FUEL_SECRET, ""), placeholder = L.t("Paste the API secret"), password = true) { prefs.put(PreferenceKeys.NSW_FUEL_SECRET, it.trim()) }
-    }
-    if (prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV") SGroup(L.t("Your electric car"), footer = L.t("With the efficiency and price filled in, each route shows roughly what it will cost to charge for. The efficiency and battery size also give the battery estimate on the trip card and the charging stop suggestions (set your battery level on the route options).")) {
-        EvWidgetItem(prefs)
-        CarAccountItems(prefs)
-        EvCarItem(prefs)
-        SToggle(prefs, L.t("Battery estimate on the trip card"), PreferenceKeys.EV_PCT_CARD, true, L.t("Roughly how much battery you'll arrive with, on the phone and Android Auto. It's worked out from your settings, not read from the car"))
-        SToggle(prefs, L.t("Show petrol stations too"), PreferenceKeys.EV_SHOW_FUEL, false, L.t("The Fuel button on the map page (on the phone and Android Auto). Off: Charging takes its place"))
-        // the charger list: only fast enough ones, and only the providers you use (Seali7Aut, #343)
-        ChargersOnMapItems(prefs)
-        ChargingPlanItems(prefs, mi)
-        SChoice(L.t("Charger speed"), listOf("0" to L.t("Any"), "22" to "22 kW+", "50" to "50 kW+", "150" to "150 kW+"), prefs.i(PreferenceKeys.EV_MIN_KW, 0).toString(),
-            L.t("Hide chargers slower than this. Chargers whose speed isn't known are still shown")) { prefs.put(PreferenceKeys.EV_MIN_KW, it.toIntOrNull() ?: 0) }
-        SChoice(L.t("Charger detour"), listOf("0" to L.t("Usual"), "5" to L.t("{0} min", 5), "10" to L.t("{0} min", 10), "15" to L.t("{0} min", 15)), prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0).toString(),
-            L.t("On a route, how many minutes off it a charger can be and still be listed. Bigger finds chargers further from the road")) { prefs.put(PreferenceKeys.EV_DETOUR_MIN, it.toIntOrNull() ?: 0) }
-        SFieldItem(L.t("Only these providers"), prefs.s(PreferenceKeys.EV_PROVIDERS, ""), L.t("Names separated by commas. Blank shows all"), placeholder = "Ionity, Tesla, Fastned") { prefs.put(PreferenceKeys.EV_PROVIDERS, it.take(120)) }
-        if (mi) SFieldItem(L.t("Efficiency (miles per kWh)"), prefs.s(PreferenceKeys.EVMPK, ""), L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 3.5"), number = true) { s -> prefs.put(PreferenceKeys.EVMPK, num(s).take(5)) }
-        else SFieldItem(L.t("Efficiency (km per kWh)"), prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { fmt1(it * 1.609344) } ?: "", L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 5.6"), number = true) { s ->
-            prefs.put(PreferenceKeys.EVMPK, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.3f", it / 1.609344) } ?: "")
-        }
-        SFieldItem(L.t("Usable battery (kWh)"), prefs.s(PreferenceKeys.EV_BATTERY_KWH, ""), L.t("For the battery estimate and charging stops (60 if left blank)"), placeholder = L.t("e.g. 64"), number = true) { s -> prefs.put(PreferenceKeys.EV_BATTERY_KWH, s.filter { it.isDigit() || it == '.' }.take(5)) }
-        // (in currencies where a kWh or a litre costs more than a few of the main unit, rupees or kroner say, the price is asked for
-        // as it's normally written, in that currency: bijindas)
-        val cur = moneyCurrency(prefs)
-        val small = smallUnitPrices(cur)
-        val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
-        SFieldItem(if (!small) L.t("Electricity price per kWh ({0})", sym) else if (mi) L.t("Electricity price (pence per kWh)") else L.t("Electricity price (cents per kWh)"), prefs.s(PreferenceKeys.EVPPK, ""), placeholder = if (small) L.t("e.g. 28") else "", number = true) { s -> prefs.put(PreferenceKeys.EVPPK, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
-        SToggle(prefs, L.t("Learn from your driving"), PreferenceKeys.EV_LEARN, true, com.headunit.launcher.Lang.t("Lernt aus dem Akkustand (Widget oder Auto), wie viel dein Auto in der Stadt, auf Landstraßen und auf der Autobahn wirklich verbraucht", "Learns from the battery level (widget or car) what your car really uses in town, on country roads and on motorways"))
-    } else SGroup(L.t("Fuel cost on the route options"), footer = L.t("With both filled in, each route shows roughly what it will cost in fuel.")) {
-        if (mi) SFieldItem(L.t("Fuel economy (miles per gallon)"), prefs.s(PreferenceKeys.FUELMPG, ""), placeholder = L.t("e.g. 45"), number = true) { s -> prefs.put(PreferenceKeys.FUELMPG, num(s).take(5)) }
-        // litres per 100 km: 282.48 / UK miles per gallon
-        else SFieldItem(L.t("Fuel use (litres per 100 km)"), prefs.s(PreferenceKeys.FUELMPG, "").toDoubleOrNull()?.takeIf { it > 0 }?.let { fmt1(282.481 / it) } ?: "", placeholder = L.t("e.g. 6.3"), number = true) { s ->
-            prefs.put(PreferenceKeys.FUELMPG, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.2f", 282.481 / it) } ?: "")
-        }
-        val cur = moneyCurrency(prefs)
-        val small = smallUnitPrices(cur)
-        val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
-        SFieldItem(if (!small) L.t("Fuel price per litre ({0})", sym) else if (mi) L.t("Fuel price (pence per litre)") else L.t("Fuel price (cents per litre)"), prefs.s(PreferenceKeys.FUELPPL, ""), placeholder = if (small) L.t("e.g. 139.9") else "", number = true) { s -> prefs.put(PreferenceKeys.FUELPPL, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
-    }
-    EvLearnedGroup(engine)
-    // (ZarulOfficial #316)
-    SGroup(L.t("Live fuel cost")) {
-        SToggle(prefs, L.t("Live fuel cost"), PreferenceKeys.LIVE_FUEL, false, L.t("What the trip has cost so far, from the distance you've really driven, under the trip card's figures, and the total when you arrive. Uses the economy and price above"))
     }
 }
 
@@ -1587,6 +1636,13 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
         prefs.neon()?.let { now ->
             SChoice(com.headunit.launcher.Lang.t("Neonfarbe", "Neon colour"), listOf("yellow" to com.headunit.launcher.Lang.t("Gelb", "Yellow"), "cyan" to "Cyan", "magenta" to "Magenta"), now.id,
                 com.headunit.launcher.Lang.t("Farbe von Menüs, Hervorhebungen und deinem Pfeil", "The colour of menus, highlights and your arrow")) { prefs.put(PreferenceKeys.NEON_ACCENT, it) }
+        }
+        if (prefs.neon() == null) {
+            SColours(Lang.t("Akzentfarbe", "Accent colour"), listOf("" to L.t("Standard"), "#1A73E8" to Lang.t("Blau", "Blue"), "#8AB4F8" to Lang.t("Hellblau", "Light blue"), "#1FA39A" to Lang.t("Türkis", "Turquoise"),
+                "#2E8B57" to Lang.t("Grün", "Green"), "#B97A00" to "Gold", "#D9661A" to "Orange", "#D7263D" to Lang.t("Rot", "Red"), "#D2508F" to Lang.t("Rosa", "Pink"), "#7B4FC9" to Lang.t("Violett", "Purple")),
+                prefs.s(PreferenceKeys.ACCENT_COLOUR, "")) { prefs.put(PreferenceKeys.ACCENT_COLOUR, it) }
+            SSlider(Lang.t("Karte am Tag heller/dunkler", "Map lighter/darker by day"), prefs.i(PreferenceKeys.MAP_LIGHT_DAY, 0).coerceIn(-50, 50).toFloat(), -50f..50f, "%", reset = 0f) { prefs.put(PreferenceKeys.MAP_LIGHT_DAY, it) }
+            SSlider(Lang.t("Karte bei Nacht heller/dunkler", "Map lighter/darker at night"), prefs.i(PreferenceKeys.MAP_LIGHT, 0).coerceIn(-50, 50).toFloat(), -50f..50f, "%", reset = 0f) { prefs.put(PreferenceKeys.MAP_LIGHT, it) }
         }
         SToggle(prefs, L.t("Glass panels"), "glass", false, L.t("See-through cards tinted by the map. Off gives solid cards"))
         val screenConfig = androidx.compose.ui.platform.LocalConfiguration.current

@@ -53,7 +53,10 @@ internal object SettingsMigration {
     private const val ONLY_NETWORKS = "charger_only_ops"
 
     fun needed(all: Map<String, String>): Boolean =
-        FROM_BEFORE in all || ONLY_NETWORKS in all || all.keys.any { it in renamed || it in sizes || it in valued }
+        FROM_BEFORE in all || ONLY_NETWORKS in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
+
+    /** The former "Only these providers" field: names that hid every other charger. */
+    private fun typedNetworks(all: Map<String, String>) = !all["evproviders"].isNullOrBlank() && "evprovidersonly" !in all
 
     /** The settings [old] under today's names, with today's values; [old] itself when they are today's already. */
     fun run(old: Map<String, String>): Map<String, String> {
@@ -87,6 +90,13 @@ internal object SettingsMigration {
         move(ONLY_NETWORKS, "evproviders") { v ->
             val ids = v.split(',').map { it.trim() }
             ChargeOperators.all.filter { it.id in ids }.joinToString(", ") { it.aliases.first() }.takeIf { it.isNotEmpty() }
+        }
+        // the providers were chosen in two places: one list now, and a switch for showing only them
+        if (typedNetworks(out)) {
+            val (ids, rest) = ChargeOperators.split(out["evproviders"].orEmpty())
+            out["evprefops"] = (out["evprefops"].orEmpty().split(',').filter { it.isNotBlank() } + ids).distinct().joinToString(",")
+            out["evproviders"] = rest.joinToString(", ")
+            out["evprovidersonly"] = "true"
         }
         // choices that don't exist any more
         change("vehicle") { v -> if (v == "camper") "car" else v }

@@ -83,12 +83,13 @@ internal class ChargerMap(private val n: NavEngine) {
         return Found(reg, out)
     }
 
-    private fun filterNow() = n.prefs.s(PreferenceKeys.EV_MIN_KW, "") + "|" + n.prefs.s(PreferenceKeys.EV_PROVIDERS, "")
+    private fun filterNow() = listOf(PreferenceKeys.EV_MIN_KW, PreferenceKeys.EV_PROVIDERS, PreferenceKeys.EV_PREF_OPS, PreferenceKeys.EV_PROVIDERS_ONLY).joinToString("|") { n.prefs.s(it, "") }
 
-    /** Draws the ones "Charger speed" and "Only these providers" leave, the nearest to the middle first when there are very many. */
+    /** Draws the ones "Charger speed" and "Only show my networks" leave, the nearest to the middle first when there are very many. */
     private fun show() {
         val minKw = n.prefs.i(PreferenceKeys.EV_MIN_KW, 0)
-        val fit = ChargerSite.merge(units.filter { (it.kw == null || it.kw >= minKw) && n.chargerOpOk(it.op) })
+        val mine = ChargeOperators.onlyMine(n.prefs)
+        val fit = ChargerSite.merge(units.filter { (it.kw == null || it.kw >= minKw) && (mine == null || mine(it.op.orEmpty())) })
         val mid = box?.let { LL((it.south + it.north) / 2, (it.west + it.east) / 2) }
         val now = if (fit.size <= MAX_SHOWN || mid == null) fit else fit.sortedBy { Geo.dist(it.pos, mid) }.take(MAX_SHOWN)
         if (now == shown) return

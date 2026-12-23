@@ -206,11 +206,17 @@ internal fun FasterStrip(engine: NavEngine, modifier: Modifier = Modifier, edge:
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
-            Text(L.t("Faster route found"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (fr.left != null) com.headunit.launcher.Lang.t("Route geändert", "Route changed") else L.t("Faster route found"), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(L.t("Saves about {0} min", fr.savedMin), color = Good, fontSize = if (readable) legible(12f) else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        StripButton(engine, "faster-yes", L.t("Switch"), true) { engine.acceptFaster() }
-        StripButton(engine, "faster-no", L.t("Keep"), false) { engine.dismissFaster() }
+        // (switched by itself: only the way back is left to choose)
+        if (fr.left != null) {
+            StripButton(engine, "faster-yes", L.t("OK"), true) { engine.acceptFaster() }
+            StripButton(engine, "faster-no", com.headunit.launcher.Lang.t("Alte Route", "Old route"), false) { engine.undoReroute() }
+        } else {
+            StripButton(engine, "faster-yes", L.t("Switch"), true) { engine.acceptFaster() }
+            StripButton(engine, "faster-no", L.t("Keep"), false) { engine.dismissFaster() }
+        }
     }
 }
 

@@ -1126,6 +1126,6 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, steps, if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0)
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0)
     }
 }

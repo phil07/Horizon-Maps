@@ -674,7 +674,28 @@ internal object PreferenceKeys {
     /** Your own free Open Charge Map key: more chargers and their power, outside Germany too. */
     const val OCM_KEY = "ocmkey"
     const val EV_MIN_KW = "evminkw"
+    /** Charging networks typed in by name, for ones not in [ChargeOperators.all]. They and [EV_PREF_OPS] are the driver's networks. */
     const val EV_PROVIDERS = "evproviders"
+    /** Only chargers of the driver's networks are listed, shown on the map and planned with. */
+    const val EV_PROVIDERS_ONLY = "evprovidersonly"
+    /** Settings > Routes: a clearly faster route is taken by itself, from this many minutes saved. */
+    const val AUTO_REROUTE = "autoreroute"
+    const val AUTO_REROUTE_MIN = "autoreroutemin"
+    /** The spoken voice: "" the best one installed, "system" the phone's own choice, else a voice's name. */
+    const val TTS_VOICE = "ttsvoice"
+    /** Favourites' tags, by position (JSON). */
+    const val FAV_TAGS = "favtags"
+    /** The app's own accent colour (hex), or "" for the usual one. */
+    const val ACCENT_COLOUR = "accentcolour"
+    /** The map lighter or darker by night and by day, -50 .. 50. */
+    const val MAP_LIGHT = "maplight"
+    const val MAP_LIGHT_DAY = "maplightday"
+    const val FLAGS_WAVE = "flagswave"
+    /** A petrol or diesel car's tank (litres), and the last level the car gave: percent, its own range (km), when (ms). */
+    const val FUEL_TANK_L = "fueltankl"
+    const val FUEL_NOW_PCT = "fuelnowpct"
+    const val FUEL_NOW_KM = "fuelnowkm"
+    const val FUEL_NOW_AT = "fuelnowat"
     /** Chargers along a route: the most minutes of detour to show, 0 for the usual (#343). */
     const val EV_DETOUR_MIN = "evdetourmin"
 }

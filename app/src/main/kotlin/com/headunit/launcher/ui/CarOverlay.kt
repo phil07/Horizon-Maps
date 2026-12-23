@@ -344,6 +344,9 @@ private fun CarScreen(engine: NavEngine, a: android.graphics.Rect?, actions: Car
         // when there's room). Multiplying by it again, as for a day after #397, applied Overall size twice (130% came out as 169%,
         // 70% as 49%), and made the cards far too big on cars where it had been raised (#418)
         CompositionLocalProvider(LocalDensity provides Density(d.density * eff / user, d.fontScale)) {
+            // (the own map brightness: the car's map lies under this screen)
+            val tint = LocalVw.current.mapTint
+            if (tint.alpha > 0f) Box(Modifier.fillMaxSize().background(tint))
             CarScreenBody(engine, a, actions, onCover, eff)
         }
     }
@@ -1003,11 +1006,12 @@ private fun FasterCard(engine: NavEngine, modifier: Modifier) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Route, null, tint = Good, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Text(L.t("Faster route found"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (fr.left != null) com.headunit.launcher.Lang.t("Route geändert", "Route changed") else L.t("Faster route found"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(L.t("Saves about {0} min", fr.savedMin), color = Good, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
-        Box(Modifier.carTap("faster-yes") { engine.acceptFaster() }) { ImmPill(L.t("Switch"), {}, filled = true) }
-        Box(Modifier.carTap("faster-no") { engine.dismissFaster() }) { ImmPill(L.t("Keep"), {}) }
+        val done = fr.left != null
+        Box(Modifier.carTap("faster-yes") { engine.acceptFaster() }) { ImmPill(L.t(if (done) "OK" else "Switch"), {}, filled = true) }
+        Box(Modifier.carTap("faster-no") { if (done) engine.undoReroute() else engine.dismissFaster() }) { ImmPill(if (done) com.headunit.launcher.Lang.t("Alte Route", "Old route") else L.t("Keep"), {}) }
     }
 }
 

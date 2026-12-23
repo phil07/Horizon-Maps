@@ -265,10 +265,10 @@ class EvTrip(private val n: NavEngine) {
             pl.reaches() -> EvPlan(emptyList())
             !n.online() -> EvPlan(emptyList(), EvShort.OFFLINE)
             else -> {
-                val liked = ChargeOperators.selected(prefs)
+                val liked = ChargeOperators.mine(prefs)
                 val chargers = chargersAlong(r, if (r === n.route && !n.previewing) n.curProgress else 0.0)
                 withContext(Dispatchers.Default) {
-                    pl.plan(chargers, { ChargeOperators.matches(it, liked) }, prefs.i(PreferenceKeys.EV_PREF_MIN, PREF_MIN).coerceIn(0, 120))
+                    pl.plan(chargers, { liked(it.op.orEmpty() + " " + it.place.name) }, prefs.i(PreferenceKeys.EV_PREF_MIN, PREF_MIN).coerceIn(0, 120))
                 }
             }
         }

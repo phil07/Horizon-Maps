@@ -41,7 +41,7 @@ To work, the app sends requests to these services. A request contains only what 
 - **HERE, only with your own key:** speed limits. It receives your last few positions (up to five), the key and your IP address.
 - **Mapillary (Meta, USA), only with your own token:** speed limits from signs on street photos. It receives an area of about 2 km around you, the token and your IP address.
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.
-- **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you, and which country you are in (asked with a rounded position).
+- **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you, the roundabouts along your route, a fuel station when the tank runs low, and which country you are in (asked with a rounded position).
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area. With Live weather switched on, an electric car also asks Open-Meteo for the temperature where you are, and for the heights of about 100 points spread along your route (to work out how hills and cold change the battery use). Those points are the route's shape, so Open-Meteo can see where you are heading. Nothing else about you is sent.
 - **Terrain Tiles (Amazon Web Services open data):** ground heights for the hill shading, only with Hill shading switched on. It receives the area of the map you're looking at, plus your IP address.
 - **Postcodes.io:** looking up UK postcodes you search for.
@@ -53,6 +53,7 @@ To work, the app sends requests to these services. A request contains only what 
 
 ## Optional features
 
+- **Fuel level from the car:** for a petrol or diesel car, the app reads the fuel level over Android Auto when you allow it, to warn you when the range gets short. It stays on your device.
 - **Battery level from a widget:** for an electric car, you can pick the home-screen widget of your car maker's app. The app reads the battery level and range from it, on your device, and sends them nowhere. With automatic refresh on, the widget asks the car maker's own server through the car maker's app. To list the widgets, the GitHub version may see which apps are installed; that list never leaves your device.
 - **Electric car data:** when you pick your car's model, the app downloads an open list of electric cars. It is the same file for everyone.
 - **Voice search:** when you tap the microphone, your speech is turned into text by your device's speech recognition service (usually Google's). The app receives only the text.

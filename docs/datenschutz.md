@@ -16,7 +16,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 
 - **Standort (genau und ungefähr):** für Kartenposition, Routenführung, Warnungen und die Suche in der Nähe. Während einer Navigation nutzt die App den Standort auch, wenn sie im Hintergrund läuft; dafür zeigt Android eine dauerhafte Benachrichtigung.
 - **Benachrichtigungen:** für die Navigations-Benachrichtigung und die Parkzeit mit ihrer Erinnerung.
-- **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Er bleibt auf dem Gerät.
+- **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Bei einem Benziner oder Diesel liest sie auf dem gleichen Weg den Tankfüllstand für die Reichweitenwarnung. Beides bleibt auf dem Gerät.
 - **Bluetooth (freiwillig):** um zu erkennen, mit welchem Auto sich das Handy verbindet, und um dir beim Trennen die zuletzt bekannte Position als Parkplatz zu merken. Gespeichert werden Name und Bluetooth-Adresse des Autos; beides bleibt auf dem Gerät und steht nur in einer Sicherung, die du selbst erstellst. In den Einstellungen abschaltbar.
 - **Start nach dem Einschalten:** nur damit eine laufende Parkzeit und ihre Erinnerung einen Neustart des Handys überstehen.
 - **Installierte Apps sehen (nur GitHub-Version):** um die Widgets für den Ladestand aufzulisten. Die Liste verlässt das Gerät nicht.
@@ -34,7 +34,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Esri, MapTiler (nur mit eigenem Schlüssel) | Satellitenbilder | Kartenausschnitt |
 | TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
 | Mapbox (nur wenn ein eigener Token gespeichert ist) | Fuß- und Radwege | Start und Ziel |
-| OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems, overpass.private.coffee und ersatzweise maps.mail.ru, Russland), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
+| OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems, overpass.private.coffee und ersatzweise maps.mail.ru, Russland), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Kreisverkehre auf der Route, Tankstellen bei wenig Sprit, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
 | Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |

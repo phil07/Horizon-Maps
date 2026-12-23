@@ -942,6 +942,9 @@ object TomTomRest {
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
                 // the road number (E39, 169) beside the name, as on Mapbox's routes (desko1973, #371)
                 ref = RoadRefs.beside(street, nums, cc),
+                // (TomTom gives the turn from the way in to the way out, right positive)
+                rbIn = if (i.has("turnAngleInDecimalDegrees")) 0.0 else -1.0,
+                rbOut = if (i.has("turnAngleInDecimalDegrees")) ((i.optDouble("turnAngleInDecimalDegrees", 0.0) % 360.0) + 360.0) % 360.0 else -1.0,
             )
         }
         // A roundabout can come as two instructions, one entering it (with the exit number) and one for leaving it, a few metres on, which
@@ -1042,7 +1045,7 @@ object TomTomRest {
             if (b > a) vignettes += cum[a] to cum[b]
         }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.limits = limits; it.toll = toll }
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.limits = limits; it.toll = toll }
     }
 }
 

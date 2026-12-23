@@ -264,7 +264,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var arriveFlash by mutableStateOf(false)
     var arrival by mutableStateOf<ArrivalInfo?>(null)
     /** A quicker route than the one being followed, found while driving. */
-    class FasterRoute(val route: Route, val savedMin: Int)
+    class FasterRoute(val route: Route, val savedMin: Int, /** The route it was changed from, when the app switched by itself: nothing left to accept, only to undo. */ val left: Route? = null)
     var faster by mutableStateOf<FasterRoute?>(null)
     var liveAlts by mutableStateOf<List<LiveAlt>>(emptyList())
     var radar by mutableStateOf<List<RadarItem>>(emptyList())
@@ -3268,8 +3268,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     chargerExtra = charger?.extra.orEmpty(), chargerId = charger?.chargeId.orEmpty())
             }
             // chargers: only the providers and speeds chosen in Settings, and none further off than the Charger detour (#343)
-            val evKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0); val evNames = chargerNames()
-            val spots1 = if (chargers) spots0.filter { s -> chargerPlaceOk(s.place, evKw, evNames, s.chargerExtra) && (evDetourMin <= 0 || s.detour < 0 || s.detour <= evDetourMin * 60.0) } else spots0
+            val evKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0); val evMine = ChargeOperators.onlyMine(prefs)
+            val spots1 = if (chargers) spots0.filter { s -> chargerPlaceOk(s.place, evKw, evMine, s.chargerExtra) && (evDetourMin <= 0 || s.detour < 0 || s.detour <= evDetourMin * 60.0) } else spots0
             // petrol stations: each one's price for your fuel, from the price service the app already uses (and any priced station
             // the search missed); everything else as it was
             val spots = if (fuelList) {
@@ -3917,6 +3917,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 clearRouteLimitIfNeeded()
                 // a saved (or sent) route: the choice that goes the same way as before, when one does
                 active = if (preferVia.isBlank()) 0 else rs.indexOfFirst { com.headunit.launcher.ui.viaOf(it) == preferVia }.coerceAtLeast(0)
+                if (!keepVia || preferVia.isNotBlank()) pickedSlower = active > 0 && rs[active].time > rs.minOf { it.time } + 60.0
                 prediction = null; predictionAt = 0L
                 charge.routesOffered(picked = preferVia.isNotBlank() || mineRs.isNotEmpty())
                 updateRouteZones()
@@ -3960,6 +3961,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (byUser) charge.userPicked = true
         map.stopFly()
         active = i; lastIdx = 0
+        if (byUser) pickedSlower = routes[i].time > routes.minOf { it.time } + 60.0
         updateRouteZones()
         drawRoutes()
         val r = routes[i]
@@ -4859,6 +4861,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { tripShare.tick(p) } catch (e: Exception) { softFail(e) }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
+        try { fuelRange.check(p) } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
         try { borders.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
@@ -5453,22 +5456,21 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The charger filter from Settings, as one line for the list ("50 kW+ · Ionity, Tesla"), or empty when none is set (Seali7Aut, #343). */
     fun chargerFilterText(): String {
         val kw = prefs.i(PreferenceKeys.EV_MIN_KW, 0)
-        val names = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val sel = ChargeOperators.selected(prefs)
+        val names = if (ChargeOperators.onlyMine(prefs) == null) emptyList() else ChargeOperators.all.filter { it.id in sel }.map { it.label } + ChargeOperators.typed(prefs)
         return listOfNotNull(if (kw > 0) "$kw kW+" else null, if (names.isNotEmpty()) names.joinToString(", ") else null).joinToString(" · ")
     }
 
     /** Drops chargers known to be slower than the wanted speed, or from other providers. A charger whose speed isn't known stays. */
     /** The Settings charger filter (providers, speed) for a place in the along-the-route list; unknown speeds stay in. */
-    private fun chargerPlaceOk(p: Place, minKw: Int = prefs.i(PreferenceKeys.EV_MIN_KW, 0), names: List<String> = chargerNames(), extra: String = ""): Boolean {
+    private fun chargerPlaceOk(p: Place, minKw: Int = prefs.i(PreferenceKeys.EV_MIN_KW, 0), mine: ((String) -> Boolean)? = ChargeOperators.onlyMine(prefs), extra: String = ""): Boolean {
         val text = (p.name + " " + p.sub + " " + extra).lowercase()
         val kw = if (minKw > 0) kwRe.find(text)?.groupValues?.get(1)?.toDoubleOrNull() else null
-        return (minKw <= 0 || kw == null || kw >= minKw) && (names.isEmpty() || names.any { it in text })
+        return (minKw <= 0 || kw == null || kw >= minKw) && (mine == null || mine(text))
     }
     /** A charger is from one of the providers chosen in Settings (or none are). */
     internal fun chargerProviderOk(c: Nearby): Boolean = chargerPlaceOk(c.place, minKw = 0, extra = c.op.orEmpty() + " " + c.extra)
-    internal fun chargerOpOk(op: String?): Boolean = chargerNames().let { names -> names.isEmpty() || names.any { it in op.orEmpty().lowercase() } }
     private val kwRe = Regex("(\\d+(?:\\.\\d+)?)\\s*kW", RegexOption.IGNORE_CASE)
-    private fun chargerNames() = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
     /** The Chargers button: on a route, the overview of chargers along it (pins on the whole route, with the detour each adds); otherwise the nearby list. */
     fun showChargers() {
@@ -5478,15 +5480,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun filterChargers(l: List<Nearby>): List<Nearby> {
         val minKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0)
-        val names = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val mine = ChargeOperators.onlyMine(prefs)
         val maxDetour = prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0)
-        if (minKw <= 0 && names.isEmpty() && maxDetour <= 0) return l
+        if (minKw <= 0 && mine == null && maxDetour <= 0) return l
         return l.filter { n ->
             val kw = kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull()
             val fastEnough = minKw <= 0 || kw == null || kw >= minKw
-            val text = (n.place.name + " " + n.place.sub + " " + n.extra).lowercase()
+            val text = n.op.orEmpty() + " " + n.place.name + " " + n.place.sub + " " + n.extra
             val closeEnough = maxDetour <= 0 || !n.ahead || n.detourMin < 0 || n.detourMin <= maxDetour
-            fastEnough && closeEnough && (names.isEmpty() || names.any { it in text })
+            fastEnough && closeEnough && (mine == null || mine(text))
         }
     }
 
@@ -7549,6 +7551,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private val motorways = MotorwayWatch(this)
     private val weatherWatch = WeatherWatch(this)
+    internal val fuelRange = FuelRange(this)
 
     /** The country's official live incidents (Spain, the Netherlands), when incidents are on. */
     private fun roadFeed(p: LL): RoadFeed? = if (prefs.b(PreferenceKeys.INCIDENTS, true)) RoadFeed.at(detectedCountry, p) else null
@@ -7834,6 +7837,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
                     if (force && list.isNotEmpty()) showAlternatives(list.map { it.line() })
                     val best = list.minByOrNull { it.diffMin }
+                    if (!force && best != null && autoReroute(cur, best.route, -best.diffMin)) return@launch
                     if (best != null && best.diffMin <= -3 && liveSaid.add(best.diffMin / 2)) {
                         if (isCar) {
                             // the car screen has no grey routes to tap: the same Switch / Keep offer as without live alternatives, so the voice isn't alone (#525)
@@ -7848,6 +7852,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val best = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.minByOrNull { it.time } ?: return@launch
                 val saved = ((same.time - best.time) / 60.0).toInt()
                 if (saved >= 3 && best.time < same.time * 0.95) {
+                    if (autoReroute(cur, best, saved)) return@launch
                     faster = FasterRoute(best, saved)
                     speak(L.t("A faster route is available, saving {0} minutes", saved), true)
                     val shown = faster
@@ -7897,6 +7902,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     internal var curProgress = 0.0
+    private var ringsAskedFor: Route? = null
     private var lastTrafficAt = 0L
     private var trafficBusy = false
 
@@ -7993,6 +7999,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     fun acceptFaster() {
         val fr = faster ?: return
+        if (fr.left != null) { faster = null; return }
+        pickedSlower = false
         // (offered from the live alternatives: switched the same way as a tap on one of them, so they're cleared too)
         val i = liveAlts.indexOfFirst { it.route === fr.route }
         if (i >= 0) { faster = null; switchToAlt(i); return }
@@ -8007,7 +8015,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         toast(L.t("Switched to the faster route"), 2500)
     }
 
-    fun dismissFaster() { faster = null; lastFasterCheck = System.currentTimeMillis() + 300_000L }
+    fun dismissFaster() { val done = faster?.left != null; faster = null; if (!done) lastFasterCheck = System.currentTimeMillis() + 300_000L }
 
     private val liveSaid = HashSet<Int>()
     private var lastBeat = 0L
@@ -8041,26 +8049,58 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         } catch (e: Exception) { }
     }
 
-    /** Switches to one of the grey alternatives on the map. */
-    fun switchToAlt(i: Int) {
-        val a = liveAlts.getOrNull(i) ?: return
-        altListOpen = false
-        val old = route; val oldProg = curProgress
+    /** Carries on along [r], another way to the same place, from where the car is on it. */
+    private fun driveOnto(r: Route) {
         routeFracBase = routeFrac.coerceIn(0f, 1f)
-        routes = listOf(a.route); active = 0
+        routes = listOf(r); active = 0
         // Seed matching at the car's actual location and direction instead of route index zero.
-        val atCar = fix?.let { f -> RouteMatcher.snap(a.route, f.pos, 0, if (f.speed > 2.5) f.heading else goodHead) }
+        val atCar = fix?.let { f -> RouteMatcher.snap(r, f.pos, 0, if (f.speed > 2.5) f.heading else goodHead) }
         lastIdx = atCar?.segmentIndex ?: 0
         if (atCar != null) curProgress = atCar.progress
         said.clear(); offCount = 0; trustProg = atCar?.progress ?: -1.0; liveSaid.clear()
         // the arrow's smooth movement still held the distance along the OLD route: read against this one (which starts later) it put
         // you hundreds of metres ahead, with the directions to match, until the next GPS fix (Mikrz, #580)
-        if (atCar != null && atCar.dist < 45.0) { glideRoute = a.route; glideOnRoute = true; gProg = atCar.progress; mProg = atCar.progress; gPos = atCar.point }
+        if (atCar != null && atCar.dist < 45.0) { glideRoute = r; glideOnRoute = true; gProg = atCar.progress; mProg = atCar.progress; gPos = atCar.point }
         else { glideRoute = null; glideOnRoute = false }
         clearLiveAlts()
         lastFasterCheck = System.currentTimeMillis()
         drawRoutes()
         updateRouteZones()
+    }
+
+    /** The way being driven was chosen by the driver though a clearly quicker one was there: faster routes are only offered then. */
+    private var pickedSlower = false
+    private var autoPausedUntil = 0L
+
+    /** Takes the faster route [to] by itself, when that's on and the driver didn't choose this way: it says so, and "Old route" goes back. */
+    private fun autoReroute(from: Route, to: Route, saved: Int): Boolean {
+        if (!AutoReroute.takes(prefs.b(PreferenceKeys.AUTO_REROUTE, true), saved, prefs.i(PreferenceKeys.AUTO_REROUTE_MIN, AutoReroute.MIN_SAVED),
+                pickedSlower || drivingMine.isNotEmpty(), System.currentTimeMillis(), autoPausedUntil)) return false
+        driveOnto(to)
+        val done = FasterRoute(to, saved, left = from)
+        faster = done
+        speak(Lang.t("Schnellere Route gefunden. Die Route wurde geändert und spart etwa $saved Minuten.", "Faster route found. The route has changed and saves about $saved minutes."), true)
+        scope.launch { delay(20_000); if (faster === done) faster = null }
+        return true
+    }
+
+    /** "Old route" after the app switched by itself: back onto it, and it only offers for a while. */
+    fun undoReroute() {
+        val old = faster?.left ?: return
+        faster = null
+        autoPausedUntil = System.currentTimeMillis() + AutoReroute.PAUSE_MS
+        driveOnto(old)
+        recenter(byUser = true)
+        toast(Lang.t("Alte Route wieder aktiv", "Back on your previous route"), 2500)
+    }
+
+    /** Switches to one of the grey alternatives on the map. */
+    fun switchToAlt(i: Int) {
+        val a = liveAlts.getOrNull(i) ?: return
+        altListOpen = false
+        pickedSlower = a.diffMin > 0
+        val old = route; val oldProg = curProgress
+        driveOnto(a.route)
         toast(if (a.diffMin < 0) L.t("Switched: about {0} min quicker", -a.diffMin) else if (a.diffMin > 0) L.t("Switched: about {0} min longer", a.diffMin) else L.t("Switched route"), 3000)
         // back to following you on the new route (the map had zoomed out to show the routes)
         recenter(byUser = true)
@@ -8372,11 +8412,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // going round a roundabout: the roundabout symbol stays until you leave it, instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
             val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && cur.off - it.off < 250.0 }
+            if (ringsAskedFor !== r) { ringsAskedFor = r; searchScope.launch { try { Roundabouts.fetchFor(ctx, r) } catch (e: Exception) { softFail(e) } } }
+            val rb = Roundabouts.withArms(ctx, r, inRb ?: cur, roundaboutClockwise)
             val newTurn = TurnInfo(
                 d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
                 if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
                 laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
-                exitNo = cur.exitNo, rbIn = (inRb ?: cur).rbIn, rbOut = (inRb ?: cur).rbOut, rbExits = (inRb ?: cur).rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
+                exitNo = cur.exitNo, rbIn = rb.rbIn, rbOut = rb.rbOut, rbExits = rb.rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
                 junctionPic = cur.junctionPic, sides = cur.sides,
                 thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
                 ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
@@ -9232,11 +9274,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     // ---- voice commands ----
     /**
      * Understands simple spoken commands. Returns null when it isn't a command (the words are then searched for),
-     * "share" when the ETA should be shared, "search:<place>" to search for a place, or "" when it was handled.
+     * "share" when the ETA should be shared, "search:<place>" to search for a place, "stop:<place>" for a stop on the way, or "" when it was handled.
      */
     fun handleVoice(raw: String): String? {
+        val said = raw.lowercase(Locale.UK).trim().removePrefix("hey horizon").removePrefix("hallo horizon").trim(' ', ',', '.', '?', '!')
+        if (L.lang == "de") GermanVoice.place(said)?.let { return it }
         // (a command in Dutch, German, French or Spanish is turned into the English words matched below)
-        val t = L.voiceToEnglish(raw.lowercase(Locale.UK).trim().removePrefix("hey horizon").trim(' ', ',', '.', '?', '!'))
+        val t = L.voiceToEnglish(said)
         fun has(vararg w: String) = w.any { t.contains(it) }
         val f = Clock.format()
         fun say(s: String) { val x = L.t(s); toast(x, 3500); speak(x, true) }
@@ -9290,7 +9334,32 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (has("zoom out")) { zoom(-1.0); return "" }
         if (has("north up")) { if (!northUp) toggleNorthUp(); return "" }
         if (t == "3d" || t == "2d" || has("three d", "two d")) { if ((t.contains("3") || t.contains("three")) != tilt3d) toggleTilt(); return "" }
+        // where you parked, the photos on the map, the limit here
+        if (has("where is my car", "where's my car", "where did i park", "back to the car")) {
+            val q = prefs.s(PreferenceKeys.PARKED_SPOT, "").split(',').mapNotNull { it.toDoubleOrNull() }
+            if (q.size < 2) say(Lang.t("Es ist kein Parkplatz gespeichert", "No parking spot is saved")) else walkTo(LL(q[0], q[1]), L.t("Your car"), car = true)
+            return ""
+        }
+        if (has("i parked here", "remember where i parked")) {
+            val p = fix?.pos
+            if (p == null) say(Lang.t("Ich kenne deinen Standort gerade nicht", "I don't know where you are right now"))
+            else { prefs.put(PreferenceKeys.PARKED_SPOT, String.format(Locale.US, "%.6f,%.6f,%d", p.lat, p.lon, System.currentTimeMillis())); say(L.t("Saved where you parked")) }
+            return ""
+        }
+        if (has("satellite")) {
+            val on = !Regex("\\b(off|aus|normal|standard)\\b").containsMatchIn(t)
+            prefs.put(PreferenceKeys.SATELLITE, on); say(if (on) Lang.t("Satellitenkarte an", "Satellite on") else Lang.t("Satellitenkarte aus", "Satellite off")); return ""
+        }
+        if (has("speed limit")) {
+            val ms = speedLimit
+            say(if (ms == null) Lang.t("Das Tempolimit hier kenne ich nicht", "I don't know the speed limit here")
+                else if (imperial) Lang.t("Hier gelten ${Math.round(ms * 2.23694)} Meilen pro Stunde", "The limit here is ${Math.round(ms * 2.23694)} miles per hour")
+                else Lang.t("Hier gilt Tempo ${Math.round(ms * 3.6)}", "The limit here is ${Math.round(ms * 3.6)} kilometres per hour"))
+            return ""
+        }
         if (has("what time")) { say(L.t("It's {0}", f.format(Date()))); return "" }
+        Regex("^(?:add|put|insert) (?:a |an )?(?:stop|stopover)(?: at| in| to| for)? (.+)$").find(t)?.let { return "stop:" + it.groupValues[1] }
+        if (L.lang == "de") GermanVoice.lookFor(said)?.let { return it }
         // "take me to …", "navigate to …"
         Regex("^(?:go to|take me to|navigate to|drive to|directions to|head to|find|search for|show me)\\s+(.+)$").find(t)?.let { return "search:" + it.groupValues[1] }
         return null
@@ -9735,6 +9804,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { applyStyle(lastDark) } catch (e: Exception) { }
     }
 
+    private val voiceChoice = VoiceChoice(prefs)
+
+    /** The voices to pick from in Settings (its name, and whether it needs the internet), best first. */
+    fun installedVoices(): List<Pair<String, Boolean>> {
+        val t = tts?.takeIf { ttsReady } ?: return emptyList()
+        return L.voiceLocales.firstNotNullOfOrNull { loc -> voiceChoice.installed(t, loc).takeIf { it.isNotEmpty() } }.orEmpty().map { it.name to it.isNetworkConnectionRequired }
+    }
+
+    /** Settings > Voice: speaks with [name] from now on ("" the best one, [VoiceChoice.SYSTEM] the phone's), with a sample. */
+    fun useVoice(name: String) { prefs.put(PreferenceKeys.TTS_VOICE, name); setVoiceLanguage(); testVoice() }
+
     /**
      * Gives the speech engine the language's voice: the first of [L.voiceLocales] it has (for Hong Kong, Cantonese before
      * Mandarin). The answer for the last one tried if none is there.
@@ -9744,7 +9824,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         var r: Int? = null
         for (loc in L.voiceLocales) {
             r = try { t.setLanguage(loc) } catch (e: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
-            if (r != null && r >= TextToSpeech.LANG_AVAILABLE) return r
+            if (r != null && r >= TextToSpeech.LANG_AVAILABLE) { voiceChoice.apply(t, loc); return r }
         }
         return r
     }

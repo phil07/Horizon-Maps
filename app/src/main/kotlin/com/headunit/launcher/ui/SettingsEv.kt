@@ -148,7 +148,7 @@ internal fun EvCarItem(prefs: Prefs) {
         label + (kwh?.let { " · ${evNum(it)} kWh" } ?: "") + (kw?.let { " · max. ${evNum(Math.round(it).toDouble())} kW" } ?: "")
     }
     // (the dataset's licence asks for the source to be shown)
-    SItem(Lang.t("Fahrzeug", "Vehicle"), sub + Lang.t("\nFahrzeugdaten: ", "\nVehicle data: ") + EvCars.SOURCE)
+    SItem(Lang.t("Automodell", "Car model"), sub + Lang.t("\nFahrzeugdaten: ", "\nVehicle data: ") + EvCars.SOURCE)
     // the buttons sit on their own line, as for the widget below
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SButton(if (label.isBlank()) Lang.t("Wählen", "Choose") else Lang.t("Ändern", "Change"), primary = label.isBlank()) { picking = true }
@@ -183,7 +183,7 @@ internal fun EvCarDialog(prefs: Prefs, onClose: () -> Unit) {
     fun pick(car: EvCar) { EvCars.select(prefs, car); onClose() }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Lang.t("Fahrzeug", "Vehicle"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(Lang.t("Automodell", "Car model"), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             when {
                 failed -> {
                     Text(Lang.t("Fahrzeugdaten nicht verfügbar. Internetverbindung prüfen.", "Vehicle data unavailable. Check the internet connection."), color = c.sub, fontSize = 15.sp)

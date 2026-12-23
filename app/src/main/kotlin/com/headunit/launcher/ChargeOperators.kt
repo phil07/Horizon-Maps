@@ -51,15 +51,33 @@ object ChargeOperators {
 
     fun setSelected(prefs: Prefs, ids: Set<String>) = prefs.put(PreferenceKeys.EV_PREF_OPS, all.map { it.id }.filter { it in ids }.joinToString(","))
 
+    /** The networks typed in by name, for ones the list doesn't have. */
+    fun typed(prefs: Prefs): List<String> = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Whether a charger's operator, name and details (one text) belong to one of the driver's networks. */
+    fun mine(prefs: Prefs): (String) -> Boolean {
+        val ids = selected(prefs); val names = typed(prefs).map { it.lowercase() }
+        return { text -> find(text, ids) != null || names.any { it in text.lowercase() } }
+    }
+
+    /** [mine] with "Only show my networks" on; null when all chargers are shown. */
+    fun onlyMine(prefs: Prefs): ((String) -> Boolean)? =
+        if (prefs.b(PreferenceKeys.EV_PROVIDERS_ONLY, false) && (selected(prefs).isNotEmpty() || typed(prefs).isNotEmpty())) mine(prefs) else null
+
+    /** Names typed into the former "Only these providers" field, split into networks the list has (their ids) and the rest. */
+    fun split(names: String): Pair<List<String>, List<String>> {
+        val ids = LinkedHashSet<String>(); val rest = ArrayList<String>()
+        for (n in names.split(',').map { it.trim() }.filter { it.isNotEmpty() }) 
+            // (one town's Stadtwerke stays its own name: the entry in the list stands for all of them)
+            find(n)?.takeUnless { it.id == "stadtwerke" && !n.equals("stadtwerke", true) }?.let { ids += it.id } ?: rest.add(n)
+        return all.map { it.id }.filter { it in ids } to rest
+    }
+
     private fun find(text: String?, ids: Collection<String>? = null): ChargeOperator? {
         if (text.isNullOrBlank()) return null
         val t = text.lowercase()
         return all.firstOrNull { o -> (ids == null || o.id in ids) && patterns[o.id].orEmpty().any { it.containsMatchIn(t) } }
     }
-
-    /** Whether [n] is run by (or branded as) one of the operators [ids]. */
-    fun matches(n: Nearby, ids: Set<String>): Boolean =
-        ids.isNotEmpty() && (find(n.op, ids) != null || find(n.place.name, ids) != null)
 
     // company-form words left off a raw operator name, so it fits the narrow stop list
     private val legalForm = Regex("(?i)[\\s,]+(gmbh|mbh|ag|se|kg|ohg|ug|b\\.v\\.|bv|ltd\\.?|s\\.a\\.|sas|s\\.r\\.l\\.|aktiengesellschaft|und co\\.?\\s*kg|& co\\.?\\s*kg|co\\.?\\s*kg)(?=\\W|$).*$")

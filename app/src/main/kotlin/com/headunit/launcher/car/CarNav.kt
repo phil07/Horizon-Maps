@@ -166,6 +166,10 @@ class CarNavSession : Session() {
         if (carEnergyListener == null && granted(com.headunit.launcher.CarData.CAR_FUEL)) try {
             val l = OnCarDataAvailableListener<EnergyLevel> { data ->
                 if (!carDataOn()) { com.headunit.launcher.CarData.soc = null; return@OnCarDataAvailableListener }
+                holder.engine?.takeUnless { it.isEv }?.let { e ->
+                    fun <T : Any> given(v: CarValue<T>) = if (v.status == CarValue.STATUS_SUCCESS) v.value else null
+                    e.fuelRange.reading(given(data.fuelPercent)?.let { Math.round(it).coerceIn(0, 100) }, given(data.rangeRemainingMeters)?.let { Math.round(it / 1000f) }?.takeIf { it >= 5 })
+                }
                 pick(data.batteryPercent) { pct ->
                     val first = com.headunit.launcher.CarData.soc == null
                     com.headunit.launcher.CarData.soc = pct?.let { Math.round(it).coerceIn(0, 100) }
@@ -875,7 +879,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${e.resume != null}"
+        val sig = "${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.faster?.left != null}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${e.resume != null}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -932,6 +936,11 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             // the app's settings card is over the map: one button to close it (as for the search card below; while navigating,
             // the search and stops cards too)
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_close)).setOnClickListener { closeSearch() }.build())
+        } else if (guiding && fr?.left != null) {
+            // it switched by itself: the way back, for a few seconds
+            strip.addAction(Action.Builder().setTitle(com.headunit.launcher.Lang.t("Alte Route", "Old route")).setOnClickListener { e?.undoReroute(); invalidate() }.build())
+            strip.addAction(sound)
+            if (!stopOnCard(e)) strip.addAction(Action.Builder().setTitle(L.t("Stop")).setOnClickListener { e?.endRoute(); invalidate() }.build())
         } else if (guiding && fr != null) {
             // a faster route turned up: switch or keep (also on the map card, for cars that pass taps on)
             strip.addAction(Action.Builder().setTitle(L.t("Switch −{0} min", fr.savedMin)).setOnClickListener { e?.acceptFaster(); invalidate() }.build())

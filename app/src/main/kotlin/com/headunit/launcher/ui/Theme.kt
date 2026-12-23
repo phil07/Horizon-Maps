@@ -168,6 +168,12 @@ fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
     val neon = Neon.accent
     val dark = dark || neon != null
     var v = (neon?.let { Neon.vw(DarkVw, it) } ?: if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock)
+    // the own accent colour and map brightness (Settings > Screen & theme); neon keeps its own
+    if (neon == null) com.headunit.launcher.AppLook.prefs?.let { p ->
+        val light = p.i(if (dark) com.headunit.launcher.PreferenceKeys.MAP_LIGHT else com.headunit.launcher.PreferenceKeys.MAP_LIGHT_DAY, 0).coerceIn(-50, 50)
+        val own = p.s(com.headunit.launcher.PreferenceKeys.ACCENT_COLOUR, "").takeIf { it.isNotBlank() }?.let { try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { null } }
+        v = v.copy(accent = own ?: v.accent, mapTint = if (light == 0) v.mapTint else (if (light > 0) Color.White else Color.Black).copy(alpha = kotlin.math.abs(light) / 100f))
+    }
     // text that sits directly on the background always takes whichever of white or near-black reads best
     run {
         fun cr(a: Color, b: Color): Float {
@@ -180,7 +186,7 @@ fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
         if (cr(sub, v.bg) < 4.5f) sub = on
         v = v.copy(onBg = on, onBgSub = sub)
     }
-    val scheme = if (dark) darkColorScheme(primary = v.accent, onPrimary = if (neon != null) Neon.onAccent else Color(0xFF003258), background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
+    val scheme = if (dark) darkColorScheme(primary = v.accent, onPrimary = if (neon != null) Neon.onAccent else if (v.accent.luminance() > 0.2f) Color(0xFF003258) else Color.White, background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
     else lightColorScheme(primary = v.accent, background = v.bg, surface = v.surface, onSurface = v.text, onBackground = v.text)
     CompositionLocalProvider(LocalVw provides v) {
         if (neon != null) MaterialTheme(colorScheme = scheme, typography = Neon.typography, content = content) else MaterialTheme(colorScheme = scheme, content = content)

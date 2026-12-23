@@ -109,11 +109,24 @@ internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
         Lang.t("So viel Reichweite soll bei der Ankunft übrig sein", "The range to have left when you arrive"), onPick = pick(PreferenceKeys.EV_DEST_KM))
     SChoice(Lang.t("Reserve am Ladestopp", "Left at each charger"), distances(10, 20, 30, 50, 80), choice(PreferenceKeys.EV_CHARGER_KM, EvTrip.CHARGER_KM),
         Lang.t("So viel Reichweite soll an jeder Ladesäule noch übrig sein", "The range to have left when you get to a charger"), onPick = pick(PreferenceKeys.EV_CHARGER_KM))
-    PreferredNetworksItem(prefs)
-    if (ChargeOperators.selected(prefs).isNotEmpty())
-        SChoice(Lang.t("Mehrzeit für bevorzugte Anbieter", "Extra time for preferred networks"), listOf(0, 5, 10, 20, 30).map { it.toString() to "$it min" }, choice(PreferenceKeys.EV_PREF_MIN, EvTrip.PREF_MIN),
+    if (ChargeOperators.selected(prefs).isNotEmpty() || ChargeOperators.typed(prefs).isNotEmpty())
+        SChoice(Lang.t("Mehrzeit für meine Anbieter", "Extra time for my networks"), listOf(0, 5, 10, 20, 30).map { it.toString() to "$it min" }, choice(PreferenceKeys.EV_PREF_MIN, EvTrip.PREF_MIN),
             Lang.t("So viel länger darf die Fahrt dafür höchstens dauern", "How much longer the trip may take for them at most"), onPick = pick(PreferenceKeys.EV_PREF_MIN))
     OpenChargeMapItem(prefs)
+}
+
+/** The driver's charging networks: the one list for the planner, the lists and the map, and whether others are shown at all. */
+@Composable
+internal fun NetworksItems(prefs: Prefs) {
+    PreferredNetworksItem(prefs)
+    SFieldItem(Lang.t("Weitere Anbieter", "Other networks"), prefs.s(PreferenceKeys.EV_PROVIDERS, ""), Lang.t("Fehlt einer in der Liste? Namen mit Komma trennen", "One missing from the list? Separate names with commas"),
+        placeholder = Lang.t("z. B. Stadtwerke Kiel", "e.g. Osprey, Gridserve")) {
+        // (the switch is written with it: names without one are the former filter field's, see SettingsMigration)
+        prefs.put(PreferenceKeys.EV_PROVIDERS_ONLY, prefs.b(PreferenceKeys.EV_PROVIDERS_ONLY, false)); prefs.put(PreferenceKeys.EV_PROVIDERS, it.take(120))
+    }
+    if (ChargeOperators.selected(prefs).isNotEmpty() || ChargeOperators.typed(prefs).isNotEmpty())
+        SToggle(prefs, Lang.t("Nur meine Ladeanbieter zeigen", "Only show my networks"), PreferenceKeys.EV_PROVIDERS_ONLY, false,
+            Lang.t("Andere Ladesäulen fehlen dann auf der Karte, in den Listen und bei den Ladestopps", "Other chargers are then left off the map, the lists and the charging stops"))
 }
 
 /** The preferred charging networks, ticked in a drop-down list that stays open, so several can be picked in one go. */
@@ -128,7 +141,7 @@ private fun PreferredNetworksItem(prefs: Prefs) {
         names.size <= 4 -> names.joinToString(", ")
         else -> names.take(3).joinToString(", ") + " + ${names.size - 3}"
     }
-    SItem(Lang.t("Bevorzugte Ladeanbieter", "Preferred charging networks"), chosen + ". " + Lang.t("Sie werden genommen, wenn es kaum länger dauert", "They're used when it hardly takes longer"), onClick = { open = true }) {
+    SItem(Lang.t("Meine Ladeanbieter", "My charging networks"), chosen + ". " + Lang.t("Ladestopps nehmen sie, wenn es kaum länger dauert", "Charging stops use them when it hardly takes longer"), onClick = { open = true }) {
         SButton(if (names.isEmpty()) Lang.t("Auswählen", "Choose") else Lang.t("Ändern", "Change")) { open = true }
         // limited height and scrolling: the car's screen is short
         DropdownMenu(open, { open = false }, Modifier.heightIn(max = 360.dp).widthIn(min = 260.dp), containerColor = c.panel) {

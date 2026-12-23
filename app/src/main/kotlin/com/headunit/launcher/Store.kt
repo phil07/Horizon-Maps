@@ -103,6 +103,18 @@ class PlaceStore(private val prefs: Prefs) {
         }
     }
 
+    // ---- the favourites' tags ("Kunden", "Urlaub"), kept by position so they stay through a rename ----
+    private fun tagKey(p: Place) = String.format(java.util.Locale.US, "%.4f,%.4f", p.pos.lat, p.pos.lon)
+    private fun tagMap(): JSONObject = try { JSONObject(prefs.s(PreferenceKeys.FAV_TAGS, "").ifBlank { "{}" }) } catch (e: Exception) { JSONObject() }
+    /** Each tagged favourite's tag. */
+    fun favTags(): Map<Place, String> { val m = tagMap(); return favourites().associateWith { m.optString(tagKey(it)) }.filterValues { it.isNotBlank() } }
+    /** Sets a favourite's tag (blank takes it off). */
+    fun setFavTag(p: Place, tag: String) {
+        val m = tagMap(); val t = tag.trim().take(20)
+        if (t.isEmpty()) m.remove(tagKey(p)) else m.put(tagKey(p), t)
+        prefs.put(PreferenceKeys.FAV_TAGS, m.toString())
+    }
+
     /** Imports saved places without replacing existing favourites; locations within 60 m count as duplicates. */
     fun importFavourites(imported: List<Place>): Pair<Int, Int> {
         val current = favourites().toMutableList()
