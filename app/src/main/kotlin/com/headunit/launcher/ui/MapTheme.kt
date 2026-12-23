@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -12,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import com.headunit.launcher.NavEngine
@@ -27,14 +27,14 @@ val NavEngine.immersive: Boolean get() = prefs.s(PreferenceKeys.MAP_THEME, "imme
 
 /** Surface of floating pills and chips: near-black at night, white by day. */
 @Composable
-fun immSurface(): Color = LocalVw.current.let { if (it.dark) (if (it.dock) Color(0xFF14161D) else if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
+fun immSurface(): Color = LocalVw.current.let { if (Neon.on) it.surface else if (it.dark) (if (it.dock) Color(0xFF14161D) else if (it.rich) Color(0xFF1D1E23) else Color(0xFF1C2030)) else Color(0xFFFFFFFF) }
 
 /**
  * The palette shared by the map screen and the settings: soft charcoal-blue at night, clean white by day,
  * with a Google-like blue accent.
  */
 fun navVw(c: Vw): Vw =
-    if (c.rich) richVw(c)
+    Neon.accent?.let { Neon.vw(c, it) } ?: if (c.rich) richVw(c)
     else if (c.dock) dockVw(c)
     else if (c.dark) c.copy(
         bg = Color(0xFF10131C), panel = Color(0xFF181C29),
@@ -53,7 +53,8 @@ fun navVw(c: Vw): Vw =
  * Real blur is too slow for a head unit, so this is a tinted see-through look; text keeps full contrast.
  */
 fun glassVw(c: Vw): Vw =
-    if (c.rich) {
+    if (Neon.on) c.copy(surface = Color(0xD0080A11), tile = Color(0xA6141926))
+    else if (c.rich) {
         if (c.dark) c.copy(surface = Color(0xC71D1E23), tile = Color(0x992A2C33), line = Color(0x33FFFFFF))
         else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3F0F1F4), line = Color(0x1F141A26))
     }
@@ -66,10 +67,11 @@ fun glassVw(c: Vw): Vw =
 
 /**
  * A floating card: clipped to its shape and filled. Solid cards get a soft drop shadow; see-through (glass) cards don't,
- * because the shadow would show through the fill as a faint ring and corner lines.
+ * because the shadow would show through the fill as a faint ring and corner lines. In the neon look: a thin glowing edge instead.
  */
 fun Modifier.panel(elev: Dp, shape: Shape, fill: Color): Modifier =
-    (if (fill.alpha >= 0.99f) this.shadow(elev, shape) else this).clip(shape).background(fill)
+    Neon.accent?.let { clip(shape).background(fill).border(1.dp, it.copy(alpha = 0.55f), shape) }
+        ?: (if (fill.alpha >= 0.99f) this.shadow(elev, shape) else this).clip(shape).background(fill)
 
 /**
  * The Horizon theme's palette, after Mapbox's navigation demo: flat near-black cards by night and white ones by day, with a bright

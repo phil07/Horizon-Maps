@@ -1,5 +1,7 @@
 package com.headunit.launcher.ui
 
+import com.headunit.launcher.mapColours
+import com.headunit.launcher.setColours
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -64,7 +66,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -213,16 +214,10 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     val roadName = prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     OnChange(roadName) { map.setRoadNameScale(roadName / 100f) }
     // the map theme (Custom: the theme it starts from, with its own colours on top)
-    val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
-    val customOn = mapCols == "custom"
-    val baseCols = if (customOn) prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapCols
-    OnChange(baseCols) { map.setColours(baseCols) }
+    val mapColours = prefs.mapColours()
+    OnChange(mapColours) { map.setColours(mapColours) }
     val mapFont = prefs.s(PreferenceKeys.MAP_FONT, "")
     OnChange(mapFont) { map.setFont(mapFont) }
-    val customDay = prefs.s(PreferenceKeys.CUSTOM_DAY, "")
-    val customNight = prefs.s(PreferenceKeys.CUSTOM_NIGHT, "")
-    val customW = prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100)
-    OnChange(customOn, customDay, customNight, customW) { map.setCustom(customOn, customDay, customNight, customW) }
     val richLook = com.headunit.launcher.AppLook.rich
     OnChange(richLook) { map.setRichRoute(richLook) }
     val camSize = prefs.i(PreferenceKeys.CAM_SIZE, 100)

@@ -296,6 +296,18 @@ internal object PreferenceKeys {
     /** The driver's own HERE key and Mapillary token, for speed limits (LimitSources.kt). */
     const val HERE_KEY = "herekey"
     const val MAPILLARY_KEY = "mapillarykey"
+    /** The user's own keys for satellite photos (optional). */
+    const val ESRI_KEY = "esrikey"
+    const val MAPTILER_KEY = "maptilerkey"
+    /** Where the satellite photos come from: "auto", "landesamt", "tomtom", "esri", "maptiler" or "eox" (see SatelliteSources). */
+    const val SAT_SOURCE = "satsource"
+    /** How much roads and names stand out over them: "subtle", "normal" or "strong". */
+    const val SAT_HYBRID = "sathybrid"
+    /** Fetching a route's photos ahead: "wifi", "always" or "off". */
+    const val SAT_PREFETCH = "satprefetch"
+    /** The look of the app: "standard", or "neon" (dark city, glowing lines, cut corners), and the neon look's colour. */
+    const val LOOK = "look"
+    const val NEON_ACCENT = "neonaccent"
     /** Official weather warnings on the way (WeatherWarnings.kt), reports of wrong-way drivers and the rescue lane (MotorwayWatch.kt). */
     const val WEATHER_WARN = "dwdwarn"
     const val WRONG_WAY_REPORTS = "wrongwayreports"
@@ -726,7 +738,7 @@ class Prefs(ctx: Context) {
         val SEALED_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
-            PreferenceKeys.HERE_KEY, "esrikey", "maptilerkey", PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
+            PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
@@ -899,19 +911,21 @@ fun Prefs.setApiKey(k: String) {
 /** The locator setting as the map takes it: its style and colour ("model" takes "<arrow|car>|<colour>"). */
 fun Prefs.locatorSpec(): Pair<String, String> {
     val loc = locatorStyle()
+    // (the neon look: the arrow in its colour)
+    val arrowColour = neon()?.hex ?: s(PreferenceKeys.ARROW_COLOUR, "#F2F2F6")
     return when (loc) {
         "custom" -> loc to (s(PreferenceKeys.LOCATOR_IMAGE, "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_TURNS, true)) "1" else "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_CIRCLE, false)) "1" else "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_CLEAR, true)) "1" else "0"))
         "model" -> {
             // (your own model, but none saved: the arrow)
             val shape = s(PreferenceKeys.MODEL_SHAPE, "arrow").let { if (it == "own" && s(PreferenceKeys.OWN_MODEL, "").isBlank()) "arrow" else it }
             val carLike = shape != "arrow"
-            loc to (shape + "|" + s(if (carLike) PreferenceKeys.CAR_COLOUR else PreferenceKeys.ARROW_COLOUR, if (carLike) "#F4F5F7" else "#F2F2F6") +
+            loc to (shape + "|" + (if (carLike) s(PreferenceKeys.CAR_COLOUR, "#F4F5F7") else arrowColour) +
                 "|" + (if (b(PreferenceKeys.MODEL_GLOW, true)) "1" else "0") +
                 // your own model: its turn and which copy of the file
                 (if (shape == "own") "|" + s(PreferenceKeys.MODEL_TURN, "0") + "|" + s(PreferenceKeys.OWN_MODEL, "").substringBefore('|') else ""))
         }
         "car" -> loc to s(PreferenceKeys.CAR_COLOUR, "#F4F5F7")
-        else -> loc to s(PreferenceKeys.ARROW_COLOUR, "#F2F2F6")
+        else -> loc to arrowColour
     }
 }
 

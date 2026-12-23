@@ -1,6 +1,7 @@
 
 package com.headunit.launcher.ui
 
+import com.headunit.launcher.neon
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +28,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
@@ -430,7 +430,8 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
     }
     val mapboxMap = prefs.mapSource() == "mapbox"
-    SGroup(L.t("Colours and lettering")) {
+    SGroup(L.t("Colours and lettering"), footer = if (prefs.neon() == null) null else
+        com.headunit.launcher.Lang.t("Das Aussehen „Neon“ ist an und bringt eigene Kartenfarben mit. Deine Auswahl hier gilt wieder, wenn du es ausschaltest.", "The Neon look is on and has map colours of its own. Your choice here applies again when you switch it off.")) {
         // TomTom and OpenStreetMap: every set but Mapbox's own colours (which are Mapbox's map as it comes)
         val otherMaps = setOf("horizon", "twilight", "faded", "grey", "ember", "mono", "forest", "arctic", "contrast", "sepia", "neon", "pastel", "car", "custom")
         val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in otherMaps) "horizon" else it }
@@ -470,6 +471,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Satellite"), "satellite", false)
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
     }
+    if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) SatelliteGroup(prefs)
 }
 
 /** Zoom & tilt: everything that sets how close the map is and its angle. */
@@ -1580,6 +1582,12 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("App theme")) {
         SChoice(L.t("App theme"), listOf("dock" to L.t("Horizon"), "classic" to L.t("Classic")), if (com.headunit.launcher.AppLook.dock) "dock" else "classic",
             L.t("Horizon: rounded cards and one small dock of buttons")) { prefs.put(PreferenceKeys.APP_STYLE, it) }
+        SChoice(com.headunit.launcher.Lang.t("Aussehen", "Look"), listOf("standard" to L.t("Standard"), "neon" to "Neon"), prefs.s(PreferenceKeys.LOOK, "standard"),
+            com.headunit.launcher.Lang.t("Neon: dunkle Stadt mit leuchtenden Linien, in der ganzen App, auf der Karte und in Android Auto. Immer ein Nachtdesign", "Neon: a dark city with glowing lines, throughout the app, on the map and in Android Auto. Always a night look")) { prefs.put(PreferenceKeys.LOOK, it) }
+        prefs.neon()?.let { now ->
+            SChoice(com.headunit.launcher.Lang.t("Neonfarbe", "Neon colour"), listOf("yellow" to com.headunit.launcher.Lang.t("Gelb", "Yellow"), "cyan" to "Cyan", "magenta" to "Magenta"), now.id,
+                com.headunit.launcher.Lang.t("Farbe von Menüs, Hervorhebungen und deinem Pfeil", "The colour of menus, highlights and your arrow")) { prefs.put(PreferenceKeys.NEON_ACCENT, it) }
+        }
         SToggle(prefs, L.t("Glass panels"), "glass", false, L.t("See-through cards tinted by the map. Off gives solid cards"))
         val screenConfig = androidx.compose.ui.platform.LocalConfiguration.current
         val autoPercent = recommendedMainUiScale(screenConfig.screenWidthDp, screenConfig.screenHeightDp)
@@ -1917,6 +1925,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Freiwillig, Tempolimits von Schildern auf Straßenfotos. Von mapillary.com", "Optional, speed limits from signs on street photos. From mapillary.com"), placeholder = L.t("Paste a token")) { prefs.put(PreferenceKeys.MAPILLARY_KEY, it.trim()) }
         com.headunit.launcher.MapillarySigns.status.text.takeIf { it.isNotBlank() && prefs.s(PreferenceKeys.MAPILLARY_KEY, "").isNotBlank() }?.let { SNote("Mapillary, $it") }
     }
+    if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) SatelliteKeysGroup(prefs)
     if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
         SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }
     }

@@ -30,6 +30,8 @@ object KeyTest {
             verdict(ask("https://graph.mapillary.com/map_features?access_token=${enc(k)}&fields=id&limit=1&bbox=13.40500,52.52000,13.40600,52.52100" +
                 "&object_values=${enc("regulatory--*speed-limit*")}", "Mapillary"), Lang.t("Straßenfotos funktionieren", "street photos work"))
         },
+        Check("Esri", PreferenceKeys.ESRI_KEY) { k, _ -> photos(SatelliteSources.esriTiles(k)) },
+        Check("MapTiler", PreferenceKeys.MAPTILER_KEY) { k, _ -> photos(SatelliteSources.maptilerTiles(k)) },
         Check("Met Office", PreferenceKeys.METOFFICE_KEY) { k, _ ->
             verdict(ask("https://data.hub.api.metoffice.gov.uk/sitespecific/v0/point/hourly?latitude=51.5000&longitude=-0.1200", "Met Office", mapOf("apikey" to k, "accept" to "application/json")),
                 Lang.t("Wetter funktioniert", "weather works"))
@@ -72,6 +74,13 @@ object KeyTest {
             "TokenValid" -> Result("Mapbox", State.OK, Lang.t("Token funktioniert", "token works"))
             else -> Result("Mapbox", State.REFUSED, refused(401))
         }
+    }
+
+    /** (Satellite photos: a picture has to come back.) */
+    private fun photos(tiles: String): Pair<State, String> = when (if (Net.offline) null else SatelliteSources.givesPhotos(tiles.replace("{z}", "2").replace("{x}", "1").replace("{y}", "1"))) {
+        true -> State.OK to Lang.t("Satellitenbilder funktionieren", "satellite photos work")
+        false -> State.REFUSED to Lang.t("abgelehnt: Schlüssel falsch, abgelaufen oder ohne Zugriff auf Satellitenbilder", "refused: key wrong, expired or without access to satellite photos")
+        null -> State.UNSURE to noAnswer()
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

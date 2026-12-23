@@ -29,7 +29,9 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Dienst | Wofür | Was übertragen wird |
 | --- | --- | --- |
 | OpenFreeMap | Karte | Kartenausschnitt |
-| EOX (Sentinel-2) | Satellitenbilder ohne TomTom-Schlüssel | Kartenausschnitt |
+| EOX (Sentinel-2) | Satellitenbilder, wenn keine andere Quelle verfügbar oder EOX gewählt ist | Kartenausschnitt, beim Vorabladen auch das Gebiet entlang der Route |
+| Landesvermessungsämter der deutschen Bundesländer | Amtliche Luftbilder in Deutschland, wenn Satellit an ist und kein Schlüssel für eine andere Quelle eingetragen ist oder die Landesämter gewählt sind | Kartenausschnitt, beim Vorabladen auch das Gebiet entlang der Route |
+| Esri, MapTiler (nur mit eigenem Schlüssel) | Satellitenbilder | Kartenausschnitt |
 | TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
 | Mapbox (nur wenn ein eigener Token gespeichert ist) | Fuß- und Radwege | Start und Ziel |
 | OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems, overpass.private.coffee und ersatzweise maps.mail.ru, Russland), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |

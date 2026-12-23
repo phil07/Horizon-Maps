@@ -137,9 +137,12 @@ object MapLibreEngine {
      * empty: while it is in use MapLibre is told it is connected (the online map isn't asked for then), and afterwards it goes back
      * to asking the phone. Call on the main thread.
      */
-    fun packInUse(ctx: Context, on: Boolean) {
-        try { MapLibre.getInstance(ctx.applicationContext); MapLibre.setConnected(if (on) true else null) } catch (e: Throwable) { }
+    fun packInUse(ctx: Context, on: Boolean, what: String = "pack") {
+        if (on) localMaps += what else localMaps -= what
+        try { MapLibre.getInstance(ctx.applicationContext); MapLibre.setConnected(if (localMaps.isNotEmpty()) true else null) } catch (e: Throwable) { }
     }
+    /** What the map reads from the phone's own server with no signal: the downloaded map ("pack"), stored satellite photos ("photos"). */
+    private val localMaps = HashSet<String>()
 
     /** Where the test screen opens: here if a landmark is within 30 km, else at the London Eye (the landmarks are in 69 cities, listed in the credits). */
     fun startFor(ctx: Context, lat: Double, lon: Double): Pair<Double, Double> {
@@ -174,7 +177,7 @@ object MapLibreEngine {
         fun fn(hex: String): String = synchronized(done) { done.getOrPut(hex) { f(hex) } }
     }
     private val HEX = Regex("#[0-9A-Fa-f]{6}\\b")
-    private fun themed(json: String, t: MapTheme?): String = if (t == null) json else HEX.replace(json) { t.fn(it.value) }
+    internal fun themed(json: String, t: MapTheme?): String = if (t == null) json else HEX.replace(json) { t.fn(it.value) }
     private fun themed(set: Array<String>, t: MapTheme?): Array<String> = if (t == null) set else Array(set.size) { t.fn(set[it]) }
 
     /**
@@ -552,32 +555,27 @@ object MapLibreEngine {
     const val LIGHT_AZIMUTH = 215.0
     const val LIGHT_POLAR = 48.0
 
-    /** The free satellite photos (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0: free for any use), for everyone with no TomTom key. */
-    private const val FREE_SAT = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"
-    const val FREE_SAT_CREDIT = "Sentinel-2 cloudless 2016 by EOX (contains modified Copernicus Sentinel data 2016)"
-    const val TOMTOM_SAT_CREDIT = "© TomTom"
-
     /**
-     * Satellite photos under the map's roads and names: TomTom's sharp ones with [tomTomKey] (the user's own key), otherwise the free
-     * Sentinel-2 ones (sharp from far out, blurry at street level). The map's own ground, water, parks and buildings are hidden, and its
-     * roads are drawn faintly over the photos, as on the Mapbox satellite map.
+     * Satellite photos ([SatelliteSources]) under the map's roads and names. The map's own ground, water, parks and buildings are hidden,
+     * and its roads are drawn faintly over the photos, as on the Mapbox satellite map.
      */
-    private fun withSatellite(j: JSONObject, tomTomKey: String?) {
-        val src = JSONObject().put("type", "raster").put("tileSize", 256).put("minzoom", 0)
-        if (tomTomKey != null) src.put("tiles", JSONArray().put("https://api.tomtom.com/map/1/tile/sat/main/{z}/{x}/{y}.jpg?key=" + java.net.URLEncoder.encode(tomTomKey, "UTF-8")))
-            .put("maxzoom", 19).put("attribution", TOMTOM_SAT_CREDIT)
-        // (the free photos have no more detail past zoom 15: closer in, the map enlarges those, which saves downloads)
-        else src.put("tiles", JSONArray().put(FREE_SAT)).put("maxzoom", 15).put("attribution", FREE_SAT_CREDIT)
-        j.getJSONObject("sources").put("satellite", src)
+    private fun withSatellite(j: JSONObject, sat: SatLook) {
+        val photos = sat.layers.map { p ->
+            j.getJSONObject("sources").put(p.id, JSONObject().put("type", "raster").put("tiles", JSONArray().put(p.tiles)).put("tileSize", p.tileSize)
+                .put("minzoom", p.minZoom).put("maxzoom", p.maxZoom).put("attribution", p.credit).apply { p.bounds?.let { put("bounds", JSONArray(it)) } })
+            JSONObject().put("id", p.id).put("type", "raster").put("source", p.id)
+                .put("paint", JSONObject().put("raster-fade-duration", 200).put("raster-brightness-max", sat.brightness))
+                .apply { if (p.minZoom > 0) put("minzoom", p.minZoom) }
+        }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
         val hidden = setOf("water", "waterway", "park", "aeroway-area", "aeroway-runway", "rail", "building", "building-3d", "scenery", "road-path", "road-tunnel")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i); val id = l.optString("id")
             if (id in hidden || id.startsWith("landuse-") || id.startsWith("landcover-") || id.contains("-casing")) continue
-            if (id.startsWith("road-") && l.optString("type") == "line") l.optJSONObject("paint")?.put("line-opacity", 0.5)
+            if (id.startsWith("road-") && l.optString("type") == "line") l.optJSONObject("paint")?.put("line-opacity", sat.lines)
+            if (sat.labels < 1.0 && l.optString("type") == "symbol") (l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }).put("text-opacity", sat.labels)
             out.put(l)
-            if (id == "background") out.put(JSONObject().put("id", "satellite").put("type", "raster").put("source", "satellite")
-                .put("paint", JSONObject().put("raster-fade-duration", 200)))
+            if (id == "background") photos.forEach { out.put(it) }
         }
         j.put("layers", out)
     }
@@ -606,7 +604,7 @@ object MapLibreEngine {
         try { for (l in st.layers) if (l.id.startsWith(LaneShapes.STANDARD)) l.setProperties(PropertyFactory.visibility(if (on) "visible" else "none")) } catch (e: Throwable) { }
     }
 
-    internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, satellite: Boolean = false, satKey: String? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
+    internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, sat: SatLook? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
         val j = JSONObject(style)
         // the light for the 3D buildings (white, so it doesn't tint them), a little stronger than the Mapbox-engine map's
         j.put("light", JSONObject().put("anchor", "viewport").put("position", JSONArray().put(1.25).put(LIGHT_AZIMUTH).put(LIGHT_POLAR))
@@ -739,7 +737,7 @@ object MapLibreEngine {
                 .put("fill-extrusion-base", get("b")).put("fill-extrusion-opacity", 1).put("fill-extrusion-vertical-gradient", true)))
         // landmark pins: a round badge and the name at each landmark (they show from far out, like Mapbox's landmark icons)
         j.getJSONObject("sources").put("landmark-pins", JSONObject().put("type", "geojson").put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
-        if (satellite) withSatellite(j, satKey)
+        if (sat != null) withSatellite(j, sat)
         return j.toString()
     }
 
@@ -759,7 +757,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, satellite: Boolean = false, satKey: String? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -847,9 +845,9 @@ object MapLibreEngine {
             onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
         val tiltDeg = remember { mutableIntStateOf(60) }
-        val styleJson = remember(style, trafficKey, dusk, satellite, satKey, theme?.key) { withScenery(themed(style, if (satellite) null else theme), dark, trafficKey, dusk, satellite, satKey, if (satellite) null else theme, lat, lon) }
+        val styleJson = remember(style, trafficKey, dusk, sat, theme?.key) { withScenery(themed(style, if (sat != null) null else theme), dark, trafficKey, dusk, sat, if (sat != null) null else theme, lat, lon) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)
-        satShown = satellite
+        satShown = sat != null
         // the light (day, dawn, dusk, night): handed to the 3D drawing, fading over two seconds once the map is showing
         val lightShown = remember { arrayOf<FloatArray?>(null) }
         LaunchedEffect(light) {

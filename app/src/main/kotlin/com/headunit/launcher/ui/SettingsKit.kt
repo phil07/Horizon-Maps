@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -85,7 +84,7 @@ internal fun SGroup(title: String? = null, footer: String? = null, content: @Com
         if (title != null) Text(title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 8.dp))
         // the same card look as the map screen: soft surface with a hairline edge
         // (the Horizon theme: a soft shadow, as the cards on the map have)
-        Box(Modifier.fillMaxWidth().then(if (c.rich || !c.dark) Modifier.shadow(if (c.rich) 5.dp else 2.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
+        Box(Modifier.fillMaxWidth().then(Neon.accent?.let { Modifier.neonBrackets(it) } ?: Modifier).then(if (c.rich || !c.dark) Modifier.shadow(if (c.rich) 5.dp else 2.dp, Look.CardShape) else Modifier).clip(Look.CardShape).background(c.panel)
             .padding(horizontal = 18.dp, vertical = 4.dp).clipToBounds()) {
             // (moved up by a line's height: the first row's hairline is cut off)
             Column(Modifier.fillMaxWidth().offset(y = (-1).dp).animateContentSize()) {

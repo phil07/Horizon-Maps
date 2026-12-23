@@ -1,5 +1,8 @@
 package com.headunit.launcher.car
 
+import com.headunit.launcher.mapColours
+import com.headunit.launcher.setColours
+import com.headunit.launcher.neon
 import com.headunit.launcher.ui.drawManeuver
 import androidx.compose.ui.graphics.asImageBitmap
 import com.headunit.launcher.PreferenceKeys
@@ -250,7 +253,7 @@ class CarNavSession : Session() {
     }
 
     /** Night colours on the car screen: follow the car, the same as the phone, or always day / always night (quick settings on the car). */
-    private fun carDark(): Boolean = when (Prefs(carContext.applicationContext).s(PreferenceKeys.CARTHEME, "car")) {
+    private fun carDark(): Boolean = Prefs(carContext.applicationContext).neon() != null || when (Prefs(carContext.applicationContext).s(PreferenceKeys.CARTHEME, "car")) {
         "day" -> false
         "night" -> true
         // (the evening light all the time, #559: the cards and buttons dark to match)
@@ -421,10 +424,8 @@ class CarNavSession : Session() {
         map.setRichRoute(com.headunit.launcher.AppLook.rich)
         map.setCarModel(prefs.s(PreferenceKeys.CAR_MODEL, "saloon"))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
-        val mapCols = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
-        map.setColours(if (mapCols == "custom") prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapCols)
+        map.setColours(prefs.mapColours())
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))
-        map.setCustom(mapCols == "custom", prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
         map.setCameraSize(prefs.i(PreferenceKeys.CAM_SIZE, 100))
         map.setHazardSize(prefs.i(PreferenceKeys.HAZ_SIZE, 100))
         map.setRouteLimitSize(prefs.i(PreferenceKeys.ROUTE_LIMIT_SIZE, 100))

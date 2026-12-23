@@ -102,7 +102,9 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 | Service | What it gets | What for |
 |---|---|---|
 | OpenFreeMap | The area of the map you're looking at (and your IP address, as with any website) | Map tiles, fonts and symbols |
-| EOX | The area of satellite photo you're looking at | Free satellite photos (when no TomTom key is set) |
+| EOX | The area of satellite photo you're looking at, and along your route when photos are downloaded ahead | Free satellite photos |
+| German state surveying offices | The same, inside Germany | Sharp official aerial photos (when no other source has a key, or chosen) |
+| Esri, MapTiler (with your key) | The area of satellite photo you're looking at | Satellite photos |
 | TomTom (with your key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
 | OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
 | Open-Meteo, RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |

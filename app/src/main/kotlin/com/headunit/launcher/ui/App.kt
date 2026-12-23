@@ -1,5 +1,7 @@
 package com.headunit.launcher.ui
 
+import com.headunit.launcher.mapColours
+import com.headunit.launcher.setColours
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
@@ -27,7 +29,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,7 +119,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // (lukaszsakul, #181: with the phone's dark mode on all the time, Auto kept the map dark all day. On a phone, Auto now goes by
     // sunrise and sunset; "Phone's dark mode" is the choice for matching the phone's own light / dark setting)
     val themeNow = prefs.s(PreferenceKeys.THEME, "auto")
-    val dark = if (themeNow == "phone") sysDark
+    // (the neon look is always a night look)
+    val dark = if (Neon.on) true else if (themeNow == "phone") sysDark
     else resolveDark(if (phoneLike && themeNow == "auto") "sun" else themeNow, prefs.s(PreferenceKeys.LASTLAT, "").toDoubleOrNull(), prefs.s(PreferenceKeys.LASTLON, "").toDoubleOrNull(), nowMs,
         prefs.b(PreferenceKeys.SYSDARKSEEN, false), sysDark,
         prefs.s(PreferenceKeys.NIGHT_FROM, "19:00"), prefs.s(PreferenceKeys.DAY_FROM, "07:00"))
@@ -170,18 +172,10 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // Settings > Map: how much detail, which colours, and where Mapbox's logo goes
     val mapDetail = prefs.mapDetail()
     LaunchedEffect(mapDetail) { map.setMapDetail(mapDetail) }
-    val mapColours = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon")
-    // (anyone who'd picked the short-lived Custom colours keeps the theme it started from)
-    // Custom: the theme it starts from, with its own colours on top
-    val customOn = mapColours == "custom"
-    val baseColours = if (customOn) prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox") else mapColours
-    LaunchedEffect(baseColours) { map.setColours(baseColours) }
+    val mapColours = prefs.mapColours()
+    LaunchedEffect(mapColours) { map.setColours(mapColours) }
     val mapFont = prefs.s(PreferenceKeys.MAP_FONT, "")
     LaunchedEffect(mapFont) { map.setFont(mapFont) }
-    val customDay = prefs.s(PreferenceKeys.CUSTOM_DAY, "")
-    val customNight = prefs.s(PreferenceKeys.CUSTOM_NIGHT, "")
-    val customW = prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100)
-    LaunchedEffect(customOn, customDay, customNight, customW) { map.setCustom(customOn, customDay, customNight, customW) }
     val camSize = prefs.i(PreferenceKeys.CAM_SIZE, 100)
     LaunchedEffect(camSize) { map.setCameraSize(camSize) }
     val hazSize = prefs.i(PreferenceKeys.HAZ_SIZE, 100)
@@ -249,7 +243,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
-    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, nightDusk) { engine.applyStyle(dark) }
+    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, nightDusk, Neon.on) { engine.applyStyle(dark) }
     val sat = prefs.b(PreferenceKeys.SATELLITE, false)
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     LaunchedEffect(sat, b3d) { map.setView(sat, b3d) }
@@ -384,6 +378,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         val tint = c.mapTint
                         if (tint.alpha > 0f) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(tint))
                     } else MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed))
+                    // the neon look: a faint dashed grid over the map (it doesn't take touches)
+                    if (!carHasMap) Neon.accent?.let { a -> Box(Modifier.fillMaxSize().bleedCutout(bleed).neonGrid(a.copy(alpha = 0.07f))) }
                     // at night in 3D, stars and the real moon phase in the sky above the horizon
                     if (!carHasMap && c.dark && engine.tilt3d && !sat && !engine.daylightOutside && prefs.b(PreferenceKeys.NIGHTSKY, true))
                         // (stretched up behind the camera notch with the map: it used to start under it, a hard edge across the top)

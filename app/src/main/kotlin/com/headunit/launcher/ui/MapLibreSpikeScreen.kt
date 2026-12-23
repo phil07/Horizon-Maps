@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import com.headunit.launcher.mapColours
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,10 +102,9 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val lighterGround = dusk || mode == MapLight.DAWN
     val online = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
     // the colour theme (Settings › Map colours; Custom: its starting theme with your own colours, day or night)
-    val colours = prefs.s(com.headunit.launcher.PreferenceKeys.MAP_COLOURS, "horizon")
-    val custom = colours == "custom"
-    val themeId = if (custom) prefs.s(com.headunit.launcher.PreferenceKeys.CUSTOM_BASE, "horizon") else colours
-    val ownJson = if (!custom) "" else prefs.s(if (mode == MapLight.NIGHT || mode == MapLight.DUSK) com.headunit.launcher.PreferenceKeys.CUSTOM_NIGHT else com.headunit.launcher.PreferenceKeys.CUSTOM_DAY, "")
+    val colours = prefs.mapColours()
+    val themeId = colours.base
+    val ownJson = if (!colours.custom) "" else if (mode == MapLight.NIGHT || mode == MapLight.DUSK) colours.night else colours.day
     val tint = prefs.s(com.headunit.launcher.PreferenceKeys.CAR_TINT, "#8A5AD0")
     val tintK = prefs.i(com.headunit.launcher.PreferenceKeys.CAR_TINT_STR, 40)
     val theme = remember(themeId, ownJson, tint, tintK, dark, lighterGround) {
@@ -137,16 +136,16 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
         } finally { if (on == true) { com.headunit.launcher.OfflineServer.mapLibreDone(); MapLibreEngine.packInUse(ctx, false) } }
     }
     val style = packStyle ?: online
-    // (the user's own TomTom key, if there is one: for traffic colours and sharp satellite photos)
+    // (the user's own TomTom key, if there is one: for traffic colours)
     val tomTomKey = engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") }
     // (no traffic on the downloaded map: there's no signal for it, or Offline mode is on)
     val trafficKey = tomTomKey.takeIf { packStyle == null }
-    // satellite (Map options' Satellite, as for the Mapbox map): TomTom's photos with a TomTom key, otherwise the free Sentinel-2 ones.
-    // Not on the downloaded map, which is shown when there's no signal for the photos
-    val satellite = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null
+    // satellite (Map options' Satellite, as for the Mapbox map), from the source Settings › Satellite photos says. Not on the downloaded
+    // map, which is shown when there's no signal for the photos
+    val sat = if (prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null) rememberSatLook(engine) else null
     Box(modifier) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
-            satellite = satellite, satKey = tomTomKey,
+            sat = sat,
             // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
             // line itself shows the slow and stopped stretches)
             hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
@@ -157,13 +156,48 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             // (not on the car screen, which sets its own scale)
             sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness()) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
-        if (satellite) Text(
-            if (tomTomKey != null) MapLibreEngine.TOMTOM_SAT_CREDIT else MapLibreEngine.FREE_SAT_CREDIT,
+        if (sat != null) Text(
+            satCredit(engine, sat),
             color = Color.White, fontSize = 9.sp, maxLines = 2,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 118.dp, bottom = 6.dp, end = 8.dp)
                 .clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 2.dp),
         )
     }
+}
+
+/**
+ * The satellite photos for the settings as they are: the likeliest source straight away, changed once it turns out to refuse the key.
+ * With no signal the map may still ask the phone's own photo store, where a route's photos were put ahead.
+ */
+@Composable
+private fun rememberSatLook(engine: NavEngine): com.headunit.launcher.SatLook {
+    val ctx = LocalContext.current
+    val prefs = engine.prefs
+    val signature = com.headunit.launcher.SatelliteSources.signature(prefs)
+    fun look(p: com.headunit.launcher.SatProvider) = com.headunit.launcher.SatelliteSources.look(prefs, p) { com.headunit.launcher.SatTileCache.tileUrl(ctx, it) }
+    var look by remember(signature) { mutableStateOf(look(com.headunit.launcher.SatelliteSources.likely(prefs))) }
+    androidx.compose.runtime.LaunchedEffect(signature) {
+        look = look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.SatelliteSources.working(prefs) })
+    }
+    if (look.stored) androidx.compose.runtime.LaunchedEffect(Unit) {
+        var local = false
+        try {
+            while (true) {
+                val off = !engine.online()
+                if (off != local) { local = off; MapLibreEngine.packInUse(ctx, off, "photos") }
+                kotlinx.coroutines.delay(5_000L)
+            }
+        } finally { if (local) MapLibreEngine.packInUse(ctx, false, "photos") }
+    }
+    return look
+}
+
+/** Whose photos the map's middle shows (looked at every few seconds, as you drive from one state into the next). */
+@Composable
+private fun satCredit(engine: NavEngine, sat: com.headunit.launcher.SatLook): String {
+    fun now() = (try { engine.map.center() } catch (e: Throwable) { null } ?: engine.fix?.pos).let { sat.creditAt(it?.lat ?: 0.0, it?.lon ?: 0.0) }
+    val text by androidx.compose.runtime.produceState(now(), sat) { while (true) { value = now(); kotlinx.coroutines.delay(5_000L) } }
+    return text
 }
 
 /**

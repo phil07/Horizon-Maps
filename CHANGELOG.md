@@ -1,18 +1,16 @@
 ## Unreleased
 
 ### New
-- Falsches Tempolimit melden: Tippe auf das Tempolimit-Schild oder in Android Auto auf „Hier melden“ und wähle das richtige Limit. Je mehr Fahrer dasselbe melden, desto mehr zählt es für alle. Abschaltbar in den Einstellungen.
-  EN: Report a wrong speed limit: tap the speed limit sign, or Report here in Android Auto, and pick the right one. The more drivers report the same limit, the more it counts for everyone. Can be switched off in Settings.
-- Ein Tipp auf das Tempolimit-Schild zeigt auch, was die einzelnen Quellen sagen. Ein gelber Punkt am Schild bedeutet: Die Quellen sind sich nicht einig.
-  EN: Tapping the speed limit sign also shows what each source says. A yellow dot on the sign means the sources don't agree.
-- Suche nach „Supermarkt“, „Apotheke“, „Bäcker“ und vielen anderen Arten von Orten zeigt zuerst die nächsten in deiner Umgebung.
-  EN: Searching for "supermarket", "pharmacy", "bakery" and many other kinds of place shows the nearest ones around you first.
-- Die Straßennummern deiner Route (A 7, B 27) stehen jetzt als kleine Schilder auf der Karte.
-  EN: The road numbers along your route (A 7, B 27) now show as small signs on the map.
-
-### Fixed
-- Auf Autobahnen stehen im Abbiegehinweis jetzt die nationalen Nummern, also „A 4“ statt „E 40“, so wie auf den Schildern.
-  EN: On motorways the turn card now shows the national number, "A 4" instead of "E 40", as on the signs.
+- Aussehen „Neon“ ist zurück: dunkle Stadt mit leuchtenden Straßen, roten Gebäuden, gelber Route, eckigen Karten und eigener Schrift, in Gelb, Cyan oder Magenta. Zu finden unter Einstellungen › „Bildschirm und Design“, auch für Android Auto.
+  EN: The Neon look is back: a dark city with glowing roads, red buildings, a yellow route, cut corners and its own typeface, in yellow, cyan or magenta. Under Settings › Screen & theme, for Android Auto too.
+- Satellitenbilder ohne Schlüssel sind in Deutschland jetzt scharf: Die Karte zeigt die amtlichen Luftbilder der Landesämter.
+  EN: Satellite photos without a key are now sharp in Germany: the map shows the state surveying offices' official aerial photos.
+- Die Quelle der Satellitenbilder lässt sich auswählen: Landesämter, TomTom, Esri, MapTiler oder EOX. Lehnt eine Quelle deinen Schlüssel ab, nimmt die Automatik die nächste.
+  EN: You can choose where satellite photos come from: state surveys, TomTom, Esri, MapTiler or EOX. If a source refuses your key, the next one is used.
+- Mit eingeschaltetem Satellit lädt die App die Luftbilder deiner Route im WLAN vorab, für Funklöcher unterwegs. Abschaltbar in den Einstellungen.
+  EN: With Satellite on, the app downloads your route's aerial photos ahead on Wi-Fi, for dead spots on the way. Can be switched off in Settings.
+- Wie kräftig Straßen und Namen über dem Satellitenbild erscheinen, ist einstellbar.
+  EN: You can set how strongly roads and names stand out over the satellite photos.
 
 ## 1.0.246 — 2026-10-28
 

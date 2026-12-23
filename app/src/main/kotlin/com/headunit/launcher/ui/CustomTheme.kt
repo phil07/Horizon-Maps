@@ -1,5 +1,7 @@
 package com.headunit.launcher.ui
 
+import com.headunit.launcher.mapColours
+import com.headunit.launcher.setColours
 import com.headunit.launcher.L
 
 import androidx.compose.foundation.background
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -81,9 +82,7 @@ internal fun CustomThemeGroup(prefs: Prefs, engine: com.headunit.launcher.NavEng
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             try {
-                val on = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom"
-                if (on) map.setColours(prefs.s(PreferenceKeys.CUSTOM_BASE, "mapbox"))
-                map.setCustom(on, prefs.s(PreferenceKeys.CUSTOM_DAY, ""), prefs.s(PreferenceKeys.CUSTOM_NIGHT, ""), prefs.i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
+                map.setColours(prefs.mapColours())
             } catch (e: Exception) { }
         }
     }

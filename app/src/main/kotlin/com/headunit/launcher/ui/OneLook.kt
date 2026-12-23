@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -51,21 +51,21 @@ object Look {
     val GAP = 14.dp
     /** The round ✕ (and any round header button). */
     val HEAD_BTN = 44.dp
-    private val panel0 = RoundedCornerShape(PANEL)
-    private val sheet0 = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
-    private val card0 = RoundedCornerShape(CARD)
-    private val tile0 = RoundedCornerShape(TILE)
+    private val panel0 get() = RoundedCornerShape(PANEL)
+    private val sheet0 get() = RoundedCornerShape(topStart = PANEL, topEnd = PANEL)
+    private val card0 get() = RoundedCornerShape(CARD)
+    private val tile0 get() = RoundedCornerShape(TILE)
     // (Horizon: rounder)
-    private val dockSheet = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-    private val dockCard = RoundedCornerShape(30.dp)
-    private val dockTile = RoundedCornerShape(18.dp)
-    val PanelShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else panel0
-    val SheetShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockSheet else sheet0
-    val CardShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else card0
-    val TileShape: RoundedCornerShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockTile else tile0
+    private val dockSheet get() = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    private val dockCard get() = RoundedCornerShape(30.dp)
+    private val dockTile get() = RoundedCornerShape(18.dp)
+    val PanelShape: CornerBasedShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else panel0
+    val SheetShape: CornerBasedShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockSheet else sheet0
+    val CardShape: CornerBasedShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockCard else card0
+    val TileShape: CornerBasedShape @Composable @ReadOnlyComposable get() = if (LocalVw.current.dock) dockTile else tile0
     /** A card with corners of its own size: [r] as before, or the Horizon theme's. */
     @Composable @ReadOnlyComposable
-    fun card(r: androidx.compose.ui.unit.Dp): RoundedCornerShape = if (LocalVw.current.dock) dockCard else RoundedCornerShape(r)
+    fun card(r: androidx.compose.ui.unit.Dp): CornerBasedShape = if (LocalVw.current.dock) dockCard else RoundedCornerShape(r)
 
     /** Text sizes: only these (big number, title, panel title, body, small line, the smallest anything may be). */
     val T_HUGE = 40.sp

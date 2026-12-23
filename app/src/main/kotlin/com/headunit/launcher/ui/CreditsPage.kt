@@ -96,12 +96,17 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                 SGroup(L.t("Map")) {
                     SItem("OpenStreetMap", "© OpenStreetMap contributors. Map tiles by OpenFreeMap © OpenMapTiles.\nOpen Database License (ODbL) 1.0",
                         onClick = { openLink(ctx, "https://www.openstreetmap.org/copyright") })
-                    SItem(L.t("Satellite photos"), MapLibreEngine.FREE_SAT_CREDIT + if (tomTom) "\n" + MapLibreEngine.TOMTOM_SAT_CREDIT else "",
+                    SItem(L.t("Satellite photos"), com.headunit.launcher.SatProvider.EOX.credit + ", CC BY 4.0" + (if (tomTom) "\n" + com.headunit.launcher.SatProvider.TOMTOM.credit else "") +
+                        "\nWith your own key: " + com.headunit.launcher.SatProvider.ESRI.credit + "; " + com.headunit.launcher.SatProvider.MAPTILER.credit +
+                        "\nGermany: " + com.headunit.launcher.SatelliteSources.states.joinToString(", ") { it.credit },
                         onClick = { openLink(ctx, "https://s2maps.eu") })
                     // (only shown with Settings › Hill shading on, the one time those tiles are used)
                     if (MapLibreEngine.hillsUsed) SItem(L.t("Hill shading"), MapLibreEngine.HILLS_CREDIT,
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
+                }
+                SGroup(com.headunit.launcher.Lang.t("Schrift", "Typeface")) {
+                    SItem("Rajdhani", com.headunit.launcher.Lang.t("Im Aussehen „Neon“. ", "In the Neon look. ") + "© 2014 Indian Type Foundry, SIL Open Font License 1.1", onClick = { openLink(ctx, "https://openfontlicense.org") })
                 }
                 SGroup(com.headunit.launcher.Lang.t("Warnungen und Tempolimits", "Warnings and speed limits")) {
                     SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",

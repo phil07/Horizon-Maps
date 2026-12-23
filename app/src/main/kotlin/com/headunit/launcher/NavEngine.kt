@@ -1544,7 +1544,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val forced = if (isCar) prefs.s(PreferenceKeys.CARTHEME, "car").let { it == "night" || it == "dusk" || (dark && (it == "car" || it == "phone")) }
             else prefs.s(PreferenceKeys.THEME, "auto").let { it == "night" || it == "dusk" || it == "dawn" }
         val pos = fix?.pos ?: prefs.s(PreferenceKeys.LASTLAT, "").toDoubleOrNull()?.let { la -> prefs.s(PreferenceKeys.LASTLON, "").toDoubleOrNull()?.let { lo -> LL(la, lo) } }
-        val v = forced && pos != null && Sun.isDay(pos.lat, pos.lon, System.currentTimeMillis())
+        val v = (forced || prefs.neon() != null) && pos != null && Sun.isDay(pos.lat, pos.lon, System.currentTimeMillis())
         if (v != daylightOutside) daylightOutside = v
         map.daylightOutside = v
     }
@@ -1554,6 +1554,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun lightPreset0(dark: Boolean): String {
         try { updateDaylightOutside(dark) } catch (e: Throwable) { }
+        // (the neon look is a night look, whatever the time)
+        if (prefs.neon() != null) return "night"
         // the car screen goes by its own choice (Always day / Always night on the car), not the phone's: with the phone set to Night,
         // picking Always day on the car still left the car's map dark, and the other way round
         if (isCar) when (prefs.s(PreferenceKeys.CARTHEME, "car")) { "day" -> return "day"; "night" -> return "night"; "dusk" -> return "dusk" }
@@ -4003,6 +4005,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
         following = true
         // Settings > Offline maps > Save every route's map: the Mapbox map along this route, kept for when signal drops
+        // Settings › Satellite photos: the photos along this route, kept on the phone
+        if (MapLibreEngine.COMPILED_IN) route?.let { r -> SatTileCache.routeStarted(ctx, prefs, r.pts, ::onWifi) }
         if (!MapLibreEngine.COMPILED_IN) try { route?.let { r -> MapboxOffline.autoSaveRoute(ctx, prefs, offlineRouteName(), r.pts, onWifi()) } } catch (e: Throwable) { }
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
