@@ -23,8 +23,9 @@ object Roundabouts {
     /**
      * A ring: its pieces (one or more OSM ways, joined) and its middle. A mini roundabout: no pieces, [mini] true. [arms]: where
      * the roads off it are, as angles round its middle (the two carriageways of a divided road count as one); null when not known.
+     * [inOnly]: those of them that only lead onto the ring, so are no way out; null when kept from before that was looked at.
      */
-    class Ring(val id: Long, val centre: LL, val pieces: List<List<LL>>, val mini: Boolean, val arms: List<Double>? = null) {
+    class Ring(val id: Long, val centre: LL, val pieces: List<List<LL>>, val mini: Boolean, val arms: List<Double>? = null, val inOnly: List<Double>? = null) {
         val radius: Double = if (pieces.isEmpty()) 0.0 else pieces.flatten().maxOf { Geo.dist(centre, it) }
     }
 
@@ -222,7 +223,8 @@ object Roundabouts {
                         }
                         val am = o.optJSONArray("a")
                         val arms = am?.let { q -> (0 until q.length()).map { q.getDouble(it) } }
-                        rings[o.getLong("id")] = Ring(o.getLong("id"), LL(o.getDouble("la"), o.getDouble("lo")), pieces, o.optBoolean("m", false), arms)
+                        val ins = o.optJSONArray("i")?.let { q -> (0 until q.length()).map { q.getDouble(it) } }
+                        rings[o.getLong("id")] = Ring(o.getLong("id"), LL(o.getDouble("la"), o.getDouble("lo")), pieces, o.optBoolean("m", false), arms, ins)
                     }
                 }
             } catch (e: Exception) { softFail(e) }
@@ -239,6 +241,7 @@ object Roundabouts {
                 for (pc in r.pieces) { val q = JSONArray(); for (p in pc) { q.put(p.lat); q.put(p.lon) }; ps.put(q) }
                 o.put("p", ps)
                 r.arms?.let { am -> val q = JSONArray(); for (x in am) q.put(x); o.put("a", q) }
+                r.inOnly?.let { am -> val q = JSONArray(); for (x in am) q.put(x); o.put("i", q) }
                 a.put(o)
             }
             val f = java.io.File(ctx.filesDir, FILE)
@@ -257,8 +260,8 @@ object Roundabouts {
         if (fetchedFor === route) return
         val at = route.steps.filter { it.maneuver.uppercase().startsWith("ROUNDABOUT") }.map { pointOnLine(route.pts, route.cum, it.off).first }
         if (at.isEmpty()) { fetchedFor = route; return }
-        // (kept from before the arms were counted: asked again once, for their arms)
-        val missing = at.filter { p -> ringNear(p)?.arms == null }
+        // (kept from before the arms were counted, or which of them only lead in: asked again once)
+        val missing = at.filter { p -> ringNear(p).let { it?.arms == null || it.inOnly == null } }
         if (missing.isEmpty()) { fetchedFor = route; return }
         val ringQ = StringBuilder(); val miniQ = StringBuilder()
         for (p in missing.take(60)) {
@@ -306,21 +309,23 @@ object Roundabouts {
             val raw = ArrayList<Arm>()
             for (w in armWays) for ((k, pt) in w.pts.withIndex()) if (key(pt) in onRing) {
                 // the road leaves the ring here (a road that only touches the ring at a point along it counts once each way)
-                if (k > 0 && key(w.pts[k - 1]) !in onRing) raw += Arm(angleAt(c, pt), w.tags)
-                if (k < w.pts.size - 1 && key(w.pts[k + 1]) !in onRing) raw += Arm(angleAt(c, pt), w.tags)
+                if (k > 0 && key(w.pts[k - 1]) !in onRing) raw += Arm(angleAt(c, pt), w.tags, leadsIn(w.tags, true))
+                if (k < w.pts.size - 1 && key(w.pts[k + 1]) !in onRing) raw += Arm(angleAt(c, pt), w.tags, leadsIn(w.tags, false))
             }
             val id = idx.minOf { ringWays[it].id }
-            rings[id] = Ring(id, c, ps, false, groupArms(raw))
+            val arms = groupArms(raw)
+            rings[id] = Ring(id, c, ps, false, arms.map { it.first }, arms.filter { it.second }.map { it.first })
         }
         for ((nid, pt) in minis) {
             val k0 = key(pt)
             val raw = ArrayList<Arm>()
             // a mini roundabout is one point: each road through it is an arm each way, pointing at its next point
             for (w in armWays) for ((k, q2) in w.pts.withIndex()) if (key(q2) == k0) {
-                if (k > 0) raw += Arm(angleAt(pt, w.pts[k - 1]), w.tags)
-                if (k < w.pts.size - 1) raw += Arm(angleAt(pt, w.pts[k + 1]), w.tags)
+                if (k > 0) raw += Arm(angleAt(pt, w.pts[k - 1]), w.tags, leadsIn(w.tags, true))
+                if (k < w.pts.size - 1) raw += Arm(angleAt(pt, w.pts[k + 1]), w.tags, leadsIn(w.tags, false))
             }
-            rings[-nid] = Ring(-nid, pt, emptyList(), true, groupArms(raw))
+            val arms = groupArms(raw)
+            rings[-nid] = Ring(-nid, pt, emptyList(), true, arms.map { it.first }, arms.filter { it.second }.map { it.first })
         }
         fetchedFor = route
         lastFetch = "looked up ${missing.size} of ${at.size} on the route: ${ringWays.size} ring ways, ${minis.size} minis, ${armWays.size} roads; ${rings.size} kept"
@@ -334,7 +339,11 @@ object Roundabouts {
     /** Roads that aren't arms: paths, tracks, access roads (a petrol station's way in isn't counted as an exit). */
     private val NOT_ARM = Regex("^(footway|cycleway|path|steps|pedestrian|track|bridleway|corridor|construction|proposed|service|platform|bus_stop|busway|elevator|escape|raceway|services|rest_area)$")
 
-    private class Arm(val angle: Double, val tags: JSONObject)
+    /** [leadsIn]: a one-way road onto the ring. */
+    internal class Arm(val angle: Double, val tags: JSONObject, val leadsIn: Boolean = false)
+
+    /** Whether a road is one-way onto the ring; [endsHere]: it was drawn towards the ring. */
+    internal fun leadsIn(tags: JSONObject, endsHere: Boolean) = when (tags.optString("oneway")) { "yes", "1", "true" -> endsHere; "-1", "reverse" -> !endsHere; else -> false }
 
     /** Angle of [p] round [c] in degrees (0 east, 90 north), from local metres. */
     private fun angleAt(c: LL, p: LL): Double {
@@ -344,9 +353,9 @@ object Roundabouts {
 
     /**
      * The arms round a ring, with the two carriageways of a divided road (one-way, the same name or number, close together)
-     * taken as one. Returns their angles in order round the ring.
+     * taken as one. Returns their angles in order round the ring, each with whether it only leads in (no way out there, original #636).
      */
-    private fun groupArms(raw: List<Arm>): List<Double> {
+    internal fun groupArms(raw: List<Arm>): List<Pair<Double, Boolean>> {
         if (raw.isEmpty()) return emptyList()
         val a = raw.sortedBy { (it.angle + 360.0) % 360.0 }
         fun gap(x: Arm, y: Arm) = (((y.angle - x.angle) % 360.0) + 360.0) % 360.0
@@ -366,7 +375,7 @@ object Roundabouts {
             groups.first().addAll(0, groups.last()); groups.removeAt(groups.size - 1)
         }
         // the arm sits in the middle of its carriageways: the way in meets the ring a little past that, the way out a little before
-        return groups.map { g -> g.first().angle + gap(g.first(), g.last()) / 2.0 }
+        return groups.map { g -> g.first().angle + gap(g.first(), g.last()) / 2.0 to g.all { it.leadsIn } }
     }
 
     /** The kept ring (or mini roundabout) at a roundabout turn at [p], if any. */
@@ -461,7 +470,7 @@ object Roundabouts {
         fun eighth(a: Double) = (Math.round(a / 45.0) * 45.0)
         val arc = if (whole) 360.0 else eighth(raw).coerceIn(45.0, 315.0)
         fun turnOf(arcDeg: Double) = if (leftTraffic) arcDeg - 180.0 else 180.0 - arcDeg
-        val others = if (!byArms) emptyList() else arms.filter { it != armIn && it != armOut }
+        val others = if (!byArms) emptyList() else arms.filter { it != armIn && it != armOut && it !in ring.inOnly.orEmpty() }
             .map { eighth(round(it)) }.filter { it in 45.0..315.0 && it != arc }.distinct().map { turnOf(it) }
         lastNote = (if (ring.mini) "mini" else "ring r=${Math.round(ring.radius)} m") + ", ${arms.size} arms at " + arms.joinToString("/") { Math.round((it + 360.0) % 360.0).toString() } +
             "; route in ${Math.round((aIn + 360.0) % 360.0)} out ${Math.round((aOut + 360.0) % 360.0)}; " + (if (byArms) "by arms" else "by route (no arm matched)") +

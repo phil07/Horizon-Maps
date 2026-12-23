@@ -601,21 +601,23 @@ object Overpass {
     /**
      * Most red-light cameras on OpenStreetMap are an enforcement relation (type=enforcement, enforcement=traffic_signals) whose
      * "device" member is the camera, rather than a tag on the camera itself (GitHub #529). This query part finds those relations in
-     * [area] (an Overpass filter such as "(around:500,52.1,4.3)") and their cameras; with [redLightIds] the results are told apart.
+     * [area] (an Overpass filter such as "(around:500,52.1,4.3)") and their cameras; with [relationCams] the results are told apart.
+     * Speed cameras are mapped that way too (enforcement=maxspeed), some with nothing on the camera itself (original #590).
      */
-    private fun redLightRels(area: String) =
-        "rel$area[\"type\"=\"enforcement\"][\"enforcement\"=\"traffic_signals\"]->.rl;.rl out;node(r.rl:\"device\");out;"
+    private fun cameraRels(area: String) =
+        "rel$area[\"type\"=\"enforcement\"][\"enforcement\"~\"^(traffic_signals|maxspeed)$\"]->.rl;.rl out;node(r.rl:\"device\");out;"
 
-    /** The node ids that red-light relations in [els] name as their camera. */
-    private fun redLightIds(els: org.json.JSONArray): Set<Long> {
-        val ids = HashSet<Long>()
+    /** The node ids that enforcement relations in [els] name as their camera, each with whether it checks the traffic lights. */
+    internal fun relationCams(els: org.json.JSONArray): Map<Long, Boolean> {
+        val ids = HashMap<Long, Boolean>()
         for (i in 0 until els.length()) {
             val e = els.optJSONObject(i) ?: continue
             if (e.optString("type") != "relation") continue
             val m = e.optJSONArray("members") ?: continue
+            val lights = e.optJSONObject("tags")?.optString("enforcement") == "traffic_signals"
             for (j in 0 until m.length()) {
                 val x = m.optJSONObject(j) ?: continue
-                if (x.optString("type") == "node" && x.optString("role") == "device") ids += x.optLong("ref")
+                if (x.optString("type") == "node" && x.optString("role") == "device") ids.merge(x.optLong("ref"), lights) { a, b -> a || b }
             }
         }
         return ids
@@ -623,7 +625,7 @@ object Overpass {
 
     /** The cameras in [els] (nodes with a position), noting each one's direction and whether it is a red-light camera. */
     private fun cameraNodes(els: org.json.JSONArray): List<LL> {
-        val red = redLightIds(els)
+        val rel = relationCams(els)
         val seen = HashSet<Long>()
         val out = ArrayList<LL>()
         for (i in 0 until els.length()) {
@@ -631,7 +633,7 @@ object Overpass {
             if (!e.has("lat") || !e.has("lon")) continue
             if (e.has("id") && !seen.add(e.optLong("id"))) continue
             val p = LL(e.getDouble("lat"), e.getDouble("lon"))
-            if (e.optLong("id", -1L) in red) redLight.add(camKey(p))
+            if (rel[e.optLong("id", -1L)] == true) redLight.add(camKey(p))
             noteDir(p, e.optJSONObject("tags"))
             out += p
         }
@@ -644,11 +646,11 @@ object Overpass {
     /** Traffic lights and speed cameras within [radius] metres of the line through [pts], in one request. Throws on failure. */
     fun routeFeatures(pts: List<LL>, radius: Int): Pair<List<LL>, List<LL>> {
         val line = pts.joinToString(",") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lat, it.lon) }
-        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];node(around:$radius,$line)[\"enforcement\"=\"traffic_signals\"];);out 3000;${redLightRels("(around:$radius,$line)")}"
+        val q = "[out:json][timeout:25];(node(around:$radius,$line)[\"highway\"=\"traffic_signals\"];node(around:$radius,$line)[\"highway\"=\"speed_camera\"];node(around:$radius,$line)[\"enforcement\"=\"traffic_signals\"];);out 3000;${cameraRels("(around:$radius,$line)")}"
         bgGate.acquire()
         val els = try { run(q, 12000, 35000) } finally { bgGate.release() }
         val sig = ArrayList<LL>(); val cam = ArrayList<LL>()
-        val red = redLightIds(els)
+        val rel = relationCams(els)
         val seen = HashSet<Long>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
@@ -659,10 +661,10 @@ object Overpass {
             val hw = tags?.optString("highway")
             // (red-light cameras are mapped as enforcement=traffic_signals on the camera or traffic light itself, or as the camera of
             // an enforcement relation, GitHub #529)
-            val relCam = e.optLong("id", -1L) in red
-            if (relCam) redLight.add(camKey(p))
+            val relCam = rel[e.optLong("id", -1L)]
+            if (relCam == true) redLight.add(camKey(p))
             val redLight = tags?.optString("enforcement") == "traffic_signals"
-            if (hw == "speed_camera" || redLight || relCam) { cam += p; noteDir(p, tags) }
+            if (hw == "speed_camera" || redLight || relCam != null) { cam += p; noteDir(p, tags) }
             if (hw == "traffic_signals") sig += p
         }
         return sig to cam
@@ -670,7 +672,7 @@ object Overpass {
 
     /** Speed cameras within [radius] m of [p]; null when the lookup failed (so the ones already shown are kept, not wiped). */
     fun cameras(p: LL, radius: Int): List<LL>? = try {
-        val els = run("[out:json][timeout:15];(node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];node(around:$radius,${p.lat},${p.lon})[\"enforcement\"=\"traffic_signals\"];);out;${redLightRels("(around:$radius,${p.lat},${p.lon})")}", 10000, 20000)
+        val els = run("[out:json][timeout:15];(node(around:$radius,${p.lat},${p.lon})[\"highway\"=\"speed_camera\"];node(around:$radius,${p.lat},${p.lon})[\"enforcement\"=\"traffic_signals\"];);out;${cameraRels("(around:$radius,${p.lat},${p.lon})")}", 10000, 20000)
         cameraNodes(els)
     } catch (e: Exception) { null }
 
@@ -691,7 +693,7 @@ object Overpass {
 
     /** Speed cameras inside a bounding box (used to find the ones along a route). */
     fun camerasIn(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<LL> = try {
-        val els = run("[out:json][timeout:15];(node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"=\"speed_camera\"];node($minLat,$minLon,$maxLat,$maxLon)[\"enforcement\"=\"traffic_signals\"];);out;${redLightRels("($minLat,$minLon,$maxLat,$maxLon)")}")
+        val els = run("[out:json][timeout:15];(node($minLat,$minLon,$maxLat,$maxLon)[\"highway\"=\"speed_camera\"];node($minLat,$minLon,$maxLat,$maxLon)[\"enforcement\"=\"traffic_signals\"];);out;${cameraRels("($minLat,$minLon,$maxLat,$maxLon)")}")
         cameraNodes(els)
     } catch (e: Exception) { emptyList() }
 

@@ -1,16 +1,22 @@
 ## Unreleased
 
-### New
-- Android Auto: Die Suche hat jetzt eine Mikrofon-Taste. Dafür muss das Mikrofon am Handy erlaubt sein (Einstellungen › Android Auto).
-  EN: Android Auto: the search screen now has a microphone button. The microphone has to be allowed on the phone for it (Settings › Android Auto).
+### Improved
+- Kreisverkehr-Symbol: Straßen, die nur hineinführen, erscheinen nicht mehr als Ausfahrt.
+  EN: Roundabout symbol: roads that only lead in are no longer shown as an exit.
+- Neue Route: Die schnellste der gefundenen Routen steht vorn, wenn du nichts vermeidest und keine andere Vorliebe eingestellt hast.
+  EN: New route: the quickest of the routes found comes first, when you avoid nothing and have set no other preference.
 
 ### Fixed
-- Nach einem Kreisverkehr zeigt die Abbiegekarte gleich das nächste Manöver und nicht weiter den Kreisverkehr.
-  EN: After a roundabout, the turn card shows the next turn straight away instead of still showing the roundabout.
-- Die Spuranzeige fehlt nicht mehr, wenn die Straßendaten bei schlechtem Empfang erst spät geladen werden.
-  EN: Lane guidance no longer goes missing when the road data loads late on a poor signal.
-- Sprachansagen nutzen die Stimme aus dem eingestellten Land, wenn sie installiert ist, etwa brasilianisches statt europäisches Portugiesisch.
-  EN: Spoken directions use the voice of the country you've set when it is installed, for example Brazilian rather than European Portuguese.
+- Mehr Blitzer: Auch Blitzer, die in OpenStreetMap nur als Verbund eingetragen sind, werden gefunden.
+  EN: More speed cameras: ones mapped on OpenStreetMap only as a relation are found too.
+- Streckenkontrollen werden auch erkannt, wenn nur der Straßenabschnitt eingetragen ist.
+  EN: Average speed checks are also recognised when only the stretch of road is mapped.
+- Die letzten Ziele lassen sich auch während der Fahrt ohne Route wieder aufklappen.
+  EN: Recent places can be opened again while driving without a route.
+- Android Auto: Der Tacho oben rechts verdeckt die Abbiegekarte nicht mehr. Ist zu wenig Platz, steht er unten links.
+  EN: Android Auto: the speedometer at the top right no longer covers the turn card. When there's too little room, it goes bottom left.
+- Startest du im Stand, zeigt der Pfeil in die Richtung, in der das Auto zuletzt dort angehalten hat.
+  EN: When you start while standing still, the arrow points the way the car faced when it last stopped there.
 
 ## 1.0.246 — 2026-10-28
 

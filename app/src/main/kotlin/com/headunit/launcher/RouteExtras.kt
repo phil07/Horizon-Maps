@@ -364,29 +364,38 @@ object RouteExtras {
         var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
         for (p in line) { minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
         val bbox = String.format(java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f", minLat - 0.01, minLon - 0.015, maxLat + 0.01, maxLon + 0.015)
-        val els = Overpass.query("[out:json][timeout:40];rel($bbox)[\"enforcement\"=\"average_speed\"]->.r;.r out body;node(r.r);out skel qt;", 10000, 45000, 3)
-        val nodes = HashMap<Long, LL>(); val rels = ArrayList<JSONObject>()
+        val els = Overpass.query("[out:json][timeout:40];rel($bbox)[\"enforcement\"=\"average_speed\"]->.r;.r out body;node(r.r);out skel qt;way(r.r:\"section\");out skel geom qt;", 10000, 45000, 3)
+        val nodes = HashMap<Long, LL>(); val rels = ArrayList<JSONObject>(); val ways = HashMap<Long, Pair<LL, LL>>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)
             if (e.optString("type") == "relation") rels += e
             else if (e.optString("type") == "node" && e.has("lat")) nodes[e.optLong("id")] = LL(e.getDouble("lat"), e.getDouble("lon"))
+            else if (e.optString("type") == "way") e.optJSONArray("geometry")?.takeIf { it.length() >= 2 }?.let { g ->
+                fun at(k: Int) = g.optJSONObject(k)?.let { LL(it.optDouble("lat"), it.optDouble("lon")) }
+                val a = at(0); val b = at(g.length() - 1)
+                if (a != null && b != null) ways[e.optLong("id")] = a to b
+            }
         }
-        return parseAvgs(rels, nodes)
+        return parseAvgs(rels, nodes, ways)
     }
 
-    private fun parseAvgs(rels: List<JSONObject>, nodes: Map<Long, LL>): List<AvgDef> {
+    /** [ways]: the first and last point of the roads mapped as a check's section, for checks without a start or an end point of their own (original #643). */
+    internal fun parseAvgs(rels: List<JSONObject>, nodes: Map<Long, LL>, ways: Map<Long, Pair<LL, LL>> = emptyMap()): List<AvgDef> {
         val avgs = ArrayList<AvgDef>()
         for (rel in rels) {
             val ms = rel.optJSONArray("members") ?: continue
-            val from = ArrayList<LL>(); val to = ArrayList<LL>(); val dev = ArrayList<LL>()
+            val from = ArrayList<LL>(); val to = ArrayList<LL>(); val dev = ArrayList<LL>(); val sect = ArrayList<Pair<LL, LL>>()
             for (k in 0 until ms.length()) {
                 val m = ms.getJSONObject(k)
+                if (m.optString("type") == "way" && m.optString("role") == "section") ways[m.optLong("ref")]?.let { sect += it }
                 if (m.optString("type") != "node") continue
                 val p = nodes[m.optLong("ref")] ?: continue
                 when (m.optString("role")) { "from" -> from += p; "to" -> to += p; else -> dev += p }
             }
             val t = rel.optJSONObject("tags") ?: JSONObject()
-            val starts = from.ifEmpty { dev }; val ends = to.ifEmpty { dev }
+            // (the section's roads run the way you drive; listed the other way round they place no check, rather than one on the wrong side)
+            val starts = from.ifEmpty { if (sect.isNotEmpty()) listOf(sect.first().first) else dev }
+            val ends = to.ifEmpty { if (sect.isNotEmpty()) listOf(sect.last().second) else dev }
             if (starts.isEmpty() || ends.isEmpty()) continue
             // read in the country the check is in: it was always read as British, where a limit with no unit is in mph, so a
             // 60 km/h check elsewhere came out as 60 mph and showed as 95 km/h (GitHub #106)

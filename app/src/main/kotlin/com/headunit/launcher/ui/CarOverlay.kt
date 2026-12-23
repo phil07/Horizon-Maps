@@ -555,7 +555,11 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         //            It's right in the top right corner itself, where Android Auto's own buttons come up, and makes way while
         //            they're showing: a touch brings them up and they fold away again by themselves about ten seconds later
         //            (see CarButtons). The same with or without a route
-        val speedCorner = carSpeedPos == "top" && !portrait
+        // (narrow, as in split screen, it lay over the turn card and hid the road's name: bottom left then, original #628)
+        var cornerW by remember(speedScale) { mutableStateOf(0) }
+        val cornerTaken = carSpeedPos == "top" && !portrait && showTurn && cornerW > 0 &&
+            left + turnCardW + 8.dp + with(dens) { cornerW.toDp() } > maxWidth - (if (splitView) insR + 6.dp else 14.dp)
+        val speedCorner = carSpeedPos == "top" && !portrait && !cornerTaken
         val speedUnderTurn = !portrait && showTurn && carSpeedPos == "middle"
         // Android Auto's split screen, with Settings › Android Auto › Trip card in split screen on "Column on the left": the trip
         // card is a narrow column under the turn card instead of a bar along the bottom, leaving the road ahead of the car clear
@@ -568,7 +572,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // Keep Android Auto's Stop available for the column, which can be clipped on a short split screen.
         val endOnCard = guiding && !arriving && !tile && !tripCol && "end" in carTripButtonsOn(engine.prefs)
         androidx.compose.runtime.SideEffect { com.headunit.launcher.car.CarLayout.endOnCard = endOnCard }
-        val speedTopRight = carSpeedPos == "top" && topRightFits && !speedCorner
+        val speedTopRight = carSpeedPos == "top" && topRightFits && !speedCorner && !cornerTaken
         var stripShown by remember { mutableStateOf(true) }
         LaunchedEffect(CarButtons.shownAt) { stripShown = true; kotlinx.coroutines.delay(11_000L); stripShown = false }
         val carSpeedLeft = when {
@@ -919,7 +923,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                         .padding(bottom = bottom, end = if (carTripAt == "right") speedEnd else 0.dp)
                 ) { CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { TripCard(engine, actions, alertAlone = alertAlone, fill = false, oneLine = small, buttonsShown = !tile, bar = !slim) } }
                 // (in the top corner it makes way for Android Auto's buttons, and for the routes box, which opens there)
-                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedW = if (speedTopRight || speedCorner) 0 else it.width }) {
+                if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedW = if (speedTopRight || speedCorner) 0 else it.width; if (speedCorner && it.width > cornerW) cornerW = it.width }) {
                     val availableFit = minOf(1f, (maxWidth.value / 220f).coerceAtLeast(0.25f), (maxHeight.value / 150f).coerceAtLeast(0.25f))
                     val fittedScale = requestedSpeedScale * availableFit * (if (tile) 0.7f else if (short) 0.85f else 1f)
                     CompositionLocalProvider(LocalDensity provides Density(dens.density * fittedScale, dens.fontScale), LocalSpeedAtTop provides (speedCorner || speedTopRight),

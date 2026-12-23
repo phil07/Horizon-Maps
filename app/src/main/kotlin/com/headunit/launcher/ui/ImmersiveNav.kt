@@ -499,7 +499,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // five seconds after you've stopped. (Stopped is under 1 m/s and moving over 4, so a crawl doesn't open and shut it.)
         val atRest by remember { var rest = true; derivedStateOf { val v = engine.fix?.speed ?: 0.0; rest = if (v > 4.0) false else if (v < 1.0) true else rest; rest } }
         // (your arrow sits nearer the middle while they're folded away: ScreenFit.arrowShift)
-        val folded = !narrow && !(landOpen && !engine.homeTucked && !cruisingNow) && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null && engine.here == null
+        val folded = !narrow && !(landOpen && !engine.homeTucked) && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null && engine.here == null
         androidx.compose.runtime.SideEffect { engine.recentsFolded = folded }
         var dockFirst by rememberSaveable { mutableStateOf(true) }
         LaunchedEffect(c.dock, atRest, routing || previewing || engine.walk != null, narrow) {
@@ -602,7 +602,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 AnimatedVisibility(engine.walk == null && !sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                     if (!narrow) {
                         // (a wide screen: the panel that slides out from under the search bar, see landOpen)
-                        AnimatedVisibility(landOpen && !engine.cruising, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
+                        AnimatedVisibility(landOpen, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
                             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             val lc = LocalVw.current
                             val flat = remember(lc) { lc.copy(surface = lc.surface.copy(alpha = minOf(lc.surface.alpha, 0.985f))) }
@@ -2823,7 +2823,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         val flat = remember(c) { c.copy(surface = c.tile.copy(alpha = minOf(c.tile.alpha, 0.985f)), tile = c.surface) }
         CompositionLocalProvider(LocalVw provides flat) {
         // the handle: tap to open or fold
-        Box(Modifier.fillMaxWidth().height(24.dp).clickable { if (!cruising) { open = !open; if (open) engine.homeTucked = false } }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(24.dp).clickable { open = !open; if (open) engine.homeTucked = false }, contentAlignment = Alignment.Center) {
             LookHandle()
         }
         if (engine.cruisePillWanted) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
@@ -2850,7 +2850,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
                 if (!cruising) add { AppUpdateCard(engine) }
                 if (!cruising) add { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }
             })
-        AnimatedVisibility(open && !cruising, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
+        AnimatedVisibility(open, enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
             Column(Modifier.fillMaxWidth().heightIn(max = screenH * 0.42f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // a place sent from your phone, then the traffic to Home and Work now, then your recent places

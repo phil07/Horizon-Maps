@@ -517,7 +517,8 @@ internal fun DockSearchCard(engine: NavEngine, q: String, bar: @Composable () ->
         } else if (q.isEmpty() && engine.nearbyKind == null) {
             if (find) Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp)) { FindRow(engine) }
             if (engine.resume != null) Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)) { DockInside { ResumeCard(engine) } }
-            AnimatedVisibility(open && !engine.cruising, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
+            // (folded as you drive off, but a tap still opens it: the arrow turned and nothing came, original #641)
+            AnimatedVisibility(open, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
                 Column {
                     DockLine(Modifier.padding(horizontal = 12.dp))
                     Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp)) { DockRecents(engine, maxH) }
@@ -664,7 +665,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         .then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
         .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
         if (bar != null) {
-            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else if (!cruising) { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
             }
             if (engine.results.isNotEmpty()) Box(Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp)) { ImmResults(engine, q, flat = true, onPicked = onPicked) }
@@ -677,7 +678,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         if (engine.cruisePillWanted) Box(gap.fillMaxWidth(), contentAlignment = Alignment.Center) { CruisePill(engine) }
         if (media) Box(gap) { DockInside { MediaBar() } }
         // (with the search bar at the top, the recent places drop down from it instead)
-        if (bar != null) AnimatedVisibility(open && !cruising && part.isEmpty(), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
+        if (bar != null) AnimatedVisibility(open && part.isEmpty(), enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(140)) + shrinkVertically(tween(200))) {
             Box(Modifier.padding(top = 6.dp).nestedScroll(folds)) { DockRecents(engine, screenH * 0.36f, onOffline) }
         }
         val home = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val work = engine.prefs.b(PreferenceKeys.WORK_BTN, true)

@@ -452,9 +452,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return if (TomTomRest.avoidVignette && !Vehicle.lorry) Vignette.fewestFirst(out, Vignette.passedThrough(via + from + to)) else out
     }
 
-    private fun simpleFirst(rs: List<Route>): List<Route> {
+    private fun simpleFirst(got: List<Route>): List<Route> {
         // (Settings > Routes > Prefer simpler routes off: the quickest always comes first)
-        if (rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
+        if (got.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return got
+        // (TomTom's first route isn't always the quickest of those it sends, original #656. With something to avoid its order stays: a
+        // quicker one may well be the one with the toll)
+        val rs = if (TomTomRest.avoid.isEmpty() && TomTomRest.avoidRects.isEmpty() && !TomTomRest.avoidVignette && TomTomRest.tollCountries.isEmpty()) got.sortedBy { it.time } else got
         val out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
         return mainRoadsFirst(out)
     }
@@ -5753,7 +5756,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // the GPS's direction is only worth anything when moving: slowing for a red light it swings about, and the arrow turned
         // into the car park or plaza beside the road. Below walking pace the last good direction is kept
         if (newFix && p.speed > 2.5) goodHead = p.heading
-        val headNow = if (p.speed > 2.5) p.heading else goodHead ?: p.heading
+        if (newFix && simMode == 0) RestHeading.note(ctx, p.pos, p.heading, p.speed)
+        // (just started, and standing: the way the car faced when it last stopped here, instead of north or wherever the GPS drifts, original #670)
+        val headNow = if (p.speed > 2.5) p.heading else goodHead ?: (if (p.speed < 1.0) RestHeading.at(ctx, p.pos) else null) ?: p.heading
         // the speed used for the camera and the arrow: none while standing still
         val sp = if (isStill) 0.0 else p.speed
         // start/stop moving with a little hysteresis (the full map rests its shop labels while you drive)
