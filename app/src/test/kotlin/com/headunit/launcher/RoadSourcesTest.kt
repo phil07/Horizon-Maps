@@ -101,7 +101,6 @@ class RoadSourcesTest {
     @Test fun theVote() {
         assertEquals("the route's own limit stands against OpenStreetMap alone", 100, win(LimitLookup.Heard(osm(120), route = 100 / 3.6)))
         assertEquals("but not against two", 120, win(LimitLookup.Heard(osm(120), route = 100 / 3.6, here = 120 / 3.6)))
-        assertEquals("Mapbox saying what OpenStreetMap says isn't a second source", 100, win(LimitLookup.Heard(osm(120), mapbox = 120 / 3.6, tomtom = 100 / 3.6)))
         assertEquals("no limit, whatever TomTom has left over", 0, win(LimitLookup.Heard(osm(0, none = true), tomtom = 120 / 3.6)))
         assertEquals("a limit for the night isn't today's", 50, win(LimitLookup.Heard(osm(50, idle = listOf(30 / 3.6)), here = 30 / 3.6)))
         assertEquals("roadworks", 80, win(LimitLookup.Heard(osm(0, none = true), route = 130 / 3.6, here = -1.0, roadworks = 80 / 3.6 to false)))

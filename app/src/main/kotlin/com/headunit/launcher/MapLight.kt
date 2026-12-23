@@ -50,10 +50,11 @@ object MapLight {
     // (stronger, so the moonlit buildings stand out from the dark ground: they were too close to it in colour; less than at first, when
     // zoomed out they ran together)
     // (and bluer: a pale blue moonlight, not a purple one)
+    // (then half as strong, as the owner liked it best: this is the old "Moon strength" 50%, now called 100%)
     // (then so faint, to match Mapbox's night, that turning it on or off couldn't be seen: 5% brighter walls and the same shadows. Now the
     // sides facing the moon are clearly lit and the others darker, buildings cast shadows you can see, and the ground and sky take a
     // little of its blue)
-    private val moonLook = look(1f, floatArrayOf(1.30f, 1.40f, 1.58f), floatArrayOf(0.62f, 0.67f, 0.79f), 58f, 215f, c(0x4A5068), c(0x121B38), 1f, c(0x7C96D8), 0.075f, 0f, 0.42f)
+    private val moonLook = look(1f, floatArrayOf(1.125f, 1.19f, 1.32f), floatArrayOf(0.68f, 0.72f, 0.825f), 58f, 215f, c(0x4A4B59), c(0x0F162D), 1f, c(0x7C96D8), 0.028f, 0f, 0.26f)
 
     /** The look for [mode] (one of DAY, DAWN, DUSK, NIGHT); [moon]: Moonlight at night is on. A new list each time. */
     fun look(mode: String, moon: Boolean): FloatArray = when (mode) {
@@ -66,14 +67,16 @@ object MapLight {
     /**
      * [look] with its light coming from where the sun really is now (the moon at night: where it is when it's up, otherwise low in the
      * south-west, as on the Mapbox map), so the lit sides and the shadows match the real time of day. For Automatic [real] the height is
-     * the real one too (kept between 30 (12 at dawn and dusk) and 62 degrees up, so walls are never lit flat on or shadows endlessly long); a light chosen by hand
+     * the real one too (kept between 30 (12 at dawn and dusk) and 62 degrees up, the moon between 25 and 34, so walls are never lit flat on or shadows endlessly long); a light chosen by hand
      * keeps its own height (a low dusk light even at noon). Changes [look] and gives it back.
      */
     fun withRealLight(look: FloatArray, mode: String, real: Boolean, lat: Double, lon: Double, nowMs: Long): FloatArray {
         try {
             if (mode == NIGHT) {
                 val (az, elev, _) = Sun.moon(lat, lon, nowMs)
-                if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(25.0, 62.0)).toFloat() }
+                // (its real direction, but never lit from higher than 34 degrees: the night look was made for a moon 32 up, and a high winter
+                // moon shining straight down made the roofs more than half as bright again, while the walls went dark)
+                if (elev > 5.0) { look[AZIMUTH] = az.toFloat(); look[POLAR] = (90.0 - elev.coerceIn(25.0, 34.0)).toFloat() }
             } else {
                 val (az, elev) = Sun.position(lat, lon, nowMs)
                 // (dawn picked by hand keeps its morning light from the east, whatever the time)

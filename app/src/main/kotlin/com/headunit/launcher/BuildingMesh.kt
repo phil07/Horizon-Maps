@@ -62,7 +62,7 @@ object BuildingMesh {
 
     // ---------- reading a vector tile (Mapbox Vector Tile, protocol buffers) ----------
 
-    private class Pb(val b: ByteArray, var p: Int, val end: Int) {
+    internal class Pb(val b: ByteArray, var p: Int, val end: Int) {
         fun more() = p < end
         fun varint(): Long {
             var r = 0L; var s = 0
@@ -147,6 +147,66 @@ object BuildingMesh {
         return Pair(out, extent)
     }
 
+    /**
+     * Each feature of the layers named in [want]: the layer, its extent, the feature's kind (2 a line, 3 an area), a look-up for its tags
+     * and its geometry (only worked out when asked for).
+     */
+    internal fun features(tile: ByteArray, want: Set<String>, each: (String, Int, Int, (String) -> Any?, () -> Pb) -> Unit) {
+        val t = Pb(tile, 0, tile.size)
+        while (t.more()) {
+            val key0 = t.varint().toInt()
+            if (key0 ushr 3 != 3 || key0 and 7 != 2) { t.skip(key0 and 7); continue }
+            val l0 = t.sub()
+            // (the name first, so the layers not wanted are passed over)
+            var name = ""
+            val n = Pb(l0.b, l0.p, l0.end)
+            while (n.more() && name.isEmpty()) { val k = n.varint().toInt(); if (k ushr 3 == 1 && k and 7 == 2) { val s = n.sub(); name = String(s.b, s.p, s.end - s.p, Charsets.UTF_8) } else n.skip(k and 7) }
+            if (name !in want) continue
+            var extent = 4096
+            val keys = ArrayList<String>(); val values = ArrayList<Any?>(); val feats = ArrayList<Pb>()
+            while (l0.more()) {
+                val k = l0.varint().toInt(); val f = k ushr 3; val w = k and 7
+                when {
+                    f == 2 && w == 2 -> feats.add(l0.sub())
+                    f == 3 && w == 2 -> { val s = l0.sub(); keys.add(String(s.b, s.p, s.end - s.p, Charsets.UTF_8)) }
+                    f == 4 && w == 2 -> values.add(readValue(l0.sub()))
+                    f == 5 && w == 0 -> extent = l0.varint().toInt()
+                    else -> l0.skip(w)
+                }
+            }
+            for (fp in feats) {
+                var type = 0; var tags: Pb? = null; var geom: Pb? = null
+                while (fp.more()) {
+                    val k = fp.varint().toInt(); val f = k ushr 3; val w = k and 7
+                    when { f == 2 && w == 2 -> tags = fp.sub(); f == 3 && w == 0 -> type = fp.varint().toInt(); f == 4 && w == 2 -> geom = fp.sub(); else -> fp.skip(w) }
+                }
+                val g = geom ?: continue; val tg = tags
+                each(name, extent, type, { want1 ->
+                    var v: Any? = null
+                    if (tg != null) { val q = Pb(tg.b, tg.p, tg.end); while (q.more()) { val a = q.varint().toInt(); if (!q.more()) break; val b = q.varint().toInt(); if (keys.getOrNull(a) == want1) { v = values.getOrNull(b); break } } }
+                    v
+                }, { Pb(g.b, g.p, g.end) })
+            }
+        }
+    }
+
+    /** The geometry's lines, each as x, y pairs. */
+    internal fun lines(g: Pb): List<IntArray> {
+        val out = ArrayList<IntArray>(); var x = 0; var y = 0; var cur = IntArrayList()
+        while (g.more()) {
+            val c = g.varint().toInt(); val id = c and 7
+            if (id != 1 && id != 2) return out
+            for (i in 0 until (c ushr 3)) {
+                if (id == 1) { if (cur.size >= 4) out.add(cur.toArray()); cur = IntArrayList() }
+                val dx = g.varint().toInt(); val dy = g.varint().toInt()
+                x += (dx ushr 1) xor -(dx and 1); y += (dy ushr 1) xor -(dy and 1)
+                cur.add(x); cur.add(y)
+            }
+        }
+        if (cur.size >= 4) out.add(cur.toArray())
+        return out
+    }
+
     private fun readValue(v: Pb): Any? {
         var r: Any? = null
         while (v.more()) {
@@ -166,7 +226,7 @@ object BuildingMesh {
     }
 
     /** The geometry's polygons: each a list of rings (x, y pairs; outer ring first, then its holes). */
-    private fun polygons(g: Pb): List<List<IntArray>> {
+    internal fun polygons(g: Pb): List<List<IntArray>> {
         val rings = ArrayList<IntArray>()
         var x = 0; var y = 0
         var cur = IntArrayList()
@@ -258,7 +318,7 @@ object BuildingMesh {
      * soft shade on the ground around it (drawn in a second pass, see [Chunk.nSolid]). Corners have one normal each (blended between the
      * walls they join), so the light runs smoothly round a rounded corner.
      */
-    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean, simple: Boolean = false, minArea: Double = 0.0): Mesh {
+    fun build(blds: List<Bld>, extent: Int, unit: Double, skip: (DoubleArray) -> Boolean, simple: Boolean = false, minArea: Double = 0.0, sloped: Boolean = false): Mesh {
         // [simple]: for buildings far away (plain blocks: no rounding, no shade, no outline; buildings under [minArea] square metres left out)
         val half = extent / 2.0
         val K = if (simple) 3 else 4   // corners stored per outline corner
@@ -267,6 +327,9 @@ object BuildingMesh {
         var v = ByteBuf(); var solid = ShortBuf(); var shade = ShortBuf(); var lines = ShortBuf()
         fun close() { if (v.n > 0) chunks.add(Chunk(v.b, v.n, solid.a, solid.n, shade.a, shade.n, lines.a, lines.n)); v = ByteBuf(); solid = ShortBuf(); shade = ShortBuf(); lines = ShortBuf() }
         var nb = 0
+        // ([sloped]: ordinary houses get a sloped roof, see [HouseRoofs])
+        class Plot(val b: Bld, val rings: List<DoubleArray>)
+        val plots = ArrayList<Plot>(blds.size)
         for (b in blds) {
             val rings = ArrayList<DoubleArray>(b.rings.size)
             for ((k, r) in b.rings.withIndex()) {
@@ -278,7 +341,12 @@ object BuildingMesh {
             if (rings.isEmpty()) continue
             if (minArea > 0.0 && Math.abs(areaD(rings[0])) < minArea) continue
             if (skip(rings[0])) continue
-            val top = b.height; val base = b.base
+            plots.add(Plot(b, rings))
+        }
+        val beside = if (sloped && !simple) HouseRoofs.Plots(plots.map { it.rings[0] }) else null
+        for (pl in plots) {
+            val b = pl.b; val rings = pl.rings
+            val base = b.base; var top = b.height
             val hc = (Math.min(top, 150.0) / 150.0 * 255).toInt()
             val tone0 = ((rings[0][0] * 7.31 + rings[0][1] * 3.17).let { Math.abs(it * 1000.0).toLong() } % 256).toInt()
             // (the last byte: the colour (high four bits) and a small shade of its own (low four bits), so a street isn't one flat colour)
@@ -287,6 +355,9 @@ object BuildingMesh {
             // (a building cut by the tile's edge goes on in the next tile: no rounding or rounded top there, so the two halves meet)
             var cut = false
             for (r in rings) for (i in 0 until r.size / 2) if (Math.abs(r[2 * i]) >= eW || Math.abs(r[2 * i + 1]) >= eW) cut = true
+            val roofs = if (beside != null && !cut && base == 0.0 && rings.size == 1) HouseRoofs.roofs(rings[0], top) { x, y -> beside.other(rings[0], x, y) } else null
+            // (the walls end lower than the flat roof did, so the ridge stands only a little above it and hides no more of the road)
+            if (roofs != null) top = Math.max(top - roofs[0].rise / 2, Math.min(top, 4.0))
             val ents = rings.mapIndexed { k, r -> corners(r, k == 0, !cut && !simple) }
             var minEdge = Double.MAX_VALUE
             // (measured on the walls as mapped, not on the corners' own short cuts)
@@ -298,6 +369,18 @@ object BuildingMesh {
             val total = ents.sumOf { it.size / 4 }
             if (total * K > 65000) continue   // (a single enormous outline: left to the map)
             if (v.n + total * K > 65535) close()
+            if (roofs != null) {
+                if (v.n + 400 > 65535) close()
+                for (r in roofs) house(v, solid, r, top, bev, hc, gBot, gTop, tone)
+                // (the soft shade on the ground, round the whole outline)
+                val e = ents[0]; val n = e.size / 4; val s0 = v.n
+                for (i in 0 until n) {
+                    v.put(e[4 * i], e[4 * i + 1], base, 0.0, 0.0, 0.0, hc, gBot, tone)
+                    v.put(e[4 * i] + e[4 * i + 2] * shadeW, e[4 * i + 1] + e[4 * i + 3] * shadeW, base, 0.0, 0.0, -1.0, hc, 0, tone)
+                }
+                for (i in 0 until n) { val a = s0 + 2 * i; val c = s0 + 2 * ((i + 1) % n); shade.tri(a, c, c + 1); shade.tri(a, c + 1, a + 1) }
+                nb++; continue
+            }
             val start = v.n
             // per corner: foot of the wall, top of the wall (below the rounded edge), the roof's edge (set in by the rounding), the shade's outer edge
             for (e in ents) for (i in 0 until e.size / 4) {
@@ -340,6 +423,52 @@ object BuildingMesh {
         }
         close()
         return Mesh(chunks, nb)
+    }
+
+    /**
+     * A house with a sloped roof: its walls (rounded corners and all) carried up to the roof, a rounded edge where they meet it, as the
+     * flat roofs have, then the two slopes, meeting at the ridge. [top]: the eaves' height.
+     */
+    private fun house(v: ByteBuf, solid: ShortBuf, r: HouseRoofs.Roof, top: Double, bev: Double, hc: Int, gBot: Int, gTop: Int, tone: Int) {
+        val e = corners(r.ring, true, true); val n = e.size / 4
+        // the corners, and one more where the walls pass under the ridge; for each its distance from the ridge (0: on it)
+        val c = ArrayList<DoubleArray>(n + 2)
+        fun dist(i: Int): Double { val d = r.off(e[4 * i], e[4 * i + 1]); return if (Math.abs(d) < 0.02) 0.0 else d }
+        for (i in 0 until n) {
+            val j = (i + 1) % n; val da = dist(i); val db = dist(j)
+            c.add(doubleArrayOf(e[4 * i], e[4 * i + 1], e[4 * i + 2], e[4 * i + 3], da))
+            if (da * db >= 0) continue
+            val t = da / (da - db)
+            fun at(k: Int) = e[4 * i + k] + (e[4 * j + k] - e[4 * i + k]) * t
+            val l = Math.max(Math.hypot(at(2), at(3)), 1e-6)
+            c.add(doubleArrayOf(at(0), at(1), at(2) / l, at(3) / l, 0.0))
+        }
+        val h = Math.hypot(r.half, r.rise); val lean = r.rise / h; val nz = r.half / h; val m = c.size
+        // each corner's foot, wall top and roof edge; on the ridge the roof edge twice, once for each slope
+        val foot = IntArray(m); val one = IntArray(m); val other = IntArray(m)
+        for ((i, p) in c.withIndex()) {
+            val x = p[0] - p[2] * bev; val y = p[1] - p[3] * bev; val z = top + r.up(r.off(x, y))
+            foot[i] = v.n
+            v.put(p[0], p[1], 0.0, p[2], p[3], 0.0, hc, gBot, tone)
+            v.put(p[0], p[1], Math.max(top + r.up(p[4]) - bev, 0.5), p[2], p[3], 0.0, hc, gTop, tone)
+            one[i] = v.n; other[i] = v.n
+            if (p[4] >= 0) v.put(x, y, z, r.ux * lean, r.uy * lean, nz, hc, 255, tone)
+            if (p[4] <= 0) { other[i] = v.n; v.put(x, y, z, -r.ux * lean, -r.uy * lean, nz, hc, 255, tone) }
+        }
+        val away = BooleanArray(m) { r.hidden(c[it][0], c[it][1]) }
+        for (i in 0 until m) {
+            val j = (i + 1) % m
+            if ((away[i] && away[j]) || Math.hypot(c[j][0] - c[i][0], c[j][1] - c[i][1]) < 0.02) continue
+            val a = foot[i]; val b = foot[j]; val edge = if (c[i][4] + c[j][4] >= 0) one else other
+            solid.tri(a, b, b + 1); solid.tri(a, b + 1, a + 1); solid.tri(a + 1, b + 1, edge[j]); solid.tri(a + 1, edge[j], edge[i])
+        }
+        for (side in 0..1) {
+            var first = -1; var last = -1
+            for (i in 0 until m) if (if (side == 0) c[i][4] >= 0 else c[i][4] <= 0) {
+                val k = if (side == 0) one[i] else other[i]
+                if (first < 0) first = k else { if (last >= 0) solid.tri(first, last, k); last = k }
+            }
+        }
     }
 
     /**

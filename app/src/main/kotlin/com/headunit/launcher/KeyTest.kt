@@ -52,9 +52,7 @@ object KeyTest {
 
     /** Every key you entered, tested at the same time. Empty when there are none. */
     suspend fun all(prefs: Prefs): List<Result> = coroutineScope {
-        val own = CHECKS.map { c -> async(Dispatchers.IO) { one(c, prefs) } }
-        val mapbox = async(Dispatchers.IO) { if (MapLibreEngine.COMPILED_IN) null else mapbox(prefs) }
-        (own + mapbox).awaitAll().filterNotNull()
+        CHECKS.map { c -> async(Dispatchers.IO) { one(c, prefs) } }.awaitAll().filterNotNull()
     }
 
     /** One key's result by the setting it's kept in, or null when it isn't entered. Blocking. */
@@ -64,16 +62,6 @@ object KeyTest {
         val key = prefs.s(c.pref, "").trim().ifEmpty { return null }
         val (state, note) = try { c.run(key, prefs) } catch (e: Exception) { State.UNSURE to noAnswer() }
         return Result(c.name, state, note)
-    }
-
-    private fun mapbox(prefs: Prefs): Result? {
-        val token = MapboxRest.clean(prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")).ifEmpty { return null }
-        val code = MapboxRest.checkToken(token)?.first
-        return when (code) {
-            null -> Result("Mapbox", State.UNSURE, noAnswer())
-            "TokenValid" -> Result("Mapbox", State.OK, Lang.t("Token funktioniert", "token works"))
-            else -> Result("Mapbox", State.REFUSED, refused(401))
-        }
     }
 
     /** (Satellite photos: a picture has to come back.) */

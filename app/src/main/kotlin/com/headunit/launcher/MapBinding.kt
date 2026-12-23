@@ -359,16 +359,6 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // ---- token and style ----
-    /** The Mapbox public token (pk.…) from Settings. A new one is used from the next style load. */
-    fun setToken(token: String) {
-        val t = token.trim()
-        val want = if (t.isEmpty()) NO_TOKEN else t
-        if (MapboxOptions.accessToken == want) return
-        MapboxOptions.accessToken = want
-        // the token changed: load the style again with it
-        if (t.isNotEmpty()) { loadedStyle = null; wantedStyle?.let { loadStyle(it) } }
-    }
-
     /** Applies the app's selected language to the loaded TomTom vector style's translated labels. */
     fun setTomTomLabelLanguage(locale: Locale) {
         if (wantedStyle?.contains("/assets/styles/") != true) return
@@ -443,6 +433,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val wasLightest = mapDetail == "lightest"
         mapDetail = v
         lite = v != "full"
+        main0.post { pushAllFurn() }
         try { glowLayer?.visibility(vis(!lite)) } catch (e: Exception) { }
         // to or from the classic map: a different style; between full and lite: just Standard's settings
         if (wasLightest || v == "lightest") { if (isMapboxStyle(wantedStyle)) setStyleUrl(baseStyle()) else if (ownLookMap() && style != null) reinstall() }
@@ -1353,6 +1344,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             setBase("show3dLandmarks", Value.valueOf(landmarksOn && buildings3d && MapStylePolicy.supportsFullDetailFeatures(mapDetail)))
             setBase("showPedestrianRoads", Value.valueOf(pathsOn))
             if (rebuild && style != null) reinstall()
+            if (rebuild) pushAllFurn()
         }
     }
 
@@ -1422,7 +1414,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
         lightScale = v
-        mirror?.let { m -> for ((kind, pts) in mirFurn) try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { } }
+        mirror?.let { m -> for (kind in mirFurn.keys.toList()) pushFurn(m, kind) }
         furnZoom = -1.0
         sizeFurniture()
         refreshSigns()
@@ -2362,6 +2354,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Reads the roads on screen (every few seconds at most, in the background), for snapping your position to the road. */
     private fun refreshRoads() {
+        // (the map on screen has none of this one's layers to ask: its roads come through [roadsFromMirror], and an empty answer here wiped them)
+        if (mirror != null) return
         val st = style ?: return
         if (roadsQuerying || !canQuery() || !st.styleLayerExists("dl-roadq")) return
         val now = android.os.SystemClock.uptimeMillis()
@@ -2411,7 +2405,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun lampsEnabled(on: Boolean) {
         if (on == lampsOn) return
         lampsOn = on; lampsCentre = null
-        main0.post { if (style != null) reinstall() }
+        main0.post { if (style != null) reinstall(); pushAllFurn() }
     }
 
     fun applyLampGap(m: Double) {
@@ -3431,8 +3425,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the lane you need: the route line turns green in it, with a soft glow, from before the junction to just round the turn (see
         // [GreenLane]). It fades in from the blue at its start and back out at its end
         greenLat = me?.lat ?: greenLat
-        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenW(1.9)).lineBlur(greenW(0.8)).lineGradient(greenFade(0.5)).minZoom(14.0), labelBelow)
-        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW(1.0)).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-glow", "dl-lane-go").lineWidth(greenGlowW()).lineBlur(greenGlowBlur()).lineGradient(greenFade(0.6)).minZoom(14.0), labelBelow)
+        addL(st, ln("dl-lane-green", "dl-lane-go").lineWidth(greenW()).lineGradient(greenFade(1.0)).minZoom(14.0), labelBelow)
         for ((id, on) in listOf("dl-lanes-off" to 0, "dl-lanes-on" to 1)) {
             val l = SymbolLayer(id, "dl-lanes").inSlot(MID).filter(Expression.eq(Expression.get("on"), lit(on)))
                 .iconImage(Expression.get("img")).iconRotate(Expression.get("rot"))
@@ -4188,7 +4182,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onCar) refreshSigns()
     }
     // the signs' widths at full size, in the app's own screen units (a button's icon is about 24): before their size settings
-    // (56 before: it stands beside the road now, and that size covered the traffic light at the junction)
+    // (56 before: that size covered the traffic light at the junction)
     private val SIGN_LIMIT = 44.0
     private val SIGN_LORRY = 42.0
     private val SIGN_CAM = 40.0
@@ -4507,10 +4501,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         main0.post { if (list != limits) { limits = list; pushLimits() } }
     }
 
-    /** The next posted speed-limit change, pinned to its position along the route. */
-    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", bearing: Double? = null) {
-        // (beside the road, across from the traffic lights' kerb: on the road itself it covered the light and the lane to take)
-        val at = if (pos != null && bearing != null) Furniture.offset(pos, bearing + (if (LaneShapes.leftHand(pos.lat, pos.lon)) 90.0 else -90.0), 9.0) else pos
+    /** The next posted speed-limit change, on the route line where it happens; at [before], a little sooner, when a traffic light is there. */
+    fun setSpeedChange(pos: LL?, text: String?, board: String = "round", before: LL? = null) {
+        val at = if (pos != null && before != null && signalsOn) RouteLimitsAhead.clearOf(pos, before, signalPts) else pos
         val next = if (at != null && !text.isNullOrBlank()) at to text else null
         main0.post { if (next != speedChange || board != limitBoard) { speedChange = next; limitBoard = board; pushLimits() } }
     }
@@ -4557,7 +4550,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             speedChange?.let { (p, text) ->
                 val id = "dl-lim-sp-$limitBoard-$text"
                 if (limImgs.add(id)) addImg(st, id, routeLimitBitmap(text, limitBoard))
-                feats += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addStringProperty("img", id); it.addNumberProperty("k", 0) }
+                // (on the line as it's drawn, also where that has moved into your lane)
+                val q = onShift(p)
+                feats += Feature.fromGeometry(Point.fromLngLat(q.lon, q.lat)).also { it.addStringProperty("img", id); it.addNumberProperty("k", 0) }
             }
             s.featureCollection(FeatureCollection.fromFeatures(feats))
         } catch (e: Throwable) { }
@@ -4692,6 +4687,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             if (pts.isEmpty() && routeShift.isEmpty()) return@post
             routeShift = pts
             try { setLine(main) } catch (e: Throwable) { }
+            if (speedChange != null) pushLimits()
         }
     }
 
@@ -4703,11 +4699,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      * stands for (so the traffic colours stay in the right places). Lane points already behind you are left out.
      */
     private fun withShift(pts: List<LL>): Pair<List<LL>, IntArray?> = MapRouteGeometry.spliceShift(pts, routeShift)
+    /** The route line as it's drawn: moved into your lane, its corners rounded. */
+    private fun drawn(pts: List<LL>): Pair<List<LL>, IntArray?> = withShift(pts).let { (p, i) -> MapRouteGeometry.roundCorners(p, i) }
 
     private fun setLine(pts0: List<LL>) {
         // (the map you see gets the line moved into your lane too: it was sent the road's own line, so the lit lane and the turn arrow
         // were in one place and the route line in another)
-        val (pts, origIdx) = withShift(pts0)
+        val (pts, origIdx) = drawn(pts0)
         mirror?.route(pts, alts)
         val s = srcM("dl-route") ?: return
         try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
@@ -4892,16 +4890,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             "SLIGHT_RIGHT" -> 45f; "RIGHT" -> 90f; "SHARP_RIGHT" -> 135f; "RIGHT_U_TURN" -> 180f
             else -> 0f
         }
-        fun draw(p: Paint) {
-            c.drawLine(32f, 74f, 32f, 44f, p)
-            c.save(); c.rotate(ang, 32f, 44f)
-            // (on the road, an arrow pointing sideways is a little shorter, so its tip stays inside the lane)
-            val tip = if (k > 1 && Math.abs(ang) in 80f..100f) 26f else 18f
-            c.drawLine(32f, 44f, 32f, tip, p)
-            c.drawLine(32f, tip, 22f, tip + 10f, p)
-            c.drawLine(32f, tip, 42f, tip + 10f, p)
-            c.restore()
-        }
+        // (on the road, an arrow pointing sideways is a little shorter, so its tip stays inside the lane)
+        val ar = LaneArrow.of(ang, 32f, 74f, 44f, if (k > 1 && Math.abs(ang) in 80f..100f) 18f else 26f, 10f)
+        val path = android.graphics.Path()
+        for (l in arrayOf(ar.shaft, ar.head)) for (i in l.indices step 2) if (i == 0) path.moveTo(l[0], l[1]) else path.lineTo(l[i], l[i + 1])
+        fun draw(p: Paint) { p.strokeJoin = Paint.Join.ROUND; c.drawPath(path, p) }
         val out = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 12f; color = if (on) 0x66000000 else 0x99000000.toInt() }
         draw(out)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -4914,8 +4907,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
     private var greenLat = 51.0
-    private fun greenW(k: Double): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
-        z to GreenLane.width(z.toDouble(), greenLat, routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)) * k }.toTypedArray())
+    private fun greenRoute(z: Int) = routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)
+    private fun greenW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.width(greenRoute(z)) }.toTypedArray())
+    private fun greenGlowW(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z -> z to GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) }.toTypedArray())
+    /** The glow fades out over the part of it that shows beside the green. */
+    private fun greenGlowBlur(): Expression = zoomed(2.0, *GreenLane.ZOOMS.map { z ->
+        z to (GreenLane.glow(z.toDouble(), greenLat, greenRoute(z)) - GreenLane.width(greenRoute(z))) * 0.5 }.toTypedArray())
     /** The lane arrows' size: as long as a painted one on the road. Their picture is as tall in screen units as [addImg] says for this screen. */
     private fun laneArrowW(): Expression {
         val high = 80.0 * LANE_ARROW_K / (ctx.resources.displayMetrics.densityDpi / 160.0).coerceAtLeast(0.1)
@@ -4936,8 +4933,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (pts.size < 2) { srcM("dl-lane-go")?.featureCollection(empty()); return@post }
                 if (Math.abs(pts[0].lat - greenLat) > 1.0) {
                     greenLat = pts[0].lat
-                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW(1.0))
-                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenW(1.9))?.lineBlur(greenW(0.8))
+                    if (st.styleLayerExists("dl-lane-green")) (layer("dl-lane-green") as? LineLayer)?.lineWidth(greenW())
+                    if (st.styleLayerExists("dl-lane-glow")) (layer("dl-lane-glow") as? LineLayer)?.lineWidth(greenGlowW())?.lineBlur(greenGlowBlur())
                     for (id in listOf("dl-lanes-off", "dl-lanes-on")) if (st.styleLayerExists(id)) (layer(id) as? SymbolLayer)?.iconSize(laneArrowW())
                 }
                 srcM("dl-lane-go")?.feature(line(pts))
@@ -4982,10 +4979,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
-        main = mainPts; alts = altPts; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
+        main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
         if (mainPts.isEmpty()) { setRoadNumbers(emptyList()); setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
+        try { MapLibreEngine.setPoiQuiet(on) } catch (e: Throwable) { }
         if (on != routing) { routing = on; applyTraffic(); applyNearLook() }
         syncFlow()
     }
@@ -6233,7 +6231,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Exception) { }
     }
 
-    fun setTurnArrow(path: List<LL>) {
+    fun setTurnArrow(sharp: List<LL>) {
+        val path = MapRouteGeometry.roundCorners(sharp).first
         main0.post {
             turnPath = path
             turnCut = if (path.size >= 2 && turnArrowsShown) path else null
@@ -6387,7 +6386,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The driven stretch of the route (a short trail behind the car), drawn in grey. */
     fun setDone(pts0: List<LL>) {
         // (in the lane stretch before a junction the driven part runs in the lane too, right up to your arrow)
-        val pts = MapRouteGeometry.doneOnShift(pts0, routeShift)
+        // (its corners rounded like the route line's own, or the blue showed beside the grey at bends)
+        val pts = MapRouteGeometry.roundCorners(MapRouteGeometry.doneOnShift(pts0, routeShift)).first
         mirrorDone = pts; mirror?.done(pts)
         val s = srcM("dl-done") ?: return
         if (pts.size < 2) { if (!doneEmpty) { s.featureCollection(empty()); doneEmpty = true }; return }
@@ -7398,14 +7398,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorFlat?.let { m.arrowShown(it) }
             altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
             // (with the stretch moved into your lane: a map shown again, or changing between day and night, drew it back on the road's middle)
-            m.route(withShift(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
+            m.route(drawn(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)
             mirrorCamLast[0] = Double.NaN; mirrorCam(first = true)
             for ((id, b) in mirImgs) m.image(id, b)
             for ((id, fc) in mirFc) m.data(id, fc.toJson())
             mirLayersSent = null; mirrorOverlays()
             m.weather(if (noEffects) null else weatherCode)
-            for ((kind, pts) in mirFurn) m.furniture(kind, pts, furnK(kind))
+            for (kind in mirFurn.keys.toList()) pushFurn(m, kind)
             mirrorCar()
         } catch (e: Throwable) { }
     }
@@ -7456,6 +7456,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val mirFurn = HashMap<String, DoubleArray>()
     /** A kind's extra size factor: the traffic lights and cameras follow the size set in Settings (and are larger on the car screen). */
     private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else lightScale * carBoost
+    /** Whether a kind of street model is switched on (Settings > 3D street furniture). */
+    private fun furnShown(kind: String) = when (kind) {
+        "lamp" -> lampsOn
+        "beacon" -> true   // (its own switch: see [mirrorBeacons])
+        else -> furnitureOn && MapStylePolicy.supportsFullDetailFeatures(mapDetail)
+    }
+    /** One kind passed on as it should show now: none while it's switched off (they stayed on the map before, whatever the switch said). */
+    private fun pushFurn(m: NavMirror, kind: String) {
+        val pts = mirFurn[kind] ?: return
+        try { m.furniture(kind, if (furnShown(kind)) pts else DoubleArray(0), furnK(kind)) } catch (e: Throwable) { }
+    }
+    private fun pushAllFurn() { val m = mirror ?: return; for (kind in mirFurn.keys.toList()) pushFurn(m, kind) }
     /** The 3D street models' points (latitude, longitude, bearing), kept and passed on. */
     private fun mirrorFurn(kind: String, fc: FeatureCollection) {
         val feats = fc.features() ?: emptyList()
@@ -7473,8 +7485,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             pts = DoubleArray(keep.size * 3).also { a -> for ((k, i) in keep.withIndex()) System.arraycopy(pts, i * 3, a, k * 3, 3) }
         }
         mirFurn[kind] = pts
-        val m = mirror ?: return
-        try { m.furniture(kind, pts, furnK(kind)) } catch (e: Throwable) { }
+        pushFurn(mirror ?: return, kind)
     }
     /** The 3D beacons for the second map: a pole on each kerb, as [beaconModels] (none while the 3D beacons are off). */
     private fun mirrorBeacons() {

@@ -206,8 +206,10 @@ private fun Modifier.centredArrow(maneuver: String, sides: List<Double>?): Modif
     val u = maneuver.uppercase()
     if (!sides.isNullOrEmpty() || u.startsWith("ARRIVE") || u.contains("ROUNDABOUT") || u.contains("UTURN") || u.contains("U_TURN") || u.startsWith("KEEP_") || u.contains("FORK")) return this
     val a = Math.toRadians(Geo.maneuverAngle(maneuver).toDouble())
-    val dx = (-9.0 * kotlin.math.sin(a) / 48.0).toFloat()
-    val dy = (-10.0 * (1.0 - kotlin.math.cos(a)).coerceIn(0.0, 1.0) / 48.0).toFloat()
+    // (a sharp turn is drawn nearly in the middle already)
+    val back = kotlin.math.abs(Geo.maneuverAngle(maneuver)) > 110f
+    val dx = if (back) (if (a > 0.0) -0.75f else 0.75f) / 48f else (-9.0 * kotlin.math.sin(a) / 48.0).toFloat()
+    val dy = if (back) -5.5f / 48f else (-10.0 * (1.0 - kotlin.math.cos(a)).coerceIn(0.0, 1.0) / 48.0).toFloat()
     return graphicsLayer { translationX = dx * size.width; translationY = dy * size.height }
 }
 
@@ -496,6 +498,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // Horizon, on a wide screen (on an upright one they stay folded until you swipe up): the recent places are open to start with, fold away as you set off (or move the map), and open again about
         // five seconds after you've stopped. (Stopped is under 1 m/s and moving over 4, so a crawl doesn't open and shut it.)
         val atRest by remember { var rest = true; derivedStateOf { val v = engine.fix?.speed ?: 0.0; rest = if (v > 4.0) false else if (v < 1.0) true else rest; rest } }
+        // (your arrow sits nearer the middle while they're folded away: ScreenFit.arrowShift)
+        val folded = !narrow && !(landOpen && !engine.homeTucked && !cruisingNow) && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null && engine.here == null
+        androidx.compose.runtime.SideEffect { engine.recentsFolded = folded }
         var dockFirst by rememberSaveable { mutableStateOf(true) }
         LaunchedEffect(c.dock, atRest, routing || previewing || engine.walk != null, narrow) {
             if (!c.dock || routing || previewing || engine.walk != null) return@LaunchedEffect
@@ -737,6 +742,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // when zoom is folded away under More, so there's always a way back)
         val away = !altFocus && (!engine.following || engine.zoomedAway()) && engine.arrival == null
         var recentreWithZoom = false
+        var recentreInRail = false
         // ---- right side: the map buttons grouped in one panel at the top, zoom under it, and Settings beside it
         // (the home sheet pulled up: the buttons make way, as the sheet covers most of the map then)
         val sheetOpenUp = homeSheetUp && engine.homeSheetOpen && !c.dock
@@ -824,7 +830,9 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             // (nor over a list of places dropped down under the turn card)
             if (narrow) {
                 val listUp = engine.nearbyKind != null && !nearbySheet
-                if (railHPx > 0 && !listUp) DockCompassZoom(engine, routing, compassOn && (walking || railH + compassH + 24.dp <= room), fits, b, zoomW, zoomHalf,
+                // (no route: re-centre sits between the compass and zoom, when there's the height for it)
+                recentreInRail = !routing && !walking && railHPx > 0 && !listUp && railH + compassH + zoomH + b + 44.dp <= room
+                if (railHPx > 0 && !listUp) DockCompassZoom(engine, routing, compassOn && (walking || railH + compassH + 24.dp <= room), fits, away && recentreInRail, b, zoomW, zoomHalf,
                     // (in the middle of the width the dock has, whichever side it's on)
                     (if (walking) Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = railH + compassH + zoomH + 20.dp)
                     else Modifier.align(at).padding(start = 16.dp, end = 16.dp, bottom = (if (tripPx > 0) tripH + 14.dp else 16.dp) + (if (items.isEmpty() || alone && !reportOn) 0.dp else railH + 10.dp))).width(zoomW))
@@ -1091,7 +1099,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val speedShareTrip = !narrow && tripPx > 0 && tripAt == speedAt
         // (not on a walk or a bike ride, or its arrival card: speed limits are for driving, and it peeked out from under the walk's bar)
         val walkUp = walking || engine.walkDone != null
-        if (!previewing && !altFocus && !hudOff && !walkUp && !sheetOpenUp && !dockCovered) Box(
+        if (!previewing && !altFocus && !hudOff && !walkUp && !sheetOpenUp && !dockCovered && engine.arrival == null) Box(
             when {
                 // Horizon, upright: across from Report, both just above the card
                 c.dock && narrow -> Modifier.align(if (dockSpeedLeft) Alignment.BottomStart else Alignment.BottomEnd)
@@ -1281,9 +1289,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // ---- a wide screen with no route: your saved places along the bottom, in the corner away from the speed sign (Home, Work,
         // your starred places and favourites, saved routes, Add; the row slides sideways). Not while searching, looking at a place or
         // a list, or with a trip card or the music bar down there
-        if (!narrow && !routing && !previewing && !walking && !altFocus && !hudOff && tripPx == 0 && (!mediaShow || (c.dock && maxWidth - landColW - speedW >= 330.dp)) && q.isEmpty() &&
-            engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null) {
-            val atEnd = speedOnCardSide && speedAt == "left"
+        // (not under the arrival card either: they showed faintly through it)
+        val placesRow = !narrow && !routing && !previewing && !walking && !altFocus && !hudOff && tripPx == 0 && (!mediaShow || (c.dock && maxWidth - landColW - speedW >= 330.dp)) && q.isEmpty() &&
+            engine.results.isEmpty() && engine.here == null && engine.nearbyKind == null && engine.chain == null && engine.arrival == null
+        val atEnd = speedOnCardSide && speedAt == "left"
+        if (placesRow) {
             val placesAlign = if (speedOnCardSide) (if (atEnd) Alignment.BottomEnd else Alignment.BottomStart) else side(Alignment.BottomStart)
             // (your arrow is kept above them, with room for the road name under it at its size in Settings, so the two never overlap)
             val roadK = engine.prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
@@ -1298,8 +1308,14 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         }
 
         // ---- bottom centre: re-centre once you have panned away, or zoomed in / out with the buttons (it puts the zoom back to automatic)
+        // (with the saved places along the bottom: in the middle of what's left beside them, or above them where that's too narrow)
+        val besideW = maxWidth - landColW - speedW - 48.dp
+        val pillBeside = placesRow && c.dock && besideW >= 400.dp
+        val placesRight = if (speedOnCardSide) atEnd else mir
+        val pillShift = if (!pillBeside) 0.dp else ((landColW - (if ((speedAt == "left") == placesRight) speedW else 0.dp)) / 2) * (if (placesRight) -1f else 1f)
+        val pillLift = if (placesRow && c.dock && !pillBeside) 66.dp else 0.dp
         AnimatedVisibility(
-            !previewing && away && (!recentreWithZoom || (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed)
+            !previewing && away && !recentreInRail && (!recentreWithZoom || (!routing && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed + pillLift).offset(x = pillShift)
                 // (on a walk: above the walk's bottom card, which is measured by the card itself; read at layout time, so the screen isn't redrawn)
                 .offset { androidx.compose.ui.unit.IntOffset(0, -engine.walkBarPx) },
             enter = fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(220), initialScale = 0.85f), exit = fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(150), targetScale = 0.9f),
@@ -1311,12 +1327,36 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
         }
 
+        // (an upright screen with no route: re-centre is over zoom, and this sits between the speed and Report, level with them. A long
+        // translation goes onto two lines there)
+        val noGps = (engine.deadReckoning || engine.gpsLost) && !previewing && !altFocus && engine.arrival == null
+        val keepZoom = !(noGps && narrow) && recentreInRail && !previewing && away && engine.walk == null && engine.following && kotlin.math.abs(engine.zoomOffset) > 0.01
+        AnimatedVisibility(keepZoom, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = tripH + 14.dp + mediaLift)
+            .padding(horizontal = 16.dp + maxOf(with(dens) { buttonsWPx.toDp() }, if (speedWPx > 0) with(dens) { speedWPx.toDp() } else 0.dp) + 10.dp)
+            .heightIn(min = with(dens) { railHPx.toDp() }), enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+            Box(Modifier.heightIn(min = with(dens) { railHPx.toDp() }), contentAlignment = Alignment.Center) {
+                Row(Modifier.heightIn(min = 46.dp).panel(6.dp, RoundedCornerShape(23.dp), c.surface).pressClick { engine.saveZoomAsDefault() }.padding(horizontal = 14.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Rounded.ZoomIn, null, tint = c.text, modifier = Modifier.size(20.dp))
+                    Text(L.t("Make this my default"), color = c.text, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+            }
+        }
+
         // ---- the road name at the bottom while following a route, where the re-centre button goes (that hides it), when
         // Settings › While driving › Where the road name goes is "At the bottom" (it sat on the 3D car for marcpapi-dotcom, #582)
         if (routing && engine.prefs.s(com.headunit.launcher.PreferenceKeys.ROAD_NAME_AT, "arrow") == "bottom" && !altFocus && engine.following &&
-            !engine.zoomedAway() && engine.arrival == null && engine.walk == null && !engine.stoppedOverview && !engine.deadReckoning)
+            !engine.zoomedAway() && engine.arrival == null && engine.walk == null && !engine.stoppedOverview && !engine.deadReckoning && !engine.gpsLost)
             RouteRoadPill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = (if (narrow && tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift + dockUpSpeed)
                 .padding(horizontal = if (engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
+
+        // ---- the GPS gone: in a tunnel the arrow is estimated along the route, in a car park it waits. Upright: just above the bottom card,
+        // between the speed and the buttons, so it's under the arrow and not on it (the short words: the longer ones took three lines there). Wide: at the bottom, above the re-centre button when that's up
+        if (noGps) DeadReckoningChip(
+            if (narrow) Modifier.align(Alignment.BottomCenter).padding(bottom = (if (tripPx > 0) tripH + 10.dp else 18.dp) + mediaLift)
+                .padding(horizontal = 16.dp + maxOf(with(dens) { buttonsWPx.toDp() }, if (speedWPx > 0) with(dens) { speedWPx.toDp() } else 0.dp) + 8.dp)
+            else Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp + mediaLift + (if (away) 58.dp else 0.dp))
+                .padding(horizontal = if (engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp), engine.deadReckoning && !narrow)
 
         // ---- the traffic view while you're stopped (it goes back by itself when you move off, or tap it). It sits at the top,
         // in the gap between the turn card and the map buttons, when it fits there; otherwise just above the trip card
@@ -1561,17 +1601,6 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
         }
         val restPart: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetHeading(L.t("Report here"))
-                WideTiles(3, listOf(
-                    TileSpec(Icons.Rounded.LocalPolice, L.t("Police"), Color(0xFF1E66F5), { engine.report("police"); close() }),
-                    TileSpec(Icons.Rounded.CarCrash, L.t("Crash"), Bad, { engine.report("accident"); close() }),
-                    TileSpec(Icons.Rounded.PriorityHigh, L.t("Hazard"), Warn, { engine.report("hazard"); close() }),
-                    TileSpec(Icons.Rounded.Build, L.t("Broken down"), Color(0xFFFB8C00), { engine.report("breakdown"); close() }),
-                    TileSpec(Icons.Rounded.CameraAlt, L.t("Mobile camera"), Color(0xFF1E66F5), { engine.report("mobilecam"); close() }),
-                    TileSpec(Icons.Rounded.Traffic, L.t("Traffic jam"), Color(0xFFB01C2E), { engine.report("traffic"); close() }),
-                    TileSpec(Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), { engine.report("roadworks"); close() }),
-                    TileSpec(Icons.Rounded.Block, L.t("Road closed"), Color(0xFFD7263D), { engine.report("closed"); close() }),
-                ), compact = true)
                 // with no route the map page already has fuel, charging, food, coffee and parking, so only the rest are here
                 fun find(kind: String): () -> Unit = { engine.loadNearby(kind, false); close() }
                 val finds = listOfNotNull(
@@ -2299,7 +2328,10 @@ internal fun ImmTurnCard(
     ) {
         // the progress bar's space is always at the bottom of the card: with nothing else under the writing, the writing sat higher
         // than the middle of the card, so the room above and below it is balanced (desko1973, #448)
-        val barSpace = 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
+        // (Horizon: with nothing else under the writing and the turn still far off, no space is kept for it, as it was an empty strip; the
+        // card grows by that much when the bar starts)
+        val noBar = dock && !slim && frac <= 0f && t.lanes == null && t.laneAdvice == null
+        val barSpace = if (noBar) 0.dp else 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
@@ -2314,7 +2346,7 @@ internal fun ImmTurnCard(
         val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) || ((!compact || car) && laneOn && t.lanes != null) ||
             (!compact && !heroOn && !(car && t.lanes != null && laneOn) && t.laneAdvice != null) || footer != null
         val topB = (if (compact) 9.dp else if (dock) 12.dp else 16.dp) * padK
-        val botB = (if (compact) 8.dp else if (dock) 6.dp else 12.dp) * padK
+        val botB = (if (compact) 8.dp else if (dock) (if (noBar) 12.dp else 6.dp) else 12.dp) * padK
         val shift = if (hasBelow) 0.dp else ((botB + barSpace - topB) / 2).coerceIn(0.dp, botB)
         Row(Modifier.padding(start = if (compact || dock) 12.dp else 18.dp, end = if (compact) 12.dp else 16.dp, top = topB + shift, bottom = botB - shift), verticalAlignment = Alignment.CenterVertically) {
             Box(if (dock) Modifier.size((if (compact) 60.dp else if (car) 72.dp else 90.dp) * arrowK).clip(RoundedCornerShape(if (car) 19.dp else 22.dp)).background(TealDeep) else Modifier, contentAlignment = Alignment.Center) {
@@ -2413,12 +2445,13 @@ internal fun ImmTurnCard(
             }
         }
         } // (end of the full card)
-        footer?.invoke()
+        // (with no space for the bar: a little room under the hazards ahead, clear of the round corners, only while there are any)
+        if (footer != null) Box(if (noBar) Modifier.layout { m, cs -> val p = m.measure(cs); layout(p.width, if (p.height > 0) p.height + 10.dp.roundToPx() else 0) { p.place(0, 0) } } else Modifier) { Column { footer() } }
         // the progress bar sits a little way inside the card, clear of its round corners (which hid the last few seconds of it
         // when it ran along the very bottom edge, karthikeyansr)
         // (only once it starts to fill, about 450 m out: an empty bar for kilometres before looked like nothing was happening,
-        // mjdshibly. Its space stays, so the card doesn't change height when it appears)
-        Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 5.dp * padK.coerceAtMost(1f), bottom = 9.dp * padK.coerceIn(0.5f, 1.2f)).height(4.dp).clip(RoundedCornerShape(2.dp))
+        // mjdshibly. Its space stays, except in Horizon with nothing else down there: see noBar)
+        if (!noBar) Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 5.dp * padK.coerceAtMost(1f), bottom = 9.dp * padK.coerceIn(0.5f, 1.2f)).height(4.dp).clip(RoundedCornerShape(2.dp))
             .background(if (frac > 0f) Color.Black.copy(alpha = 0.18f) else Color.Transparent)) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color.White.copy(alpha = 0.9f)))
         }
@@ -3023,6 +3056,21 @@ internal fun FindRow(engine: NavEngine) {
 
 /** A wide screen: your saved places as slim chips along the bottom (Home, Work, starred places and favourites, saved routes, then
  *  Add). Each place shows its drive time in the traffic's colour; the row slides sideways when there are more than fit. */
+/** The places after Home and Work in the row of places: your own ones kept in the row, then favourites that aren't one of those already. */
+@Composable
+internal fun rowPlaces(engine: NavEngine): List<Pair<String, com.headunit.launcher.Place>> {
+    val home = engine.places.slot("home"); val work = engine.places.slot("work")
+    val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, ""); val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
+    val on = engine.prefs.b(PreferenceKeys.ROW_PLACES, true)
+    return remember(rawCustom, rawFav, on, home?.pos, work?.pos) {
+        val all = engine.places.customs()
+        val mine = if (on) all.filter { it.pinned } else emptyList()
+        val favs = engine.places.favourites().filter { f -> all.none { Geo.dist(it.place.pos, f.pos) < 60 } &&
+            listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
+        (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
+    }
+}
+
 @Composable
 private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     val home = engine.places.slot("home")
@@ -3030,17 +3078,9 @@ private fun PlaceChips(engine: NavEngine, lineW: Dp, focusSearch: () -> Unit) {
     // (every few seconds until your position is known, so the times don't wait a whole minute when the map opens before it)
     LaunchedEffect(Unit) { while (true) { engine.refreshSlotTimes(); delay(if (engine.fix == null) 5_000 else 60_000) } }
     val showHome = engine.prefs.b(PreferenceKeys.HOME_BTN, true); val showWork = engine.prefs.b(PreferenceKeys.WORK_BTN, true)
-    val rawCustom = engine.prefs.s(PreferenceKeys.PLACES_CUSTOM, ""); val rawFav = engine.prefs.s(PreferenceKeys.PLACES_FAVOURITES, "")
     val rawRoutes = engine.prefs.s(PreferenceKeys.PLACES_ROUTES, "[]")
     val routes = remember(rawRoutes) { engine.savedRoutes() }
-    val rowPlaces = engine.prefs.b(PreferenceKeys.ROW_PLACES, true)
-    val extra: List<Pair<String, com.headunit.launcher.Place>> = remember(rawCustom, rawFav, rowPlaces) {
-        val all = engine.places.customs()
-        val mine = if (rowPlaces) all.filter { it.pinned } else emptyList()
-        val favs = engine.places.favourites().filter { f -> all.none { Geo.dist(it.place.pos, f.pos) < 60 } &&
-            listOfNotNull(home, work).none { Geo.dist(it.pos, f.pos) < 60 } }
-        (mine.map { it.label to it.place } + favs.map { it.name to it }).take(40)
-    }
+    val extra = rowPlaces(engine)
     LaunchedEffect(extra) { val pts = extra.map { it.second.pos }; while (true) { engine.refreshPlaceTimes(pts); delay(if (engine.fix == null) 5_000 else 60_000) } }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
@@ -3363,7 +3403,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
                 Text(listOfNotNull(L.t(pr.title), if (pr.mins >= 0) Geo.fmtDur(pr.mins * 60.0) else null, L.t(pr.note).ifBlank { null }).joinToString(" · "),
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val arrive = if (pr.mins >= 0) L.t("Arrive about ") + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + pr.mins * 60_000L) else pr.place.sub
-                Text(if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -3376,7 +3416,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
             Icon(Icons.Rounded.History, null, tint = Color.White, modifier = Modifier.size(26.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(L.t("Going to {0}?", suggestion.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (suggestion.sub.isNotBlank()) Text(suggestion.sub, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (suggestion.sub.isNotBlank()) Text(suggestion.sub, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -3385,9 +3425,9 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
             enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
         Column(if (c.dock) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().panel(10.dp, Look.CardShape, c.surface).padding(vertical = 6.dp)) {
             if (!c.dock) Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("Recent").uppercase(L.locale), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                Text(L.t("Recent").uppercase(L.locale), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
             }
-            if (saved.isEmpty()) Text(L.t("Places you drive to show up here"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp))
+            if (saved.isEmpty()) Text(L.t("Places you drive to show up here"), color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp))
             LazyColumn(Modifier.heightIn(max = 250.dp)) {
                 // (all of them, scrolling within the panel: the "All 6" / "Less" switch is gone)
                 items(saved) { (p, kind, label) ->
@@ -3400,7 +3440,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
                             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                                 Text(label, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val n = groupCount[label] ?: 0
-                                Text(if (n == 1) L.t("1 place") else L.t("{0} places", n), color = c.sub, fontSize = 13.sp, maxLines = 1)
+                                Text(if (n == 1) L.t("1 place") else L.t("{0} places", n), color = c.sub, fontSize = 14.sp, maxLines = 1)
                             }
                             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = c.sub, modifier = Modifier.size(24.dp))
                         }
@@ -3439,12 +3479,12 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
                         Column(Modifier.padding(start = 14.dp).weight(1f)) {
                             Text(if (jr != null) p.name else label, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (sr != null) Text(when (sr.stops.size) { 0 -> L.t("Saved route"); 1 -> L.t("Saved route · 1 stop"); else -> L.t("Saved route · {0} stops", sr.stops.size) },
-                                color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             else if (jr != null) Text(L.t(if (jr.stops.size == 1) "1 stop" else "{0} stops", jr.stops.size),
-                                color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            else if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            else if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                        if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
                         // (Go, as on the search results: the row does the same, this just says so)
                         if (!c.dock) Box(Modifier.padding(start = 10.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.accent)
                             .pressClick { when { sr != null -> engine.startSavedRoute(sr); jr != null -> engine.startJourneyHistory(jr); else -> engine.startRoute(p) } }

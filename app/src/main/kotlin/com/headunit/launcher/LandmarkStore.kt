@@ -9,21 +9,42 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
 
 /**
  * The downloadable landmark library: about 3,000 more landmarks (mostly in the US), hosted on the owner's own storage (the files made by
- * tools/landmarks/build_dataset.py and published by .github/workflows/landmarks.yml). Nothing is bundled in the app: the map asks for the
+ * tools/landmarks/build_dataset.py, published by .github/workflows/landmarks.yml and copied to the storage by upload-landmarks.yml). Nothing is bundled in the app: the map asks for the
  * small list of landmarks around where it is looking (one file per ~10 km square), then downloads each model the first time the map is
- * near it. Everything is kept in the app's cache folder, so a place seen once works again without a connection. If the address is empty or
- * can't be reached, the app just uses the bundled landmarks.
+ * near it. Everything is kept in the app's cache folder, so a place seen once works again without a connection.
  *
  * All the work happens on background threads; [onChanged] is called (from one of them) after new landmarks or models arrive.
  */
 object LandmarkStore {
-    /** Where the published files live (GitHub Pages of this repository's `landmark-data` branch). Empty turns downloading off. */
-    const val BASE_URL = "https://benbishop028-arch.github.io/Horizon-Maps/"
+    /** Where the published files live: the app's own storage, and a second copy (GitHub Pages of the `landmark-data` branch) for when that is down. */
+    private val places = Places(listOf("https://files.hrznmaps.com/landmarks/", "https://benbishop028-arch.github.io/Horizon-Maps/")) { fetchUrl(it) }
+
+    /** The address answered, but without the file. */
+    internal class NotThere(code: Int) : java.io.IOException("HTTP $code")
+
+    /**
+     * The same files at more than one address. One is used until it fails while another works; that one is then used until the app closes.
+     * A file missing from the address in use is taken as missing (some landmarks have no distant copy), except the manifest, which every
+     * address has: without it, that address isn't set up.
+     */
+    internal class Places(private val urls: List<String>, private val get: (String) -> ByteArray) {
+        @Volatile var at = 0; private set
+        fun fetch(path: String): ByteArray {
+            val first = at; var err: Throwable? = null
+            for (k in urls.indices) {
+                val i = (first + k) % urls.size
+                try { val b = get(urls[i] + path); if (k > 0) at = i; return b }
+                catch (e: NotThere) { if (path != "manifest.json" && k == 0) throw e; err = err ?: e }
+                catch (e: java.io.IOException) { err = err ?: e }
+            }
+            throw err ?: java.io.IOException("no address")
+        }
+    }
+    private fun fetch(path: String): ByteArray = places.fetch(path)
 
     private const val ZOOM = 12
     private const val RETRY_MS = 60_000L
@@ -33,7 +54,24 @@ object LandmarkStore {
     /** For the status line and the problem report. */
     @Volatile var status = ""
 
-    private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "landmark-net").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    // (what is close by first: the lists, then the full models near the map, then the light copies of the distant ones; of the same kind,
+    // the newest asked for first. In the order they were asked for, the landmark you were looking at waited behind a whole city's)
+    internal const val LIST = 0; internal const val NEAR = 1; internal const val DISTANT = 2
+    internal class Job(val rank: Int, val seq: Long, val batch: Long = seq, private val work: () -> Unit) : Runnable, Comparable<Job> {
+        override fun run() = work()
+        override fun compareTo(other: Job): Int = when {
+            rank != other.rank -> rank.compareTo(other.rank)
+            // (asked for together, they come in the order asked, nearest first: they used to come furthest first)
+            batch != other.batch -> other.batch.compareTo(batch)
+            else -> seq.compareTo(other.seq)
+        }
+    }
+    private val seq = java.util.concurrent.atomic.AtomicLong()
+    private val net = java.util.concurrent.ThreadPoolExecutor(5, 5, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.PriorityBlockingQueue<Runnable>()) { r ->
+        Thread(r, "landmark-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private fun later(rank: Int, batch: Long = 0L, work: () -> Unit) { val n = seq.incrementAndGet(); net.execute(Job(rank, n, if (batch == 0L) n else batch, work)) }
+    /** For models asked for together (see [fetchModel]). */
+    fun batch(): Long = seq.incrementAndGet()
     private val tileDone = ConcurrentHashMap.newKeySet<String>()
     private val tileBusy = ConcurrentHashMap.newKeySet<String>()
     private val failedAt = ConcurrentHashMap<String, Long>()
@@ -51,15 +89,19 @@ object LandmarkStore {
         return ok
     }
 
-    private fun fetch(url: String): ByteArray {
+    private fun fetchUrl(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 8000; c.readTimeout = 10000; c.instanceFollowRedirects = true
-            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+            val code = c.responseCode
+            if (code == 404) throw NotThere(code)
+            if (code != 200) throw java.io.IOException("HTTP $code")
             val out = ByteArrayOutputStream(maxOf(c.contentLength, 4096))
+            // (read to the end and not closed: the next file comes over the same connection, about three times as fast as opening one each)
             c.inputStream.use { copyLimited(it, out) }
             return out.toByteArray()
-        } finally { c.disconnect() }
+        } catch (e: Throwable) { c.disconnect(); throw e }
     }
 
     private fun copyLimited(i: InputStream, o: ByteArrayOutputStream) {
@@ -80,15 +122,21 @@ object LandmarkStore {
     /** True if a file is worth asking for again (not asked and failed within the last minute). */
     private fun mayTry(key: String): Boolean = (failedAt[key] ?: 0L) + RETRY_MS < System.currentTimeMillis()
 
+    @Synchronized
     private fun loadManifest(ctx: Context): Set<String>? {
         tiles?.let { return it }
         val f = File(root(ctx), "manifest.json")
         var text: String? = null
-        if (System.currentTimeMillis() - manifestTried > RETRY_MS) {
+        // (the copy on the device straight away, and a fresh one fetched for the next time the app opens: nothing near could be listed
+        // until the server had answered)
+        if (f.exists()) text = try { f.readText().also { JSONObject(it) } } catch (e: Throwable) { null }
+        if (text != null) {
+            if (manifestTried == 0L) { manifestTried = System.currentTimeMillis()
+                later(DISTANT) { try { val b = fetch("manifest.json"); JSONObject(String(b, Charsets.UTF_8)); write(f, b) } catch (e: Throwable) { } } }
+        } else if (System.currentTimeMillis() - manifestTried > RETRY_MS) {
             manifestTried = System.currentTimeMillis()
-            try { val b = fetch(BASE_URL + "manifest.json"); text = String(b, Charsets.UTF_8); JSONObject(text); write(f, b) } catch (e: Throwable) { text = null }
+            try { val b = fetch("manifest.json"); text = String(b, Charsets.UTF_8); JSONObject(text); write(f, b) } catch (e: Throwable) { text = null }
         }
-        if (text == null && f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
         if (text == null) return null
         return try {
             val j = JSONObject(text)
@@ -111,20 +159,23 @@ object LandmarkStore {
 
     /** Makes sure the landmark lists for the map's tile and its eight neighbours are loaded (downloading what is missing). Returns at once. */
     fun nearTiles(ctx: Context, lat: Double, lon: Double) {
-        if (BASE_URL.isEmpty()) return
         val app = ctx.applicationContext
-        net.execute {
+        later(LIST) {
             try {
-                val have = loadManifest(app) ?: run { status = "landmark library: not reachable"; return@execute }
+                val have = loadManifest(app) ?: run { status = "landmark library: not reachable"; return@later }
                 val (cx, cy) = tileOf(lat, lon)
-                for (dx in -1..1) for (dy in -1..1) {
+                val b = batch()
+                // (the square you're in first, and all of them at once rather than one after another)
+                for ((dx, dy) in AROUND) {
                     val key = "${cx + dx}/${cy + dy}"
                     if (key !in have || key in tileDone || !tileBusy.add(key)) continue
-                    try { loadTile(app, key) } finally { tileBusy.remove(key) }
+                    later(LIST, b) { try { loadTile(app, key) } finally { tileBusy.remove(key) } }
                 }
             } catch (e: Throwable) { status = "landmark library: ${e.javaClass.simpleName}" }
         }
     }
+
+    private val AROUND = (-1..1).flatMap { x -> (-1..1).map { y -> Pair(x, y) } }.sortedBy { (x, y) -> x * x + y * y }
 
     private fun loadTile(ctx: Context, key: String) {
         val f = File(root(ctx), "index/$ZOOM/$key.json")
@@ -132,7 +183,7 @@ object LandmarkStore {
         if (f.exists()) text = try { f.readText() } catch (e: Throwable) { null }
         if (text == null) {
             if (!mayTry("t$key")) return
-            try { val b = fetch("${BASE_URL}index/$ZOOM/$key.json"); text = String(b, Charsets.UTF_8); JSONArray(text); write(f, b) }
+            try { val b = fetch("index/$ZOOM/$key.json"); text = String(b, Charsets.UTF_8); JSONArray(text); write(f, b) }
             catch (e: Throwable) { failedAt["t$key"] = System.currentTimeMillis(); return }
         }
         val a = try { JSONArray(text) } catch (e: Throwable) { f.delete(); return }
@@ -149,14 +200,14 @@ object LandmarkStore {
     }
 
     /** Downloads one model if it isn't already kept; [done] is called (on a background thread) with whether the model is now on disk. */
-    fun fetchModel(ctx: Context, id: String, done: (Boolean) -> Unit) {
+    fun fetchModel(ctx: Context, id: String, batch: Long = 0L, done: (Boolean) -> Unit) {
         val app = ctx.applicationContext
         if (isCached(app, id)) { done(true); return }
-        if (BASE_URL.isEmpty() || !mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
-        net.execute {
+        if (!mayTry("m$id") || !modelBusy.add(id)) { done(false); return }
+        later(if (id.endsWith(".far")) DISTANT else NEAR, batch) {
             var ok = false
             try {
-                val b = fetch("${BASE_URL}models/$id.lm.gz")
+                val b = fetch("models/$id.lm.gz")
                 if (b.size > 12) { write(modelFile(app, id), b); kept += id; ok = true }
             } catch (e: Throwable) { failedAt["m$id"] = System.currentTimeMillis() }
             modelBusy.remove(id)

@@ -43,7 +43,6 @@ The things most people look for first.
 **Colours and lettering**
 - The map's colour theme: pick one from the pictures, or make your own under *Custom colours*.
 - **Car's lighting colour**: the map, mostly at night, takes a hint of your car's interior lighting colour. **How strong** sets how much.
-- **Font**: the lettering for road and place names.
 
 **Custom colours / Your themes**
 - Build your own theme: **Starts from** (the theme your colours go on top of), colours for the map's parts, **Route line width**, **Night brightness**, and a **Name** to keep it under *Your themes*.
@@ -60,7 +59,7 @@ The things most people look for first.
 *Light, shadows, map view, 3D, sky*
 
 **Light**
-- **Moonlight at night**: a low blue moonlight with long soft shadows. **Moon strength** sets how strongly it lights walls and casts shadows.
+- **Moonlight at night**: a soft, low blue moonlight with long soft shadows. **Moon strength** sets how strongly it lights walls and casts shadows.
 - **Shadows**: buildings and trees cast shadows. Off is also lighter work for a slow head unit.
 - **Sun in its real place**: light and shadows come from where the sun really is right now (and the moon at night).
 
@@ -73,6 +72,7 @@ The things most people look for first.
 
 **3D**
 - **Hill shading**: soft shading on hillsides, even on a flat map. Lighter work than 3D hills.
+- **Sloped roofs**: houses near you have sloped roofs instead of flat ones.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 
@@ -86,7 +86,6 @@ The things most people look for first.
 - **Fog and mist on the map**: a pale wash and a thick haze in fog or mist. Off shows them as a plain overcast day.
 - **Haze towards the horizon**: the sky matches the weather (grey when overcast, thicker in rain).
 - **Weather advice**: a quiet note in heavy rain, snow, fog or ice when you're near the limit.
-- **Overcast light**: a greyer, softer daylight with no hard shadows when it's raining or snowing.
 - **Weather on the route**: the forecast along your route, for when you'll be there.
 - **Rain radar layer**: live radar from RainViewer, under the route.
 
@@ -380,7 +379,7 @@ The things most people look for first.
 ## Performance
 *Smoothness on slower head units, demo*
 
-**Slow head unit? Try these**: jumps to *Map detail*, *Shadows* and *3D hills and valleys*, the three settings that help most.
+**Slow head unit? Try these**: jumps to the settings that help most, such as *Shadows*.
 
 - **Map sharpness**: *Full*, *Balanced*, *Light* or *Lowest*. Lower draws fewer pixels, for a slow head unit.
 - **Frame rate**: *Auto* starts at 30 and steps down when the head unit can't keep up, so the map moves evenly.
@@ -394,7 +393,7 @@ The things most people look for first.
 
 - **Search results**, and **Search as I type** (off waits until you press the search key).
 - **Met Office API key**: optional, UK weather (free plan: 360 requests a day). **Test Met Office** checks it.
-- **TomTom API key**: optional. The most accurate address search, and a backup for routes and traffic. Free from developer.tomtom.com.
+- **TomTom API key**: needed for online routes, accurate address search, live traffic and sharp satellite. It is a free TomTom key: developer.tomtom.com.
 - **Routes, search and traffic** › **Use**: which service, or *Auto*.
 
 ## About & backup

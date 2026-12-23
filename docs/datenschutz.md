@@ -33,7 +33,6 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Landesvermessungsämter der deutschen Bundesländer | Amtliche Luftbilder in Deutschland, wenn Satellit an ist und kein Schlüssel für eine andere Quelle eingetragen ist oder die Landesämter gewählt sind | Kartenausschnitt, beim Vorabladen auch das Gebiet entlang der Route |
 | Esri, MapTiler (nur mit eigenem Schlüssel) | Satellitenbilder | Kartenausschnitt |
 | TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
-| Mapbox (nur wenn ein eigener Token gespeichert ist) | Fuß- und Radwege | Start und Ziel |
 | OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems, overpass.private.coffee und ersatzweise maps.mail.ru, Russland), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Kreisverkehre auf der Route, Tankstellen bei wenig Sprit, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
@@ -56,9 +55,9 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
-| Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß) bzw. Gebiete geladen werden; keine Suchbegriffe |
+| Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren, 3D-Wahrzeichen und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß), Wahrzeichen bzw. Gebiete geladen werden; keine Suchbegriffe |
 | ntfy.sh (nur wenn du Handy und Radio koppelst) | Ziele vom Handy ans Radio senden | Das Ziel, verschlüsselt mit deinem Kopplungscode |
-| GitHub (GitHub Inc., USA) | Offline-Pakete, 3D-Wahrzeichen, Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
+| GitHub (GitHub Inc., USA) | Offline-Pakete, 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
 | GeoNames | Ortsnamen für die Offline-Suche | Nur der Abruf der Dateien |
 
 Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. Einige sitzen in den USA; dorthin werden Daten dann auf Grundlage der jeweiligen Garantien des Anbieters (z. B. Standardvertragsklauseln, EU-US Data Privacy Framework) übermittelt.

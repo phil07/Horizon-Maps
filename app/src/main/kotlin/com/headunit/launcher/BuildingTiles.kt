@@ -55,7 +55,14 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     private val work = Executors.newSingleThreadExecutor { r -> Thread(r, "buildings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val net = Executors.newFixedThreadPool(3) { r -> Thread(r, "buildings-net").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
-    companion object { private const val MAX_FILES = 400 }
+    companion object {
+        /**
+         * The [n] oldest of [items]. Each age is read once, before sorting: the near and the distant buildings share one folder, and one
+         * marking a file as just used while the other sorted by those times crashed the app.
+         */
+        internal fun <T> oldest(items: List<T>, n: Int, age: (T) -> Long): List<T> =
+            if (n <= 0) emptyList() else items.map { Pair(age(it), it) }.sortedBy { it.first }.take(n).map { it.second }
+ private const val MAX_FILES = 400 }
         fun tileLon(x: Double) = x / (1 shl Z) * 360.0 - 180.0
         fun tileLat(y: Double): Double { val n = Math.PI - 2.0 * Math.PI * y / (1 shl Z); return Math.toDegrees(Math.atan(Math.sinh(n))) }
         fun tileX(lon: Double) = (lon + 180.0) / 360.0 * (1 shl Z)
@@ -96,8 +103,23 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         work.execute { refresh() }
     }
 
-    /** New landmarks were listed: tiles holding one are made again without its own block. */
+    /** Whether a landmark's model stands there (set by the 3D layer): until it does, the ordinary building stays, or its plot stood empty. */
+    @Volatile var stands: (LandmarkIndex.Entry) -> Boolean = { true }
+
+    /** No buildings are wanted where the map is now (too far out). */
+    val idle: Boolean get() = wanted?.isEmpty() != false
+
+    /** New landmarks were listed or arrived: tiles holding one are made again without its own block. */
     fun landmarksChanged() { work.execute { for (t in tiles.values) if (t.built && !t.dead && sigFor(t) != t.lmSig) make(t) } }
+
+    /** Sloped roofs on houses (Settings › 3D & light). */
+    @Volatile private var sloped = true
+    /** Sloped roofs on or off: the tiles near are made again, in the background; each keeps its old shape until the new one is ready. */
+    fun setSloped(on: Boolean) {
+        if (far || sloped == on) return
+        sloped = on
+        work.execute { for (t in tiles.values) if (t.built && !t.dead) make(t) }
+    }
 
     /** The drawing context was made again (the shapes on the graphics chip went with the old one): make them all again. */
     fun contextReset() {
@@ -186,7 +208,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val unit = 40075016.686 * Math.cos(Math.toRadians(t.lat)) / (1 shl Z) / extent
             val sig = sigFor(t)
             val skip = landmarkSkip(t, unit, extent)
-            val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0)
+            val m = BuildingMesh.build(blds, extent, unit, skip, simple = far, minArea = if (far) 60.0 else 0.0, sloped = sloped)
             t.lmSig = sig
             t.mesh = m; t.built = true
             f.setLastModified(System.currentTimeMillis())
@@ -207,7 +229,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
 
     private fun sigFor(t: Tile): Int {
         var h = 1
-        for (e in LandmarkIndex.get(context)) if (inTile(t, e)) h = h * 31 + e.id.hashCode()
+        for (e in LandmarkIndex.get(context)) if (inTile(t, e) && stands(e)) h = h * 31 + e.id.hashCode()
         return h
     }
 
@@ -219,7 +241,7 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         class Lm(val px: Double, val py: Double, val rings: List<DoubleArray>, val box: DoubleArray)
         val lms = ArrayList<Lm>()
         for (e in LandmarkIndex.get(context)) {
-            if (!inTile(t, e)) continue
+            if (!inTile(t, e) || !stands(e)) continue
             val px = mx(e.lon); val py = my(e.lat)
             val rings = ArrayList<DoubleArray>()
             var bx0 = px - 20; var by0 = py - 20; var bx1 = px + 20; var by1 = py + 20
@@ -280,6 +302,27 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
     private fun root() = File(context.cacheDir, "osm-buildings")
     private fun file(t: Tile) = File(root(), "${Z}_${t.x}_${t.y}.pbf")
 
+    /**
+     * One tile's data for another use of it ([TileRoads]): from the device if it is there, otherwise fetched (or taken from the downloaded
+     * area) and kept. Null if it can't be had now, or the buildings are fetching it already. Background threads only.
+     */
+    fun bytes(x: Int, y: Int): ByteArray? {
+        val f = File(root(), "${Z}_${x}_$y.pbf")
+        fun plain(b: ByteArray) = if (b.size > 2 && b[0] == 0x1f.toByte() && b[1] == 0x8b.toByte()) GZIPInputStream(b.inputStream()).use { it.readBytes() } else b
+        try {
+            if (f.length() > 0) return plain(f.readBytes())
+            val key = "$Z/$x/$y"
+            if (tiles[key]?.busy == true || (failedAt[key] ?: 0L) + waitAfter(key) > System.currentTimeMillis()) return null
+            val url = if (Net.offline) null else url()
+            var b = try { url?.let { fetch(it.replace("{z}", "$Z").replace("{x}", "$x").replace("{y}", "$y")) } } catch (e: Throwable) { null }
+            if (b == null) b = try { OfflineServer.packTile(context, Z, x, y)?.takeIf { it.isNotEmpty() } } catch (e: Throwable) { null }
+            if (b == null) { failures[key] = (failures[key] ?: 0) + 1; failedAt[key] = System.currentTimeMillis(); return null }
+            f.parentFile?.mkdirs()
+            val tmp = File(f.path + ".roads"); tmp.writeBytes(b); if (!tmp.renameTo(f)) tmp.delete()
+            return plain(b)
+        } catch (e: Throwable) { return null }
+    }
+
     /** The tiles' web address (from the map server's description; it changes when the server publishes new data). */
     private fun url(): String? {
         tileUrl?.let { return it }
@@ -305,8 +348,8 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
             val out = ByteArrayOutputStream(maxOf(c.contentLength, 16384))
             val buf = ByteArray(16384); var total = 0
             c.inputStream.use { i -> while (true) { val n = i.read(buf); if (n < 0) break; total += n; if (total > 6 * 1024 * 1024) throw java.io.IOException("too big"); out.write(buf, 0, n) } }
-            return out.toByteArray()
-        } finally { c.disconnect() }
+            return out.toByteArray()   // (the connection is left open for the next tile)
+        } catch (e: Throwable) { c.disconnect(); throw e }
     }
 
     /** At most [MAX_FILES] tiles kept on the unit (about 100 MB at most; the oldest-used go first). */
@@ -315,10 +358,10 @@ class BuildingTiles(ctx: Context, val Z: Int = 14, private val far: Boolean = fa
         val now = System.currentTimeMillis()
         if (now - lastPrune < 60_000L) return
         lastPrune = now
-        val fs = root().listFiles { f -> f.name.endsWith(".pbf") } ?: return
-        if (fs.size <= MAX_FILES) return
-        fs.sortBy { it.lastModified() }
-        for (i in 0 until fs.size - MAX_FILES) fs[i].delete()
+        try {
+            val fs = root().listFiles { f -> f.name.endsWith(".pbf") } ?: return
+            for (f in oldest(fs.asList(), fs.size - MAX_FILES) { it.lastModified() }) f.delete()
+        } catch (e: Throwable) { note = "tidying: ${e.javaClass.simpleName}" }
     }
 
     fun status(): String {

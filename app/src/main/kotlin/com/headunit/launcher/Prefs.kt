@@ -12,9 +12,6 @@ internal object PreferenceKeys {
     const val MAP_DETAIL = "mapdetail"
     const val MAP_LITE = "maplite"
     const val GOOGLE_API_KEY = "gkey"
-    const val MAPBOX_PROMPT = "mbprompt"
-    const val MAPBOX_PROMPTED = "mbprompted"
-    const val MAPBOX_MIGRATED = "mbmigrated"
     const val LOCATOR = "locator"
     const val LOCATOR_IMAGE = "locimg"
     const val LOCATOR_IMAGE_TURNS = "locimgturn"
@@ -33,6 +30,8 @@ internal object PreferenceKeys {
     const val BUILDINGS_3D = "buildings3d"
     /** How see-through the 3D buildings are, 0 (solid) to 85 (%) (Settings > Light & 3D). */
     const val BUILDING_SEE = "buildingsee"
+    /** Sloped roofs on ordinary houses (Settings > Light & 3D). */
+    const val ROOFS = "slopedroofs"
     const val SIGNALS = "signals"
     const val HAZARD_ICONS = "hazardicons"
     const val LAMPS = "lamps"
@@ -91,11 +90,9 @@ internal object PreferenceKeys {
     /** Your own places in the row next to Home and Work (the starred ones). */
     const val ROW_PLACES = "rowplaces"
     const val MAP_RESOLUTION = "mapres"
-    const val MAPBOX_TOKEN = "mbtoken"
     /** Met Office Weather DataHub key (Site-Specific): current weather from the Met Office instead of Open-Meteo. */
     const val METOFFICE_KEY = "metofficekey"
-    const val MAPBOX_AUTO_NETWORK = "mbautonet"
-    const val MAPBOX_LOGO = "mblogo"
+    const val MAP_LOGO = "mblogo"
     /** The arrow's size as it used to be kept (its usual size was 180, then the owner's choice of 250 became the new 100%): only read to
      *  carry an older choice over to [ARROW_SIZE], see [arrowPercent]. */
     const val ARROW_PERCENT = "arrowpct"
@@ -243,7 +240,6 @@ internal object PreferenceKeys {
     const val POI_PARK = "poipark"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
-    const val DATAPROV = "dataprov"
     const val DATASNOOZE = "datasnooze"
     const val DEMO = "demo"
     const val DIMNIGHT = "dimnight"
@@ -291,8 +287,6 @@ internal object PreferenceKeys {
     const val LIMITEST = "limitest"
     /** Show speed limits at all (Settings › Screen & sizes › Speed display); off hides the sign, the over-the-limit warnings and the signs on the map. */
     const val SHOW_LIMITS = "showlimits"
-    /** Where the speed limit sign's figure comes from: "auto" (as before), "mapbox" or "tomtom" (#527, #562). */
-    const val LIMIT_SOURCE = "limitsrc"
     /** The driver's own HERE key and Mapillary token, for speed limits (LimitSources.kt). */
     const val HERE_KEY = "herekey"
     const val MAPILLARY_KEY = "mapillarykey"
@@ -314,9 +308,6 @@ internal object PreferenceKeys {
     const val RESCUE_LANE = "rescuelane"
     const val LIVECARD = "livecard"
     const val MAPSPEED = "mapspeed"
-    const val MBAUTOROUTE = "mbautoroute"
-    const val MBHOMEKM = "mbhomekm"
-    const val MBLOOK = "mblook"
     const val MBREGIONS = "mbregions"
     const val NIGHTSKY = "nightsky"
     const val PACKINSTALLED = "packinstalled"
@@ -449,8 +440,6 @@ internal object PreferenceKeys {
     const val CUSTOM_SAVED = "customsaved"
     /** Arrive on your side of the road (Mapbox and offline routes). */
     const val ARRIVE_SIDE = "arriveside"
-    /** Mapbox's junction pictures at motorway junctions (only shown when Mapbox has them for the account). */
-    const val JUNCTION_PICS = "junctionpics"
     /** Holding on the map shows what's there first (road, limit, area), with Go and Add as a stop. */
     const val WHATS_HERE = "whatshere"
     /** The next speed limit ahead, shown small beside the current one. */
@@ -476,7 +465,7 @@ internal object PreferenceKeys {
     /** The Home and Work buttons under the search bar (the app and the Android Auto screen alike): each can be left off. */
     const val HOME_BTN = "homebtn"
     const val WORK_BTN = "workbtn"
-    /** Settings > Backup: put the API keys (TomTom, Mapbox, Met Office) in the backup file too. Off unless switched on: the file is plain text. */
+    /** Settings > Backup: put the API keys (TomTom, Met Office) in the backup file too. Off unless switched on: the file is plain text. */
     const val BACKUP_KEYS = "backupkeys"
     /** Electric car: still show the Fuel (petrol station) button on the map page. */
     const val EV_SHOW_FUEL = "evshowfuel"
@@ -557,7 +546,6 @@ internal object PreferenceKeys {
     const val WXADVICE = "wxadvice"
     const val ZEBRAS = "zebras"
     const val ZONEWARN = "zonewarn"
-    const val TT_MAP_FIX = "ttmapfix"
     const val VOICE_CHANNEL = "voicechan"
     /** The music is paused while the voice speaks, instead of lowered (bluelions25 #338: lowered, but not low enough). */
     const val VOICE_PAUSES_MUSIC = "voicepausesmusic"
@@ -584,8 +572,6 @@ internal object PreferenceKeys {
     const val AVOID_TOLL_COUNTRIES = "avoid_toll_cc"
     /** Also show a route without tolls when the fastest one has them (Luís Pedro Antunes). On unless switched off. */
     const val OFFER_NO_TOLL = "offernotoll"
-    /** The town or district after the road name under the arrow, looked up online from Mapbox (GitHub #513). Off unless switched on. */
-    const val ROAD_AREA = "roadarea"
     const val ROAD_NAME_SIZE = "roadnamesize"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
     const val CAR_MODEL = "carmodel"
@@ -756,7 +742,7 @@ class Prefs(ctx: Context) {
         /** Kept in the small, often-written file (see spOften). */
         val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
         /** Stored encrypted on the device ([SecretBox]); the app reads them as plain text. */
-        val SEALED_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
+        val SEALED_KEYS = setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
             PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
@@ -775,8 +761,8 @@ class Prefs(ctx: Context) {
             // the writing on the driver's display: large
             "clustertext" to "1",
         )
-        /** The API keys: only in a backup when asked for. */
-        val SECRET_KEYS = SEALED_KEYS + setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
+        /** The API keys: only in a backup when asked for (and an old Mapbox token, which an old backup can bring back). */
+        val SECRET_KEYS = SEALED_KEYS + setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             // (the random ID for shared reports: two phones restored from one backup shouldn't look like one phone to the server)
             PreferenceKeys.SHARED_INSTALL, PreferenceKeys.SHARED_SENT)
         var RAW: HashMap<String, String>? = null
@@ -846,63 +832,8 @@ class Prefs(ctx: Context) {
     }
 }
 
-/**
- * The map source: whatever was picked in Settings; until something is picked, TomTom once a TomTom key has been entered
- * (otherwise this build's default).
- */
-fun Prefs.mapSource(): String = when {
-    // the GitHub version: the MapLibre map (OpenStreetMap's data) is the map; the hidden map underneath stays on it too, so it
-    // never loads Mapbox's or TomTom's map on your account
-    MapLibreEngine.COMPILED_IN -> "osm"
-    else -> {
-        // Left on automatic, the map follows the keys: Mapbox's when a Mapbox token is entered (whatever else is), TomTom's when
-        // there is only a TomTom key, and OpenStreetMap's, which needs no key, when there is neither. Something picked in Settings
-        // is used while it can work; a map whose key isn't there falls back the same way, so the map is never left empty
-        val hasToken = MapboxRest.looksValid(MapboxRest.clean(s(PreferenceKeys.MAPBOX_TOKEN, "")))
-        val hasTomTom = s(PreferenceKeys.API_KEY, "").ifBlank { BuildConfig.TOMTOM_API_KEY }.trim().let { it.isNotEmpty() && !it.startsWith("YOUR_") }
-        val auto = if (hasToken) "mapbox" else if (hasTomTom) "tomtom" else "osm"
-        when (s(PreferenceKeys.MAP_STYLE, "").let { if (it == "google") "mapbox" else it }) {
-            "" -> auto
-            "osm" -> "osm"
-            "mapbox" -> if (hasToken) "mapbox" else auto
-            "tomtom" -> if (hasTomTom) "tomtom" else auto
-            else -> auto
-        }
-    }
-}
-
-/**
- * Saves the Mapbox token. When a token that works has just been added (there wasn't one), the map goes back to automatic, which is
- * Mapbox's map whatever other key is entered, even if OpenStreetMap or TomTom's had been picked while there was no key.
- */
-fun Prefs.setMapboxToken(raw: String) {
-    val t = MapboxRest.clean(raw)
-    val had = MapboxRest.looksValid(MapboxRest.clean(s(PreferenceKeys.MAPBOX_TOKEN, "")))
-    put(PreferenceKeys.MAPBOX_TOKEN, t)
-    if (!had && MapboxRest.looksValid(t)) put(PreferenceKeys.MAP_STYLE, "")
-}
-
-/**
- * Once, on the first start after updating from a Horizon Nav from before the Mapbox map: switch the map to Mapbox (the old
- * TomTom / OpenStreetMap / Google choice was for the old map engine) and drop the Google key, which nothing uses now. Your places,
- * keys, settings and downloaded packs are all kept.
- */
-fun Prefs.migrateToMapbox() {
-    // a short prompt for the Mapbox key shows once after this update (new installs get it in setup instead, which clears it)
-    if (!b(PreferenceKeys.MAPBOX_PROMPTED, false)) { put(PreferenceKeys.MAPBOX_PROMPT, true); put(PreferenceKeys.MAPBOX_PROMPTED, true) }
-    if (!b(PreferenceKeys.MAPBOX_MIGRATED, false)) {
-        put(PreferenceKeys.MAP_STYLE, "mapbox")
-        put(PreferenceKeys.GOOGLE_API_KEY, "")
-        put(PreferenceKeys.MAPBOX_MIGRATED, true)
-    }
-    // Once: adding a TomTom key used to switch the map to TomTom's flat map by itself, so the 3D buildings, models and lane
-    // markings all vanished the moment people added their keys. Put those maps back to Mapbox (TomTom's map can still be picked
-    // in Settings > Map; from now on the key is only used for search, routes and traffic).
-    if (!b(PreferenceKeys.TT_MAP_FIX, false)) {
-        if (s(PreferenceKeys.MAP_STYLE, "") == "tomtom") put(PreferenceKeys.MAP_STYLE, "mapbox")
-        put(PreferenceKeys.TT_MAP_FIX, true)
-    }
-}
+/** The map source: always OpenStreetMap's data, drawn in the app's own colours. */
+fun Prefs.mapSource(): String = "osm"
 
 /**
  * Where the speedometer sits on the Android Auto screen, as one choice: "bl" / "br" (a bottom corner), "middle" (under the turn
@@ -976,9 +907,9 @@ fun Prefs.carArrowScale(): Float =
 fun Prefs.mapSharpness(): Int = (s(PreferenceKeys.MAP_RESOLUTION, "").toIntOrNull() ?: if (DeviceClass.strong()) 100 else 80).coerceIn(50, 100)
 
 /** Settings > Map > Map detail: "full", "lite" or "lightest" (the old "Light map" switch counts as lite). */
-// (a choice the Mapbox map had. On the app's own map it's always the full map: Settings no longer shows it, and left on "lite", as it was by
+// (a choice the old map had. On the app's own map it's always the full map: Settings no longer shows it, and left on "lite", as it was by
 // itself on a weaker device, it kept Shadows, Trees, 3D landmarks and the 3D street lamps off whatever their own switches said)
-fun Prefs.mapDetail(): String = if (mapSource() != "mapbox") "full" else s(PreferenceKeys.MAP_DETAIL, if (b(PreferenceKeys.MAP_LITE, false) || !DeviceClass.strong()) "lite" else "full")
+fun Prefs.mapDetail(): String = "full"
 
 /** Your arrow: the real 3D model on a strong device, the 3D arrow (a picture of a 3D shape) on a weaker one, until you choose. */
 // (the Horizon theme starts with the flat arrow, drawn as the big blue one in Mapbox's demo; a locator you've picked is kept)

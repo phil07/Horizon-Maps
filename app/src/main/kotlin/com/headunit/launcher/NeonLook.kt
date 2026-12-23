@@ -21,9 +21,11 @@ fun Prefs.mapColours(): MapColours {
     return MapColours(s(PreferenceKeys.CUSTOM_BASE, "mapbox"), true, s(PreferenceKeys.CUSTOM_DAY, ""), s(PreferenceKeys.CUSTOM_NIGHT, ""), i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
 }
 
+internal const val NEON_LAND = "#070B16"
+
 /** A dark blue city with glowing cyan roads, deep red buildings and a yellow route. */
 internal val NEON_CITY: MapColours by lazy {
-    val c = CustomLook.Spec(mapOf("land" to "#070B16", "water" to "#062A44", "green" to "#0A1C22", "roads" to "#0F5C6E", "main" to "#19B4C8", "buildings" to "#4A1020"), "#FCEE0A").toJson()
+    val c = CustomLook.Spec(mapOf("land" to NEON_LAND, "water" to "#062A44", "green" to "#0A1C22", "roads" to "#0F5C6E", "main" to "#19B4C8", "buildings" to "#4A1020"), "#FCEE0A").toJson()
     MapColours("horizon", true, c, c, 100)
 }
 

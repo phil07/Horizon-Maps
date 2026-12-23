@@ -48,6 +48,9 @@ object MapLibreTest {
     var carShowing by mutableStateOf(false)
     /** How many MapLibre maps the phone is showing, until each has fully closed. */
     var phoneMaps by mutableStateOf(0)
+    /** The main screen's map is open (also while it rests under the settings), and the settings' preview wants the map: one waits for the other to close. */
+    var mainMaps by mutableStateOf(0)
+    var previews by mutableStateOf(0)
 }
 
 /** Marks a MapLibre map shown on the phone; put before the map, so it is let go only after the map has fully closed. */
@@ -62,7 +65,7 @@ fun PhoneMapLibreMark() {
  * day and night, with dawn and dusk from the real sun.
  */
 @Composable
-fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f) {
+fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f, resting: Boolean = false) {
     // (read once: the position changes all the time and this must not redraw with it; it only places the sun and the first view)
     val start = remember { engine.fix?.pos }
     val lat = start?.lat ?: 51.5074; val lon = start?.lon ?: -0.1278
@@ -150,11 +153,11 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             // line itself shows the slow and stopped stretches)
             hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||
                 (prefs.b(com.headunit.launcher.PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing),
-            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), theme = theme,
+            buildingSee = engine.prefs.i(com.headunit.launcher.PreferenceKeys.BUILDING_SEE, 0), roofs = prefs.b(com.headunit.launcher.PreferenceKeys.ROOFS, true), theme = theme,
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),
             hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
             // (not on the car screen, which sets its own scale)
-            sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness()) { }
+            sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness(), resting = resting) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)
         if (sat != null) Text(
             satCredit(engine, sat),
@@ -315,6 +318,6 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
         Box(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)
                 .clickable { MapLibreTest.open = false }.padding(horizontal = 24.dp, vertical = 15.dp),
-        ) { Text(L.t("Switch back to Mapbox"), color = if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(L.t("Close"), color = if (c.accent.luminance() > 0.6f) Color(0xFF10131C) else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }

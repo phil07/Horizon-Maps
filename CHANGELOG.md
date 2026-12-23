@@ -1,26 +1,38 @@
 ## Unreleased
 
 ### New
-- Automatisch umleiten: Ab 5 Minuten Ersparnis wechselt die App mit Ansage auf die schnellere Route. „Alte Route“ macht es rückgängig, und eine selbst gewählte Route bleibt. Einstellbar oder abschaltbar.
-  EN: Automatic rerouting: from 5 minutes saved, the app switches to the faster route and says so. "Old route" undoes it, and a route you picked yourself is kept. Adjustable, and can be switched off.
-- Die Ansagestimme lässt sich auswählen, mit Probe beim Antippen. Automatisch nimmt die beste installierte Stimme.
-  EN: You can choose the voice for spoken directions and hear a sample. Automatic takes the best voice installed.
-- Benziner und Diesel: Reicht der Tank nur noch für unter 80 km, warnt die App und nennt die nächste Tankstelle. Das geht bei Autos, die den Füllstand über Android Auto melden.
-  EN: Petrol and diesel: when the tank has under 80 km left, the app warns you and names the nearest station. This works in cars that report their fuel level over Android Auto.
-- Kreisverkehre: Die Turn-Karte zeigt die Ausfahrt in der Richtung, in der sie wirklich liegt, dazu die übrigen Straßen am Kreisel.
-  EN: Roundabouts: the turn card shows the exit in its real direction, along with the other roads off the roundabout.
-- Mehr Sprachbefehle auf Deutsch, zum Beispiel „Zwischenstopp in Mannheim“, „Wo steht mein Auto?“, „Satellitenkarte an“ oder „Wie schnell darf ich hier fahren?“.
-  EN: More voice commands in German, plus new ones in English such as "add a stop at…", "where is my car", "satellite on" and "speed limit".
-- Schlagwörter für Favoriten, zum Beispiel „Kunden“ oder „Urlaub“, zum Filtern der Liste.
-  EN: Tags for favourites, such as "Customers" or "Holiday", to filter the list.
-- Eigene Akzentfarbe, und die Karte lässt sich für Tag und Nacht heller oder dunkler stellen.
-  EN: Your own accent colour, and the map can be made lighter or darker for day and night.
-- Die 3D-Fahnen am Ziel wehen im Wind, sobald sie nah genug sind.
-  EN: The 3D flags at your destination wave in the wind once they are close.
+- Schräge Dächer: Häuser in deiner Nähe haben jetzt passende Dächer. Abschaltbar unter „3D & Licht“. Höhere Gebäude haben auch am Tag Fenster.
+  EN: Sloped roofs: houses near you now have roofs that fit. They can be switched off under 3D & light. Taller buildings have windows by day too.
+- Kein GPS: In Parkhäusern sagt die Karte, wenn das Signal weg ist, und springt nicht mehr auf eine grobe Schätzung ein paar Straßen weiter.
+  EN: No GPS: in car parks the map says when the signal is gone, and no longer jumps to a rough guess streets away.
+- „Maut nur in bestimmten Ländern vermeiden“ wirkt jetzt auch auf Online-Routen.
+  EN: "Avoid tolls only in" now works with online routes.
 
 ### Improved
-- Tanken & Laden ist aufgeräumt: Doppelte Einstellungen sind zusammengelegt, und deine Ladeanbieter stehen nur noch an einer Stelle. Deine bisherige Auswahl bleibt erhalten.
-  EN: Fuel & charging is tidied up: duplicate settings are merged and your charging networks are in one place. Your choices are kept.
+- Die Karte läuft in Städten flüssiger, 3D-Wahrzeichen und Symbole erscheinen schneller.
+  EN: The map runs more smoothly in cities, and 3D landmarks and icons show sooner.
+- Neue Kartenfarben: warme, helle Gebäude am Tag, dunklere Nächte, weiches Mondlicht und sanfte Uferlinien.
+  EN: New map colours: warm, light buildings by day, darker nights, soft moonlight and gentle shorelines.
+- Neue 3D-Modelle für Ampeln, Straßenlaternen, Blitzer und Bäume.
+  EN: New 3D models for traffic lights, street lamps, speed cameras and trees.
+- Ruhigere Karte unterwegs: Auf einer Route bleiben nur Orte sichtbar, die dir beim Fahren helfen, mit Symbolen in eigenen Farben.
+  EN: Calmer map on a route: only places that help while driving stay visible, with icons in their own colours.
+- Die Routenlinie verläuft in Kurven und Kreiseln rund, und die grüne Spur ist so breit wie die Route.
+  EN: The route line is smooth through bends and roundabouts, and the green lane is as wide as the route.
+- Aufgeräumter: Im Hochformat sitzt „Zentrieren“ zwischen Kompass und Zoom, und die Reihe mit Zuhause und Arbeit lässt sich zu weiteren Orten schieben.
+  EN: Tidier: in portrait, Re-centre sits between the compass and zoom, and the Home and Work row slides to your other places.
+- Das Tempolimit kommt immer automatisch aus allen Quellen. Die Auswahl der Quelle ist entfallen.
+  EN: The speed limit always comes from all sources automatically. The source setting is gone.
+
+### Fixed
+- Absturz beim Bewegen der Karte behoben, während die App gespeicherte 3D-Gebäude aufräumte.
+  EN: Fixed a crash while moving the map, when the app was tidying its saved 3D buildings.
+- Nach der Rückkehr in die App zeigt die Karte wieder, wo du gerade bist.
+  EN: When you come back to the app, the map shows where you are now.
+- Verschwundene 3D-Wahrzeichen sind zurück, und die Schalter für Wahrzeichen, Laternen und Ampeln wirken sofort.
+  EN: Missing 3D landmarks are back, and the switches for landmarks, street lamps and traffic lights work straight away.
+- Dein Pfeil verzerrt sich weit herausgezoomt nicht mehr, und die Pfeile für scharfe Kurven sind wieder gut lesbar.
+  EN: Your arrow no longer stretches when zoomed far out, and sharp turn arrows are easy to read again.
 
 ## 1.0.246 — 2026-10-28
 

@@ -54,6 +54,7 @@ object MapLibreEngine {
         // which draws nothing now, so it always thought the map was falling behind and held the camera at 20 moves a second)
         PerfStats.renders++
         mapMs = mapMs * 0.9 + ms * 0.1
+        PerfStats.frame(ms)
         if (ms > mapWorstMs || now - mapWorstAt > 3000L) { mapWorstMs = ms; mapWorstAt = now }
     }
     private fun speed(overlay: LandmarkLayer): String {
@@ -102,6 +103,8 @@ object MapLibreEngine {
         MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
         poiVersion.intValue++
     }
+    /** On a route: fewer places on the map (see MapExtras.quiet). */
+    fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
     private val poiVersion = mutableIntStateOf(0)
     private fun applyPoi(st: Style) {
@@ -159,20 +162,22 @@ object MapLibreEngine {
         return Pair(lat, lon)
     }
 
-    /** Day colours of the 3D buildings (paler and greyer than the Mapbox-engine map's, to match Mapbox's own look); also the landmarks' tint. */
-    private val DAY_BUILDING = arrayOf("#E9E6E2", "#E7E4E0", "#E5E2DE", "#E2DFDB")
+    /** Day colours of the 3D buildings: a warm cream, measured from Mapbox's own picture of its Standard map (greyer ones looked drab). */
+    private val DAY_BUILDING = arrayOf("#F3EBE1", "#F1E9DF", "#EFE7DD", "#ECE4DA")
     // night: Mapbox's night buildings are a light grey slate (walls about #585C6E on screen), lighter and less purple than ours were,
     // getting lighter with height (these are before the light's shading, which darkens them by about a fifth)
     // (a cool moonlit blue-grey: with more red they looked purple)
     // (measured from Mapbox's night map, the same streets side by side: moonlit, roofs a light blue-grey about twice as bright as the
     // ground, the walls between; a dark slate made them vanish into the ground, the bright blue before that was too blue)
     // (then a little darker and bluer, with the roofs made lighter in the shader: the walls had come out as light as Mapbox's roofs)
-    private val NIGHT_BUILDING = arrayOf("#4F5667", "#52596A", "#565D6E", "#5B6273")
+    // (then the ground and the buildings darker together: both were too bright for a dark car, and the roofs keep their lead over the ground)
+    private val NIGHT_BUILDING = arrayOf("#3E4453", "#414756", "#454B5A", "#4A505F")
     // (dusk keeps the colours it had before the bluer night ones: with those its roofs came out darker)
     // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
     private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
-    /** The colour theme the map is painted in (Settings › Map colours): [key] changes whenever it does; [fn] gives a colour as it shows. */
-    class MapTheme(val key: String, private val f: (String) -> String) {
+    /** The colour theme the map is painted in (Settings › Map colours): [key] changes whenever it does; [fn] gives a colour as it shows.
+     *  [farOut]: at night the land is lighter far out (not in the neon look, whose land stays black). */
+    class MapTheme(val key: String, val farOut: Boolean = true, private val f: (String) -> String) {
         private val done = HashMap<String, String>()
         fun fn(hex: String): String = synchronized(done) { done.getOrPut(hex) { f(hex) } }
     }
@@ -192,12 +197,12 @@ object MapLibreEngine {
         val roles = OsmStyle.roles(dark, dusk).toMutableMap()
         roles["buildings"] = (roles["buildings"] ?: emptyList()) + buildingSet(dark, dusk).toList()
         // (the water and park colours withScenery puts in place of the palette's)
-        roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#9CCCF0")
-        roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#3F524C", "#394A44", "#3C4F49", "#B2DDA8")
+        roles["water"] = (roles["water"] ?: emptyList()) + listOf("#1E3455", "#182B49", "#9CCCF0")
+        roles["green"] = (roles["green"] ?: emptyList()) + listOf("#3B4C46", "#304039", "#394A44", "#2D3D37", "#B2DDA8")
         val over = HashMap<String, String>()
         for ((role, hexes) in roles) { val to = want[role] ?: continue; for (h in hexes) over[h.uppercase()] = to }
         val key = listOf(id, tint, str, dark, dusk, want.toSortedMap().toString()).joinToString("|")
-        return MapTheme(key) { hex -> ThemeLut.recolour(id, over[hex.uppercase()] ?: hex, tint, str) }
+        return MapTheme(key, farOut = want["land"] != NEON_LAND) { hex -> ThemeLut.recolour(id, over[hex.uppercase()] ?: hex, tint, str) }
     }
 
     /** Hill shading has been on since the app started (its tiles' credit then shows in Data and credits). */
@@ -228,14 +233,14 @@ object MapLibreEngine {
                     PropertyFactory.hillshadeHighlightColor(Expression.color(android.graphics.Color.parseColor(if (night) "#2A3354" else "#FFFFFF"))), PropertyFactory.hillshadeAccentColor(if (night) "#0B1020" else "#5A6B7A"))
                 l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
-                val below = listOf("water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
+                val below = listOf("water-edge-soft", "water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
     }
 
     private fun buildingSet(dark: Boolean, dusk: Boolean) = if (!dark) DAY_BUILDING else if (dusk) DUSK_BUILDING else NIGHT_BUILDING
-    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else DAY_BUILDING[2]
+    fun landmarkTint(dark: Boolean): String = if (dark) OsmStyle.landmarkColour(true) else "#E5E2DE"
 
     // Where a landmark stands, the map's own building block is left out at every zoom (like Mapbox, where a landmark replaces its building;
     // the main layer and the shading skip those blocks). Only the landmarks near the map are in the filters, and they
@@ -282,10 +287,10 @@ object MapLibreEngine {
             main.post(then)
         }
     }
-    private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = readyList
+    private fun ready(@Suppress("UNUSED_PARAMETER") ctx: Context): List<LandmarkIndex.Entry> = if (showLandmarks) readyList else emptyList()
 
     private fun hideUnderLandmarks(ctx: Context, st: Style, lat: Double, lon: Double, force: Boolean = false, keepBase: Boolean = false): String {
-        if (force) { if (!keepBase) { baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
+        if (force) { if (!keepBase) { if (filterSet[st] == null) baseFilters.clear(); hiddenSig = "" }; hiddenLat = 999.0 }
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = if (l is FillExtrusionLayer) l.filter else (l as? org.maplibre.android.style.layers.LineLayer)?.filter }
         if (!force && !hiddenPending && LandmarkIndex.metres(lat, lon, hiddenLat, hiddenLon) < 800.0) return ""
         // (not more than once every 10 seconds: in a big city the downloads keep arriving, and every change made the map rebuild all its buildings)
@@ -324,26 +329,53 @@ object MapLibreEngine {
             outside = if (outside == null) notIn else Expression.all(outside, notIn)
         }
         lmOutside = outside
-        applyFilters(st)
+        // (with our own buildings drawn the map's are off: its tiles would all be made again for nothing)
+        PerfStats.timed("hiding blocks") { applyFilters(st) }
         return "${polys.length() + grown.size} footprints near"
     }
 
     @Volatile private var lmOutside: Expression? = null
     /** Where our own 3D buildings are made (west, south, east, north): the map's own are switched off there, so each is drawn once. */
-    @Volatile private var ownArea: List<DoubleArray> = emptyList()
-    private var ownSet: List<DoubleArray> = emptyList()
+    // (off from the start: ours are on their way, and every change of this makes the map do all its tiles again, with the shops' and
+    // places' icons last of all)
+    @Volatile private var mapsOwnOff = true
+    private val filterSet = java.util.WeakHashMap<Style, String>()
+    private var lapse: Runnable? = null
+    /** The place icons each open style asked for before they had been made ahead. */
+    private val iconsIn = java.util.WeakHashMap<Style, HashSet<String>>()
+
+    /**
+     * Whether the map's own 3D buildings are needed: only with ours on and none of them ready 4 seconds after they were wanted (no signal,
+     * say). It used to change each time ours covered a new area, so while the map moved through a city it was for ever starting again.
+     */
+    private fun settleOwn(overlay: LandmarkLayer, main: android.os.Handler, map: MapLibreMap) {
+        fun ready() = overlay.buildings.covered != null || overlay.farBuildings.covered != null
+        fun set(off: Boolean) {
+            lapse?.let { main.removeCallbacks(it) }; lapse = null
+            mapsOwnOff = off
+            map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
+        }
+        when {
+            !overlay.showBuildings || !LandmarkLayer.available -> set(false)
+            ready() -> set(true)
+            overlay.buildings.idle -> { }
+            lapse == null -> lapse = Runnable { lapse = null; if (overlay.showBuildings && !ready() && !overlay.buildings.idle) set(false) }.also { main.postDelayed(it, 4000L) }
+        }
+    }
 
     /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
     private fun applyFilters(st: Style) {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
-        val areas = ownArea
-        ownSet = areas
+        val off = mapsOwnOff
         // (MapLibre's "within" test only works on points and lines, never on building outlines, so the map's own buildings can't be
         // switched off area by area: once ours are drawn, theirs are off altogether; ours reach to the distance the map shows)
-        val own = if (areas.isEmpty()) null else Expression.literal(false)
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
-        for (id in groups) {
-            val f = both(both(baseFilters[id], lmOutside), own) ?: Expression.literal(true)
+        val fs = groups.map { id -> if (off) Expression.literal(false) else both(baseFilters[id], lmOutside) ?: Expression.literal(true) }
+        val sig = fs.joinToString("|")
+        if (filterSet[st] == sig) return
+        filterSet[st] = sig
+        for ((k, id) in groups.withIndex()) {
+            val f = fs[k]
             when (val l = st.getLayer(id)) { is FillExtrusionLayer -> l.setFilter(f); is org.maplibre.android.style.layers.LineLayer -> l.setFilter(f) }
         }
     }
@@ -424,6 +456,7 @@ object MapLibreEngine {
             PropertyFactory.textOptional(true), PropertyFactory.textMaxWidth(7f),
             PropertyFactory.textColor(if (dark) "#CDD1DE" else "#B2478F"), PropertyFactory.textHaloColor(if (dark) "#212831" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.4f))
         layer.minZoom = 10f
+        layer.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none"))
         st.addLayer(layer)
         return "pins"
     }
@@ -475,7 +508,7 @@ object MapLibreEngine {
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
-    private var greensAt = doubleArrayOf(999.0, 999.0)
+    @Volatile private var greensAt = doubleArrayOf(999.0, 999.0)
     private var greensWhen = 0L
 
     /**
@@ -490,23 +523,35 @@ object MapLibreEngine {
         val far = LandmarkIndex.metres(tg.latitude, tg.longitude, greensAt[0], greensAt[1]) >= 300.0
         if (moving) { if (!far || now - greensWhen < 3000L) return }
         else if (!far && now - greensWhen < 5000L) return
-        val st = map.style ?: return
-        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
-        val woods = src.querySourceFeatures(arrayOf("landcover"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"wood\",\"forest\",\"scrub\"],true,false]"))
-        val parks = src.querySourceFeatures(arrayOf("landuse"), Expression.raw("[\"match\",[\"get\",\"class\"],[\"park\",\"garden\",\"village_green\",\"recreation_ground\",\"cemetery\",\"allotments\"],true,false]"))
-        val roads = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
-            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"service\",\"rail\"],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
-        greensAt = doubleArrayOf(tg.latitude, tg.longitude); greensWhen = now
-        overlay.setGreens(woods + parks, roads)
+        // (read in the background from the map's own tiles: asking the open map for them stopped it drawing, see [TileRoads])
+        if (!roadBusy.compareAndSet(false, true)) return
+        greensWhen = now
+        val lat = tg.latitude; val lon = tg.longitude
+        roadWork.execute {
+            try {
+                val parts = PerfStats.timed("parks and roads (background)") { TileRoads.around(overlay.buildings, lat, lon, 1800.0) } ?: return@execute
+                fun pts(a: DoubleArray) = List(a.size / 2) { org.maplibre.geojson.Point.fromLngLat(a[2 * it], a[2 * it + 1]) }
+                val greens = ArrayList<org.maplibre.geojson.Feature>(); val roads = ArrayList<org.maplibre.geojson.Feature>()
+                for (p in parts) {
+                    for (g in p.areas) greens += org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.Polygon.fromLngLats(g.rings.map { pts(it) })).also { it.addStringProperty("class", g.cls) }
+                    for (l in p.lines) if (!l.tunnel) roads += org.maplibre.geojson.Feature.fromGeometry(org.maplibre.geojson.LineString.fromLngLats(pts(l.pts))).also { it.addStringProperty("class", l.cls) }
+                }
+                greensAt = doubleArrayOf(lat, lon)
+                overlay.setGreens(greens, roads)
+            } catch (e: Throwable) { lastStatus = "greens: ${e.javaClass.simpleName}" } finally { roadBusy.set(false) }
+        }
     }
 
-    private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
+    private val roadWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "tile-roads").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private val roadBusy = java.util.concurrent.atomic.AtomicBoolean(false); private val sendBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Volatile private var roadsSentAt = doubleArrayOf(0.0, 0.0); private var roadsSentWhen = 0L
     /**
      * While driving on this map, the Mapbox map underneath is hidden and can't read its roads: this map's roads near the middle are
      * given to it instead (the lamp posts stand along them, and their arms and the traffic lights turn by them, round this map's
      * middle). Only after the map has moved on 100 m, at most about once a second.
      */
-    private fun sendRoads(map: MapLibreMap, nav: MapBinding) {
+    private fun sendRoads(map: MapLibreMap, nav: MapBinding, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
         // (further out only the big roads, for the kind of road you're on: on a motorway the map is often zoomed out past the lamps)
         if (cp.zoom < 12.8) return
@@ -514,35 +559,32 @@ object MapLibreEngine {
         val now = android.os.SystemClock.elapsedRealtime()
         if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
         if (now - roadsSentWhen < 1200L) return
-        val st = map.style ?: return
-        val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>("omt") ?: return
-        val feats = src.querySourceFeatures(arrayOf("transportation"), Expression.raw(
-            "[\"all\",[\"match\",[\"get\",\"class\"],[\"motorway\",\"trunk\",\"primary\",\"secondary\"" + (if (close) ",\"tertiary\",\"minor\",\"service\"" else "") + "],true,false],[\"!=\",[\"get\",\"brunnel\"],\"tunnel\"]]"))
-        roadsSentAt = doubleArrayOf(tg.latitude, tg.longitude); roadsSentWhen = now
-        val lat0 = tg.latitude; val lon0 = tg.longitude
-        val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
-        val out = ArrayList<MapBinding.MirrorRoad>()
-        fun add(cls: String, oneway: Int, pts: List<org.maplibre.geojson.Point>) {
-            if (pts.size < 2) return
-            if (pts.none { Math.abs(it.latitude() - lat0) < dLat && Math.abs(it.longitude() - lon0) < dLon }) return
-            val a = DoubleArray(pts.size * 2)
-            for ((i, q) in pts.withIndex()) { a[i * 2] = q.latitude(); a[i * 2 + 1] = q.longitude() }
-            out += MapBinding.MirrorRoad(cls, oneway, a)
+        if (!sendBusy.compareAndSet(false, true)) return
+        roadsSentWhen = now
+        val lat0 = tg.latitude; val lon0 = tg.longitude; val zoom = cp.zoom
+        roadWork.execute {
+            try {
+                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, 1300.0) } ?: return@execute
+                val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
+                val out = ArrayList<MapBinding.MirrorRoad>()
+                for (p in parts) for (l in p.lines) {
+                    if (out.size > 3000) break
+                    if (l.tunnel || l.cls == "rail" || (!close && l.cls != "motorway" && l.cls != "trunk" && l.cls != "primary" && l.cls != "secondary")) continue
+                    val a = DoubleArray(l.pts.size); var near = false; var i = 0
+                    while (i + 1 < a.size) {
+                        a[i] = l.pts[i + 1]; a[i + 1] = l.pts[i]
+                        if (Math.abs(a[i] - lat0) < dLat && Math.abs(a[i + 1] - lon0) < dLon) near = true
+                        i += 2
+                    }
+                    if (!near) continue
+                    // (named as the Mapbox map names its roads)
+                    val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
+                    out += MapBinding.MirrorRoad(cls, l.oneway, a)
+                }
+                roadsSentAt = doubleArrayOf(lat0, lon0)
+                nav.roadsFromMirror(out, LL(lat0, lon0), zoom)
+            } catch (e: Throwable) { lastStatus = "roads: ${e.javaClass.simpleName}" } finally { sendBusy.set(false) }
         }
-        for (f in feats) {
-            val c0 = try { f.getStringProperty("class") } catch (e: Throwable) { null } ?: continue
-            val ramp = try { f.getNumberProperty("ramp")?.toInt() == 1 } catch (e: Throwable) { false }
-            val one = try { f.getNumberProperty("oneway")?.toInt() ?: 0 } catch (e: Throwable) { 0 }
-            // (named as the Mapbox map names its roads)
-            val cls = when (c0) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (ramp) c0 + "_link" else c0; else -> c0 }
-            when (val g = f.geometry()) {
-                is org.maplibre.geojson.LineString -> add(cls, one, g.coordinates())
-                is org.maplibre.geojson.MultiLineString -> for (part in g.coordinates()) add(cls, one, part)
-                else -> { }
-            }
-            if (out.size > 3000) break
-        }
-        nav.roadsFromMirror(out, LL(lat0, lon0), cp.zoom)
     }
 
     /** Set by the open map: re-does the hidden blocks and badges (after the library listed or downloaded something). */
@@ -587,7 +629,7 @@ object MapLibreEngine {
     private val lanesIn = java.util.WeakHashMap<Style, String>()
     private fun giveLanes(st: Style, data: String) {
         val src = st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE) ?: return
-        src.setGeoJson(data); lanesIn[st] = data
+        PerfStats.timed("lanes to the map") { src.setGeoJson(data) }; lanesIn[st] = data
     }
 
     /** The standard lanes shown only where the real ones aren't here (yet). The map is only touched when that changes. Main thread. */
@@ -602,6 +644,56 @@ object MapLibreEngine {
         if ((stdLanes[st] ?: true) == on) return
         stdLanes[st] = on
         try { for (l in st.layers) if (l.id.startsWith(LaneShapes.STANDARD)) l.setProperties(PropertyFactory.visibility(if (on) "visible" else "none")) } catch (e: Throwable) { }
+    }
+
+    /** [a] with a share [k] of [b] mixed in (#RRGGBB). */
+    internal fun mix(a: String, b: String, k: Double): String {
+        fun c(s: String, i: Int) = s.substring(1 + 2 * i, 3 + 2 * i).toInt(16)
+        return "#" + (0..2).joinToString("") { i -> String.format(java.util.Locale.US, "%02X", Math.round(c(a, i) + (c(b, i) - c(a, i)) * k).toInt().coerceIn(0, 255)) }
+    }
+    private val HEX6 = Regex("#[0-9A-Fa-f]{6}")
+    /**
+     * At night, zoomed far out, the land and the sea were almost equally dark: there the land is lighter and the sea darker, both easing
+     * back to their usual colours by the time a town fills the screen. Done last, so it follows the theme or your own colours.
+     */
+    internal fun farOut(layers: JSONArray) {
+        for (i in 0 until layers.length()) {
+            val l = layers.optJSONObject(i) ?: continue
+            val id = l.optString("id")
+            val sea = id == "water"
+            val land = id == "background" || id == "park" || id.startsWith("landuse-") || id.startsWith("landcover-")
+            if (!sea && !land) continue
+            val pt = l.optJSONObject("paint") ?: continue
+            val key = if (id == "background") "background-color" else "fill-color"
+            val v = pt.opt(key) as? String ?: continue
+            if (!HEX6.matches(v)) continue
+            pt.put(key, JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom"))
+                .put(6.5).put(if (sea) mix(v, "#000000", 0.28) else mix(v, "#C8D0E4", 0.24)).put(10).put(v))
+        }
+    }
+
+    /**
+     * A soft lighter edge round lakes, rivers and the sea, in the water's own colour (the theme's or yours) made paler: fainter at night, so
+     * it's never taken for a route. Drawn under the water, so only the part outside it shows: a river the map data cuts into several areas
+     * gets no lines across it. From zoom 11 (further out it would only thicken the coast).
+     */
+    internal fun shoreline(layers: JSONArray, dark: Boolean): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i)
+            val v = if (l.optString("id") == "water") l.optJSONObject("paint")?.opt("fill-color") as? String else null
+            if (v != null && HEX6.matches(v)) for ((id, white, wide) in listOf(Triple("water-edge-soft", if (dark) 0.09 else 0.55, 3.2), Triple("water-edge", if (dark) 0.16 else 0.30, 1.5))) {
+                val soft = id == "water-edge-soft"
+                fun by(a: Double, b: Double, c: Double) = JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom")).put(11).put(a * wide).put(15).put(b * wide).put(18).put(c * wide)
+                val e = JSONObject().put("id", id).put("type", "line").put("source", l.opt("source")).put("source-layer", l.opt("source-layer")).put("minzoom", 11)
+                    .put("layout", JSONObject().put("line-join", "round"))
+                    .put("paint", JSONObject().put("line-color", mix(v, "#FFFFFF", white)).put("line-width", by(1.2, 4.0, 7.0)).put("line-blur", if (soft) by(0.4, 1.2, 2.0) else 0.5))
+                l.opt("filter")?.let { e.put("filter", it) }
+                out.put(e)
+            }
+            out.put(l)
+        }
+        return out
     }
 
     internal fun withScenery(style: String, dark: Boolean, trafficKey: String? = null, dusk: Boolean = false, sat: SatLook? = null, theme: MapTheme? = null, lat: Double = 51.0, lon: Double = 0.0): String {
@@ -625,7 +717,8 @@ object MapLibreEngine {
             }
             // (Mapbox's night ground, measured: a slate a touch lighter than ours, with lighter, greyer streets)
             if (dark && !dusk) l.optJSONObject("paint")?.let { pt ->
-                val night = mapOf("#232A3A" to "#2E3446", "#242B3B" to "#2F3548", "#4B5163" to "#585E6E", "#3A3F4E" to "#424757", "#575D70" to "#646A7A", "#40455A" to "#4A4F61")
+                // (then darker: that ground was measured from a map seen by day, and glared in a dark car)
+                val night = mapOf("#232A3A" to "#222737", "#242B3B" to "#232838", "#4B5163" to "#4B5162", "#3A3F4E" to "#363B4A", "#575D70" to "#585E70", "#40455A" to "#3D4254")
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) night[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's dusk ground, measured: a lighter, greyer slate than ours)
@@ -634,14 +727,14 @@ object MapLibreEngine {
                 for (key in arrayOf("background-color", "fill-color", "line-color")) { val v = pt.opt(key); if (v is String) ev[v.uppercase()]?.let { pt.put(key, it) } }
             }
             // (Mapbox's water at night is a deep navy)
-            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc("#1E3455"))
+            if (dark && l.optString("id") == "water") l.optJSONObject("paint")?.put("fill-color", tc(if (dusk) "#1E3455" else "#182B49"))
             // (rivers' and streams' lines the same colour as the water, so no lighter line runs up the middle of a river)
-            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc("#1E3455"))
+            if (dark && l.optString("id") == "waterway") l.optJSONObject("paint")?.put("line-color", tc(if (dusk) "#1E3455" else "#182B49"))
             // (Mapbox's night greens, measured: parks, grass and woods all one soft grey-green)
             if (dark) when (l.optString("id")) {
                 // (measured again: a little lighter and greener than they were)
-                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#3F524C"))
-                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#3C4F49"))
+                "park", "landuse-green", "landcover-grass" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#3B4C46" else "#304039"))
+                "landcover-wood" -> l.getJSONObject("paint").put("fill-color", tc(if (dusk) "#394A44" else "#2D3D37"))
             }
             if (!dark) when (l.optString("id")) {
                 "water" -> l.getJSONObject("paint").put("fill-color", tc("#9CCCF0"))
@@ -670,9 +763,9 @@ object MapLibreEngine {
                 // street names in spaced capitals, as on the Mapbox map
                 "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
-                // (petrol stations and chargers from zoom 13, the rest still from 15: see MapExtras.poiFilter)
+                // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
                 "poi-r1" -> { l.put("minzoom", 13.0); MapExtras.restylePoi(l, dark) }
-                "poi-r7" -> { l.put("minzoom", 16.0); MapExtras.restylePoi(l, dark) }
+                "poi-r7" -> { l.put("minzoom", 18.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
             // the lane markings (from OpenStreetMap, see LaneLines): just under the buildings, over the map's own roads; then the roads on
@@ -721,9 +814,11 @@ object MapLibreEngine {
             }
             out.put(l)
         }
+        val edged = if (sat != null) out else shoreline(out, dark)
+        if (dark && sat == null && theme?.farOut != false) farOut(edged)
         // road number badges, just over the street names
         val withBadges = JSONArray()
-        for (i in 0 until out.length()) { val l = out.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
+        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
         j.put("layers", withBadges)
         if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
@@ -757,7 +852,7 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, hills: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
@@ -803,21 +898,28 @@ object MapLibreEngine {
         LaunchedEffect(dark, dusk, theme?.key) { overlay.setLook(dark, theme?.fn(landmarkTint(dark)) ?: landmarkTint(dark)); overlay.setBuildingColours(themed(buildingSet(dark, dusk), theme)) }
         // (Settings > Light & 3D: how see-through the 3D buildings are)
         LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
+        LaunchedEffect(roofs) { overlay.buildings.setSloped(roofs) }
         val refresh = remember {
             Runnable {
                 view.getMapAsync { map ->
                     val t = map.cameraPosition.target
                     if (t != null) refreshReady(ctx, main) { map.getStyle { st ->
-                        try { hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
+                        try { overlay.landmarksArrived(); hideUnderLandmarks(ctx, st, t.latitude, t.longitude, true, true); setPins(ctx, st) } catch (e: Throwable) { }
                     } }
                 }
             }
         }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
+        // (resting: covered by the settings. The map stays open but stops drawing and loading, exactly as when the app is put away)
+        val rest = androidx.compose.runtime.rememberUpdatedState(resting)
+        val restHook = remember { arrayOfNulls<() -> Unit>(1) }
         DisposableEffect(lifecycle, view, overlay) {
             // landmarks newly listed or downloaded by the library: the overlay picks them up, and the hidden blocks and badges are redone (after a short wait, once, for a burst)
-            LandmarkStore.onChanged = { overlay.sync() }
-            refreshHook = { main.removeCallbacks(refresh); main.postDelayed(refresh, 2500L) }
+            // (once for a burst, but not put off by each new one: in a big city the badges waited until everything had been downloaded)
+            val waiting = java.util.concurrent.atomic.AtomicBoolean(false)
+            fun soon(ms: Long) { if (waiting.compareAndSet(false, true)) main.postDelayed({ waiting.set(false); refresh.run() }, ms) }
+            LandmarkStore.onChanged = { overlay.sync(); soon(300L) }
+            refreshHook = { soon(1500L) }
             // (each step only once, in order, however the screen and the app end up closing)
             var stage = 0
             fun upTo(s: Int) {
@@ -830,20 +932,24 @@ object MapLibreEngine {
                     when (stage) { 2 -> view.onPause(); 1 -> view.onStop(); 0 -> view.onDestroy() }
                 }
             }
+            var app = 0
+            fun go(s: Int) { app = s; upTo(if (rest.value) minOf(s, 1) else s) }
+            restHook[0] = { go(app) }
             val obs = LifecycleEventObserver { _, e ->
                 when (e) {
-                    Lifecycle.Event.ON_CREATE -> upTo(1)
-                    Lifecycle.Event.ON_START -> upTo(2)
-                    Lifecycle.Event.ON_RESUME -> upTo(3)
-                    Lifecycle.Event.ON_PAUSE -> upTo(2)
-                    Lifecycle.Event.ON_STOP -> upTo(1)
-                    Lifecycle.Event.ON_DESTROY -> upTo(0)
+                    Lifecycle.Event.ON_CREATE -> go(1)
+                    Lifecycle.Event.ON_START -> go(2)
+                    Lifecycle.Event.ON_RESUME -> go(3)
+                    Lifecycle.Event.ON_PAUSE -> go(2)
+                    Lifecycle.Event.ON_STOP -> go(1)
+                    Lifecycle.Event.ON_DESTROY -> go(0)
                     else -> {}
                 }
             }
             lifecycle.addObserver(obs)
-            onDispose { nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
+            onDispose { restHook[0] = null; nav?.mirror = null; navLayers[0] = null; gestureHook = null; tiltMap = null; lifecycle.removeObserver(obs); upTo(0); LandmarkStore.onChanged = null; refreshHook = null; main.removeCallbacks(refresh) }
         }
+        LaunchedEffect(resting) { restHook[0]?.invoke() }
         val tiltDeg = remember { mutableIntStateOf(60) }
         val styleJson = remember(style, trafficKey, dusk, sat, theme?.key) { withScenery(themed(style, if (sat != null) null else theme), dark, trafficKey, dusk, sat, if (sat != null) null else theme, lat, lon) }
         // (read by the 3D drawing's switches, which the new style sets again once it has loaded)
@@ -874,6 +980,13 @@ object MapLibreEngine {
                 if (trafficHidden.value) try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility("none")) } catch (e: Throwable) { }
                 applyLayerOpts(st, layerOpts.value, dk || dusk)
                 applyPoi(st)
+                // (the shops' and places' circle icons made ahead, in the background: made one at a time as the map met each kind, a street's
+                // names and icons waited for them)
+                bg.execute {
+                    val all = HashMap<String, android.graphics.Bitmap>()
+                    for (n in MapExtras.poiIconNames(dk)) try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, n)?.let { all[n] = it } } catch (e: Throwable) { }
+                    main.post { if (styleShown[0] == json) try { val had = iconsIn[st]; if (had != null) all.keys.removeAll(had); st.addImagesAsync(all) } catch (e: Throwable) { } }
+                }
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
                 lastStatus = "style loaded"
                 // the flat building outlines (seen from far out, before the 3D ones grow) get the same soft corners
@@ -988,12 +1101,7 @@ object MapLibreEngine {
                 // our own buildings' area changed: the map's own are switched off there (only once all its tiles are made)
                 overlay.onBuildings = {
                     main.post {
-                        val a = if (overlay.showBuildings) listOfNotNull(overlay.buildings.covered, overlay.farBuildings.covered) else emptyList()
-                        val old = ownSet
-                        if (a.size != old.size || a.indices.any { !a[it].contentEquals(old[it]) }) {
-                            ownArea = a
-                            map.getStyle { st -> try { applyFilters(st) } catch (e: Throwable) { lastStatus = "own buildings: ${e.javaClass.simpleName}" } }
-                        }
+                        settleOwn(overlay, main, map)
                     }
                 }
                 try { map.setTileLodPitchThreshold(Math.toRadians(40.0)); map.setTileLodMinRadius(1.5); map.setTileLodScale(1.6) } catch (e: Throwable) { }
@@ -1015,8 +1123,8 @@ object MapLibreEngine {
                     val ti = Math.round(cp.tilt).toInt(); if (ti != tiltDeg.intValue) tiltDeg.intValue = ti
                     // (house numbers and minor places only close in and not tilted far over: tilted, the distant tiles filled the screen
                     // with them; only switched when the state changes)
-                    val small = cp.tilt < 50.0
-                    val nums = small && cp.zoom >= 18.0
+                    val flat = cp.tilt < 50.0; val small = flat || cp.zoom >= 18.6
+                    val nums = flat && cp.zoom >= 18.0
                     if (small != smallOn || nums != numsOn) {
                         smallOn = small; numsOn = nums
                         map.style?.let { st ->
@@ -1039,9 +1147,11 @@ object MapLibreEngine {
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
                 } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true); try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
+                map.addOnCameraMoveListener { follow(); lanes(true)
+                    if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
+                    try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
-                    try { nav?.let { sendRoads(map, it) } } catch (e: Throwable) { } }
+                    try { nav?.let { sendRoads(map, it, overlay) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
                 // you could see), and dropped if it moves again first
                 var idleToken = 0
@@ -1054,8 +1164,11 @@ object MapLibreEngine {
                     later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
                     later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
                     later(300L) { updateGreens(map, overlay) }
-                    later(700L) { nav?.let { sendRoads(map, it) } }
+                    // (again a little later, for tiles that were still being fetched)
+                    later(5600L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
+                    later(700L) { nav?.let { sendRoads(map, it, overlay) } }
                     later(950L) {
+                        settleOwn(overlay, main, map)
                         val t = map.cameraPosition.target
                         if (t != null && map.cameraPosition.zoom >= 12.5) map.getStyle { st -> try { hideUnderLandmarks(c, st, t.latitude, t.longitude) } catch (e: Throwable) { } }
                     }
@@ -1067,7 +1180,7 @@ object MapLibreEngine {
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
                     if (id.startsWith("hzp|")) map.style?.let { st ->
-                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it) } } catch (e: Throwable) { }
+                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }
                     }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
@@ -1134,6 +1247,7 @@ object MapLibreEngine {
             var last = 0L
             val cb = object : android.view.Choreographer.FrameCallback {
                 override fun doFrame(t: Long) {
+                    if (last != 0L && t - last > 50_000_000L) PerfStats.stall((t - last) / 1_000_000L)
                     if (last != 0L && t - last > 50_000_000L) synchronized(slowUi) { slowUi.addLast(android.os.SystemClock.uptimeMillis()) }
                     last = t; cho.postFrameCallback(this)
                 }
@@ -1149,13 +1263,17 @@ object MapLibreEngine {
             view.getMapAsync { map -> map.getStyle { st -> try { st.getLayer("traffic")?.setProperties(PropertyFactory.visibility(if (hideTraffic) "none" else "visible")) } catch (e: Throwable) { } } }
         }
         DisposableEffect(Unit) {
+            var marksWere = showLandmarks
             switchHook = {
                 main.post {
                     val sat = satShown
                     overlay.showTrees = showTrees && !sat; overlay.showLandmarks = showLandmarks && !sat; overlay.showBuildings = showBuildings && !sat; overlay.showShadows = showShadows && !sat
                     overlay.onBuildings?.invoke()
+                    // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
+                    if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; if (showLandmarks) overlay.sync(); refreshHook?.invoke() }
                     view.getMapAsync { map ->
-                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none")) } catch (e: Throwable) { } }
+                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none"))
+                            st.getLayer("landmark-pins")?.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none")) } catch (e: Throwable) { } }
                         try { map.triggerRepaint() } catch (e: Throwable) { }
                     }
                 }

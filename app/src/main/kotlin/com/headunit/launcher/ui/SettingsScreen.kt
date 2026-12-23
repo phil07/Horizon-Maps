@@ -104,7 +104,6 @@ import com.headunit.launcher.setCarSpeedSpot
 import com.headunit.launcher.locatorStyle
 import com.headunit.launcher.mapSharpness
 import com.headunit.launcher.mapSource
-import com.headunit.launcher.setMapboxToken
 import com.headunit.launcher.mapDetail
 import com.headunit.launcher.setApiKey
 import com.headunit.launcher.Zones
@@ -429,13 +428,11 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
         }
         SToggle(prefs, L.t("Dim the map in tunnels"), "tunneldim", true)
     }
-    val mapboxMap = prefs.mapSource() == "mapbox"
     SGroup(L.t("Colours and lettering"), footer = if (prefs.neon() == null) null else
         com.headunit.launcher.Lang.t("Das Aussehen „Neon“ ist an und bringt eigene Kartenfarben mit. Deine Auswahl hier gilt wieder, wenn du es ausschaltest.", "The Neon look is on and has map colours of its own. Your choice here applies again when you switch it off.")) {
-        // TomTom and OpenStreetMap: every set but Mapbox's own colours (which are Mapbox's map as it comes)
         val otherMaps = setOf("horizon", "twilight", "faded", "grey", "ember", "mono", "forest", "arctic", "contrast", "sepia", "neon", "pastel", "car", "custom")
-        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (!mapboxMap && it !in otherMaps) "horizon" else it }
-        MapColoursPicker(shown, only = if (mapboxMap) null else otherMaps) { picked ->
+        val shown = prefs.s(PreferenceKeys.MAP_COLOURS, "horizon").let { if (it !in otherMaps) "horizon" else it }
+        MapColoursPicker(shown, only = otherMaps) { picked ->
             val now = shown
             // Custom starts as exactly the theme you had (nothing changes until you change something)
             if (picked == "custom" && now != "custom") {
@@ -457,21 +454,14 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
             }
             SPercent(L.t("How strong"), L.t("How much of the colour the map takes"), prefs, PreferenceKeys.CAR_TINT_STR, 10, 100, 40)
         }
-        // (karthikeyansr: Mapbox's own lettering is narrow, and hard to read at a glance; these are wider and heavier)
-        if (mapboxMap) SChoice(L.t("Font"), listOf("" to L.t("Standard")) + com.headunit.launcher.MAP_FONTS.map { it to it }, prefs.s(PreferenceKeys.MAP_FONT, ""),
-            L.t("The lettering for road and place names on the map"), wrap = true) { prefs.put(PreferenceKeys.MAP_FONT, it) }
     }
     if (prefs.s(PreferenceKeys.MAP_COLOURS, "horizon") == "custom") CustomThemeGroup(prefs, engine)
     SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
-        if (prefs.mapSource() == "mapbox") {
-            SChoice(L.t("Map detail"), listOf("full" to L.t("Full 3D"), "lite" to L.t("Lite"), "lightest" to L.t("Lightest")), prefs.mapDetail(),
-                L.t("Full 3D: buildings, landmarks, trees and shadows. Lite: flat buildings, no landmarks or shadows. Lightest: Mapbox's simpler 2D map, for slow head units")) { prefs.put(PreferenceKeys.MAP_DETAIL, it) }
-        }
         SToggle(prefs, L.t("Satellite"), "satellite", false)
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
     }
-    if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) SatelliteGroup(prefs)
+    SatelliteGroup(prefs)
 }
 
 /** Zoom & tilt: everything that sets how close the map is and its angle. */
@@ -520,12 +510,7 @@ private fun MapLibreRow() {
 /** 3D & light: light and shadows, buildings, trees, hills, the 3D things along the streets. */
 @Composable
 private fun LightSection(prefs: Prefs, engine: NavEngine) {
-    // (on the TomTom and OpenStreetMap maps the shadows, the sun's place and Moonlight apply: they have the app's own soft light)
-    val src = prefs.mapSource()
     SGroup(L.t("Light")) {
-        if (src == "mapbox")
-            SPercent(L.t("Night brightness"), null, prefs, PreferenceKeys.NIGHT_BRIGHT, 30, 200, 80, scale = 80)
-        // (Moonlight on every map: the TomTom and OpenStreetMap maps add the moon to their own soft light)
         SToggle(prefs, L.t("Moonlight at night"), PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong(), L.t("Like dusk, but from the moon: a low blue light with long soft shadows. The night sky and your colours stay"))
         if (prefs.b(PreferenceKeys.MOONLIT, com.headunit.launcher.DeviceClass.strong()))
             SPercent(L.t("Moon strength"), L.t("How strongly the moon lights walls and casts shadows"), prefs, PreferenceKeys.MOON_STR, 0, 200, 100)
@@ -539,14 +524,16 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("buildings3d", true)) SSlider(L.t("3D buildings see-through"), prefs.i(PreferenceKeys.BUILDING_SEE, 0).coerceIn(0, 85).toFloat(), 0f..85f, "%",
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
-        SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Detailed models of well-known buildings, bridges and stadiums") else L.t("Simple 3D models of well-known churches, castles and towers on the OpenStreetMap map"))
-        SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), if (prefs.mapSource() == "mapbox") L.t("Mapbox's 3D trees in parks and along streets") else L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
-        if (prefs.mapSource() != "mapbox") SNote(L.t("Now: ") + engine.map.sceneryInfo())
+        if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Sloped roofs"), PreferenceKeys.ROOFS, true, L.t("Houses near you have sloped roofs instead of flat ones"))
+        SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
+        SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         SToggle(prefs, L.t("Night sky in 3D"), "nightsky", true, L.t("Twinkling stars above the horizon after dark") + ". " + L.t("You see the sky once the map is tilted about 62° or more"))
     }
     SGroup(L.t("3D street furniture")) {
-        SToggle(prefs, L.t("3D street lamps, traffic lights and cameras"), "furniture3d", com.headunit.launcher.DeviceClass.strong(), L.t("Real-size 3D models with lit lamps and lights (Full 3D). Off: the simpler badges and blocks"))
-        SToggle(prefs, L.t("Street lamps"), "lamps", com.headunit.launcher.DeviceClass.strong(), if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) L.t("Now: ") + engine.map.lampInfo() else null)
+        // (looked at again each second: read once, it still said "off" just after the lamps were switched on)
+        val lampNow by androidx.compose.runtime.produceState(engine.map.lampInfo()) { while (true) { kotlinx.coroutines.delay(1000); value = engine.map.lampInfo() } }
+        SToggle(prefs, L.t("3D traffic lights and cameras"), "furniture3d", com.headunit.launcher.DeviceClass.strong(), L.t("Real-size 3D models with lit lamps and lights (Full 3D). Off: the simpler badges and blocks"))
+        SToggle(prefs, L.t("Street lamps"), "lamps", com.headunit.launcher.DeviceClass.strong(), if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) L.t("Now: ") + lampNow else null)
         if (prefs.b(PreferenceKeys.LAMPS, com.headunit.launcher.DeviceClass.strong())) SSlider(L.t("Street lamp spacing"), prefs.s(PreferenceKeys.LAMPGAP, "40").toFloatOrNull() ?: 40f, 15f..120f, " m", reset = 40f) { prefs.put(PreferenceKeys.LAMPGAP, it.toString()) }
     }
 }
@@ -570,20 +557,6 @@ private fun WeatherSection(prefs: Prefs) {
             SToggle(prefs, L.t("Weather advice"), PreferenceKeys.WXADVICE, true, L.t("A quiet note in heavy rain, snow, fog or ice when you're near the limit"))
             val st = com.headunit.launcher.MetOffice.status
             if (metKey && st.isNotBlank()) SNote(st)
-        }
-    }
-    // (only Mapbox's map has its own light)
-    if (prefs.mapSource() == "mapbox") SGroup(L.t("Light")) {
-        // (one choice for the two old switches: "Always" already covered "In rain or snow", so both on was the same as Always)
-        val overcast = if (prefs.b(PreferenceKeys.OVERCAST, false)) "always" else if (prefs.b(PreferenceKeys.WEATHER_LIGHT, false)) "wet" else "off"
-        SChoice(L.t("Overcast light"), listOf("off" to L.t("Off"), "wet" to L.t("In rain or snow"), "always" to L.t("Always")), overcast,
-            when (overcast) {
-                "always" -> L.t("Soft daylight with no hard shadows, calmer in glare")
-                "wet" -> if (live) L.t("A greyer, softer daylight when it's raining or snowing where you are") else L.t("Needs Live weather switched on above")
-                else -> null
-            }) {
-            prefs.put(PreferenceKeys.OVERCAST, it == "always")
-            prefs.put(PreferenceKeys.WEATHER_LIGHT, it == "wet")
         }
     }
     SGroup(L.t("Forecasts and radar")) {
@@ -986,20 +959,9 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Speed limits")) {
         SToggle(prefs, L.t("Show speed limits"), PreferenceKeys.SHOW_LIMITS, true, L.t("Off hides the speed limit sign, the warnings for going over it and the limit signs on the map"))
-        if (prefs.b(PreferenceKeys.SHOW_LIMITS, true)) {
-            // (Mapbox is gone: a saved Mapbox choice shows, and works, as Auto)
-            val limSrc = prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto").let { if (it == "mapbox") "auto" else it }
-            val noKey = limSrc == "tomtom" && !engine.hasKey
-            val limOpts = listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"))
-            SChoice(L.t("Speed limit source"), limOpts, limSrc,
-                sub = if (noKey) L.t("Needs a key in Settings › Keys & accounts. Until then, {0} is used", L.t("Auto"))
-                    else com.headunit.launcher.Lang.t("Auto vergleicht alle Quellen und zeigt das wahrscheinlichste Limit: Route, OpenStreetMap, TomTom, HERE, Mapillary, Autobahn-Baustellen und Rijkswaterstaat", "Auto compares every source and shows the most likely limit: the route, OpenStreetMap, TomTom, HERE, Mapillary, motorway roadworks and Rijkswaterstaat")) {
-                prefs.put(PreferenceKeys.LIMIT_SOURCE, it)
-            }
-        }
         if (com.headunit.launcher.BuildConfig.TRIP_SERVER.isNotBlank()) SToggle(prefs, com.headunit.launcher.Lang.t("Von Fahrern gemeldete Limits", "Limits reported by drivers"), PreferenceKeys.LIMIT_REPORTS, true,
-            com.headunit.launcher.Lang.t("Zählen bei Auto mit. Tippe auf das Tempolimit-Schild, um das richtige Limit zu melden. Der Server dieser App erfährt dafür das Gebiet um dich (etwa 10 km) und den Ort deiner Meldungen, nicht wer du bist",
-                "Count with Auto. Tap the speed limit sign to report the right limit. For that this app's server learns the area around you (about 10 km) and where your reports were made, not who you are"))
+            com.headunit.launcher.Lang.t("Zählen beim Tempolimit mit. Tippe auf das Tempolimit-Schild, um das richtige Limit zu melden. Der Server dieser App erfährt dafür das Gebiet um dich (etwa 10 km) und den Ort deiner Meldungen, nicht wer du bist",
+                "Count towards the speed limit shown. Tap the speed limit sign to report the right limit. For that this app's server learns the area around you (about 10 km) and where your reports were made, not who you are"))
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }
@@ -1885,7 +1847,7 @@ private fun PerformanceSection(prefs: Prefs) {
     SGroup(L.t("Smoothness"), footer = L.t("Lower is lighter on the head unit")) {
         SChoice(L.t("Map sharpness"), listOf("100" to L.t("Full"), "80" to L.t("Balanced"), "65" to L.t("Light"), "50" to L.t("Lowest")), prefs.mapSharpness().toString()) { prefs.put(PreferenceKeys.MAP_RESOLUTION, it) }
         SChoice(L.t("Frame rate"), listOf("auto" to L.t("Auto"), "20" to "20", "30" to "30", "45" to "45", "60" to "60"), prefs.s(PreferenceKeys.MAP_FPS, "auto"),
-            if (prefs.s(PreferenceKeys.MAP_FPS, "auto") == "auto") L.t("Starts at 30 and steps down when the head unit can't keep up, so the map moves evenly") else L.t("Lower is lighter on the head unit")) { prefs.put(PreferenceKeys.MAP_FPS, it) }
+            if (prefs.s(PreferenceKeys.MAP_FPS, "auto") == "auto") if (com.headunit.launcher.DeviceClass.quick()) L.t("As many as this device can draw evenly, up to 60") else L.t("Starts at 30 and steps down when the head unit can't keep up, so the map moves evenly") else L.t("Lower is lighter on the head unit")) { prefs.put(PreferenceKeys.MAP_FPS, it) }
         // (the old "Light map" switch is now Settings > Map > Map detail)
         SToggle(prefs, L.t("Performance meter"), "perfmeter", false, L.t("A line at the top of the map: frames drawn, camera moves and pauses. Handy for finding what slows the map"))
     }
@@ -1950,7 +1912,6 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Search")) {
         SChoice(L.t("Search results"), searchCountryOptions(engine), searchCountryValue(prefs)) { prefs.put(PreferenceKeys.COUNTRY, it) }
         SToggle(prefs, L.t("Search as I type"), PreferenceKeys.SEARCH_AS_TYPE, true, L.t("Shows results while you type. Off waits until you press the search key on the keyboard, so you can type the whole address first"))
-        if (!engine.hasKey) SNote(L.t("For the most accurate address search, add a free TomTom key below."))
     }
     // Weather (the Met Office key is always your own)
     SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.")) {
@@ -1965,13 +1926,9 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         }
     }
     SGroup(L.t("Map accounts"), footer = L.t("Search also finds places you saved or went to before. With no signal, routes, the map and search come from the offline pack.")) {
-        SFieldItem(L.t("TomTom API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
-            else if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) L.t("Needed for online routes, accurate address search, live traffic and sharp satellite. Free from developer.tomtom.com")
-            else L.t("Optional: gives the most accurate address search, and a backup for routes and traffic. Free from developer.tomtom.com"),
+        SFieldItem(com.headunit.launcher.Lang.t("TomTom API-Schlüssel", "TomTom API key"), prefs.s(PreferenceKeys.API_KEY, ""), if (BuildConfig.TOMTOM_API_KEY.isNotBlank() && prefs.s(PreferenceKeys.API_KEY, "").isBlank()) L.t("Using the key built into this app unless you paste another")
+            else L.t("Needed for online routes, accurate address search, live traffic and sharp satellite"),
             placeholder = L.t("Paste a key")) { prefs.setApiKey(it) }
-        // (the GitHub version has no Mapbox map or services now)
-        if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN) SFieldItem(L.t("Mapbox access token"), prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""), L.t("Use an active public token starting pk. (never sk.). If the map reports 401, open account.mapbox.com > Tokens, copy an active token, and check it has styles:read and fonts:read permissions."),
-            placeholder = L.t("Paste a token")) { prefs.setMapboxToken(it) }
     }
     SGroup(L.t("Speed limits")) {
         SFieldItem(com.headunit.launcher.Lang.t("HERE API-Schlüssel", "HERE API key"), prefs.s(PreferenceKeys.HERE_KEY, ""),
@@ -1981,10 +1938,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Freiwillig, Tempolimits von Schildern auf Straßenfotos. Von mapillary.com", "Optional, speed limits from signs on street photos. From mapillary.com"), placeholder = L.t("Paste a token")) { prefs.put(PreferenceKeys.MAPILLARY_KEY, it.trim()) }
         com.headunit.launcher.MapillarySigns.status.text.takeIf { it.isNotBlank() && prefs.s(PreferenceKeys.MAPILLARY_KEY, "").isNotBlank() }?.let { SNote("Mapillary, $it") }
     }
-    if (com.headunit.launcher.MapLibreEngine.COMPILED_IN) SatelliteKeysGroup(prefs)
-    if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
-        SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }
-    }
+    SatelliteKeysGroup(prefs)
     KeyTestGroup(prefs)
 }
 
@@ -2058,7 +2012,7 @@ private fun AboutSection(prefs: Prefs, engine: NavEngine) {
         }
     }
     SGroup(L.t("Backup"), footer = L.t("Includes settings, saved places and GPX tracks, not the offline pack. Your API keys are only included with the switch on. A backup from Horizon Launcher can be restored here too.")) {
-        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, L.t("Puts your TomTom and Met Office keys in the backup file, so Restore brings them back. The file is plain text: keep it somewhere safe"))
+        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, L.t("Puts your API keys in the backup file, so Restore brings them back. The file is plain text: keep it somewhere safe"))
         SItem(L.t("Settings, places and tracks")) {
             SButton(L.t("Back up")) {
                 try { exporter.launch("horizon-nav-backup.json") }
@@ -2364,12 +2318,15 @@ private fun SettingsMapPreview(engine: NavEngine, heightDp: Int, side: Boolean, 
         onDispose { }
     }
     PreviewFrame(side, folds, open, onOpen, L.t("Live preview"), listOf("day" to L.t("Day"), "night" to L.t("Night"), "now" to L.t("Now")), mode, { mode = it }) {
-        androidx.compose.runtime.DisposableEffect(Unit) { engine.previewInSettings(true); onDispose { engine.map.forceLight(null); PreviewLight.mode = "now"; engine.previewInSettings(false) } }
+        // (the main screen's map, resting under the settings, closes first: only one can run at a time)
+        androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.previews++; onDispose { MapLibreTest.previews-- } }
+        val free = MapLibreTest.mainMaps == 0
+        if (free) androidx.compose.runtime.DisposableEffect(Unit) { engine.previewInSettings(true); onDispose { engine.map.forceLight(null); PreviewLight.mode = "now"; engine.previewInSettings(false) } }
         Box((if (side) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(heightDp.dp)).clip(RoundedCornerShape(22.dp))) {
             // (the MapLibre map, as on the main screen: the main screen's map is closed while the settings are open. Not while Android
             // Auto shows the map: only one MapLibre map can run at a time)
-            MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 22, hidden = true)
-            if (!(MapLibreTest.carWants || MapLibreTest.carShowing)) MapLibreNavMap(engine, Modifier.fillMaxSize())
+            if (free) MapHost(engine.map, Modifier.fillMaxSize(), cornerDp = 22, hidden = true)
+            if (free && !(MapLibreTest.carWants || MapLibreTest.carShowing)) MapLibreNavMap(engine, Modifier.fillMaxSize())
             // (touches stop here: the preview only shows)
             Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         }

@@ -2,6 +2,7 @@ package com.headunit.launcher.ui
 
 import com.headunit.launcher.mapColours
 import com.headunit.launcher.setColours
+import androidx.compose.ui.input.pointer.pointerInput
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
@@ -199,7 +200,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val carTint = prefs.s(PreferenceKeys.CAR_TINT, "#8A5AD0")
     val carTintStr = prefs.i(PreferenceKeys.CAR_TINT_STR, 40)
     LaunchedEffect(carTint, carTintStr) { map.setCarTint(carTint, carTintStr) }
-    val logoCorner = prefs.s(PreferenceKeys.MAPBOX_LOGO, "tr")
+    val logoCorner = prefs.s(PreferenceKeys.MAP_LOGO, "tr")
     LaunchedEffect(logoCorner) { map.setLogoCorner(logoCorner) }
     // (off unless chosen: with it on, traffic on the roads round you vanished as soon as a route started, which looked like a bug)
     val hideTraffic = prefs.b(PreferenceKeys.ROUTETRAFFICONLY, false)
@@ -238,12 +239,10 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false)
     LaunchedEffect(poiFuel, poiEv, poiPark) { map.setPoiKinds(poiFuel, poiEv, poiPark) }
-    val mbToken = prefs.s(PreferenceKeys.MAPBOX_TOKEN, "")
-    val mbLook = prefs.s(PreferenceKeys.MBLOOK, "horizon")
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
-    LaunchedEffect(dark, themeNow, style, traffic, key, mbToken, mbLook, nightDusk, Neon.on) { engine.applyStyle(dark) }
+    LaunchedEffect(dark, themeNow, style, traffic, key, nightDusk, Neon.on) { engine.applyStyle(dark) }
     val sat = prefs.b(PreferenceKeys.SATELLITE, false)
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     LaunchedEffect(sat, b3d) { map.setView(sat, b3d) }
@@ -339,9 +338,24 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // first run: a short setup before the map (existing installs that are already set up skip it)
                 LaunchedEffect(Unit) { if (prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank()) prefs.put(PreferenceKeys.SETUP_DONE, true) }
                 val setupDone = !prefs.b(PreferenceKeys.FORCESETUP, false) && (prefs.b(PreferenceKeys.SETUP_DONE, false) || prefs.s(PreferenceKeys.PLACE_HOME, "").isNotBlank() || prefs.s(PreferenceKeys.HABITS, "").isNotBlank())
+                // The map stays open under the settings, resting (not drawing), so it's there at once when you come back: it used to be
+                // closed and built again each time, a second or two of empty map. Only a settings page with its own live preview closes it
+                // (one map can run at a time); it opens again as you leave that page.
+                // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
+                // phone says so in the map's place; the cards and buttons stay)
+                val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
+                val covered = settings && !PipUi.on
+                val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
+                    !(settings && MapLibreTest.open) && MapLibreTest.previews == 0
+                androidx.compose.runtime.SideEffect { engine.mapCovered = covered && mapOpen }
+                if (mapOpen) {
+                    val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
+                    androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.mainMaps++; onDispose { MapLibreTest.mainMaps-- } }
+                    PhoneMapLibreMark()
+                    MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
+                    MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
+                }
                 if (!setupDone) {
-                    // (setup asks for the key itself)
-                    LaunchedEffect(Unit) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false) }
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {
                     // Android Auto is connected: the car screen has the map, so the phone shows the trip in brief
@@ -350,11 +364,12 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     PhoneMapLibreMark()
                     MapLibreSpikeScreen(engine)
                 } else if (settings && !PipUi.on) {
-                    // the map is taken off screen while the settings are open, so it is not drawing underneath them.
+                    // (the map under them is resting, see above, so it is not drawing underneath them)
                     // The settings rise and fade in over a moment, so opening them doesn't feel like a jump.
                     val inA = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(Unit) { inA.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
+                    // (touches on an empty part of the page stop here rather than reach the map underneath)
+                    Box(Modifier.fillMaxSize().pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
                         // (full screen: the settings' background runs on up behind the camera notch, their contents stay clear of it, GitHub #519)
                         Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).background(navVw(c).bg))
                         SettingsScreen(prefs, engine, onClose = { settings = false })
@@ -362,18 +377,11 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 } else {
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
-                    // (the MapLibre map tried in Mapbox's place: Mapbox keeps working out the camera underneath without drawing)
-                    // (not while the car screen has it: only one MapLibre map can run at a time)
-                    // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
-                    // phone says so in the map's place; the cards and buttons stay)
-                    val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
                     if (carHasMap) {
                         MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                         CarHasMapNote(Modifier.fillMaxSize().bleedCutout(bleed))
                     } else if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
-                        PhoneMapLibreMark()
-                        MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
-                        MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
+                        // (the map itself is above, under everything here)
                         // (the colour wash for the chosen look, over this map too; touches pass through to the map)
                         val tint = c.mapTint
                         if (tint.alpha > 0f) Box(Modifier.fillMaxSize().bleedCutout(bleed).background(tint))
@@ -394,7 +402,6 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     if (PipUi.on) PipOverlay(engine) else NavOverlays(engine, onSettings = { settings = true })
                     if (!PipUi.on && prefs.b(PreferenceKeys.PERFORMANCE_METER, false) && engine.perfLine.isNotEmpty()) Text(engine.perfLine, color = Color.White, fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
-                    if (engine.deadReckoning && !PipUi.on) DeadReckoningChip(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
                     // (with the heading switched off and no road name known, there's nothing to show)
                     // it stays up while you slow down or wait at lights (a minute below walking pace), instead of swapping back and
                     // forth with the bubble under your arrow every time you dropped under 9 mph (liamstears)
@@ -412,30 +419,22 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                         (prefs.b(PreferenceKeys.CRUISE_HEADING, true) || engine.roadNow.isNotBlank())
                     // (above the media bar when that's showing at the bottom)
                     val mediaUp = prefs.b(PreferenceKeys.MEDIA_BAR, false) && com.headunit.launcher.MediaNow.showing()
-                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
+                    androidx.compose.runtime.SideEffect { val w = !engine.deadReckoning && !engine.gpsLost && cruiseShows; if (engine.cruisePillWanted != w) engine.cruisePillWanted = w }
                     // (with the portrait sheet up, the pill is the top line of the sheet instead)
-                    if (!engine.deadReckoning && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
+                    if (!engine.deadReckoning && !engine.gpsLost && cruiseShows && !engine.portraitSheetOn && !PipUi.on) CruisePill(engine, Modifier.align(Alignment.BottomCenter).padding(bottom = if (mediaUp) maxOf(84f, engine.mediaLiftDp + 10f).dp else 18.dp)
                         // (clear of the speedometer in its bottom corner, on both sides so it stays centred; a long name is cut short, #421)
                         .padding(horizontal = if (mediaUp || engine.speedCornerDp == 0) 16.dp else (engine.speedCornerDp + 24).dp))
                     // that pill has the road name, so the one under your arrow steps aside while it's up (they overlapped)
-                    val cruisePillUp = !engine.deadReckoning && cruiseShows
+                    val cruisePillUp = !engine.deadReckoning && !engine.gpsLost && cruiseShows
                     val arrowNameOff = nameAt != "arrow"
                     LaunchedEffect(cruisePillUp, arrowNameOff) { map.setRoadNameHidden(cruisePillUp || arrowNameOff) }
                     // coming back from the settings, the map fades up from the background instead of flashing in
                     val back = remember { androidx.compose.animation.core.Animatable(1f) }
-                    LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(320)) }
+                    LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(180)) }
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
-                // once, after updating from the old map: what the Mapbox key adds, and where to paste it
-                // ...and any time the map can't show for want of a working key (missing, half pasted, or turned down by Mapbox): the blank
-                // map with only stars on it looked broken, and the short message about it was easy to miss. "Later" puts it off until the
-                // app is next opened. (Not while the downloaded map is showing: that one needs no key.)
-                var mbLater by remember { mutableStateOf(false) }
-                val noMapKey = !com.headunit.launcher.MapLibreEngine.COMPILED_IN && !engine.hasMapbox && !mbLater && !engine.useOfflineMap() && !(carOn && !phoneMap)
-                // (the GitHub version: no Mapbox key now; a route asked for with no TomTom key and nothing downloaded offers the box for one)
-                if (com.headunit.launcher.MapLibreEngine.COMPILED_IN && engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
-                if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN && setupDone && !settings && !PipUi.on && (prefs.b(PreferenceKeys.MAPBOX_PROMPT, false) || noMapKey))
-                    MapboxKeyDialog(prefs, refused = engine.mbKeyRefused, why = engine.mbRefusedWhy) { prefs.put(PreferenceKeys.MAPBOX_PROMPT, false); mbLater = true }
+                // a route asked for with no key and nothing downloaded: the box for one
+                if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }
