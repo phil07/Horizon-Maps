@@ -157,6 +157,8 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
             paths = prefs.b(com.headunit.launcher.PreferenceKeys.PATHS, true), trafficGreen = prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC_GREEN, false),
             trafficBlend = prefs.b(com.headunit.launcher.PreferenceKeys.BLEND_TRAFFIC, true),
             hills = prefs.b(com.headunit.launcher.PreferenceKeys.HILLSHADE, false),
+            // (follows the setting alone, not the moments traffic is hidden: changing it loads the map's style again)
+            greyRoads = trafficKey != null && prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true),
             // (not on the car screen, which sets its own scale)
             sharp = if (pixelRatio > 0f) 100 else prefs.mapSharpness(), resting = resting) { }
         // the photos' credit, beside the MapLibre logo (names and the licence's own wording, so not translated)

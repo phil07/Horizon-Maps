@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Straßendaten: Tempolimits und andere Abfragen bei OpenStreetMap laufen nicht mehr über einen Server von Mail.ru in Russland. Die drei anderen Server übernehmen das.
-  EN: Road data: speed limits and other OpenStreetMap look-ups no longer use a server run by Mail.ru in Russia. The three other servers do the job.
+- Verkehr am Tag besser zu erkennen: Autobahnen und große Hauptstraßen sind auf der Tageskarte grau statt gelb, solange „Live-Verkehr“ an ist. Eine freie Straße sieht so nicht mehr wie eine mit zähem Verkehr aus.
+  EN: Traffic is easier to see by day: motorways and big main roads are grey instead of yellow on the day map while "Live traffic" is on, so a clear road no longer looks like a slow one.
 
 ## 1.0.246 — 2026-10-28
 
