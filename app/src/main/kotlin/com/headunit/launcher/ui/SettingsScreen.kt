@@ -967,7 +967,7 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
             val limOpts = listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"))
             SChoice(L.t("Speed limit source"), limOpts, limSrc,
                 sub = if (noKey) L.t("Needs a key in Settings › Keys & accounts. Until then, {0} is used", L.t("Auto"))
-                    else L.t("{0} uses your route's limits, otherwise TomTom when you have a key, then OpenStreetMap. Pick one to use it with or without a route; where it has no limit for the road, OpenStreetMap fills in", L.t("Auto"))) {
+                    else com.headunit.launcher.Lang.t("Auto vergleicht alle Quellen und zeigt das wahrscheinlichste Limit: Route, OpenStreetMap, TomTom, HERE, Mapillary, Autobahn-Baustellen und Rijkswaterstaat", "Auto compares every source and shows the most likely limit: the route, OpenStreetMap, TomTom, HERE, Mapillary, motorway roadworks and Rijkswaterstaat")) {
                 prefs.put(PreferenceKeys.LIMIT_SOURCE, it)
             }
         }
@@ -1039,6 +1039,12 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Roadworks and incidents"), "incidents", true)
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Roadworks warnings"), "roadworkswarn", true, L.t("Turn off to stop the warning line and voice for roadworks. Accidents and closures still warn"))
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Police warnings"), PreferenceKeys.POLICE_WARN, true, L.t("Turn off to stop the warning line and voice for police directing traffic. They stay on the map"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Falschfahrer-Meldungen", "Wrong-way driver reports"), PreferenceKeys.WRONG_WAY_REPORTS, true,
+            com.headunit.launcher.Lang.t("Alarm bei einer Meldung bis 30 km voraus auf deutschen Autobahnen", "An alarm for a report up to 30 km ahead on German motorways"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Rettungsgasse", "Rescue lane"), PreferenceKeys.RESCUE_LANE, true,
+            com.headunit.launcher.Lang.t("Hinweis im Autobahnstau, wo sie Pflicht ist", "A reminder in motorway jams, where it's the law"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Unwetterwarnungen", "Severe weather warnings"), PreferenceKeys.WEATHER_WARN, true,
+            com.headunit.launcher.Lang.t("Amtliche Warnungen für die nächste Stunde der Route: Deutschland, Österreich, Schweiz, Slowenien und Teile Frankreichs", "Official warnings for the next hour of the route: Germany, Austria, Switzerland, Slovenia and parts of France"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"), sign = "wrongway")
         SToggle(prefs, L.t("Speed bumps"), "bumps", true, sign = "bump")
         SToggle(prefs, L.t("Sharp bends"), PreferenceKeys.BEND_WARN, true, L.t("Bends that need slowing for are striped yellow on the route, with a warning and a comfortable speed before each"), sign = "bend")
@@ -1873,6 +1879,14 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         // (the GitHub version has no Mapbox map or services now)
         if (!com.headunit.launcher.MapLibreEngine.COMPILED_IN) SFieldItem(L.t("Mapbox access token"), prefs.s(PreferenceKeys.MAPBOX_TOKEN, ""), L.t("Use an active public token starting pk. (never sk.). If the map reports 401, open account.mapbox.com > Tokens, copy an active token, and check it has styles:read and fonts:read permissions."),
             placeholder = L.t("Paste a token")) { prefs.setMapboxToken(it) }
+    }
+    SGroup(L.t("Speed limits")) {
+        SFieldItem(com.headunit.launcher.Lang.t("HERE API-Schlüssel", "HERE API key"), prefs.s(PreferenceKeys.HERE_KEY, ""),
+            com.headunit.launcher.Lang.t("Freiwillig, für genauere Tempolimits. Von platform.here.com", "Optional, for more accurate speed limits. From platform.here.com"), placeholder = L.t("Paste a key")) { prefs.put(PreferenceKeys.HERE_KEY, it.trim()) }
+        com.headunit.launcher.HereLimits.status.text.takeIf { it.isNotBlank() && prefs.s(PreferenceKeys.HERE_KEY, "").isNotBlank() }?.let { SNote("HERE, $it") }
+        SFieldItem(com.headunit.launcher.Lang.t("Mapillary Client-Token", "Mapillary client token"), prefs.s(PreferenceKeys.MAPILLARY_KEY, ""),
+            com.headunit.launcher.Lang.t("Freiwillig, Tempolimits von Schildern auf Straßenfotos. Von mapillary.com", "Optional, speed limits from signs on street photos. From mapillary.com"), placeholder = L.t("Paste a token")) { prefs.put(PreferenceKeys.MAPILLARY_KEY, it.trim()) }
+        com.headunit.launcher.MapillarySigns.status.text.takeIf { it.isNotBlank() && prefs.s(PreferenceKeys.MAPILLARY_KEY, "").isNotBlank() }?.let { SNote("Mapillary, $it") }
     }
     if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
         SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }

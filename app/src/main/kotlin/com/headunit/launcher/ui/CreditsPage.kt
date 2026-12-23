@@ -103,6 +103,12 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }
+                SGroup(com.headunit.launcher.Lang.t("Warnungen und Tempolimits", "Warnings and speed limits")) {
+                    SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
+                        onClick = { openLink(ctx, "https://meteoalarm.org") })
+                    SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain)")
+                    SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
+                }
                 for (f in files) {
                     SGroup(L.t("Offline search · {0}", f.area), footer = if (f.built.isNotBlank()) L.t("Built {0}", f.built) else null) {
                         for (s in f.sources) {

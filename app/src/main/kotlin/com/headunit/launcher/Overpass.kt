@@ -241,7 +241,13 @@ object Overpass {
      * [names] holds its name and road numbers (to check another source is talking about the same road), and [sure] says the
      * road was matched closely and runs the way you are heading.
      */
-    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false)
+    class Limit(val ms: Double, val estimated: Boolean, val road: String = "", val wayId: Long = 0L, val names: List<String> = emptyList(), val sure: Boolean = false,
+        /** OpenStreetMap says there's no limit at all (much of the Autobahn). */
+        val noLimit: Boolean = false,
+        /** A motorway or trunk road. */
+        val major: Boolean = false,
+        /** The limit is one for these hours only ("30 @ (22:00-06:00)"); [idle]: the ones for other hours. */
+        val timed: Boolean = false, val idle: List<Double> = emptyList())
 
     /** The last speed-limit lookup was answered from a downloaded area (not the network), for the problem report. */
     @Volatile var lastLocal = false
@@ -413,10 +419,19 @@ object Overpass {
             // this the 70 before the sign stayed up, or nothing showed (TheHairforce, GitHub #351)
             val deOpen = if (posted == null && country == "DE" && t.optString("maxspeed").trim().lowercase() == "none" &&
                 t.optString("highway") !in setOf("motorway", "motorway_link", "trunk", "trunk_link")) 100.0 / 3.6 else null
-            if (posted != null) Limit(posted, false, road, w.id, names, sure)
+            val big = t.optString("highway") in setOf("motorway", "trunk", "motorway_link", "trunk_link")
+            // a limit for certain hours replaces the plain one while it applies (looked at every time, so it changes at the right minute)
+            val hours = t.optString("$dirKey:conditional").ifBlank { t.optString("maxspeed:conditional") }
+            val timed = if (hours.isBlank()) null else ConditionalLimit.at(hours, country, java.util.Calendar.getInstance())
+            val said = t.optString(dirKey).ifBlank { t.optString("maxspeed") }.ifBlank { t.optString("maxspeed:type").ifBlank { t.optString("source:maxspeed") } }.trim().lowercase()
+            if (timed != null) Limit(timed, false, road, w.id, names, sure, noLimit = timed < 0, major = big, timed = true)
+            else if (posted != null) Limit(posted, false, road, w.id, names, sure, major = big, idle = if (hours.isBlank()) emptyList() else ConditionalLimit.values(hours, country))
             else if (deOpen != null) Limit(deOpen, false, road, w.id, names, sure)
-            else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure) }
-                ?: Limit(-1.0, true, road, w.id, names, sure)
+            else if (said == "none" || (said == "de:motorway" && country == "DE")) Limit(-1.0, false, road, w.id, names, sure, noLimit = true, major = big)
+            // (signs that change: no number to guess)
+            else if (said == "signals" || said == "variable") Limit(-1.0, true, road, w.id, names, sure, major = big)
+            else estimate(t, country)?.let { Limit(if (country == "GB") snapGb(it) else it, true, road, w.id, names, sure, major = big) }
+                ?: Limit(-1.0, true, road, w.id, names, sure, major = big)
         }
     }
 

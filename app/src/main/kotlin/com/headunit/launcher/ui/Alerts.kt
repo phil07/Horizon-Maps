@@ -69,7 +69,7 @@ import com.headunit.launcher.AlertInfo
 import com.headunit.launcher.NavEngine
 
 internal fun alertColor(kind: String): Color = when (kind) {
-    "camera", "limit", "avg", "wrongway" -> Bad
+    "camera", "limit", "avg", "wrongway", "wrongdriver" -> Bad
     "plan" -> NavBlue
     "rain" -> NavBlue
     "zone" -> Good
@@ -82,7 +82,9 @@ private fun alertLabel(kind: String): String = when (kind) {
     "limit" -> L.t("SPEED LIMIT")
     "incident" -> L.t("HAZARD AHEAD")
     "jam" -> L.t("Traffic jam").uppercase(L.locale)
-    "rain" -> "WEATHER"
+    "rain" -> com.headunit.launcher.Lang.t("WETTER", "WEATHER")
+    "wrongdriver" -> com.headunit.launcher.Lang.t("FALSCHFAHRER", "WRONG-WAY DRIVER")
+    "rescuelane" -> com.headunit.launcher.Lang.t("RETTUNGSGASSE", "RESCUE LANE")
     "break" -> L.t("TAKE A BREAK")
     "avg" -> L.t("AVERAGE SPEED CHECK")
     "bump" -> L.t("SPEED BUMP")
@@ -101,7 +103,8 @@ private fun alertIcon(a: AlertInfo): ImageVector {
     val t = a.text.lowercase()
     return when (a.kind) {
         "camera" -> Icons.Rounded.CameraAlt
-        "jam" -> Icons.Rounded.Traffic
+        "jam", "rescuelane" -> Icons.Rounded.Traffic
+        "wrongdriver" -> Icons.Rounded.PriorityHigh
         "incident" -> when {
             t.contains("work") -> Icons.Rounded.Construction
             t.contains("accident") || t.contains("crash") || t.contains("collision") -> Icons.Rounded.CarCrash
@@ -223,7 +226,7 @@ fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
                     }
                 }
             }
-            "camera", "incident", "jam", "report", "avg" -> {
+            "camera", "incident", "jam", "report", "avg", "wrongdriver", "rescuelane" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width
                     val h = this.size.height

@@ -18,7 +18,7 @@ import java.util.zip.GZIPInputStream
  * the route checks. Everything is turned into the same [Incident] TomTom's incidents use, so the alerts, icons, route colours
  * and closure avoidance all work with it unchanged.
  */
-object DgtIncidents {
+internal object DgtIncidents : RoadFeed {
     const val URL_FEED = "https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v36.xml"
     private const val TTL_MS = 3 * 60_000L
 
@@ -32,7 +32,7 @@ object DgtIncidents {
             (p.lat in 27.5..29.5 && p.lon in -18.3..-13.3) || (p.lat in 35.2..35.95 && p.lon in -5.45..-2.9)
 
     /** The incidents inside the box (call off the main thread). Uses the copy from the last 3 minutes when there is one. */
-    fun near(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): List<Incident> =
+    override fun near(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): List<Incident> =
         all().filter { inc -> inc.pts.any { it.lat in minLat..maxLat && it.lon in minLon..maxLon } }
 
     fun all(): List<Incident> {

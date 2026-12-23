@@ -24,7 +24,7 @@ internal object SettingsMigration {
         "curbarrival" to "arriveside", "avoid_cartrain" to "avoid_train", "fxrain" to "wxrain", "fxsnow" to "wxsnow", "fxfog" to "wxfog",
         "cambannoted" to "cambanseen", "charger_detour_min" to "evdetourmin", "auto_backup_folder" to "autobackupdir",
         "mainspeedside" to "speedside", "locatorRemoveWhite" to "locimgclear", "parkprompt2" to "parkprompt",
-        "portraitLayout" to "portraitsheet",
+        "portraitLayout" to "portraitsheet", "roadworksWarn" to "roadworkswarn",
     )
 
     /** Sizes in percent whose slider has other ends now: today's name and range. */

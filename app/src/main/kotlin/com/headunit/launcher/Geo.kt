@@ -132,6 +132,16 @@ object Geo {
         return 2 * r * asin(sqrt(x))
     }
 
+    /** How far [p] is from the straight line between [a] and [b] (metres; for short distances). */
+    fun segDist(p: LL, a: LL, b: LL): Double {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(p.lat))
+        val ax = (a.lon - p.lon) * kx; val ay = (a.lat - p.lat) * 111_320.0
+        val dx = (b.lon - a.lon) * kx; val dy = (b.lat - a.lat) * 111_320.0
+        val l2 = dx * dx + dy * dy
+        val t = if (l2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+        return Math.hypot(ax + t * dx, ay + t * dy)
+    }
+
     fun bearing(a: LL, b: LL): Double {
         val y = sin(rad(b.lon - a.lon)) * cos(rad(b.lat))
         val x = cos(rad(a.lat)) * sin(rad(b.lat)) - sin(rad(a.lat)) * cos(rad(b.lat)) * cos(rad(b.lon - a.lon))

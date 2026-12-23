@@ -38,6 +38,14 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen auf der Karte und für die Planung der Ladestopps | Kartenausschnitt, die Route als Linie, dein Schlüssel |
 | MobiData BW (Baden-Württemberg); nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
 | BMW Group (Deutschland), Volvo Cars (Schweden), Smartcar Inc. (USA), nur wenn du das Konto einrichtest | Akkustand, Reichweite und Ladestatus deines Elektroautos | Deine Anmeldung und deine Schlüssel, Fahrzeugkennung; siehe Abschnitt „Hersteller-Konto“ |
+| Deutscher Wetterdienst (abschaltbar) | Unwetterwarnungen in Deutschland | Punkte entlang der nächsten Stunde der Route bzw. deine Position, auf etwa 100 m gerundet |
+| GeoSphere Austria (abschaltbar) | Unwetterwarnungen in Österreich | Bis zu sechs Punkte der Route bzw. deine Position, auf etwa 1 km gerundet |
+| Meteoalarm (abschaltbar) | Unwetterwarnungen in der Schweiz, in Slowenien und Teilen Frankreichs | Nur der Abruf der Datei des Landes, ohne deine Position |
+| Autobahn GmbH des Bundes | Baustellen, Sperrungen, Warnungen, Falschfahrer und Baustellen-Tempolimits auf deutschen Autobahnen | Welche Autobahn (z. B. „A3“), ohne deine Position |
+| NDW (Niederlande) | Verkehrsmeldungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
+| Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
+| HERE (nur mit eigenem Schlüssel) | Tempolimits | Deine letzten bis zu fünf Positionen, dein Schlüssel |
+| Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß) bzw. Gebiete geladen werden; keine Suchbegriffe |

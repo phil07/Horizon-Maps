@@ -459,7 +459,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     @Volatile private var ttDownUntil = 0L
     @Volatile private var mbDownUntil = 0L
     /** TomTom is being skipped for now (so the speed limits and incidents come from Mapbox too). */
-    private fun ttDown() = System.currentTimeMillis() < ttDownUntil && hasMapbox
+    internal fun ttDown() = System.currentTimeMillis() < ttDownUntil && hasMapbox
 
     /**
      * Runs [call] with the service in use, and if that service itself fails (not a lack of signal, and not "no route there"),
@@ -1130,8 +1130,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val cur = alert
         when {
             cur == null || cur.kind == kind -> showAlert(a)
-            // (a camera can't wait: it takes the place of the one showing, which comes back after it)
-            kind == "camera" -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
+            // (a camera or a wrong-way driver can't wait: it takes the place of the one showing, which comes back after it)
+            (kind == "camera" && cur.kind != "wrongdriver") || kind == "wrongdriver" -> { alertQueue.removeAll { it.first.kind == cur.kind }; alertQueue.addFirst(cur to System.currentTimeMillis()); showAlert(a) }
             else -> { alertQueue.removeAll { it.first.kind == kind }; alertQueue.addLast(a to System.currentTimeMillis()) }
         }
     }
@@ -2151,6 +2151,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (lastPlanTiming.isNotBlank()) appendLine("Last route planned in: $lastPlanTiming")
             try { (if (isCar) this@NavEngine else com.headunit.launcher.car.ClusterLink.engine)?.carScreenLine()?.takeIf { it.isNotBlank() }?.let { appendLine("Car screen: $it") } } catch (e: Throwable) { }
             if (limitInfo.isNotBlank()) appendLine("Speed limit last shown: $limitInfo")
+            if (limDetails.isNotBlank()) appendLine("Speed limit sources, last asked: $limDetails")
             try { RouteEnds.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Last routes ended:"); append(it) } } catch (e: Throwable) { }
             try { com.headunit.launcher.car.CarCardLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Car search card closed:"); append(it) } } catch (e: Throwable) { }
             try { GuideLog.text(ctx).takeIf { it.isNotBlank() }?.let { appendLine(); appendLine("Guidance on the route:"); append(it) } } catch (e: Throwable) { }
@@ -4441,17 +4442,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     // ---- speed limit, speed cameras (real GPS + OpenStreetMap) ----
     @Volatile private var limitBusy = false
-    @Volatile private var ttAt = 0L
-    @Volatile private var ttPos: LL? = null
-    @Volatile private var ttWay = -1L
-    @Volatile private var ttLim: TomTomRest.RoadLimit? = null
+    private val limits = LimitLookup(this)
+    /** The route's own limit here (m/s), while it's live; and the one the other sources were against, so it isn't put back with every GPS fix. */
+    @Volatile private var routeLimitNow: Double? = null
+    @Volatile private var routeOverruled: Double? = null
+    /** On a motorway or trunk road, from the last look at the limit. */
+    private var onFastRoad = false
     private var routeLimitAt = 0L
     private var routeLimitShown = false
     /** Drop only a value supplied by the previous route; live road lookups must remain intact. */
     private fun clearRouteLimitIfNeeded() {
         if (!routeLimitShown) return
         speedLimit = null; limitEstimated = false; routeLimitShown = false
-        routeLimitAt = 0L; limitOkAt = 0L; limitOkPos = null
+        routeLimitAt = 0L; limitOkAt = 0L; limitOkPos = null; routeOverruled = null
     }
     private var pendLimit = -2.0
     private var pendHits = 0
@@ -4472,18 +4475,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun routeLimitLive() = route != null && !previewing && System.currentTimeMillis() - routeLimitAt < 4000L
 
     /**
-     * The limit of the road at [p]: with a TomTom key (built in or your own), TomTom's road data supplies it; OpenStreetMap supplies
-     * the road name, and the limit when TomTom has none or can't be reached.
-     */
-    private val mbTrail = ArrayList<LL>()
-    @Volatile private var mbAt = 0L
-    @Volatile private var mbPos: LL? = null
-    @Volatile private var mbWay = 0L
-    @Volatile private var mbLim: Double? = null
-
-    /**
      * Settings › Speed display › Speed limit source: "mapbox" or "tomtom" when picked and its key is there, otherwise "auto"
-     * (the route's own limits, then TomTom, Mapbox, OpenStreetMap, as before). Picked, it's used with and without a route (#527, #562).
+     * (all sources together, see [LimitLookup]). Picked, it's used with and without a route (#527, #562).
      */
     private fun limitPick(): String = when (prefs.s(PreferenceKeys.LIMIT_SOURCE, "auto")) {
         "mapbox" -> if (hasMapbox) "mapbox" else "auto"
@@ -4494,53 +4487,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The limits that came with route [r] are used: on Auto, or when they're from the source picked (an offline route has no other). */
     private fun routeLimitsWanted(r: Route): Boolean { val pick = limitPick(); return pick == "auto" || r.from.isBlank() || r.from == pick }
 
-    private fun lookUpLimit(p: LL, hd: Double, routeHere: Boolean): Overpass.Limit? {
-        // the country you're in (from where you are), not the head unit's language setting, which is often US English anywhere
-        val osm = Overpass.speedLimit(p, hd, if (Overpass.countryAt(p) == "GB") "GB" else detectedCountry.ifBlank { Overpass.countryAt(p) })
-        // where the limit shown comes from, for the problem report (#447)
-        limSrc = if (Overpass.lastLocal) "the downloaded area" else "OpenStreetMap"
-        // your last few positions, for Mapbox to match to its roads
-        synchronized(mbTrail) {
-            if (mbTrail.isEmpty() || Geo.dist(mbTrail.last(), p) > 15.0) { mbTrail.add(p); while (mbTrail.size > 5) mbTrail.removeAt(0) }
-            if (Geo.dist(mbTrail.first(), p) > 600.0) { mbTrail.clear(); mbTrail.add(p) }
-        }
-        if (routeHere || !online()) return osm
-        val pick = limitPick()
-        if (pick == "mapbox" || !hasKey || ttDown()) {
-            // Mapbox picked as the source, or no TomTom key (or TomTom not working right now) but a Mapbox token: Mapbox matches your
-            // last few positions to its roads and gives that road's limit
-            if (pick != "mapbox" && provider != "mapbox") return osm
-            val now = System.currentTimeMillis()
-            val way = osm?.wayId ?: 0L
-            val stale = now - mbAt > 20_000L || (mbPos?.let { Geo.dist(it, p) > 250.0 } ?: true)
-            // a new stretch of road or an old answer, at most once every 4 seconds
-            if ((way != mbWay || stale) && now - mbAt > 4000L) {
-                val trail = synchronized(mbTrail) { mbTrail.toList() }
-                if (trail.size >= 2) {
-                    mbAt = now; mbPos = p; mbWay = way
-                    mbLim = try { MapboxRest.speedLimit(mbToken, trail) } catch (e: Exception) { null }
-                }
-            }
-            val v = (if (osm == null || mbWay == way) mbLim else null) ?: return osm
-            if (v <= 0.0) return osm
-            limSrc = "Mapbox"
-            return Overpass.Limit(v, false, osm?.road ?: "", osm?.wayId ?: 0L, osm?.names ?: emptyList(), true)
-        }
-        val tNow = System.currentTimeMillis()
-        val way = osm?.wayId ?: 0L
-        val stale = tNow - ttAt > 15_000L || (ttPos?.let { Geo.dist(it, p) > 200.0 } ?: true)
-        // a new stretch of road (OpenStreetMap splits roads where the limit changes) or an old answer: ask TomTom again,
-        // but never more than once every 2.5 seconds, which keeps well inside the free allowance
-        if ((way != ttWay || stale) && tNow - ttAt > 2500L) {
-            ttAt = tNow; ttPos = p; ttWay = way
-            ttLim = try { TomTomRest.speedLimit(apiKey, p, hd) } catch (e: Exception) { null }
-        }
-        // TomTom's limit whenever it has one (it's the more complete and up-to-date source); OpenStreetMap is the backup
-        val tt = (if (osm == null || ttWay == way) ttLim else null) ?: return osm
-        limSrc = "TomTom"
-        return Overpass.Limit(tt.ms, false, osm?.road ?: "", osm?.wayId ?: 0L, osm?.names ?: emptyList(), true)
-    }
     @Volatile private var limSrc = ""
+    private var limDetails = ""
     /** What the speed limit sign last showed and where it came from, for the problem report (no road names or places). */
     private var limitInfo = ""
     private fun noteLimit(ms: Double, src: String, estimated: Boolean) {
@@ -4625,6 +4573,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         showNextLimit(r, at, nx)
         routeLimitAt = System.currentTimeMillis(); routeLimitShown = true
+        routeLimitNow = hit.ms
+        // the other sources were against this very value (roadworks, say): theirs stays until the route's changes
+        routeOverruled?.let { if (SpeedVote.key(it) == SpeedVote.key(hit.ms)) return else routeOverruled = null }
         pendHits = 0; pendLimit = -2.0
         if (speedLimit != hit.ms || limitEstimated) { speedLimit = hit.ms; limitEstimated = false; noteLimit(hit.ms, "the route (" + r.from.ifBlank { "offline" } + ")", false) }
         checkLimitChange(hit.ms, false)
@@ -4795,14 +4746,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             limitAt = now; limitPos = p.pos; limitBusy = true
             // where the car really is: on the route line while navigating, or snapped to the road the map shows
             val look = (if (glideOnRoute) gPos else mPos)?.takeIf { Geo.dist(it, p.pos) < 40.0 } ?: p.pos
-            val routeHere = routeLimitLive()
+            val routeMs = if (routeLimitLive()) routeLimitNow else null
+            val routeFrom = route?.from.orEmpty()
             scope.launch {
                 try {
                     val hd = if (p.speed > 2.0) p.heading else -1.0
-                    val r = withContext(Dispatchers.IO) { lookUpLimit(look, hd, routeHere) }
+                    val found = withContext(Dispatchers.IO) { limits.look(look, hd, limitPick(), routeMs, routeFrom) }
+                    val r = found.limit
+                    limSrc = found.source; limDetails = found.details
+                    routeOverruled = if (found.against) routeMs else null
+                    if (r != null) onFastRoad = r.major || Autobahn.roadOf(r.road) != null
                     if (r != null) {
                         if (r.wayId != 0L || r.road.isNotBlank()) noteRoad(r.road, hd); limitFails = 0
-                        if (!routeLimitLive()) showLimit(r, p.pos)
+                        if (!routeLimitLive() || found.against) showLimit(r, p.pos)
                     } else if (Overpass.lastError == null) {
                         // looked fine, but you're not on a mapped road (a car park, a new estate): no road name or limit rather than the
                         // last road's
@@ -4826,6 +4782,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { sharedTick(p) } catch (e: Exception) { }
         try { chargerMap.look() } catch (e: Exception) { softFail(e) }
         try { checkWrongWay(p) } catch (e: Exception) { }
+        try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
+        try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
@@ -7450,8 +7408,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Looks them up for about 7 km round you, every 5 minutes, or sooner once you've gone 4 km. */
     private fun areaIncidents(pos: LL) {
-        val dgt = dgtOn(pos)
-        if ((!hasKey && !dgt) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
+        val feed = roadFeed(pos)
+        if ((!hasKey && feed == null) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
             if (nearIncidents.isNotEmpty()) { nearIncidents = emptyList(); pushHazards(hzProgress) }
             return
         }
@@ -7464,12 +7422,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         scope.launch {
             val got = withContext(Dispatchers.IO) {
                 val tt = if (hasKey) try { TomTomRest.incidents(apiKey, pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { null } else emptyList()
-                // Spain: the DGT's own incidents too, with the V16 beacons of broken-down cars (free, no key needed)
-                val dg = if (dgt) try { DgtIncidents.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
+                // Spain's and the Netherlands' official incidents too (free, no key needed)
+                val dg = if (feed != null) try { feed.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
                 if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg
             } ?: return@launch
             val tt = got.first.filter { it.cat.lowercase() in setOf("roadclosed", "roadworks", "laneclosed") }
-            nearIncidents = (tt + withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
+            nearIncidents = (tt + RoadFeed.withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
             pushHazards(hzProgress)
         }
     }
@@ -7502,19 +7460,28 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         map.setHazards(list)
     }
 
-    /** Spain's DGT incidents are used here: in Spain (or, before the country is known, inside its borders). */
-    private fun dgtOn(p: LL): Boolean = prefs.b(PreferenceKeys.INCIDENTS, true) &&
-        (detectedCountry.equals("ES", true) || (detectedCountry.isBlank() && DgtIncidents.inSpain(p)))
+    private val motorways = MotorwayWatch(this)
+    private val weatherWatch = WeatherWatch(this)
 
-    /** The map icon for an incident: roadworks and closures from anyone; accidents, hazards and broken-down cars from the DGT. */
-    private fun hazardKind(inc: Incident): Int = when (inc.cat.lowercase()) {
-        "roadclosed" -> 2; "roadworks", "laneclosed" -> 1
-        else -> if (!inc.id.startsWith("dgt-")) -1 else when (inc.cat) { "breakdown" -> reportIcon("breakdown"); "accident" -> reportIcon("accident"); "danger" -> reportIcon("hazard"); else -> -1 }
+    /** The country's official live incidents (Spain, the Netherlands), when incidents are on. */
+    private fun roadFeed(p: LL): RoadFeed? = if (prefs.b(PreferenceKeys.INCIDENTS, true)) RoadFeed.at(detectedCountry, p) else null
+
+    /** A jam where you are: on the route's traffic, a jam reported within 2 km of the route ahead, or another driver's report nearby. */
+    private fun jamHere(p: LL): Boolean {
+        val r = route
+        if (r != null && !previewing) {
+            val at = curProgress
+            if (incMatches.any { (inc, off, _) -> (inc.cat.contains("jam", true) || inc.delaySec >= 60) && off in at - 1500..at + 2000 }) return true
+            if (r.sev.indices.any { r.sev[it] >= 2 && r.cum[it] in at - 100..at + 1500 }) return true
+        }
+        return sharedNear.any { it.type == "traffic_jam" && SharedReportLogic.flatDist(p, it.lat, it.lon) < 1500.0 }
     }
 
-    /** The DGT incidents that TomTom (or the route) doesn't already have within 100 m, so nothing is announced twice. */
-    private fun withoutDuplicates(dgt: List<Incident>, others: List<Incident>): List<Incident> =
-        dgt.filter { d -> others.none { o -> o.pts.isNotEmpty() && Geo.dist(o.pts.first(), d.pts.first()) < 100.0 } }
+    /** The map icon for an incident: roadworks and closures from anyone; accidents, hazards and broken-down cars from the official sources. */
+    private fun hazardKind(inc: Incident): Int = when (inc.cat.lowercase()) {
+        "roadclosed" -> 2; "roadworks", "laneclosed" -> 1
+        else -> if (!RoadFeed.official(inc)) -1 else when (inc.cat) { "breakdown" -> reportIcon("breakdown"); "accident" -> reportIcon("accident"); "danger" -> reportIcon("hazard"); else -> -1 }
+    }
 
     private fun checkIncidents(r: Route, progress: Double) {
         try { if (camerasOn()) updateRouteCams(r, progress); pushHazards(progress) } catch (e: Exception) { }
@@ -7522,8 +7489,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // TomTom's incident data when there's a key; otherwise the incidents that came with a Mapbox route
         val fromRoute = (!hasKey || ttDown()) && r.incidents.isNotEmpty()
         val here = r.pts.getOrNull(r.cum.indexOfFirst { it >= progress }.coerceAtLeast(0)) ?: r.pts.firstOrNull()
-        val dgt = here != null && dgtOn(here)
-        if ((!hasKey && !fromRoute && !dgt) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
+        val feed = here?.let { roadFeed(it) }
+        val autobahn = motorways.roads(r, progress, 40_000.0).isNotEmpty()
+        if (simMode == 0) try { motorways.checkWrongWay(r, progress, incMatches.map { it.first }) } catch (e: Exception) { softFail(e) }
+        if ((!hasKey && !fromRoute && feed == null && !autobahn) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
         val now = System.currentTimeMillis()
         if (now - incAt > 180_000) {
             incAt = now
@@ -7538,13 +7507,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             minLat = min(minLat, q.lat); maxLat = max(maxLat, q.lat); minLon = min(minLon, q.lon); maxLon = max(maxLon, q.lon)
                         }
                         if (!any) emptyList() else {
-                            val dg = if (dgt) try { DgtIncidents.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()
+                            val dg = (if (feed != null) try { feed.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()) +
+                                (if (autobahn) motorways.incidents(r, progress) else emptyList())
                             val base = when {
                                 fromRoute -> r.incidents
                                 hasKey -> try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { if (dg.isEmpty()) throw e else emptyList() }
                                 else -> emptyList()
                             }
-                            val list = base + withoutDuplicates(dg, base)
+                            val list = base + RoadFeed.withoutDuplicates(dg, base)
                             val out = ArrayList<Triple<Incident, Double, String>>()
                             for (inc in list) {
                                 var bestOff = -1.0
@@ -7562,7 +7532,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                                     }
                                     for (k in 0 until r.pts.lastIndex) {
                                         if (r.cum[k + 1] < progress - 200 || r.cum[k] > progress + 40_000) continue
-                                        val d = Geo.dist(r.pts[k], q)
+                                        // (the official sources draw their stretches with few points: measured to the route's line, not its corners)
+                                        val d = if (incHeading != null && RoadFeed.official(inc)) Geo.segDist(q, r.pts[k], r.pts[k + 1]) else Geo.dist(r.pts[k], q)
                                         if (d >= bestD) continue
                                         if (incHeading != null) {
                                             val routeHeading = Geo.bearing(r.pts[k], r.pts[k + 1])
@@ -7589,11 +7560,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val worksOn = prefs.b("roadworkswarn", true)
         // "Police warnings" off: the traffic service's "Police directing traffic" gives no line, pop-up or voice (desko1973, #569)
         val policeOn = prefs.b(PreferenceKeys.POLICE_WARN, true)
-        val next = incMatches.filter { it.second > progress - 30 && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.minByOrNull { it.second }
-        if (next == null) { incidentAhead = null; return }
+        val ahead = incMatches.filter { it.second > progress - 30 && !Autobahn.isWrongWay(it.first.text) && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.sortedBy { it.second }
+        incidentAhead = ahead.firstOrNull()?.let { IncidentAhead(it.third, max(0.0, it.second - progress), it.first.delaySec) }?.takeIf { it.dist <= 15_000 }
+        // (said: the next one that isn't only for the line on the card, so roadworks don't hide the accident behind them)
+        val next = ahead.firstOrNull { !RoadFeed.quiet(it.first) } ?: return
         val d = max(0.0, next.second - progress)
-        if (d > 15_000) { incidentAhead = null; return }
-        incidentAhead = IncidentAhead(next.third, d, next.first.delaySec)
         if (d < 8000 && incAlerted.add(next.first.id)) {
             val mins = next.first.delaySec / 60
             val sx = if (mins >= 2) L.t(", about {0} minutes delay", mins) else ""

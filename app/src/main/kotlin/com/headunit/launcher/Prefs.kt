@@ -293,6 +293,13 @@ internal object PreferenceKeys {
     const val SHOW_LIMITS = "showlimits"
     /** Where the speed limit sign's figure comes from: "auto" (as before), "mapbox" or "tomtom" (#527, #562). */
     const val LIMIT_SOURCE = "limitsrc"
+    /** The driver's own HERE key and Mapillary token, for speed limits (LimitSources.kt). */
+    const val HERE_KEY = "herekey"
+    const val MAPILLARY_KEY = "mapillarykey"
+    /** Official weather warnings on the way (WeatherWarnings.kt), reports of wrong-way drivers and the rescue lane (MotorwayWatch.kt). */
+    const val WEATHER_WARN = "dwdwarn"
+    const val WRONG_WAY_REPORTS = "wrongwayreports"
+    const val RESCUE_LANE = "rescuelane"
     const val LIVECARD = "livecard"
     const val MAPSPEED = "mapspeed"
     const val MBAUTOROUTE = "mbautoroute"
@@ -687,7 +694,7 @@ class Prefs(ctx: Context) {
         val SEALED_KEYS = setOf(PreferenceKeys.API_KEY, PreferenceKeys.MAPBOX_TOKEN, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
-            "herekey", "esrikey", "maptilerkey", "mapillarykey", PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
+            PreferenceKeys.HERE_KEY, "esrikey", "maptilerkey", PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
