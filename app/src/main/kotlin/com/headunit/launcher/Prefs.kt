@@ -646,6 +646,8 @@ internal object PreferenceKeys {
     const val GARAGES_MAP = "garagesmap"
     const val AVOID_VIGNETTE = "avoid_vignette"
     const val VIGNETTE_WARN = "vignettewarn"
+    const val BORDER_NOTE = "bordernote"
+    const val HOLIDAY_HINT = "holidayhint"
     /** Sharing the trip as a live link: on or off, the name the page shows, and a random ID for the server. */
     const val TRIP_LIVE = "triplive"
     const val TRIP_NAME = "tripname"
@@ -707,6 +709,9 @@ class Prefs(ctx: Context) {
     }
     private val states get() = STATES
     init { DeviceClass.init(ctx); AppLook.prefs = this }
+
+    /** The keys [KeyBackup] keeps: not the sign-in at the car maker, which works on one device only. */
+    internal val keyNames: Set<String> get() = SEALED_KEYS - NOT_BACKED_UP
 
     private companion object {
         val LOCK = Any()

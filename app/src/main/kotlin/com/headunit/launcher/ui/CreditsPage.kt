@@ -106,6 +106,7 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                 SGroup(com.headunit.launcher.Lang.t("Warnungen und Tempolimits", "Warnings and speed limits")) {
                     SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
                         onClick = { openLink(ctx, "https://meteoalarm.org") })
+                    SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date")
                     SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD")
                     SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain)")
                     SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")

@@ -39,7 +39,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The charge points on the map (ChargerMap.kt). */
     internal val chargerMap = ChargerMap(this)
     internal val garageMap = GarageMap(this)
-    internal val vignettes = VignetteWatch(this)
+    internal val borders = BorderWatch(this)
+    private val holidays = HolidayNote(this)
     internal val tripShare = TripShare(this)
     /** Place searches run here, apart from everything else, so one stuck on a slow server can just be left behind. */
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -1272,6 +1273,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 } catch (e: Exception) { null }
                 // no geocoder on this unit (or no signal): a rough outline of Great Britain and Northern Ireland
                 g ?: (if (lat in 49.85..60.9 && lon in -8.2..1.8 && !(lon < -5.45 && lat < 54.05) && !(lat < 51.0 && lon > 1.0)) "GB" else null)
+                    // (then the outlines on the device, away from the borders: nobody has to be asked)
+                    ?: Countries.at(LL(lat, lon), Countries.INSIDE_M)
                     // (then Mapbox, if there's a token: head units mostly have no geocoder, so the country stayed unknown outside Britain
                     // and roundabouts were drawn the British way round in the Netherlands, GitHub #285)
                     ?: (if (mbToken.isNotBlank() && online()) MapboxRest.countryAt(mbToken, LL(lat, lon)) else null)
@@ -1286,7 +1289,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 detectedCountry = up
                 prefs.put(PreferenceKeys.COUNTRYDETECTED, up)
                 // Don't announce the country already occupied when the app starts, or GPS drift while parked.
-                if (countryInitialised && previous.isNotBlank() && speedMps >= 2.0) {
+                if (countryInitialised && previous.isNotBlank() && speedMps >= 2.0 && !borders.told(up)) {
                     BorderDrivingInfo.forCountry(up)?.let { BorderCrossingNotifier.show(ctx, it) }
                 }
             }
@@ -2104,7 +2107,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Which clean air / low emission zones the chosen route goes into, for the route options. */
     private fun updateRouteZones() {
-        vignettes.look()
+        borders.look()
         val r = route ?: run { routeZones = emptyList(); return }
         scope.launch {
             val names = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.all(ctx)).map { it.first.name }.distinct() } catch (e: Exception) { emptyList() } }
@@ -3962,6 +3965,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         voiceHold = false
         map.stopFly()
         previewing = false
+        route?.let { holidays.start(it) }
         // where this trip started, for "Route back" when you arrive
         tripFrom = fix?.pos
         tripBase = route?.baseTime ?: 0.0
@@ -4808,7 +4812,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
-        try { vignettes.check(p) } catch (e: Exception) { softFail(e) }
+        try { borders.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()

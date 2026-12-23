@@ -95,6 +95,9 @@ class Route(
     /** An offline route's own time before the usual-traffic estimate ([JourneyTimes]) was added; 0 for other routes. */
     @Volatile var baseTime: Double = 0.0
 
+    /** The point [off] metres along it. */
+    fun at(off: Double): LL { val i = cum.binarySearch(off).let { if (it < 0) -it - 1 else it }; return pts[i.coerceIn(0, pts.size - 1)] }
+
     /** The same route taking [secs] (no live traffic), with everything else kept. */
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)

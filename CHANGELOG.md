@@ -1,18 +1,18 @@
 ## Unreleased
 
 ### New
-- Vignetten: Die Routenauswahl zeigt, in welchen Ländern du eine Vignette brauchst und wo Streckenmaut anfällt, zum Beispiel am Brenner. Etwa 30 km vorher sagt die App es an, einmal je Land und Fahrt.
-  EN: Vignettes: the route choice shows which countries need one and where a section toll is due, such as at the Brenner. About 30 km before, the app says so, once per country and trip.
-- Auf Wunsch meidet die App vignettenpflichtige Straßen in Ländern, durch die du nur durchfährst (Einstellungen > Routen und Fahrzeug). Am besten klappt das mit einem TomTom-Schlüssel.
-  EN: If you like, the app avoids vignette roads in countries you only drive through (Settings > Routes & vehicle). This works best with a TomTom key.
-- Freie Parkplätze: Parkhäuser zeigen ihre freien Plätze auf der Karte, bei der Parkplatzsuche, kurz vor dem Ziel und bei der Ankunft. Volle stehen in der Liste hinten. Live vor allem in Baden-Württemberg und Städten wie Dresden, Hamburg, Nürnberg, Basel und Zürich.
-  EN: Free parking spaces: car parks show how many are free on the map, in the parking search, near your destination and on arrival. Full ones come last in the list. Live mostly in Baden-Württemberg and cities such as Dresden, Hamburg, Nuremberg, Basel and Zurich.
-- „Ankunft teilen“ erstellt wieder einen Live-Link: Wer ihn öffnet, sieht bis zur Ankunft deine Position, Ankunftszeit und Reststrecke. Auch in Android Auto; den Link sendest du dann über eine Benachrichtigung am Handy. Abschaltbar unter Einstellungen > Orte und Fahrten.
-  EN: "Share ETA" makes a live link again: whoever opens it sees your position, arrival time and distance left until you arrive. In Android Auto too, where you send the link from a notification on your phone. It can be switched off in Settings > Places & trips.
+- Grenzinfo: Etwa 20 km vor der Grenze nennt die App das nächste Land mit den üblichen Tempolimits und dem Notruf und zeigt Währung und Sprachen. Einmal je Land und Fahrt, abschaltbar unter Einstellungen > Routen und Fahrzeug.
+  EN: Border info: about 20 km before the border the app names the next country with its usual speed limits and emergency number, and shows its currency and languages. Once per country and trip; it can be switched off in Settings > Routes & vehicle.
+- Die Routenauswahl zeigt bei Fahrten ins Ausland die Länder auf dem Weg, zum Beispiel „Deutschland → Österreich → Italien“, auch in Android Auto.
+  EN: For trips abroad, the route choice shows the countries on the way, such as "Germany → Austria → Italy", in Android Auto too.
+- Feiertage: Beim Start einer Route zeigt ein kurzer Hinweis, ob in einem Land auf dem Weg heute oder morgen Feiertag ist. Regionale Feiertage sind als solche gekennzeichnet. Abschaltbar.
+  EN: Public holidays: when a route starts, a short note shows whether today or tomorrow is a public holiday in a country on the way. Regional holidays are marked as such. It can be switched off.
+- Schlüssel sichern: Deine API-Schlüssel lassen sich in einer eigenen Datei mit Passwort sichern und wiederherstellen (Einstellungen > Sicherung). Dateien aus der früheren Version funktionieren auch.
+  EN: Back up your keys: your API keys can be saved to a file of their own with a password, and restored (Settings > Backup). Files from the earlier version work too.
 
 ### Fixed
-- Der Vignetten-Hinweis ist genauer als in der früheren Version: mit den ab 2027 geltenden Regeln für Österreich, ohne die vignettenfreien Strecken an der Grenze und nicht für Lkw.
-  EN: The vignette note is more accurate than in the earlier version: with Austria's rules from 2027, without the vignette-free stretches at the border, and not for lorries.
+- Der Hinweis nach dem Grenzübertritt ist jetzt auf Deutsch und kommt nicht mehr, wenn das Land schon vor der Grenze angesagt wurde.
+  EN: The notification after crossing a border is now in German when the app is, and no longer appears when the country was already announced before the border.
 
 ## 1.0.246 — 2026-10-28
 

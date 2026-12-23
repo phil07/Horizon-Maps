@@ -766,6 +766,10 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, com.headunit.launcher.Lang.t("Vignetten-Hinweis", "Vignette note"), PreferenceKeys.VIGNETTE_WARN, true,
             com.headunit.launcher.Lang.t("Zeigt in der Routenauswahl, wo du eine Vignette oder Streckenmaut brauchst, und sagt es etwa 30 km vorher an",
                 "Shows in the route choice where you need a vignette or pay a section toll, and says so about 30 km before"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Hinweis vor der Grenze", "Note before the border"), PreferenceKeys.BORDER_NOTE, true,
+            com.headunit.launcher.Lang.t("Etwa 20 km vorher: übliche Tempolimits, Notruf, Währung und Sprachen des nächsten Landes", "About 20 km before: the next country's usual speed limits, emergency number, currency and languages"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Feiertagshinweis", "Public holiday note"), PreferenceKeys.HOLIDAY_HINT, true,
+            com.headunit.launcher.Lang.t("Beim Start einer Route: ob in einem Land auf dem Weg heute oder morgen Feiertag ist", "At the start of a route: whether today or tomorrow is a public holiday in a country on the way"))
         // Never / Always / Short trips (kr-nn #413): "Always" is the old switch, so the car's settings and "avoid motorways" by voice
         // still work as before
         val mwMode = if (prefs.b(PreferenceKeys.AVOID_MOTORWAY, false)) "always" else if (prefs.b(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)) "short" else "never"
@@ -2000,6 +2004,7 @@ private fun AboutSection(prefs: Prefs, engine: NavEngine) {
                 }
             }
         }
+        KeyBackupItem(prefs)
         val autoDir = prefs.s(PreferenceKeys.AUTO_BACKUP_DIR, "")
         val lastAt = prefs.s(PreferenceKeys.AUTO_BACKUP_AT, "0").toLongOrNull() ?: 0L
         val failAt = prefs.s(PreferenceKeys.AUTO_BACKUP_AT + "fail", "0").toLongOrNull() ?: 0L

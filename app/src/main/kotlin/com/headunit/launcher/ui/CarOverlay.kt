@@ -1388,11 +1388,11 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 .carTap("avoid-zones") { engine.prefs.put(PreferenceKeys.AVOIDZONES, true); engine.dest?.let { engine.startRoute(it, engine.departMin, true) } }
                 .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(L.t("Avoid zones"), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
-        val vig = engine.vignettes.now
-        if (!vig.none) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Warn.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 6.dp),
+        val lines = borderLines(engine); val vig = !engine.borders.vignettes.none
+        if (lines.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (vig) Warn.copy(alpha = 0.16f) else c.tile).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(18.dp))
-            Text(com.headunit.launcher.Vignette.summary(vig), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (vig) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(18.dp))
+            Text(lines.joinToString("\n"), color = c.text, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
         }
         if (withWeather && !carDrivingOnly && engine.routeWx.isNotEmpty()) {
             val fahr = isImperial(engine.prefs)

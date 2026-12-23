@@ -70,7 +70,7 @@ import com.headunit.launcher.NavEngine
 
 internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway", "wrongdriver" -> Bad
-    "plan" -> NavBlue
+    "plan", "border", "holiday" -> NavBlue
     "rain" -> NavBlue
     "zone" -> Good
     "bend", "bend-l" -> Color(0xFFFACC15)
@@ -83,6 +83,8 @@ private fun alertLabel(kind: String): String = when (kind) {
     "incident" -> L.t("HAZARD AHEAD")
     "jam" -> L.t("Traffic jam").uppercase(L.locale)
     "rain" -> com.headunit.launcher.Lang.t("WETTER", "WEATHER")
+    "border" -> com.headunit.launcher.Lang.t("NÄCHSTES LAND", "NEXT COUNTRY")
+    "holiday" -> com.headunit.launcher.Lang.t("FEIERTAG", "PUBLIC HOLIDAY")
     "toll" -> com.headunit.launcher.Lang.t("MAUT", "TOLL")
     "wrongdriver" -> com.headunit.launcher.Lang.t("FALSCHFAHRER", "WRONG-WAY DRIVER")
     "rescuelane" -> com.headunit.launcher.Lang.t("RETTUNGSGASSE", "RESCUE LANE")

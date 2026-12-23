@@ -50,6 +50,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.scale
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.TurnSlightRight
 import androidx.compose.material.icons.rounded.DirectionsWalk
@@ -579,18 +580,25 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
     }
 }
 
-/** Route options row: the countries on this route that need a vignette, and any stretches with their own toll. */
+/** The countries of a route through more than one ("Deutschland → Österreich"), then the vignettes and section tolls: a line each, none when there's nothing to say. */
+internal fun borderLines(engine: NavEngine): List<String> = listOfNotNull(
+    engine.borders.countries.takeIf { it.size > 1 }?.joinToString(" → ") { com.headunit.launcher.Countries.name(it.cc) },
+    engine.borders.vignettes.takeIf { !it.none }?.let { com.headunit.launcher.Vignette.summary(it) },
+)
+
+/** Route options row: [borderLines]. */
 @Composable
-fun VignetteRow(engine: NavEngine) {
-    val v = engine.vignettes.now
-    if (v.none) return
+fun BorderRow(engine: NavEngine) {
+    val lines = borderLines(engine)
+    if (lines.isEmpty()) return
     val c = LocalVw.current
     Row(
         Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(20.dp))
-        Text(com.headunit.launcher.Vignette.summary(v), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (engine.borders.vignettes.none) Icon(Icons.Rounded.Public, null, tint = c.sub, modifier = Modifier.size(20.dp))
+        else Icon(Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(20.dp))
+        Text(lines.joinToString("\n"), color = c.text, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
