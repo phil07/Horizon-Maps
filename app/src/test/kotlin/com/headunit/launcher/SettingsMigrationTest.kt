@@ -42,5 +42,11 @@ class SettingsMigrationTest {
         assertNull(SettingsMigration.run(mapOf("charger_only_ops" to ""))["evproviders"])
     }
 
+    @Test fun theMapsChargerFilterCarriesOver() {
+        assertEquals("150", run("chgfilterkw" to "300")["evminkw"])
+        assertNull(run("chgfilterkw" to "0")["evminkw"])
+        assertEquals("50", run("chgfilterkw" to "22", "evminkw" to "50")["evminkw"])
+    }
+
     @Test fun aValueSavedUnderTodaysNameWins() = assertEquals("both", run("camhow" to "both", "cam_warn_mode" to "chime")["camhow"])
 }

@@ -41,6 +41,8 @@ internal object SettingsMigration {
         "junction_zoom" to ("junctionzoom" to mapOf("further" to "-1", "off" to "0", "closer" to "1", "closest" to "2")),
         "carspeedpos" to ("speedposcar" to mapOf("bottom" to "bottom", "turn" to "middle", "top" to "top")),
         "driverText" to ("clustertext" to mapOf("smaller" to "-1", "normal" to "0", "larger" to "1", "largest" to "2")),
+        // (the map's charger filter; "all" is left unset, as the charging planner would take slow chargers too)
+        "chgfilterkw" to ("evminkw" to mapOf("22" to "22", "50" to "50", "150" to "150", "300" to "150")),
         "car_hide_search" to ("car_mapui" to mapOf("true" to "false", "false" to "true")),
     )
 

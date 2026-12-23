@@ -17,6 +17,8 @@ import org.json.JSONObject
 object ChargerInfo {
     private const val BNETZA = "https://services-eu1.arcgis.com/TJm8oSvOdJUQvQT5/arcgis/rest/services/Ladesaeulen/FeatureServer/0/query"
     private const val OCM = "https://api.openchargemap.io/v3"
+    private const val IN_USE = "Status='In Betrieb'"
+    private const val FAST = "Typ='Schnellladeeinrichtung'"
     /** How close a register entry must be to count as the same charger (the register's positions are often a car park's, not the pillar's). */
     private const val SAME_M = 150.0
     /** Points of the route per register request (a longer line is cut into pieces of this many, asked at the same time). */
@@ -90,6 +92,72 @@ object ChargerInfo {
 
     // ---- Bundesnetzagentur Ladesäulenregister (ArcGIS feature service) ----
 
+    /**
+     * The chargers in [box] for the map: Germany's register, and Open Charge Map's where a key is set and the register has none. With
+     * [fast] only fast ones. Neither says how many are free. Throws when the register can't be reached. Blocking.
+     */
+    internal fun inBox(prefs: Prefs, box: MapBox, fast: Boolean): List<ChargerSite> {
+        val reg = if (GERMANY.touches(box)) registerInBox(box, fast) else emptyList()
+        val key = prefs.s(PreferenceKeys.OCM_KEY, "").trim()
+        if (key.isEmpty()) return reg
+        val more = try { ocmInBox(key, box) } catch (e: Exception) { softFail(e); return reg }
+        val near = reg.map { Nearby(Place("", "", it.pos), 0.0, "") }
+        return reg + more.filter { (!fast || (it.kw ?: 0) >= ChargerMap.FAST_KW) && !near(it.pos, near) }
+    }
+
+    private val GERMANY = MapBox(47.2, 5.8, 55.1, 15.1)
+
+    private fun registerInBox(box: MapBox, fast: Boolean): List<ChargerSite> {
+        val j = JSONObject(postForm(BNETZA, linkedMapOf(
+            "f" to "json", "geometry" to "${box.west},${box.south},${box.east},${box.north}", "geometryType" to "esriGeometryEnvelope", "inSR" to "4326", "outSR" to "4326",
+            "spatialRel" to "esriSpatialRelIntersects", "where" to IN_USE + if (fast) " AND $FAST" else "",
+            "outFields" to "ID,Betreiber,operator_companyName,max_electric_power_station,Anzahl_Ladepunkte,F_response_body", "returnGeometry" to "true", "resultRecordCount" to "2000",
+        )))
+        j.optJSONObject("error")?.let { throw IOException(it.optString("message").ifBlank { "error" }) }
+        val feats = j.optJSONArray("features") ?: return emptyList()
+        return (0 until feats.length()).mapNotNull { i ->
+            val f = feats.optJSONObject(i) ?: return@mapNotNull null
+            val g = f.optJSONObject("geometry") ?: return@mapNotNull null
+            val a = f.optJSONObject("attributes") ?: return@mapNotNull null
+            val pos = LL(g.optDouble("y"), g.optDouble("x"))
+            if (pos.lat.isNaN() || pos.lon.isNaN()) return@mapNotNull null
+            ChargerSite(pos, carKw(stationKw(a), str(a, "F_response_body")), str(a, "Anzahl_Ladepunkte")?.toDoubleOrNull()?.toInt()?.takeIf { it > 0 }, null,
+                str(a, "Betreiber") ?: str(a, "operator_companyName"), listOfNotNull(str(a, "ID")))
+        }
+    }
+
+    private fun stationKw(a: JSONObject): Int? =
+        str(a, "max_electric_power_station")?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 && it <= 1500 }?.let { Math.round(it).toInt() }
+
+    private fun ocmInBox(key: String, box: MapBox): List<ChargerSite> {
+        val c = LL((box.south + box.north) / 2, (box.west + box.east) / 2)
+        val km = (Geo.dist(c, LL(box.south, box.west)) / 1000.0).coerceIn(1.0, 100.0)
+        val url = "$OCM/poi?output=json&key=${URLEncoder.encode(key, "UTF-8")}&latitude=${c.lat}&longitude=${c.lon}&distance=${"%.2f".format(java.util.Locale.US, km)}" +
+            "&distanceunit=KM&maxresults=500&compact=true&verbose=false"
+        val arr = JSONArray(Http.text(url, what = "Open Charge Map"))
+        return (0 until arr.length()).mapNotNull { i ->
+            val x = arr.optJSONObject(i) ?: return@mapNotNull null
+            val o = ocmPoint(x) ?: return@mapNotNull null
+            if (o.pos !in box) return@mapNotNull null
+            ChargerSite(o.pos, o.kw, x.optInt("NumberOfPoints", 0).takeIf { it > 0 } ?: x.optJSONArray("Connections")?.length()?.takeIf { it > 0 },
+                op = if (o.operator > 0) operators(key)[o.operator]?.takeIf { !it.startsWith("(") } else null)
+        }
+    }
+
+    /** One of Open Charge Map's chargers: where, its strongest connector and its operator's number; null when it isn't in use. */
+    private class OcmPoint(val pos: LL, val kw: Int?, val operator: Int, val address: JSONObject)
+
+    private fun ocmPoint(x: JSONObject): OcmPoint? {
+        // 100+ = not operational, planned or removed
+        if (x.optInt("StatusTypeID", 0) >= 100) return null
+        val ad = x.optJSONObject("AddressInfo") ?: return null
+        val pos = LL(ad.optDouble("Latitude"), ad.optDouble("Longitude"))
+        if (pos.lat.isNaN() || pos.lon.isNaN()) return null
+        val cons = x.optJSONArray("Connections") ?: JSONArray()
+        val kw = (0 until cons.length()).mapNotNull { cons.optJSONObject(it)?.optDouble("PowerKW", 0.0) }.filter { it > 0 && it <= 1500 }.maxOrNull()
+        return OcmPoint(pos, kw?.let { Math.round(it).toInt() }, x.optInt("OperatorID", 0), ad)
+    }
+
     /** The power a car gets here: the strongest single connector, never more than the station's total. Null when unknown. */
     internal fun carKw(stationKw: Int?, body: String?): Int? {
         val best = connectorKws(body).maxOrNull() ?: return stationKw
@@ -123,7 +191,7 @@ object ChargerInfo {
             val form = linkedMapOf(
                 "f" to "json", "geometry" to geom, "geometryType" to "esriGeometryPolyline", "inSR" to "4326", "outSR" to "4326",
                 "spatialRel" to "esriSpatialRelIntersects", "distance" to "2500", "units" to "esriSRUnit_Meter",
-                "where" to if (fastOnly) "Typ='Schnellladeeinrichtung' AND Status='In Betrieb'" else "Status='In Betrieb'",
+                "where" to IN_USE + if (fastOnly) " AND $FAST" else "",
                 "outFields" to "Betreiber,operator_companyName,max_electric_power_station,Straße,Ort,Anzahl_Ladepunkte,F_response_body",
                 "returnGeometry" to "true", "resultOffset" to offset.toString(), "resultRecordCount" to "2000",
             )
@@ -138,9 +206,8 @@ object ChargerInfo {
                 val lon = g.optDouble("x"); val lat = g.optDouble("y")
                 if (lat.isNaN() || lon.isNaN()) continue
                 val pos = LL(lat, lon)
-                val stationKw = str(a, "max_electric_power_station")?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it > 0 && it <= 1500 }?.let { Math.round(it).toInt() }
                 // the car's power: the strongest connector, at most the station's total (see carKw)
-                val kw = carKw(stationKw, str(a, "F_response_body"))
+                val kw = carKw(stationKw(a), str(a, "F_response_body"))
                 val op = str(a, "Betreiber") ?: str(a, "operator_companyName")
                 val street = listOfNotNull(str(a, "Straße"), str(a, "Ort")).joinToString(", ")
                 val k = Math.round(lat * 1e5) to Math.round(lon * 1e5)
@@ -166,19 +233,9 @@ object ChargerInfo {
         val raw = ArrayList<Triple<LL, Int?, Pair<Int, String>>>()
         for (i in 0 until arr.length()) {
             val x = arr.optJSONObject(i) ?: continue
-            // 100+ = not operational, planned or removed
-            if (x.optInt("StatusTypeID", 0) >= 100) continue
-            val ad = x.optJSONObject("AddressInfo") ?: continue
-            val lat = ad.optDouble("Latitude"); val lon = ad.optDouble("Longitude")
-            if (lat.isNaN() || lon.isNaN()) continue
-            var kw = 0.0
-            val cons = x.optJSONArray("Connections")
-            if (cons != null) for (c in 0 until cons.length()) {
-                val p = cons.optJSONObject(c)?.optDouble("PowerKW", 0.0) ?: 0.0
-                if (!p.isNaN() && p <= 1500 && p > kw) kw = p
-            }
-            val street = listOfNotNull(str(ad, "AddressLine1"), str(ad, "Town")).joinToString(", ").ifBlank { str(ad, "Title").orEmpty() }
-            raw += Triple(LL(lat, lon), if (kw > 0) Math.round(kw).toInt() else null, x.optInt("OperatorID", 0) to street)
+            val o = ocmPoint(x) ?: continue
+            val street = listOfNotNull(str(o.address, "AddressLine1"), str(o.address, "Town")).joinToString(", ").ifBlank { str(o.address, "Title").orEmpty() }
+            raw += Triple(o.pos, o.kw, o.operator to street)
         }
         val ops = if (raw.any { it.third.first > 0 }) operators(key) else emptyMap()
         return raw.map { (pos, kw, idStreet) ->

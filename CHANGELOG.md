@@ -1,18 +1,12 @@
 ## Unreleased
 
 ### New
-- Ladestopps planen: Reicht der Akku nicht bis zum Ziel, plant die App wieder alle nötigen Ladestopps, bis zu sechs pro Strecke. Du siehst für jede Route Anzahl und Ladezeit, für die gewählte auch jede Ladesäule mit Ankunft in Prozent, Ladeziel und Minuten. Beim Start kommen die Stopps von selbst auf die Route.
-  EN: Charging stops: when the battery won't reach the destination, the app again plans every charging stop you need, up to six per trip. Each route shows how many and how long, and the chosen one lists every charger with the charge on arrival, the charge to leave with and the minutes. The stops go onto the route by themselves when you start.
-- Bevorzugte Ladeanbieter: Unter Einstellungen > Tanken und Laden > Ihr Elektroauto wählst du deine Anbieter und wie viel länger die Fahrt für sie dauern darf. Dort stellst du auch die Reserve am Ziel und am Ladestopp ein. Deine bisherigen Werte gelten weiter.
-  EN: Preferred charging networks: in Settings > Fuel & charging > Your electric car, choose your networks and how much longer the trip may take for them. The range to keep at the destination and at each charger is set there too. Your earlier values still apply.
-- Mehr Ladesäulen mit Leistung und Anbieter: aus dem Ladesäulenregister der Bundesnetzagentur und, mit eigenem kostenlosem Schlüssel, von Open Charge Map.
-  EN: More chargers with their power and network: from Germany's official charger register and, with your own free key, from Open Charge Map.
-
-### Improved
-- Ankunftszeit und Akku am Ziel rechnen die geplanten Ladestopps mit ein.
-  EN: The arrival time and the battery on arrival count the planned charging stops.
-- Unterwegs prüft die App die Ladestopps neu, wenn der Akkustand abweicht oder du eine andere Strecke fährst, und ändert sie nur, wenn es nötig ist. Handy und Android Auto bleiben dabei auf demselben Stand.
-  EN: On the way, the charging stops are checked again when the battery level turns out different or you take another road, and only changed when needed. The phone and Android Auto stay in step.
+- Ladesäulen auf der Karte: Im Elektroauto zeigt die Karte wieder Ladesäulen mit Leistung und Anzahl der Ladepunkte, auf dem Handy und in Android Auto. Weiter herausgezoomt siehst du nur die Schnelllader. Abschaltbar unter Einstellungen > Tanken und Laden > Ihr Elektroauto.
+  EN: Chargers on the map: with an electric car, the map again shows chargers with their power and number of charge points, on the phone and in Android Auto. Zoomed out, only the fast ones show. It can be switched off in Settings > Fuel & charging > Your electric car.
+- Live-Belegung: Wo es offene Live-Daten gibt, steht an der Ladesäule, wie viele Punkte frei sind, zum Beispiel 3/8. Grün heißt etwas frei, Rot alles belegt oder außer Betrieb, Blau unbekannt. Das geht in Baden-Württemberg und, wenn du es einschaltest, in Frankreich und den Niederlanden.
+  EN: Live availability: where open live data exists, the charger shows how many points are free, such as 3/8. Green means some are free, red all in use or out of order, blue not known. This works in Baden-Württemberg and, when you switch it on, in France and the Netherlands.
+- Tippst du eine Ladesäule an, zeigt die Karte des Ortes freie Punkte, Leistung und Anbieter. Mit TomTom-Schlüssel fragt die App dort auch in anderen Gegenden nach, ob etwas frei ist.
+  EN: Tap a charger and its place card shows the free points, power and network. With a TomTom key, the app also asks there whether any are free in other regions.
 
 ## 1.0.246 — 2026-10-28
 

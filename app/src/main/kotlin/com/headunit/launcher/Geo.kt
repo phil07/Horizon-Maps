@@ -708,6 +708,11 @@ object TomTomRest {
         if (total > 0) free.coerceAtMost(total) to total else null
     } catch (e: Exception) { null }
 
+    /** Live availability at the charger standing at [p] (see [chargingFree]), or null. */
+    fun chargerFreeAt(key: String, p: LL): Pair<Int, Int>? = try {
+        poiNearby(key, "charging", p, 120).filter { it.chargeId.isNotBlank() }.minByOrNull { Geo.dist(it.place.pos, p) }?.let { chargingFree(key, it.chargeId) }
+    } catch (e: Exception) { null }
+
     /** Places of a kind around [c] from TomTom's search (fast, and works wherever there is signal). */
     fun poiNearby(key: String, kind: String, c: LL, radius: Int): List<Nearby> {
         val k = URLEncoder.encode(key, "UTF-8")

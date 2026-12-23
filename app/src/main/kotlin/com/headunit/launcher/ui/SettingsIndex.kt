@@ -303,6 +303,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Vehicle", "Electric car: battery and charging curve, Fahrzeug, Akku", "Your electric car", 11),
     SettingRef("Usable battery (kWh)", "", "Your electric car", 11),
     SettingRef("Learn from your driving", "Electric car: learn its battery use from real driving, Verbrauch lernen", "Your electric car", 11),
+    SettingRef("Chargers on the map", "Ladesäulen auf der Karte, frei, belegt, live", "Your electric car", 11),
     SettingRef("Plan charging stops", "Ladestopps planen, Ladeplaner, route planner", "Your electric car", 11),
     SettingRef("Left at the destination", "Reserve am Ziel, Restreichweite", "Your electric car", 11),
     SettingRef("Left at each charger", "Reserve am Ladestopp, Restreichweite", "Your electric car", 11),

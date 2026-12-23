@@ -83,13 +83,25 @@ internal fun ChargingPlanRow(engine: NavEngine) {
     }
 }
 
-/** Settings › Fuel › Your electric car: how the charging stops are planned. */
+/** Settings › Fuel › Your electric car: the charge points on the map (ChargerMap.kt). */
+@Composable
+internal fun ChargersOnMapItems(prefs: Prefs) {
+    SToggle(prefs, Lang.t("Ladesäulen auf der Karte", "Chargers on the map"), PreferenceKeys.CHARGERS_ON_MAP, true,
+        Lang.t("Mit Leistung und, wo bekannt, freien Ladepunkten. Grün: etwas frei, rot: alles belegt oder außer Betrieb, blau: unbekannt",
+            "With their power and, where known, how many are free. Green: some free, red: all in use or out of order, blue: not known"))
+    if (prefs.b(PreferenceKeys.CHARGERS_ON_MAP, true))
+        SToggle(prefs, Lang.t("Ladesäulen in Frankreich, den Niederlanden und Brüssel", "Chargers in France, the Netherlands and Brussels"), PreferenceKeys.CHARGERS_ABROAD, false,
+            Lang.t("Braucht viele Daten, sobald die Karte dort ist: Frankreich etwa 130 MB im Monat und 10 MB alle 10 Minuten, Niederlande 5 MB alle 20 Minuten",
+                "Uses a lot of data while the map is there: France about 130 MB a month and 10 MB every 10 minutes, the Netherlands 5 MB every 20 minutes"))
+}
+
+/** Settings › Fuel › Your electric car: how the charging stops are planned, and where the chargers come from. */
 @Composable
 internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
     SToggle(prefs, Lang.t("Ladestopps planen", "Plan charging stops"), PreferenceKeys.SMARTFUEL, true,
         Lang.t("Plant für jede Route die nötigen Ladestopps, rechnet die Ladezeit mit ein und plant unterwegs neu, wenn der Akku anders reicht als gedacht",
             "Plans the charging stops each route needs, counts the charging time, and plans again on the way when the battery lasts differently from what was expected"))
-    if (!prefs.b(PreferenceKeys.SMARTFUEL, true)) return
+    if (!prefs.b(PreferenceKeys.SMARTFUEL, true)) { OpenChargeMapItem(prefs); return }
     fun distances(vararg km: Int) = km.map { it.toString() to Geo.fmtDist(it * 1000.0, imperial) }
     fun choice(key: String, usual: Int) = prefs.i(key, usual).toString()
     fun pick(key: String): (String) -> Unit = { v -> v.toIntOrNull()?.let { prefs.put(key, it) } }
@@ -141,8 +153,8 @@ private fun OpenChargeMapItem(prefs: Prefs) {
         Lang.t("Freiwillig: mehr Ladesäulen mit Leistung, auch außerhalb Deutschlands. Kostenlos auf openchargemap.org", "Optional: more chargers with their power, outside Germany too. Free at openchargemap.org"),
         placeholder = Lang.t("Schlüssel einfügen", "Paste the key"), password = true) { prefs.put(PreferenceKeys.OCM_KEY, it.trim()); result = "" }
     SItem(Lang.t("Quellen der Ladesäulen", "Where the chargers come from"),
-        result.ifBlank { Lang.t("TomTom, OpenStreetMap, Ladesäulenregister der Bundesnetzagentur (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0)",
-            "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0)") }) {
+        result.ifBlank { Lang.t("TomTom, OpenStreetMap, Ladesäulenregister der Bundesnetzagentur (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0)",
+            "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0)") }) {
         if (prefs.s(PreferenceKeys.OCM_KEY, "").isNotBlank()) SButton(Lang.t("Schlüssel testen", "Test key")) {
             result = Lang.t("Wird geprüft …", "Checking …")
             scope.launch { result = withContext(Dispatchers.IO) { ChargerInfo.testOcm(prefs.s(PreferenceKeys.OCM_KEY, "")) } }

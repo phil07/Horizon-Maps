@@ -599,6 +599,9 @@ internal object PreferenceKeys {
     /** The preferred charging networks (ids of ChargeOperators), and the most extra minutes they may cost. */
     const val EV_PREF_OPS = "evprefops"
     const val EV_PREF_MIN = "evprefmin"
+    const val CHARGERS_ON_MAP = "chargersonmap"
+    /** Charger files for France, the Netherlands and Brussels (big, so only when switched on). */
+    const val CHARGERS_ABROAD = "frchargers"
     /** Your own free Open Charge Map key: more chargers and their power, outside Germany too. */
     const val OCM_KEY = "ocmkey"
     const val EV_MIN_KW = "evminkw"

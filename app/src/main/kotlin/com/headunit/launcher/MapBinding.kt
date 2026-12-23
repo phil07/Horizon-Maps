@@ -267,7 +267,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The camera has stopped (whichever map has it). */
-    private fun cameraIdle() { placeAltCards(true); refreshLamps(); refreshSignals(); refreshScenery(); refreshRoads() }
+    private fun cameraIdle() { placeAltCards(true); refreshLamps(); refreshSignals(); refreshScenery(); refreshRoads(); onStopped?.invoke() }
+    var onStopped: (() -> Unit)? = null
 
     /** This map is the car screen's (Android Auto): no app top bar there to keep the logo clear of. */
     @Volatile var onCar = false
@@ -3292,6 +3293,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addS(st, GeoJsonSource.Builder("dl-chain-line").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-tap").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-jam").featureCollection(empty()).build())
+        addS(st, GeoJsonSource.Builder("dl-chargers").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-hazards").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-me").featureCollection(empty()).build())
         // the arrow at the next turn, drawn on the route; no simplification, so small shapes keep their corners
@@ -3588,6 +3590,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, CircleLayer("dl-me-pulse", "dl-me")
             .circleRadius(30.0).circleColor("#4C9BE6").circleOpacity(0.0).circleBlur(0.5).circleEmissiveStrength(1.0)
             .circlePitchAlignment(CirclePitchAlignment.MAP))
+        // charge points, with their power and how many are free (electric cars only, see ChargerMap)
+        addL(st, SymbolLayer("dl-chargers-l", "dl-chargers").iconImage(Expression.get("img")).iconAnchor(IconAnchor.BOTTOM)
+            .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconSize(zoomed(1.0, 10 to 0.5, 13 to 0.65, 16 to 0.85)))
+        pushChargers()
         // the "+4 min" / "−2 min" bubbles on the alternatives (on top of everything, so they're always readable)
         // (about a quarter smaller than it was, and road names step aside for it: it was big and sat over them, #429, #430)
         addL(st, SymbolLayer("dl-live-bub", "dl-live-bub")
@@ -7130,6 +7137,32 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return best
     }
 
+    private var chargers: List<ChargerSite> = emptyList()
+    internal var onChargerTap: ((ChargerSite) -> Unit)? = null
+
+    /** The charge points on the map (empty: none). */
+    internal fun setChargers(sites: List<ChargerSite>) { chargers = sites; pushChargers() }
+
+    private fun pushChargers() {
+        val st = style ?: return
+        val s = srcM("dl-chargers") ?: return
+        s.featureCollection(FeatureCollection.fromFeatures(chargers.map { c ->
+            val id = ChargerPin.id(c)
+            try { if (!st.hasStyleImage(id)) addImg(st, id, ChargerPin.draw(c)) } catch (e: Throwable) { softFail(e) }
+            Feature.fromGeometry(Point.fromLngLat(c.pos.lon, c.pos.lat)).also { it.addStringProperty("img", id) }
+        }))
+    }
+
+    /** The charge point whose picture is under the tap [sp]: it stands on its place, so the tap is above that. */
+    private fun chargerAt(sp: android.graphics.PointF): ChargerSite? {
+        if (chargers.isEmpty()) return null
+        val px = pixels(chargers.map { it.pos })
+        if (px.size != chargers.size) return null
+        val dp = mapView.resources.displayMetrics.density
+        return chargers.indices.filter { i -> abs(px[i].x - sp.x) < ChargerPin.W_DP * 0.35 * dp && px[i].y - sp.y in -8.0 * dp..ChargerPin.H_DP * 0.85 * dp }
+            .minByOrNull { i -> Math.hypot(px[i].x - sp.x, px[i].y - 30 * dp - sp.y) }?.let { chargers[it] }
+    }
+
     fun tapAt(sp: android.graphics.PointF): Boolean {
         chainAt(sp)?.let { i -> onChainTap?.invoke(i); return true }
         // a tap during the route fly-through skips straight to the overview
@@ -7140,6 +7173,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onFavTap != null) favAt(sp)?.let { i -> onFavTap?.invoke(i); return true }
         // one of your own reports: offer to remove it
         if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
+        if (onChargerTap != null) chargerAt(sp)?.let { onChargerTap?.invoke(it); return true }
         if (liveLines.isEmpty()) return false
         return try {
             val dp = mapView.resources.displayMetrics.density

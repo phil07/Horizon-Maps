@@ -30,12 +30,14 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding) : LocationListener {
+class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding) : LocationListener {
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     /** The battery level and what the drive takes from it (EvEstimate.kt). */
     internal val ev = EvEstimate(this)
     /** The charging stops of an electric trip (EvTrip.kt). */
     internal val charge = EvTrip(this)
+    /** The charge points on the map (ChargerMap.kt). */
+    internal val chargerMap = ChargerMap(this)
     /** Place searches run here, apart from everything else, so one stuck on a slow server can just be left behind. */
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -948,6 +950,12 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         // Map cards switch immediately; the side routes list keeps its two-tap confirmation.
         map.onAltTap = { i -> switchToAlt(i) }
         map.onChainTap = { i -> chainTapped(i) }
+        map.onStopped = { chargerMap.look() }
+        map.onChargerTap = { s ->
+            val place = Place(s.op ?: L.t("Charger"), "", s.pos)
+            if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(place, "ev")
+            else toast(place.name + " · " + s.describe(), 3500)
+        }
         // the parked-car spot is no longer used (the app lives in the car): drop any old one
         if (prefs.s(PreferenceKeys.PLACE_PARKED, "").isNotBlank()) places.clearParked()
         map.onError = { msg -> onMapError(msg) }
@@ -4816,6 +4824,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         try { checkPolice(p) } catch (e: Exception) { }
         try { sharedTick(p) } catch (e: Exception) { }
+        try { chargerMap.look() } catch (e: Exception) { softFail(e) }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
@@ -5415,6 +5424,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     /** A charger is from one of the providers chosen in Settings (or none are). */
     internal fun chargerProviderOk(c: Nearby): Boolean = chargerPlaceOk(c.place, minKw = 0, extra = c.op.orEmpty() + " " + c.extra)
+    internal fun chargerOpOk(op: String?): Boolean = chargerNames().let { names -> names.isEmpty() || names.any { it in op.orEmpty().lowercase() } }
     private val kwRe = Regex("(\\d+(?:\\.\\d+)?)\\s*kW", RegexOption.IGNORE_CASE)
     private fun chargerNames() = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
@@ -7168,6 +7178,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val etaSecs: Double = -1.0,
         /** A petrol station's price for your fuel, already formatted ("129.9p"), or "". */
         val fuelPrice: String = "",
+        /** A charger's free points and power ("3 of 8 free · 150 kW"), or "". */
+        val charger: String = "",
     )
     private var hereState by mutableStateOf<HereCard?>(null)
     /** The What's here card; while it's open, a red pin marks the spot on the map. */
@@ -7190,7 +7202,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     fun showHere(place: Place, kind: String = "") {
         val p = place.pos
         val dist = fix?.pos?.let { Geo.dist(it, p) } ?: -1.0
-        here = HereCard(place, true, distM = dist)
+        val site = if (kind == "ev") chargerMap.at(p) else null
+        var charger = site?.describe().orEmpty()
+        here = HereCard(place, true, distM = dist, charger = charger)
         // (a place tapped on the map too: the map moves so it isn't left under the card; not on a route, which keeps following you)
         if (!isCar && route == null) { following = false; focusPlace = p; focusUntil = android.os.SystemClock.uptimeMillis() + 4_000L; requestFocus() }
         scope.launch {
@@ -7202,13 +7216,15 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             val limJob = async(Dispatchers.IO) { try { Overpass.speedLimit(p) } catch (e: Exception) { null } }
             val detJob = async(Dispatchers.IO) { try { if (online()) PlaceInfo.lookup(p, if (dropped) "" else place.name) else null } catch (e: Exception) { null } }
             val etaJob = async(Dispatchers.IO) { try { previewEta(p) } catch (e: Exception) { -1.0 } }
+            // (no public feed says how many are free: TomTom may)
+            val freeJob = async(Dispatchers.IO) { if (kind == "ev" && site?.free == null && hasKey && online()) TomTomRest.chargerFreeAt(apiKey, p) else null }
             val info = infoJob.await(); val lim = limJob.await()
             fun card(det: PlaceDetails?, eta: Double, price: String) = HereCard(
                 place, false,
                 road = info?.road?.ifBlank { null } ?: lim?.road.orEmpty(), roadKind = info?.roadKind.orEmpty(), roadClass = info?.roadClass.orEmpty(), ref = info?.ref.orEmpty(),
                 limitMs = lim?.ms ?: 0.0, limitEstimated = lim?.estimated ?: false,
                 land = info?.land.orEmpty(), landClass = info?.landClass.orEmpty(), area = info?.place.orEmpty(), distM = dist,
-                details = det, etaSecs = eta, fuelPrice = price,
+                details = det, etaSecs = eta, fuelPrice = price, charger = charger,
             )
             if (here?.place !== place) return@launch
             here = card(null, -1.0, "")
@@ -7217,6 +7233,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // ([kind]: tapped on the app's own petrol station icon, so its price is looked for even when its details can't be found)
             val price = if (det?.kind == "fuel" || kind == "fuel") withContext(Dispatchers.IO) { try { fuelPriceAt(p) } catch (e: Exception) { "" } } else ""
             here = card(det, -1.0, price)
+            freeJob.await()?.let { (free, total) -> charger = (site ?: ChargerSite(p)).copy(free = free, total = total).describe() }
             val eta = etaJob.await()
             if (here?.place !== place) return@launch
             here = card(det, eta, price)
