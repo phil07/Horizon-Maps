@@ -175,6 +175,7 @@ private fun ParkingLines(engine: NavEngine, lines: Int) {
                 Text("P", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
             Text(n.place.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            GarageLabel(n.garage)
             // a walk at about 80 m a minute
             Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = Sub, fontSize = 12.sp, maxLines = 1)
             if (withClose) close()

@@ -39,6 +39,8 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Ladesäulenregister der Bundesnetzagentur (abgefragt beim Kartendienst ArcGIS Online von Esri, USA) | Nur bei Elektroautos: Ladesäulen auf der Karte (abschaltbar) und für die Planung der Ladestopps, wenn der Akku nicht bis zum Ziel reicht | Kartenausschnitt; für die Planung die Route als Linie, ohne Start- und Zieladresse |
 | Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen auf der Karte und für die Planung der Ladestopps | Kartenausschnitt, die Route als Linie, dein Schlüssel |
 | MobiData BW (Baden-Württemberg); nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
+| MobiData BW (Nahverkehrsgesellschaft Baden-Württemberg), ParkenDD (abschaltbar, nur in Deutschland und Umgebung) | Parkhäuser mit freien Plätzen auf der Karte, bei der Parkplatzsuche und am Ziel | MobiData BW: Mitte der Karte bzw. dein Ziel oder die gesuchte Stelle, auf etwa 100 m gerundet; ParkenDD: nur der Name der Stadt |
+| Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.), nur wenn du deine Ankunft teilst | Live-Link zu deiner Fahrt | Siehe Abschnitt „Ankunft teilen“ |
 | BMW Group (Deutschland), Volvo Cars (Schweden), Smartcar Inc. (USA), nur wenn du das Konto einrichtest | Akkustand, Reichweite und Ladestatus deines Elektroautos | Deine Anmeldung und deine Schlüssel, Fahrzeugkennung; siehe Abschnitt „Hersteller-Konto“ |
 | Deutscher Wetterdienst (abschaltbar) | Unwetterwarnungen in Deutschland | Punkte entlang der nächsten Stunde der Route bzw. deine Position, auf etwa 100 m gerundet |
 | GeoSphere Austria (abschaltbar) | Unwetterwarnungen in Österreich | Bis zu sechs Punkte der Route bzw. deine Position, auf etwa 1 km gerundet |
@@ -69,6 +71,14 @@ Wenn du unter Einstellungen > Tanken und Laden ein Konto bei BMW oder Mini, Volv
 - **Wann abgerufen wird:** nur solange die App offen ist, eine Route läuft oder Android Auto verbunden ist, im eingestellten Abstand.
 - **Wer die Daten bekommt:** Die Anfragen gehen direkt vom Gerät an den Hersteller bzw. an Smartcar, das sie an den Hersteller weiterleitet. Es gibt keinen Server der App dazwischen.
 - **Abmelden:** Die App beendet die Anmeldung bei Volvo und Smartcar und entfernt bei BMW ihren Datencontainer. Danach löscht sie Tokens und Fahrzeugdaten auf deinem Gerät. Die Freigabe bei BMW entfernst du selbst im My-BMW-Portal; die App weist dich darauf hin. Wechselst du den Anbieter, werden auch die alten Schlüssel gelöscht.
+
+## Ankunft teilen
+
+Tippst du während einer Route auf „Ankunft teilen“ (in Android Auto unter „Hier melden“), erstellt die App einen Live-Link auf dem Server dieser App. Er läuft bei Cloudflare und wird vom Verantwortlichen dieser App betrieben. Das geschieht nur auf deinen Tipp hin; unter Einstellungen > Orte und Fahrten kannst du den Live-Link ganz abschalten, dann entsteht nur eine Nachricht mit der Ankunftszeit.
+
+- **Gesendet wird:** beim Erstellen und danach alle 30 Sekunden deine Position, Fahrtrichtung, Ankunftszeit und Reststrecke, dazu eine zufällige Kennung deiner Installation und, falls eingetragen, dein Name. Das Ziel wird nicht gesendet.
+- **Wer es sieht:** jeder, der den Link hat. Die Seite lädt ihre Karte von OpenStreetMap und ein Skript von unpkg.com; diese Dienste sehen die IP-Adresse der Person, die den Link öffnet.
+- **Ende:** bei der Ankunft, beim Beenden der Route oder mit „Teilen beenden“. Danach, oder 30 Minuten nach der letzten Meldung, zeigt die Seite deine Position nicht mehr. Der Server löscht die Fahrt etwa einen Tag nach der letzten Meldung.
 
 ## Geteilte Meldungen
 

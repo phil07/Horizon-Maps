@@ -38,6 +38,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     internal val charge = EvTrip(this)
     /** The charge points on the map (ChargerMap.kt). */
     internal val chargerMap = ChargerMap(this)
+    internal val garageMap = GarageMap(this)
+    internal val vignettes = VignetteWatch(this)
+    internal val tripShare = TripShare(this)
     /** Place searches run here, apart from everything else, so one stuck on a slow server can just be left behind. */
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -570,12 +573,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun netRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
                           askBoth: Boolean = false, simple: Boolean = false): List<Route> {
         val rs = netRoutesRaw(from, to, alternatives, departAtMs, via, headingDeg, quick, askBoth)
+        val out = if (simple) simpleFirst(rs) else rs
+        // (TomTom keeps off them itself where it can: this is for the other services, and for choosing between them)
+        val first = if (TomTomRest.avoidVignette && !Vehicle.lorry) Vignette.fewestFirst(out, Vignette.passedThrough(via + from + to)) else out
+        if (first.isNotEmpty() && first.first() !== rs.first() && first.first().from.isNotBlank()) lastRouteProvider = first.first().from
+        return first
+    }
+
+    private fun simpleFirst(rs: List<Route>): List<Route> {
         // (Settings > Routes > Prefer simpler routes off: the quickest always comes first)
-        if (!simple || rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
-        var out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
-        out = mainRoadsFirst(out)
-        if (out.first() !== rs.first() && out.first().from.isNotBlank()) lastRouteProvider = out.first().from
-        return out
+        if (rs.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return rs
+        val out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
+        return mainRoadsFirst(out)
     }
 
     /** Settings > Routes > Prefer main roads: of Mapbox's routes, one that keeps off small roads goes first (#402). */
@@ -951,11 +960,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // Map cards switch immediately; the side routes list keeps its two-tap confirmation.
         map.onAltTap = { i -> switchToAlt(i) }
         map.onChainTap = { i -> chainTapped(i) }
-        map.onStopped = { chargerMap.look() }
+        map.onStopped = { chargerMap.look(); garageMap.look() }
         map.onChargerTap = { s ->
             val place = Place(s.op ?: L.t("Charger"), "", s.pos)
             if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(place, "ev")
             else toast(place.name + " · " + s.describe(), 3500)
+        }
+        map.onGarageTap = { g ->
+            if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(Place(g.name, "", g.pos), "parking")
+            else toast(listOf(g.name, g.label()).filter { it.isNotBlank() }.joinToString(" · "), 3500)
         }
         // the parked-car spot is no longer used (the app lives in the car): drop any old one
         if (prefs.s(PreferenceKeys.PLACE_PARKED, "").isNotBlank()) places.clearParked()
@@ -2091,6 +2104,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Which clean air / low emission zones the chosen route goes into, for the route options. */
     private fun updateRouteZones() {
+        vignettes.look()
         val r = route ?: run { routeZones = emptyList(); return }
         scope.launch {
             val names = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.all(ctx)).map { it.first.name }.distinct() } catch (e: Exception) { emptyList() } }
@@ -2197,11 +2211,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val bare = L.t("Car park")
                 fun unnamed(n: Nearby) = n.place.name.isBlank() || n.place.name == "Car park" || n.place.name == bare
                 val net = if (hasOnline && (osm.isEmpty() || osm.any { unnamed(it) })) try { if (online()) netPoiNearby("parking", d.pos, 700) else null } catch (e: Exception) { null } else null
-                val all = (osm + (net ?: emptyList())).map { it.copy(dist = Geo.dist(d.pos, it.place.pos)) }.filter { it.dist < 800.0 }.sortedBy { it.dist }
+                val garages = if (online()) try { ParkingLive.around(d.pos, 800) } catch (e: Exception) { softFail(e); null } else null
+                val all = ParkingLive.enrich((osm + (net ?: emptyList())).map { it.copy(dist = Geo.dist(d.pos, it.place.pos)) }, garages.orEmpty(), d.pos)
+                    .filter { it.dist < 800.0 }.sortedBy { it.dist }
                 val out = ArrayList<Nearby>()
                 // (one car park mapped by both: the named one, not both)
                 for (n in all.filter { !unnamed(it) } + all.filter { unnamed(it) }) if (out.none { o -> Geo.dist(o.place.pos, n.place.pos) < 40.0 }) out += n
-                out.sortedWith(compareBy<Nearby>({ unnamed(it) }, { it.dist })).take(3)
+                out.sortedWith(compareBy<Nearby>({ it.garage?.full == true }, { unnamed(it) }, { it.dist })).take(3)
             }
             if (route === r && dest === d) {
                 parkingNear = list
@@ -3508,6 +3524,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // tolls avoided only in chosen countries (when "Avoid toll roads" itself is off)
         MapboxRest.offerNoToll = prefs.b(PreferenceKeys.OFFER_NO_TOLL, true) && !prefs.b(PreferenceKeys.AVOID_TOLL, false)
         TomTomRest.offerNoToll = MapboxRest.offerNoToll
+        TomTomRest.avoidVignette = prefs.b(PreferenceKeys.AVOID_VIGNETTE, false)
+        TomTomRest.wantVignettes = TomTomRest.avoidVignette || prefs.b(PreferenceKeys.VIGNETTE_WARN, true)
         MapboxRest.tollCountries = if (prefs.b(PreferenceKeys.AVOID_TOLL, false)) emptySet()
             else prefs.s(PreferenceKeys.AVOID_TOLL_COUNTRIES, "").split(',').map { it.trim().uppercase() }.filter { it.length == 2 }.toSet()
     }
@@ -4284,6 +4302,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     fun endRoute() {
+        tripShare.stop(quiet = true)
         if (route != null && !previewing) try { ev.evTripDone() } catch (e: Exception) { softFail(e) }
         voiceHold = false
         resetTripMode()
@@ -4784,9 +4803,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { checkPolice(p) } catch (e: Exception) { }
         try { sharedTick(p) } catch (e: Exception) { }
         try { chargerMap.look() } catch (e: Exception) { softFail(e) }
+        try { garageMap.look() } catch (e: Exception) { softFail(e) }
+        try { tripShare.tick(p) } catch (e: Exception) { softFail(e) }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
+        try { vignettes.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
@@ -5048,6 +5070,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
                 // limit up too (the timeout can't end a read that's waiting on a server), so a busy server left it spinning for minutes
                 val mwOnly = kind == "services" && servicesMotorwayOnly
+                val live = if (kind == "parking" && !alongRoute && !pickBest && online()) garagesNear(centre, radius) else null
                 val work = searchScope.async {
                     // motorway services only, along the route: the ones already found for it (the services card's), at once
                     if (mwOnly && alongRoute && rt != null) {
@@ -5178,7 +5201,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     else { clearNearby(); addStop(best.place) }
                     return@launch
                 }
-                nearby = sortNearby(list).take(15)
+                // (asked beside the search: a slow answer isn't waited for)
+                val garages = live?.let { kotlinx.coroutines.withTimeoutOrNull(5_000L) { it.await() } }.orEmpty()
+                if (asked != nearbyGen) return@launch
+                nearby = ParkingLive.fullLast(sortNearby(ParkingLive.enrich(list, garages, origin))).take(15)
                 if (kind == "charging") fillChargerAvailability()
                 if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
             } catch (e: Exception) { if (asked == nearbyGen) toast(searchFailText(e), 4500) }
@@ -5186,6 +5212,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
     @Volatile private var nearbyGen = 0L
+
+    /** The car parks with their free spaces round [p], looked up in the background (null when they can't be had). */
+    private fun garagesNear(p: LL, radius: Int) = searchScope.async { try { ParkingLive.around(p, radius) } catch (e: Exception) { softFail(e); null } }
 
     /** Places along the route ahead from Mapbox: its category search round a point every 8 km or so (at most 5, asked together). */
     private suspend fun mapboxAlong(kind: String, line: List<LL>, offM: Double = 0.0): List<Nearby> {
@@ -7141,6 +7170,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val fuelPrice: String = "",
         /** A charger's free points and power ("3 of 8 free · 150 kW"), or "". */
         val charger: String = "",
+        /** A car park's free spaces, or null. */
+        val garage: Garage? = null,
     )
     private var hereState by mutableStateOf<HereCard?>(null)
     /** The What's here card; while it's open, a red pin marks the spot on the map. */
@@ -7165,7 +7196,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val dist = fix?.pos?.let { Geo.dist(it, p) } ?: -1.0
         val site = if (kind == "ev") chargerMap.at(p) else null
         var charger = site?.describe().orEmpty()
-        here = HereCard(place, true, distM = dist, charger = charger)
+        val garage = if (kind == "parking") garageMap.at(p) else null
+        here = HereCard(place, true, distM = dist, charger = charger, garage = garage)
         // (a place tapped on the map too: the map moves so it isn't left under the card; not on a route, which keeps following you)
         if (!isCar && route == null) { following = false; focusPlace = p; focusUntil = android.os.SystemClock.uptimeMillis() + 4_000L; requestFocus() }
         scope.launch {
@@ -7185,7 +7217,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 road = info?.road?.ifBlank { null } ?: lim?.road.orEmpty(), roadKind = info?.roadKind.orEmpty(), roadClass = info?.roadClass.orEmpty(), ref = info?.ref.orEmpty(),
                 limitMs = lim?.ms ?: 0.0, limitEstimated = lim?.estimated ?: false,
                 land = info?.land.orEmpty(), landClass = info?.landClass.orEmpty(), area = info?.place.orEmpty(), distM = dist,
-                details = det, etaSecs = eta, fuelPrice = price, charger = charger,
+                details = det, etaSecs = eta, fuelPrice = price, charger = charger, garage = garage,
             )
             if (here?.place !== place) return@launch
             here = card(null, -1.0, "")
@@ -8386,6 +8418,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 tripBase = 0.0
                 arrival = a
                 navStartMs = 0L
+                tripShare.stop(quiet = true)
                 try { ev.evTripDone() } catch (e: Exception) { softFail(e) }
                 arrivalMoment(a)
                 scope.launch { delay(20_000); if (arrival === a) dismissArrival() }
@@ -8807,13 +8840,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         if (simMode != 0) return
         scope.launch {
+            val live = if (online()) garagesNear(d, 700) else null
             val list = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
                 withContext(Dispatchers.IO) {
                     try { if (hasOnline && online()) netPoiNearby("parking", d, 700) else Overpass.nearby("parking", d, 700) }
                     catch (e: Exception) { try { Overpass.nearby("parking", d, 700) } catch (e2: Exception) { emptyList() } }
                 }
             }
-            if (arrival === a) arrivalParking = list?.minByOrNull { Geo.dist(d, it.place.pos) }?.let { it.copy(dist = Geo.dist(d, it.place.pos)) }
+            val garages = live?.let { kotlinx.coroutines.withTimeoutOrNull(5_000L) { it.await() } }.orEmpty()
+            // (one that's full is no help)
+            if (arrival === a) arrivalParking = ParkingLive.enrich(list.orEmpty().map { it.copy(dist = Geo.dist(d, it.place.pos)) }, garages, d)
+                .filter { it.garage?.full != true }.minByOrNull { it.dist }
         }
     }
 

@@ -643,6 +643,13 @@ internal object PreferenceKeys {
     /** The trips marked as business, by their start times. */
     const val TRIP_BUSINESS = "tripbusiness"
     const val CHARGERS_ON_MAP = "chargersonmap"
+    const val GARAGES_MAP = "garagesmap"
+    const val AVOID_VIGNETTE = "avoid_vignette"
+    const val VIGNETTE_WARN = "vignettewarn"
+    /** Sharing the trip as a live link: on or off, the name the page shows, and a random ID for the server. */
+    const val TRIP_LIVE = "triplive"
+    const val TRIP_NAME = "tripname"
+    const val TRIP_DEVICE = "tripdevice"
     /** Charger files for France, the Netherlands and Brussels (big, so only when switched on). */
     const val CHARGERS_ABROAD = "frchargers"
     /** Your own free Open Charge Map key: more chargers and their power, outside Germany too. */
@@ -716,7 +723,7 @@ class Prefs(ctx: Context) {
         val NOT_BACKED_UP = setOf(PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
             PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER, PreferenceKeys.CLOUD_CAR,
             // (what only holds for this phone, now)
-            PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL)
+            PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL, PreferenceKeys.TRIP_DEVICE)
         /** What this app starts with where the code it's built on starts differently (until you choose yourself). */
         val OWN_DEFAULTS = mapOf(
             // (in Germany a camera warning may not be on by itself while driving, and the other warnings are asked for, not given)

@@ -75,6 +75,8 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
     lint { checkReleaseBuilds = false; abortOnError = false }
     // The public flavor suffix gives the package ID com.headunit.nav.public, preserving update compatibility with existing releases.
+    // The live links of a shared trip: this app's own server (the build works its address out, see release-apk.yml). Empty: "Share ETA" sends a plain message.
+    defaultConfig.buildConfigField("String", "TRIP_SERVER", "\"${(project.findProperty("tripServer") as String?).orEmpty()}\"")
     flavorDimensions += "key"
     productFlavors {
         create("public") {

@@ -412,6 +412,7 @@ internal fun DockTrip(engine: NavEngine, portrait: Boolean, roomy: Boolean, open
                     Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())) + (if (n.extra.isNotBlank()) " · " + n.extra else ""), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                GarageLabel(n.garage, Modifier.padding(end = 8.dp))
                 DockGo { engine.parkAt(n) }
                 Box(Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).clickable { engine.parkingNear = emptyList() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(18.dp))

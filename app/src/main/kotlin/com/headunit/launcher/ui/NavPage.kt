@@ -218,6 +218,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         (if (ev) L.t("Charging about ") else L.t("Fuel about ")) + formatMoney(engine.prefs, 
             if (ev) selRoute.len / 1609.344 / mpg * ppl / 100.0 else selRoute.len / 1609.344 / mpg * 4.54609 * ppl / 100.0) else null
     if (driving) ZonesRow(engine)
+    if (driving) VignetteRow(engine)
     if (driving && engine.routeWx.isNotEmpty()) {
         val fahr = isImperial(engine.prefs)
         Row(
@@ -646,6 +647,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
                     Text(L.t("Nearest parking"), color = c.sub, fontSize = 13.sp)
                     Text(pk.place.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                GarageLabel(pk.garage, Modifier.padding(start = 8.dp))
                 Text(Geo.fmtDist(pk.dist, imp), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
                 Text(L.t("Go"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
@@ -820,6 +822,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                         Text(n.free, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
+                    GarageLabel(n.garage, Modifier.padding(start = 8.dp))
                     if (n.place.web.startsWith("folder:")) Icon(Icons.Rounded.ChevronRight, null, tint = c.sub, modifier = Modifier.padding(start = 10.dp).size(22.dp))
                     else Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 10.dp)) {
                         Text(Geo.fmtDist(n.dist, engine.imperial), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp))

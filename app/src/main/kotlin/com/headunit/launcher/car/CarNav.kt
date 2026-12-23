@@ -1453,10 +1453,18 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
         // (a car that allows fewer grid items gets the first ones and Search; nothing is cut off at random)
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID) } catch (x: Exception) { 6 }
         val list = ItemList.Builder()
-        for ((kind, label, ic) in kinds.take((limit - 1).coerceIn(6, kinds.size))) list.addItem(
+        // on a route, where there's room: your arrival as a live link (sent from the phone), or no longer
+        val trip = holder.engine?.takeIf { it.tripShare.on && it.route != null && !it.previewing && limit >= 8 }?.tripShare
+        for ((kind, label, ic) in kinds.take((limit - (if (trip != null) 2 else 1)).coerceIn(6, kinds.size))) list.addItem(
             GridItem.Builder().setTitle(label).setImage(rowIcon(carContext, ic.first, ic.second), GridItem.IMAGE_TYPE_LARGE)
                 .setOnClickListener { send(kind) }.build()
         )
+        if (trip != null) {
+            val sharing = trip.url != null
+            list.addItem(GridItem.Builder().setTitle(if (sharing) com.headunit.launcher.Lang.t("Teilen beenden", "Stop sharing") else L.t("Share ETA"))
+                .setImage(rowIcon(carContext, R.drawable.ic_car_pin, if (sharing) 0xFFF28B82.toInt() else 0xFF81C995.toInt()), GridItem.IMAGE_TYPE_LARGE)
+                .setOnClickListener { if (trip.url != null) trip.stop() else trip.start(fromCar = true); screenManager.pop() }.build())
+        }
         // Search here too: Report has the Search button's place, and this is the way to search while navigating (a stop on the way)
         list.addItem(GridItem.Builder().setTitle(L.t("Search")).setImage(rowIcon(carContext, R.drawable.ic_car_search, 0xFFE8EAED.toInt()), GridItem.IMAGE_TYPE_LARGE)
             .setOnClickListener { screenManager.push(SearchScreen(carContext, holder)) }.build())
@@ -1693,6 +1701,7 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
             // (the local way: 139.9p, €1.789, 189.9c; it always said "p" before, even for euro prices)
             n.price?.let { bits += com.headunit.launcher.fmtFuelPrice(it, n.unit) }
             if (n.free.isNotBlank()) bits += n.free
+            n.garage?.label()?.takeIf { it.isNotBlank() }?.let { bits += it }
             if (n.detourMin >= 0) bits += "+${n.detourMin} min"
             if (n.extra.isNotBlank()) bits += n.extra
             r.addText(bits.joinToString(" · "))

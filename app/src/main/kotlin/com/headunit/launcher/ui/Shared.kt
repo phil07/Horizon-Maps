@@ -235,7 +235,8 @@ fun rememberShareEta(engine: NavEngine): () -> Unit {
     }
     val pickContact = rememberEtaContactPicker(prefs) { engine.toast(L.t("Contact saved. Tap share again to send."), 3500) }
     return {
-        if (prefs.s(PreferenceKeys.ETA_NUMBER, "").isBlank()) {
+        if (engine.tripShare.on && engine.route != null && !engine.previewing) engine.tripShare.start()
+        else if (prefs.s(PreferenceKeys.ETA_NUMBER, "").isBlank()) {
             engine.toast(L.t("Choose who to send your ETA to"), 3000)
             pickContact()
         } else shareNow()

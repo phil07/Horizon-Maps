@@ -45,6 +45,7 @@ This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/be
 - The next turn in the notification, for car launchers and smartwatches that show navigation notifications
 - Send a destination from your phone to the head unit
 - Remembers where you parked (on the phone), with prices and opening hours for car parks at your destination
+- Car parks with their free spaces on the map and in the parking search (Germany and nearby cities), and a note where the route needs a vignette or pays a section toll
 - Resumes your trip if the head unit restarts mid-journey
 
 ---

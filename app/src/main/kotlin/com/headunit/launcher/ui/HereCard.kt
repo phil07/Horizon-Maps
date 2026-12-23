@@ -235,6 +235,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 if (hrs.isNotBlank()) DetailLine(Icons.Rounded.Schedule, hrs)
                 // (how far and when you'd arrive are under the name now)
                 if (h.charger.isNotBlank()) HighlightLine(Icons.Rounded.EvStation, Color(0xFF34A853), L.t("Charger"), h.charger)
+                h.garage?.label()?.takeIf { it.isNotBlank() }?.let { HighlightLine(Icons.Rounded.LocalParking, Color(h.garage.colour()), L.t("Car park"), it) }
                 if (h.fuelPrice.isNotBlank()) HighlightLine(Icons.Rounded.LocalGasStation, Color(0xFFEA4335), L.t("Fuel"), h.fuelPrice)
                 if (!d?.plugs.isNullOrEmpty()) HighlightLine(Icons.Rounded.EvStation, Color(0xFF34A853), L.t("Charger"), d!!.plugs.joinToString(" · "))
                 if (dropped && h.land.isNotBlank()) DetailLine(landIcon(h.landClass, false), h.land)

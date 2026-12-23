@@ -3595,6 +3595,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconSize(zoomed(1.0, 10 to 0.5, 13 to 0.65, 16 to 0.85)))
         pushChargers()
+        // car parks with their free spaces (see GarageMap)
+        addS(st, GeoJsonSource.Builder("dl-garages").featureCollection(empty()).build())
+        addL(st, SymbolLayer("dl-garages-l", "dl-garages").iconImage(Expression.get("img")).iconAnchor(IconAnchor.BOTTOM)
+            .iconAllowOverlap(false).iconIgnorePlacement(false).iconEmissiveStrength(1.0)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconSize(zoomed(1.0, 13 to 0.55, 15 to 0.7, 18 to 0.9)))
+        pushGarages()
         // the "+4 min" / "−2 min" bubbles on the alternatives (on top of everything, so they're always readable)
         // (about a quarter smaller than it was, and road names step aside for it: it was big and sat over them, #429, #430)
         addL(st, SymbolLayer("dl-live-bub", "dl-live-bub")
@@ -7163,6 +7169,33 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .minByOrNull { i -> Math.hypot(px[i].x - sp.x, px[i].y - 30 * dp - sp.y) }?.let { chargers[it] }
     }
 
+    private var garages: List<Garage> = emptyList()
+    internal var onGarageTap: ((Garage) -> Unit)? = null
+
+    /** The car parks on the map (empty: none). */
+    internal fun setGarages(list: List<Garage>) { garages = list; pushGarages() }
+
+    private fun pushGarages() {
+        val st = style ?: return
+        val s = srcM("dl-garages") ?: return
+        s.featureCollection(FeatureCollection.fromFeatures(garages.map { g ->
+            val id = GaragePin.id(g)
+            try { if (!st.hasStyleImage(id)) addImg(st, id, GaragePin.draw(g)) } catch (e: Throwable) { softFail(e) }
+            Feature.fromGeometry(Point.fromLngLat(g.pos.lon, g.pos.lat)).also { it.addStringProperty("img", id) }
+        }))
+    }
+
+    /** The car park whose badge is under the tap [sp] (it stands on its place). */
+    private fun garageAt(sp: android.graphics.PointF): Garage? {
+        if (garages.isEmpty()) return null
+        val px = pixels(garages.map { it.pos })
+        if (px.size != garages.size) return null
+        val dp = mapView.resources.displayMetrics.density
+        val mid = GaragePin.H_DP * 0.35 * dp
+        return garages.indices.minByOrNull { i -> Math.hypot(px[i].x - sp.x, px[i].y - mid - sp.y) }
+            ?.takeIf { i -> Math.hypot(px[i].x - sp.x, px[i].y - mid - sp.y) < 28 * dp }?.let { garages[it] }
+    }
+
     fun tapAt(sp: android.graphics.PointF): Boolean {
         chainAt(sp)?.let { i -> onChainTap?.invoke(i); return true }
         // a tap during the route fly-through skips straight to the overview
@@ -7174,6 +7207,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // one of your own reports: offer to remove it
         if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
         if (onChargerTap != null) chargerAt(sp)?.let { onChargerTap?.invoke(it); return true }
+        if (onGarageTap != null) garageAt(sp)?.let { onGarageTap?.invoke(it); return true }
         if (liveLines.isEmpty()) return false
         return try {
             val dp = mapView.resources.displayMetrics.density

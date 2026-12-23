@@ -1546,6 +1546,8 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.DoNotDisturbOn, L.t("Avoid road"), Warn, { engine.avoidRoadAhead(); close() }),
                     TileSpec(Icons.Rounded.Route, L.t("Overview"), c.accent, { engine.overview(); close() }),
                     TileSpec(Icons.Rounded.Share, L.t("Share ETA"), Good, { shareEta(); close() }),
+                ) + if (engine.tripShare.url == null) emptyList() else listOf(
+                    TileSpec(Icons.Rounded.Close, com.headunit.launcher.Lang.t("Teilen beenden", "Stop sharing"), Bad, { engine.tripShare.stop(); close() }),
                 ))
             }
         }
@@ -1757,7 +1759,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 // send your arrival time (WhatsApp, a text...): only while stopped, so nobody picks a contact while driving (#213)
                 val shareCtx = androidx.compose.ui.platform.LocalContext.current
                 val canShare = (engine.fix?.speed ?: 0.0) < 2.0
-                val share = { engine.etaShareText()?.let { t ->
+                val share = { if (engine.tripShare.on) engine.tripShare.start() else engine.etaShareText()?.let { t ->
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t)
                     try { shareCtx.startActivity(android.content.Intent.createChooser(i, L.t("Send arrival time")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (x: Exception) { }
                 } }
@@ -2540,11 +2542,12 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                         }
                     }
                     if (canShare) act(Icons.Rounded.Send, L.t("Share ETA"), c.accent) {
-                        engine.etaShareText()?.let { t ->
+                        if (engine.tripShare.on) engine.tripShare.start() else engine.etaShareText()?.let { t ->
                             val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t)
                             try { shareCtx.startActivity(android.content.Intent.createChooser(i, L.t("Send arrival time")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (x: Exception) { }
                         }
                     }
+                    if (engine.tripShare.url != null) act(Icons.Rounded.Close, com.headunit.launcher.Lang.t("Teilen beenden", "Stop sharing"), Bad) { engine.tripShare.stop() }
                     act(Icons.Rounded.Route, L.t("Overview"), c.accent) { engine.overview(); setOpen(false) }
                     act(Icons.Rounded.Campaign, L.t("Report"), Warn) { setOpen(false); onReport() }
                     act(Icons.Rounded.Layers, L.t("Map options"), c.text) { setOpen(false); onOptions() }

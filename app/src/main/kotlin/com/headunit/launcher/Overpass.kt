@@ -13,7 +13,9 @@ data class Nearby(val place: Place, val dist: Double, val extra: String, val pri
                   /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
                   val free: String = "",
                   /** A charger's power (kW) and network, where known. */
-                  val kw: Int? = null, val op: String? = null)
+                  val kw: Int? = null, val op: String? = null,
+                  /** The car park with its spaces, where [ParkingLive] knows it. */
+                  val garage: Garage? = null)
 
 /** A fuel price the local way: "139.9p" in the UK, "€1.789" in the euro countries. [price] is in pence or cents a litre. */
 fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {

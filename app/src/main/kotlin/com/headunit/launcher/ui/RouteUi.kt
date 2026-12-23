@@ -388,6 +388,7 @@ fun ParkingCard(engine: NavEngine, modifier: Modifier = Modifier, rows: Int = 9)
                     Text(n.place.name, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (n.extra.isNotBlank()) Text(n.extra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                GarageLabel(n.garage, Modifier.padding(start = 8.dp))
                 // a walk at about 80 m a minute
                 Text(L.t("{0} min walk", maxOf(1, Math.round(n.dist / 80.0).toInt())), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
             }
@@ -576,6 +577,29 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Route options row: the countries on this route that need a vignette, and any stretches with their own toll. */
+@Composable
+fun VignetteRow(engine: NavEngine) {
+    val v = engine.vignettes.now
+    if (v.none) return
+    val c = LocalVw.current
+    Row(
+        Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(20.dp))
+        Text(com.headunit.launcher.Vignette.summary(v), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+/** A car park's free spaces as a small coloured label ("281 frei", "Voll"), or its size in grey when nobody counts them. */
+@Composable
+internal fun GarageLabel(g: com.headunit.launcher.Garage?, modifier: Modifier = Modifier) {
+    val txt = g?.label().orEmpty()
+    if (g != null && txt.isNotEmpty()) Text(txt, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(g.colour())).padding(horizontal = 8.dp, vertical = 3.dp))
 }
 
 /** Route options row: the clean air / low emission zones this route goes into. */

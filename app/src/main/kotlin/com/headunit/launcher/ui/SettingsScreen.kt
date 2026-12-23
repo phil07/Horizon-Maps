@@ -618,6 +618,9 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
+        SToggle(prefs, com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), PreferenceKeys.GARAGES_MAP, true,
+            com.headunit.launcher.Lang.t("Parkhäuser mit ihren freien Plätzen, sobald die Karte nah genug ist. Live vor allem in Baden-Württemberg und einigen Städten wie Dresden, Hamburg, Nürnberg, Basel und Zürich; grau: nur die Größe ist bekannt",
+                "Car parks with their free spaces once the map is close enough. Live mostly in Baden-Württemberg and some cities such as Dresden, Hamburg, Nuremberg, Basel and Zurich; grey: only the size is known"))
     }
     SGroup(L.t("Saved places")) {
         SToggle(prefs, L.t("Saved places on the map"), PreferenceKeys.FAVS_ON_MAP, true, L.t("Home, Work, favourites and starred places. Tap one to go there"))
@@ -757,6 +760,12 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
                 }
             }
         }
+        SToggle(prefs, com.headunit.launcher.Lang.t("Vignettenpflichtige Straßen meiden", "Avoid vignette roads"), PreferenceKeys.AVOID_VIGNETTE, false,
+            com.headunit.launcher.Lang.t("In Ländern, durch die du nur durchfährst. Verlässlich mit TomTom-Schlüssel; ohne ihn nimmt die App von den gefundenen Routen die mit den wenigsten Vignetten",
+                "In countries you only drive through. Reliable with a TomTom key; without one the app takes the route found that needs the fewest vignettes"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Vignetten-Hinweis", "Vignette note"), PreferenceKeys.VIGNETTE_WARN, true,
+            com.headunit.launcher.Lang.t("Zeigt in der Routenauswahl, wo du eine Vignette oder Streckenmaut brauchst, und sagt es etwa 30 km vorher an",
+                "Shows in the route choice where you need a vignette or pay a section toll, and says so about 30 km before"))
         // Never / Always / Short trips (kr-nn #413): "Always" is the old switch, so the car's settings and "avoid motorways" by voice
         // still work as before
         val mwMode = if (prefs.b(PreferenceKeys.AVOID_MOTORWAY, false)) "always" else if (prefs.b(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)) "short" else "never"
@@ -1413,6 +1422,13 @@ private fun SharingGroups(prefs: Prefs) {
         SItem(L.t("Send it to"), prefs.s(PreferenceKeys.ETA_NAME, "").ifBlank { L.t("No one chosen yet") }) {
             SButton(if (prefs.s(PreferenceKeys.ETA_NUMBER, "").isBlank()) L.t("Choose") else L.t("Change")) { pickEta() }
             if (prefs.s(PreferenceKeys.ETA_NUMBER, "").isNotBlank()) SButton(L.t("Clear"), danger = true) { prefs.put(PreferenceKeys.ETA_NUMBER, ""); prefs.put(PreferenceKeys.ETA_NAME, "") }
+        }
+        if (com.headunit.launcher.BuildConfig.TRIP_SERVER.isNotBlank()) {
+            SToggle(prefs, com.headunit.launcher.Lang.t("Live-Link", "Live link"), PreferenceKeys.TRIP_LIVE, true,
+                com.headunit.launcher.Lang.t("Wer den Link öffnet, sieht bis zur Ankunft deine Position, Ankunftszeit und Reststrecke. Dafür gehen sie alle 30 Sekunden an den Server dieser App. Aus: nur eine Nachricht mit der Ankunftszeit",
+                    "Whoever opens the link sees your position, arrival time and distance left until you arrive. For that they go to this app's server every 30 seconds. Off: only a message with your arrival time"))
+            if (prefs.b(PreferenceKeys.TRIP_LIVE, true)) SFieldItem(com.headunit.launcher.Lang.t("Dein Name auf der Seite", "Your name on the page"), prefs.s(PreferenceKeys.TRIP_NAME, ""),
+                com.headunit.launcher.Lang.t("Freiwillig, damit klar ist, wer unterwegs ist", "Optional, so it's clear who is on the way")) { prefs.put(PreferenceKeys.TRIP_NAME, it.take(40)) }
         }
     }
     SGroup(L.t("Places from other apps"), footer = L.t("Share a place to Horizon Nav from Google Maps, WhatsApp, Contacts or a web page and it plans the route. To open Google Maps links here straight away, tap Open by default and add the links.")) {

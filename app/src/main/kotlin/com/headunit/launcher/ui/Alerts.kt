@@ -83,6 +83,7 @@ private fun alertLabel(kind: String): String = when (kind) {
     "incident" -> L.t("HAZARD AHEAD")
     "jam" -> L.t("Traffic jam").uppercase(L.locale)
     "rain" -> com.headunit.launcher.Lang.t("WETTER", "WEATHER")
+    "toll" -> com.headunit.launcher.Lang.t("MAUT", "TOLL")
     "wrongdriver" -> com.headunit.launcher.Lang.t("FALSCHFAHRER", "WRONG-WAY DRIVER")
     "rescuelane" -> com.headunit.launcher.Lang.t("RETTUNGSGASSE", "RESCUE LANE")
     "break" -> L.t("TAKE A BREAK")

@@ -86,6 +86,8 @@ class Route(
     @Volatile var minorM: Double = -1.0
     /** The route uses toll roads (Mapbox's junction data, TomTom's toll sections); false when it doesn't or isn't known (offline routes). */
     @Volatile var toll: Boolean = false
+    /** The stretches (from, to in metres) that need a vignette, from TomTom's vignette sections; null when it wasn't asked (see [Vignette]). */
+    @Volatile var vignette: List<Pair<Double, Double>>? = null
     /** The toll-free route offered next to a quicker one that has tolls (Settings › Routes › Offer a route without tolls): labelled "No tolls". */
     @Volatile var noToll: Boolean = false
     /** Picked first for keeping to main roads (Prefer main roads): labelled "Main roads" on the route choice. */
@@ -97,7 +99,7 @@ class Route(
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
         n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
-        n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll
+        n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.noToll = noToll; n.vignette = vignette
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
     }
@@ -446,16 +448,25 @@ object TomTomRest {
     @Volatile var avoidDropped = false
     /** Also ask for a toll-free route when the best one has tolls, as a further choice (Settings › Routes › Offer a route without tolls). */
     @Volatile var offerNoToll = false
+    /** Keep off vignette roads in countries only passed through (Settings › Routes › Avoid vignette roads). */
+    @Volatile var avoidVignette = false
+    /** The vignette sections are wanted too, not only for [offerNoToll]. */
+    @Volatile var wantVignettes = false
 
     private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
         Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
 
-    private fun avoidBody(rects: List<Pair<LL, LL>>): String {
+    /** What to keep out of, as TomTom takes it: areas, and the vignette roads of countries (null when there's nothing to avoid). */
+    internal fun avoidBody(rects: List<Pair<LL, LL>>, vignette: List<String> = emptyList()): String? {
+        if (rects.isEmpty() && vignette.isEmpty()) return null
+        val o = JSONObject()
+        if (vignette.isNotEmpty()) o.put("avoidVignette", JSONArray(vignette))
+        if (rects.isEmpty()) return o.toString()
         val arr = JSONArray()
         for ((sw, ne) in rects.take(10)) arr.put(JSONObject()
             .put("southWestCorner", JSONObject().put("latitude", sw.lat).put("longitude", sw.lon))
             .put("northEastCorner", JSONObject().put("latitude", ne.lat).put("longitude", ne.lon)))
-        return JSONObject().put("avoidAreas", JSONObject().put("rectangles", arr)).toString()
+        return o.put("avoidAreas", JSONObject().put("rectangles", arr)).toString()
     }
 
     /** False once TomTom has refused a request for speed limit sections (then routes are asked for without them). */
@@ -504,18 +515,20 @@ object TomTomRest {
             val (got, dep) = routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body)
             departApplied = dep
             return withNoToll(got, !quick) {
-                val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, body, noToll = true)
+                val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, avoidBody(rects), noToll = true)
                 if (freeDep == dep) free else emptyList()
             }
         }
-        if (rects.isEmpty()) return ask(null)
-        return try { ask(avoidBody(rects)) }
+        // (with all tolls avoided TomTom keeps off every vignette road already; naming countries would allow the others again)
+        val vignette = if (avoidVignette && !Vehicle.lorry && "tollRoads" !in avoid) Vignette.iso3(Vignette.passedThrough(via + from + to)) else emptyList()
+        val body = avoidBody(rects, vignette) ?: return ask(null)
+        return try { ask(body) }
         catch (e: IOException) {
             val m = e.message ?: ""
             // no way round the areas (or the request was refused): route normally and say so
             if (m == "no signal" || m.startsWith("too many") || m.startsWith("TomTom didn't accept") || m.startsWith("This TomTom key")) throw e
             val r = ask(null)
-            avoidDropped = true
+            avoidDropped = rects.isNotEmpty()
             r
         }
     }
@@ -594,7 +607,7 @@ object TomTomRest {
         // only when that's on and not rerouting, each request with lanes tried first with them. Refused, and then
         // taken without them, they're not asked again (a refusal can also mean no route at all, which says nothing about them)
         val tollQ = "&sectionType=toll&sectionType=tollVignette"
-        if (tollSecOk && offerNoToll && !quick) {
+        if (tollSecOk && (offerNoToll || wantVignettes) && !quick) {
             val withTolls = ArrayList<String>()
             for (u in attempts) { if (u.contains("sectionType=lanes")) withTolls += u + tollQ; withTolls += u }
             attempts.clear(); attempts.addAll(withTolls)
@@ -614,11 +627,13 @@ object TomTomRest {
         var refused: String? = null
         var tollRefused = false
         var applied = false
+        var tollsAsked = false
         for ((idx, u) in attempts.withIndex()) {
             try {
                 body = if (avoidJson != null && u.startsWith(CLASSIC)) post(u, avoidJson, connectMs, readMs)
                 else get(u, connectMs, readMs)
                 tollRefused = refused == u + tollQ
+                tollsAsked = u.endsWith(tollQ)
                 applied = departAtMs > 0 && u.contains("departAt="); break
             }
             catch (e: IOException) {
@@ -644,7 +659,7 @@ object TomTomRest {
             throw IOException(if (explained) m else if (!m.startsWith("HTTP")) "no signal" else if (m.startsWith("HTTP 429")) "too many requests, try again in a moment" else m.ifBlank { "Routing failed" })
         }
         val arr = JSONObject(body).optJSONArray("routes") ?: JSONArray()
-        val got = (0 until arr.length()).map { parse(arr.getJSONObject(it)) }
+        val got = (0 until arr.length()).map { i -> parse(arr.getJSONObject(i)).also { if (!tollsAsked) it.vignette = null } }
         // (refused with the toll sections and then a route without them: this server won't give them)
         if (tollRefused && got.isNotEmpty()) tollSecOk = false
         return got to applied
@@ -995,8 +1010,17 @@ object TomTomRest {
             val secs = r.optJSONArray("sections") ?: JSONArray()
             (0 until secs.length()).any { TollPolicy.isTollSection(secs.optJSONObject(it)?.optString("sectionType").orEmpty()) }
         } catch (e: Exception) { false }
+        val vignettes = ArrayList<Pair<Double, Double>>()
+        val secs0 = r.optJSONArray("sections")
+        for (n in 0 until (secs0?.length() ?: 0)) {
+            val sec = secs0!!.optJSONObject(n) ?: continue
+            if (!sec.optString("sectionType").equals("TOLL_VIGNETTE", true) || pts.isEmpty()) continue
+            val a = sec.optInt("startPointIndex", 0).coerceIn(0, pts.size - 1)
+            val b = sec.optInt("endPointIndex", a).coerceIn(0, pts.size - 1)
+            if (b > a) vignettes += cum[a] to cum[b]
+        }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.delays = delays; it.limits = limits; it.toll = toll }
+        return Route(pts, cum, steps, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.limits = limits; it.toll = toll }
     }
 }
 
