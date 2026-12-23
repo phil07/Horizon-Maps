@@ -119,7 +119,7 @@ object Overpass {
         return fresh + cool.sortedBy { failedAt[it] }
     }
 
-    private fun run(query: String, connectMs: Int = 8000, readMs: Int = 18000, tries: Int = endpoints.size): JSONArray {
+    internal fun run(query: String, connectMs: Int = 8000, readMs: Int = 18000, tries: Int = endpoints.size): JSONArray {
         val errors = ArrayList<String>()
         val order = order(preferred, LongArray(endpoints.size) { failedAt.get(it) }, android.os.SystemClock.elapsedRealtime())
         for (idx in order.take(minOf(tries, endpoints.size))) {

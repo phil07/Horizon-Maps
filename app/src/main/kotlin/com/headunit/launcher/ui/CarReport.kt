@@ -52,16 +52,22 @@ object CarReportCard {
 @Composable
 internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
     val c = LocalVw.current
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(8000); CarReportCard.open = false }
+    var limit by androidx.compose.runtime.remember { mutableStateOf(false) }
+    LaunchedEffect(limit) { kotlinx.coroutines.delay(8000); CarReportCard.open = false }
     val shape = Look.CardShape
     fun send(kind: String) { engine.report(kind); CarReportCard.open = false }
     Column(modifier.width(280.dp).panel(8.dp, shape, c.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Report here"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            if (!limit && com.headunit.launcher.SpeedReports.on(engine.prefs)) Box(
+                Modifier.padding(end = 8.dp).height(38.dp).clip(btnShape(c.rich, 38.dp)).background(c.tile).carTap("report-limit") { limit = true }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                Text(com.headunit.launcher.Lang.t("Tempolimit", "Speed limit"), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
             Box(Modifier.size(38.dp).clip(btnShape(LocalVw.current.rich, 38.dp)).background(c.tile).carTap("report-x") { CarReportCard.open = false }, contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(20.dp))
             }
         }
+        if (limit) { LimitChooser(engine, car = true) { CarReportCard.open = false }; return@Column }
         @Composable
         fun tile(id: String, icon: ImageVector, label: String, bg: Color, fg: Color, m: Modifier) {
             Column(m.height(62.dp).clip(RoundedCornerShape(14.dp)).background(bg).carTap("report-$id") { send(id) }.padding(4.dp),

@@ -1438,6 +1438,30 @@ class RemoveReportScreen(carContext: CarContext, private val engine: NavEngine, 
     }
 }
 
+/** The speed limit where you are, for the other drivers: that the sign shown is right, or which one applies. */
+class LimitReportScreen(carContext: CarContext, private val holder: CarHolder) : Screen(carContext) {
+    override fun onGetTemplate(): Template {
+        val e = holder.engine
+        val shown = e?.let { com.headunit.launcher.ui.shownLimitText(it) }
+        val all = listOfNotNull(shown?.let { com.headunit.launcher.Lang.t("$it stimmt", "$it is right") to null as Int? }) +
+            com.headunit.launcher.ui.limitChoices(e?.imperial == true).filter { it.first != shown }
+        val max = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
+        // (a car that shows fewer rows: 60 and 120 are the first to go)
+        val drop = listOf(60, 120, 100, 70).take((all.size - max).coerceAtLeast(0))
+        val list = ItemList.Builder()
+        for ((label, v) in all.filter { it.second !in drop || it.second == null }.take(max.coerceAtLeast(1)))
+            list.addItem(Row.Builder().setTitle(label).setOnClickListener { send(v) }.build())
+        return ListTemplate.Builder().setTitle(com.headunit.launcher.Lang.t("Welches Tempolimit gilt hier?", "Which limit applies here?")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+
+    private fun send(v: Int?) {
+        val e = holder.engine
+        val msg = if (e == null) L.t("The map is still starting") else if (e.fix == null) L.t("Waiting for GPS") else { e.reportLimit(v); com.headunit.launcher.Lang.t("Danke für die Meldung", "Thanks for the report") }
+        try { androidx.car.app.CarToast.makeText(carContext, msg, androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
+        screenManager.popToRoot()
+    }
+}
+
 class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val kinds = listOf(
@@ -1468,7 +1492,11 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
         // Search here too: Report has the Search button's place, and this is the way to search while navigating (a stop on the way)
         list.addItem(GridItem.Builder().setTitle(L.t("Search")).setImage(rowIcon(carContext, R.drawable.ic_car_search, 0xFFE8EAED.toInt()), GridItem.IMAGE_TYPE_LARGE)
             .setOnClickListener { screenManager.push(SearchScreen(carContext, holder)) }.build())
-        return GridTemplate.Builder().setTitle(L.t("Report here")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+        val grid = GridTemplate.Builder().setTitle(L.t("Report here")).setHeaderAction(Action.BACK).setSingleList(list.build())
+        // (among the title's buttons: the list has no room left for it)
+        if (holder.engine?.let { com.headunit.launcher.SpeedReports.on(it.prefs) } == true) grid.setActionStrip(androidx.car.app.model.ActionStrip.Builder().addAction(
+            Action.Builder().setTitle(com.headunit.launcher.Lang.t("Tempolimit", "Speed limit")).setOnClickListener { screenManager.push(LimitReportScreen(carContext, holder)) }.build()).build())
+        return grid.build()
     }
 
     private fun send(kind: String) {

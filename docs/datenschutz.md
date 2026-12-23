@@ -42,6 +42,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | MobiData BW (Nahverkehrsgesellschaft Baden-Württemberg), ParkenDD (abschaltbar, nur in Deutschland und Umgebung) | Parkhäuser mit freien Plätzen auf der Karte, bei der Parkplatzsuche und am Ziel | MobiData BW: Mitte der Karte bzw. dein Ziel oder die gesuchte Stelle, auf etwa 100 m gerundet; ParkenDD: nur der Name der Stadt |
 | Nager.Date (abschaltbar) | Hinweis auf Feiertage beim Start einer Route | Nur Land und Jahr; keine Position |
 | Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.), nur wenn du deine Ankunft teilst | Live-Link zu deiner Fahrt | Siehe Abschnitt „Ankunft teilen“ |
+| Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.) (abschaltbar) | Von Fahrern gemeldete Tempolimits | Siehe Abschnitt „Gemeldete Tempolimits“ |
 | BMW Group (Deutschland), Volvo Cars (Schweden), Smartcar Inc. (USA), nur wenn du das Konto einrichtest | Akkustand, Reichweite und Ladestatus deines Elektroautos | Deine Anmeldung und deine Schlüssel, Fahrzeugkennung; siehe Abschnitt „Hersteller-Konto“ |
 | Deutscher Wetterdienst (abschaltbar) | Unwetterwarnungen in Deutschland | Punkte entlang der nächsten Stunde der Route bzw. deine Position, auf etwa 100 m gerundet |
 | GeoSphere Austria (abschaltbar) | Unwetterwarnungen in Österreich | Bis zu sechs Punkte der Route bzw. deine Position, auf etwa 1 km gerundet |
@@ -80,6 +81,14 @@ Tippst du während einer Route auf „Ankunft teilen“ (in Android Auto unter �
 - **Gesendet wird:** beim Erstellen und danach alle 30 Sekunden deine Position, Fahrtrichtung, Ankunftszeit und Reststrecke, dazu eine zufällige Kennung deiner Installation und, falls eingetragen, dein Name. Das Ziel wird nicht gesendet.
 - **Wer es sieht:** jeder, der den Link hat. Die Seite lädt ihre Karte von OpenStreetMap und ein Skript von unpkg.com; diese Dienste sehen die IP-Adresse der Person, die den Link öffnet.
 - **Ende:** bei der Ankunft, beim Beenden der Route oder mit „Teilen beenden“. Danach, oder 30 Minuten nach der letzten Meldung, zeigt die Seite deine Position nicht mehr. Der Server löscht die Fahrt etwa einen Tag nach der letzten Meldung.
+
+## Gemeldete Tempolimits
+
+Tempolimits, die Fahrer melden, liegen auf dem Server dieser App (Cloudflare), betrieben vom Verantwortlichen dieser App. Abschalten kannst du das unter Einstellungen > Tempo und Limits > „Von Fahrern gemeldete Limits“; dann wird nichts abgefragt und nichts gemeldet.
+
+- **Abfrage (Standard: an):** Steht die Tempolimit-Quelle auf Auto, fragt die App während der Fahrt nach den Meldungen für das Gebiet um dich, in einem groben Raster von etwa 10 km, mit einer jedes Mal neuen zufälligen Kennung.
+- **Melden (nur wenn du tippst):** Gesendet werden Ort, Fahrtrichtung, das Tempolimit und eine zufällige Kennung, die nur für diese Meldungen gilt. Sie sorgt dafür, dass jedes Gerät einmal zählt. Andere Fahrer sehen sie nicht.
+- **Dauer:** Meldungen zählen ein Jahr lang, ältere immer weniger.
 
 ## Geteilte Meldungen
 

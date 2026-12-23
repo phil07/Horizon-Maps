@@ -345,6 +345,19 @@ object TomTomRest {
         return out
     }
 
+    /** Shops and places within [radius] metres of [near]: of the kind [q] (TomTom's word for it) with [kind], else those called [q]. */
+    fun poiNear(key: String, q: String, kind: Boolean, near: LL, radius: Int): List<Place> {
+        val k = URLEncoder.encode(key, "UTF-8")
+        val enc = URLEncoder.encode(q.trim(), "UTF-8").replace("+", "%20")
+        val area = "&lat=${near.lat}&lon=${near.lon}&radius=$radius&limit=25&language=${searchLang()}"
+        val body = try { get("https://api.tomtom.com/search/2/${if (kind) "categorySearch" else "poiSearch"}/$enc.json?key=$k$area${OpenTimes.ASK}", 8000, 9000) }
+            // (a key for TomTom's newer services only: their search, with the kind as the words)
+            catch (e: IOException) { get("$API/places/search/$enc.json?key=$k&apiVersion=1$area&idxSet=POI", 8000, 9000) }
+        val out = ArrayList<Place>()
+        parsePlaces(JSONObject(body).optJSONArray("results") ?: JSONArray(), q, out)
+        return out.filter { Geo.dist(near, it.pos) <= radius * 1.2 }
+    }
+
     /** Every branch of a shop or chain named [q] within [radius] metres of [near] (up to 50), for "See all locations". */
     fun chain(key: String, q: String, near: LL, radius: Int): List<Place> {
         val k = URLEncoder.encode(key, "UTF-8")
@@ -901,11 +914,14 @@ object TomTomRest {
         val insArr = r.optJSONObject("guidance")?.optJSONArray("instructions") ?: r.optJSONArray("instructions") ?: JSONArray()
         // (where each step came from an exit instruction inside a roundabout rather than the roundabout's own: see below)
         val fromExit = HashSet<Int>()
+        val cc = pts.firstOrNull()?.let { Overpass.countryAt(it) }.orEmpty()
         val steps0 = (0 until insArr.length()).map {
             val i = insArr.getJSONObject(it)
-            val street = i.optString("street").ifBlank {
+            val nums = i.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).map { n -> a.optString(n) } }.orEmpty()
+            // (a motorway's own number, not its European one, which TomTom often gives first)
+            val street = RoadRefs.street(i.optString("street").ifBlank {
                 i.optJSONObject("nextRoadInformation")?.optJSONObject("streetName")?.optString("text").orEmpty()
-            }.ifBlank { i.optJSONArray("roadNumbers")?.optString(0).orEmpty() }
+            }, nums, cc)
             var man = snake(i.optString("maneuver", "STRAIGHT"))
             // TomTom's "take the exit" has no side of its own: the card drew it straight on (TheHairforce, #617). The side comes from the angle
             if (man == "TAKE_EXIT") {
@@ -925,7 +941,7 @@ object TomTomRest {
                 i.optString("message").ifBlank { i.optString("instructionMessage") },
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
                 // the road number (E39, 169) beside the name, as on Mapbox's routes (desko1973, #371)
-                ref = i.optJSONArray("roadNumbers")?.optString(0).orEmpty().trim().let { n -> if (street.isNotBlank() && !n.equals(street, true) && n.length <= 8) n else "" },
+                ref = RoadRefs.beside(street, nums, cc),
             )
         }
         // A roundabout can come as two instructions, one entering it (with the exit number) and one for leaving it, a few metres on, which

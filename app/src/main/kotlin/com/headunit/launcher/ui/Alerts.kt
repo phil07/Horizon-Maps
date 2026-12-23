@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -300,9 +301,26 @@ fun HazardBadge(kind: String, label: String, dist: String) {
     }
 }
 
+/**
+ * The speed limit sign for the current road. A small amber dot on its edge means the sources don't agree; off the car screen a tap shows
+ * what each said and lets you report the right one.
+ */
+@Composable
+fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier) {
+    // (the Settings preview's example sign is only a picture)
+    if (LocalSpeedDemo.current != null) { SpeedLimitFace(engine, size, modifier, null); return }
+    if (engine.speedLimit == null) return
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(modifier) {
+        SpeedLimitFace(engine, size, Modifier, if (shownCar(engine)) null else ({ open = true }))
+        if (engine.limitDisputed) Box(Modifier.align(Alignment.TopEnd).size(size * 0.22f).clip(CircleShape).background(LIMIT_UNSURE).border(1.5.dp, Color.White, CircleShape))
+        if (open) androidx.compose.ui.window.Dialog({ open = false }) { LimitPanel(engine) { open = false } }
+    }
+}
+
 /** UK-style speed limit roundel for the current road; pulses when the limit changes and tints when you're over it. */
 @Composable
-fun SpeedLimitSign(engine: NavEngine, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+private fun SpeedLimitFace(engine: NavEngine, size: Dp, modifier: Modifier, onClick: (() -> Unit)?) {
     val l = shownLimit(engine) ?: return
     val k = if (engine.imperial) 2.23694 else 3.6
     val n = (Math.round(l * k / 5.0) * 5).toInt()

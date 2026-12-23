@@ -986,6 +986,9 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
                 prefs.put(PreferenceKeys.LIMIT_SOURCE, it)
             }
         }
+        if (com.headunit.launcher.BuildConfig.TRIP_SERVER.isNotBlank()) SToggle(prefs, com.headunit.launcher.Lang.t("Von Fahrern gemeldete Limits", "Limits reported by drivers"), PreferenceKeys.LIMIT_REPORTS, true,
+            com.headunit.launcher.Lang.t("Zählen bei Auto mit. Tippe auf das Tempolimit-Schild, um das richtige Limit zu melden. Der Server dieser App erfährt dafür das Gebiet um dich (etwa 10 km) und den Ort deiner Meldungen, nicht wer du bist",
+                "Count with Auto. Tap the speed limit sign to report the right limit. For that this app's server learns the area around you (about 10 km) and where your reports were made, not who you are"))
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }

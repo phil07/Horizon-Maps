@@ -1,16 +1,18 @@
 ## Unreleased
 
 ### New
-- Suchergebnisse zeigen jetzt, ob ein Geschäft gerade geöffnet ist und wann es schließt oder öffnet, am Handy und in Android Auto. Dafür brauchst du einen TomTom-Schlüssel.
-  EN: Search results now show whether a shop is open right now and when it closes or opens, on the phone and in Android Auto. This needs a TomTom key.
-- Die Ankunftszeit richtet sich jetzt auch mit Internet nach dir: Ab der dritten Fahrt auf derselben Strecke zur ähnlichen Uhrzeit zählt, wie lange du vorher gebraucht hast, sonst dein gewohntes Tempo. Staus zählen weiter mit. Alles Gelernte bleibt auf dem Gerät und lässt sich in den Einstellungen löschen.
-  EN: The arrival time now adapts to you with a connection too: from the third trip on the same route at a similar time of day it counts how long you took before, otherwise your usual pace. Traffic jams still count. What is learned stays on the device and can be cleared in the settings.
-- Alle Schlüssel testen: Unter Einstellungen > Schlüssel & Konten prüfst du alle eingetragenen API-Schlüssel auf einmal.
-  EN: Test all keys: Settings > Keys & accounts checks every API key you entered in one go.
+- Falsches Tempolimit melden: Tippe auf das Tempolimit-Schild oder in Android Auto auf „Hier melden“ und wähle das richtige Limit. Je mehr Fahrer dasselbe melden, desto mehr zählt es für alle. Abschaltbar in den Einstellungen.
+  EN: Report a wrong speed limit: tap the speed limit sign, or Report here in Android Auto, and pick the right one. The more drivers report the same limit, the more it counts for everyone. Can be switched off in Settings.
+- Ein Tipp auf das Tempolimit-Schild zeigt auch, was die einzelnen Quellen sagen. Ein gelber Punkt am Schild bedeutet: Die Quellen sind sich nicht einig.
+  EN: Tapping the speed limit sign also shows what each source says. A yellow dot on the sign means the sources don't agree.
+- Suche nach „Supermarkt“, „Apotheke“, „Bäcker“ und vielen anderen Arten von Orten zeigt zuerst die nächsten in deiner Umgebung.
+  EN: Searching for "supermarket", "pharmacy", "bakery" and many other kinds of place shows the nearest ones around you first.
+- Die Straßennummern deiner Route (A 7, B 27) stehen jetzt als kleine Schilder auf der Karte.
+  EN: The road numbers along your route (A 7, B 27) now show as small signs on the map.
 
 ### Fixed
-- Der Hinweis, wann du für Zuhause oder Arbeit losfahren solltest, lernt jetzt auch aus Fahrten mit Internet. Bisher zählten nur Fahrten mit Offline-Routen.
-  EN: The hint for when to leave for home or work now learns from trips with a connection too. Until now only trips on offline routes counted.
+- Auf Autobahnen stehen im Abbiegehinweis jetzt die nationalen Nummern, also „A 4“ statt „E 40“, so wie auf den Schildern.
+  EN: On motorways the turn card now shows the national number, "A 4" instead of "E 40", as on the signs.
 
 ## 1.0.246 — 2026-10-28
 

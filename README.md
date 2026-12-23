@@ -97,7 +97,7 @@ The map needs no key. A TomTom key adds online routes, the best address search, 
 
 ## 🔒 Privacy: what leaves the car
 
-No account, no ads and no tracking. The only Horizon Nav server is the one for reports from other drivers, which you can switch off. The app talks directly to these services, and only for the feature you're using:
+No account, no ads and no tracking. The only Horizon Nav servers are the one for reports from other drivers and this app's own for live trip links and reported speed limits; both can be switched off. The app talks directly to these services, and only for the feature you're using:
 
 | Service | What it gets | What for |
 |---|---|---|
@@ -113,6 +113,7 @@ No account, no ads and no tracking. The only Horizon Nav server is the one for r
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
 | Horizon report server (Cloudflare) | The map area you're looking at; your reports and Still there / Gone taps with a random ID, if you share | Reports from other drivers (can be switched off) |
+| This app's server (Cloudflare) | The area around you on a grid of about 10 km; the limits you report, with a random ID; your trip while you share it | Speed limits reported by drivers, live trip links (can be switched off) |
 
 **Stays on the device:** saved places, recent destinations, the trip log and your settings. Your own reports too, unless you choose to share them with other drivers.
 

@@ -3502,6 +3502,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // never added, so neither the speed limit sign on the route nor the lorry signs ever showed)
             .iconSize(sized("dl-lim") { limSizeExpr() }))
         pushLimits()
+        // the road numbers along the route (A 7, B 27), each a little after the turn onto that road
+        addS(st, GeoJsonSource.Builder("dl-roadnos").featureCollection(empty()).build())
+        addL(st, SymbolLayer("dl-roadnos", "dl-roadnos")
+            .iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0).minZoom(11.0)
+            .iconSize(sized("dl-roadnos") { zoomed(1.0, *signZooms.map { (z, f) -> z to signWidth(ROAD_NO, z, f, routeMin = false) / ROAD_NO }.toTypedArray()) }))
+        pushRoadNumbers()
         addS(st, GeoJsonSource.Builder("dl-cams").featureCollection(empty()).build())
         addL(st, SymbolLayer("dl-cams", "dl-cams")
             .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
@@ -4459,6 +4466,37 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return best
     }
 
+    private var roadNumbers: List<RoadRefs.Plate> = emptyList()
+    private val ROAD_NO = 22.0
+
+    internal fun setRoadNumbers(list: List<RoadRefs.Plate>) { main0.post { if (list != roadNumbers) { roadNumbers = list; pushRoadNumbers() } } }
+
+    private fun pushRoadNumbers() {
+        val st = style ?: return
+        val s = srcM("dl-roadnos") ?: return
+        try {
+            for (n in roadNumbers.distinctBy { it.text }) addImg(st, "dl-road-" + n.text, roadNumberBitmap(n))
+            s.featureCollection(FeatureCollection.fromFeatures(roadNumbers.map { n ->
+                Feature.fromGeometry(Point.fromLngLat(n.pos.lon, n.pos.lat)).also { it.addStringProperty("img", "dl-road-" + n.text) }
+            }))
+        } catch (e: Throwable) { softFail(e) }
+    }
+
+    /** A road number's plate, [ROAD_NO] high on the map at size 1 (drawn at three times the detail). */
+    private fun roadNumberBitmap(n: RoadRefs.Plate): Bitmap {
+        val k = 3f; val h = ROAD_NO.toFloat() * k
+        val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = n.ink; textSize = 14f * k; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER }
+        val w = maxOf(h * 1.3f, ink.measureText(n.text) + 12f * k)
+        val bmp = Bitmap.createBitmap(Math.round(w), Math.round(h), Bitmap.Config.ARGB_8888)
+        bmp.density = Math.round(android.util.DisplayMetrics.DENSITY_DEFAULT * k)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun plate(inset: Float, col: Int) { p.color = col; c.drawRoundRect(inset, inset, w - inset, h - inset, 5f * k - inset, 5f * k - inset, p) }
+        plate(0f, n.back); plate(1f * k, n.ink); plate(2.2f * k, n.back)
+        c.drawText(n.text, w / 2, h / 2 - (ink.ascent() + ink.descent()) / 2, ink)
+        return bmp
+    }
+
     /** A lorry's limits on the map: where, the sign's text ("4.1m", "7.5t"), and whether the lorry is over it (red). */
     @Volatile private var limits: List<Triple<LL, String, Boolean>> = emptyList()
     @Volatile private var speedChange: Pair<LL, String>? = null
@@ -4945,7 +4983,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
         main = mainPts; alts = altPts; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
-        if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
+        if (mainPts.isEmpty()) { setRoadNumbers(emptyList()); setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
         if (on != routing) { routing = on; applyTraffic(); applyNearLook() }

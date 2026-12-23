@@ -2913,6 +2913,27 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private var searchJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * The shops near you a search may mean, looked up beside it: for a kind of place ("Apotheke") the nearest of that kind; for a name typed
+     * out in full the branches round here (not at every letter, and not for an address).
+     */
+    private fun shopsJob(q: String, near: LL?, typed: Boolean): kotlinx.coroutines.Deferred<List<Place>>? {
+        val kind = PoiSearch.kindOf(q)
+        if (near == null || (kind == null && (typed || q.any { it.isDigit() }))) return null
+        val key = apiKey.takeIf { hasKey && refusedKey != apiKey && System.currentTimeMillis() >= ttDownUntil }
+        // (not part of the search that asks: that one needn't wait for a slow answer to end)
+        return scope.async(Dispatchers.IO) { if (kind != null) PoiSearch.ofKind(kind, key, near) else PoiSearch.named(q, key, near) }
+    }
+
+    /** [found] with those shops: a kind's nearest first, a name's branches ranked with the rest. [found] goes to [soon] while they're awaited. */
+    private suspend fun withShops(job: kotlinx.coroutines.Deferred<List<Place>>?, q: String, near: LL?, found: List<Place>, soon: (List<Place>) -> Unit = {}): List<Place> {
+        if (job == null) return found
+        if (!job.isCompleted && found.isNotEmpty()) soon(found)
+        val shops = kotlinx.coroutines.withTimeoutOrNull(8000L) { job.await() }.also { job.cancel() }.orEmpty()
+        return if (PoiSearch.kindOf(q) == null) rankResults(q, near, found, shops)
+            else PoiSearch.kindFirst(q, found, shops) { p -> places.searchLocal(q, near).any { it.name == p.name && it.pos == p.pos } }
+    }
+
     /** Puts exact and "starts with" name matches first (nearest first), then the rest with online results ahead of offline ones. */
     private fun rankResults(q: String, near: LL?, net: List<Place>, extra: List<Place>): List<Place> {
         val full = q.trim().lowercase()
@@ -2954,13 +2975,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 else toast(L.t("No signal: showing saved places and offline towns"), 3000)
                 return@launch
             }
+            val shops = shopsJob(q, near, typed)
             if (osmOnly) {
                 val local = offlineMatches(q, near)
-                if (local.size >= (if (typed) 3 else 5)) { results = postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local)); return@launch }
+                if (local.size >= (if (typed) 3 else 5)) { results = withShops(shops, q, near, postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local))) { results = it }; return@launch }
                 if (local.isNotEmpty()) results = rankResults(q, near, emptyList(), local)
                 val pcJob = postcodeJob(q)
                 val net = widenSearch(try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, typed, gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }, q, near, typed, gen)
-                val merged = postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))
+                val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))) { results = it }
                 results = merged
                 prefetchStreets(merged)
                 if (merged.isEmpty() && !typed) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
@@ -2981,7 +3003,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (first.isNotEmpty()) results = first
                 local = localJob.await()
             }
-            val merged = postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))
+            val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))) { results = it }
             results = merged
             prefetchStreets(merged)
             if (merged.isEmpty()) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
@@ -3031,6 +3053,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     suspend fun findPlaces(q: String): List<Place> {
         val near = fix?.pos ?: map.center()
         if (!online()) return offlineMatches(q, near)
+        val shops = shopsJob(q, near, typed = false)
+        return withShops(shops, q, near, findNamed(q, near))
+    }
+
+    private suspend fun findNamed(q: String, near: LL?): List<Place> {
         // (free search: the downloaded lists first, as in the main search)
         if (osmOnly) {
             val local = offlineMatches(q, near)
@@ -4030,6 +4057,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { pushJams() } catch (e: Exception) { }
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev)
         map.setRouteNames(routeNamesOf(r))
+        map.setRoadNumbers(RoadRefs.plates(r, Overpass.countryAt(r.pts.first())) { pointAt(r, it).first })
         map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
         map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) })
         drawBends(r)
@@ -4512,7 +4540,25 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun routeLimitsWanted(r: Route): Boolean { val pick = limitPick(); return pick == "auto" || r.from.isBlank() || r.from == pick }
 
     @Volatile private var limSrc = ""
-    private var limDetails = ""
+    /** What each source said about the limit here, and whether a real one disagrees with the sign (for the panel behind it). */
+    var limDetails by mutableStateOf(""); private set
+    var limitDisputed by mutableStateOf(false); private set
+
+    /** Reports the limit where you are to this app's other drivers: km/h, 0 = no general limit, null = the sign shown is right. */
+    fun reportLimit(kmh: Int?) {
+        val f = fix ?: run { toast(L.t("Waiting for GPS"), 2500); return }
+        if (simMode != 0) { toast(Lang.t("In der Demo gibt es nichts zu melden", "Nothing to report in the demo"), 2500); return }
+        val v = kmh ?: speedLimit?.let { Math.round(it * 3.6).toInt() } ?: return
+        val pos = (if (glideOnRoute) gPos else mPos)?.takeIf { Geo.dist(it, f.pos) < 15.0 } ?: f.pos
+        val hd = if (f.speed > 2.0) f.heading else -1.0
+        val what = if (v == 0) Lang.t("kein Limit", "no limit") else if (imperial) "${Math.round(v / 1.609344)} mph" else "$v km/h"
+        scope.launch {
+            val sent = withContext(Dispatchers.IO) { SpeedReports.send(prefs, pos, hd, v) }
+            toast(if (sent) Lang.t("Danke! $what gemeldet", "Thanks! $what reported") else Lang.t("Server nicht erreicht. $what zählt vorerst nur bei dir", "Server not reached. $what counts only for you for now"), 3000)
+            // looked up again at once, so your report shows
+            limitAt = 0L; limitPos = null
+        }
+    }
     /** What the speed limit sign last showed and where it came from, for the problem report (no road names or places). */
     private var limitInfo = ""
     private fun noteLimit(ms: Double, src: String, estimated: Boolean) {
@@ -4777,7 +4823,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val hd = if (p.speed > 2.0) p.heading else -1.0
                     val found = withContext(Dispatchers.IO) { limits.look(look, hd, limitPick(), routeMs, routeFrom) }
                     val r = found.limit
-                    limSrc = found.source; limDetails = found.details
+                    limSrc = found.source; limDetails = found.details; limitDisputed = found.disputed
                     routeOverruled = if (found.against) routeMs else null
                     if (r != null) onFastRoad = r.major || Autobahn.roadOf(r.road) != null
                     if (r != null) {

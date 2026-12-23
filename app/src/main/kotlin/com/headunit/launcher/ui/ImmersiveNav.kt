@@ -1440,6 +1440,7 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
     val discPx = with(LocalDensity.current) { disc.roundToPx() }
     // (made once while the menu is open: eight small pictures)
     val faces = remember(discPx) { com.headunit.launcher.ReportArt.MENU.map { (k, _) -> com.headunit.launcher.ReportArt.disc(k, discPx).asImageBitmap() } }
+    var limit by remember { mutableStateOf(false) }
     val names = listOf(L.t("Police"), L.t("Crash"), L.t("Hazard"), L.t("Broken down"), L.t("Mobile camera"), L.t("Traffic jam"), L.t("Roadworks"), L.t("Road closed"))
     Column(
         Modifier.fillMaxWidth().panel(12.dp, shape, c.panel).border(1.dp, c.line, shape)
@@ -1450,6 +1451,7 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
         // (the road is read here: the menu is only open for a moment, so its changes redrawing it cost nothing)
         val road = engine.roadNow
         LookHeader(L.t("What do you see?"), if (road.isNotBlank()) L.t("Here on {0}", road) else L.t("Here, where you are"), close)
+        if (limit) { LimitChooser(engine, car = false, close); return@Column }
         for (row in com.headunit.launcher.ReportArt.MENU.indices.chunked(4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (i in row) Column(
                 Modifier.weight(1f).fillMaxHeight().clip(Look.TileShape).background(c.tile)
@@ -1462,6 +1464,9 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
                     maxLines = 2, lineHeight = if (big) 19.sp else 16.sp)
             }
         }
+        if (com.headunit.launcher.SpeedReports.on(engine.prefs)) Text(com.headunit.launcher.Lang.t("Tempolimit melden", "Report the speed limit"), color = c.text,
+            fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(Look.TileShape).background(c.tile).pressClick { limit = true }.padding(14.dp))
         if (com.headunit.launcher.SharedReportSync.available && engine.prefs.b(PreferenceKeys.SHARED_SHOW, true)) {
             val shared = engine.prefs.s(PreferenceKeys.SHARED_SEND, "") == "yes"
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
