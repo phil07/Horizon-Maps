@@ -370,6 +370,7 @@ class CarNavSession : Session() {
             override fun onResume(owner: LifecycleOwner) {
                 startCarData()
                 // (the battery widget is refreshed by itself while the car is connected)
+                try { com.headunit.launcher.CarCloud.carConnected = true; com.headunit.launcher.CarCloud.start(carContext) } catch (e: Exception) { com.headunit.launcher.softFail(e) }
                 try { com.headunit.launcher.EvWidget.autoRefreshStart(carContext, Prefs(carContext.applicationContext)) } catch (e: Exception) { com.headunit.launcher.softFail(e) }
             }
             override fun onDestroy(owner: LifecycleOwner) {
@@ -377,6 +378,7 @@ class CarNavSession : Session() {
                 sunHandler.removeCallbacks(sunTick)
                 try { voice.finish(""); com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false } catch (e: Exception) { }
                 stopCarData()
+                com.headunit.launcher.CarCloud.carConnected = false
                 try { com.headunit.launcher.EvWidget.autoRefreshStop() } catch (e: Exception) { com.headunit.launcher.softFail(e) }
                 try { carContext.applicationContext.unregisterComponentCallbacks(phoneThemeWatch) } catch (e: Exception) { }
                 pendingNavWaitToken++

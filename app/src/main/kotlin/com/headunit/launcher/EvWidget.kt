@@ -264,7 +264,7 @@ object EvWidget {
     fun liveReading(p: Prefs, pct: Int, km: Int?) {
         val now = System.currentTimeMillis()
         liveAt = now
-        if (p.s(TAG_SRC, "widget") == "widget" && now - readAt(p) < 10 * 60_000L) return
+        if (widgetFresh(p, now)) return
         if (pct == shownPct(p) && staleCheck?.invoke() == true) return
         publish(p, pct, km ?: fallbackKm(p, pct), "car", now)
     }
@@ -275,8 +275,25 @@ object EvWidget {
     /** The level shown now: this run's last reading, or after a restart the stored one. */
     private fun shownPct(p: Prefs): Int? = nowPct ?: p.s(PreferenceKeys.EV_NOW_PCT, "").toIntOrNull()
 
-    /** A battery level from the car maker's cloud (see [CarCloud]). */
-    fun cloudReading(p: Prefs, pct: Int, km: Int?) = onPct(p, pct, km, "cloud")
+    /** When the car was last seen driving (set by the engine). */
+    @Volatile var droveAt = 0L
+
+    /** A battery level from the car maker's account (see [CarCloud]), which the car reported at [at] (null: not known). */
+    internal fun cloudReading(p: Prefs, pct: Int, km: Int?, at: Long?) {
+        val now = System.currentTimeMillis()
+        if (at == null) { if (!widgetFresh(p, now)) onPct(p, pct, km, "cloud"); return }
+        if (cloudIsNews(minOf(at, now), readAt(p), widgetFresh(p, now), droveAt, now)) publish(p, pct, km ?: fallbackKm(p, pct), "cloud", minOf(at, now))
+    }
+
+    /** The widget comes first, as over the car's own reading. */
+    private fun widgetFresh(p: Prefs, now: Long) = p.s(TAG_SRC, "widget") == "widget" && now - readAt(p) < 10 * 60_000L
+
+    /**
+     * Whether a level reported at [at] is better than the one from [readAt]: only a newer one, and not one from before the last stretch
+     * driven, as the estimate has counted that stretch already (it does count when the last reading is over 6 hours old).
+     */
+    internal fun cloudIsNews(at: Long, readAt: Long, widgetFresh: Boolean, droveAt: Long, now: Long): Boolean =
+        !widgetFresh && at > readAt && (droveAt - at < 3 * 60_000L || now - readAt > 6 * 3_600_000L)
 
     /** A reading from the widget (or the cloud). It replaces the car's value at once. */
     private fun onPct(p: Prefs, pct: Int?, km: Int?, src: String = "widget") {

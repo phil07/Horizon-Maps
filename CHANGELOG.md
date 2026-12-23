@@ -1,12 +1,16 @@
 ## Unreleased
 
 ### New
-- Ladesäulen auf der Karte: Im Elektroauto zeigt die Karte wieder Ladesäulen mit Leistung und Anzahl der Ladepunkte, auf dem Handy und in Android Auto. Weiter herausgezoomt siehst du nur die Schnelllader. Abschaltbar unter Einstellungen > Tanken und Laden > Ihr Elektroauto.
-  EN: Chargers on the map: with an electric car, the map again shows chargers with their power and number of charge points, on the phone and in Android Auto. Zoomed out, only the fast ones show. It can be switched off in Settings > Fuel & charging > Your electric car.
-- Live-Belegung: Wo es offene Live-Daten gibt, steht an der Ladesäule, wie viele Punkte frei sind, zum Beispiel 3/8. Grün heißt etwas frei, Rot alles belegt oder außer Betrieb, Blau unbekannt. Das geht in Baden-Württemberg und, wenn du es einschaltest, in Frankreich und den Niederlanden.
-  EN: Live availability: where open live data exists, the charger shows how many points are free, such as 3/8. Green means some are free, red all in use or out of order, blue not known. This works in Baden-Württemberg and, when you switch it on, in France and the Netherlands.
-- Tippst du eine Ladesäule an, zeigt die Karte des Ortes freie Punkte, Leistung und Anbieter. Mit TomTom-Schlüssel fragt die App dort auch in anderen Gegenden nach, ob etwas frei ist.
-  EN: Tap a charger and its place card shows the free points, power and network. With a TomTom key, the app also asks there whether any are free in other regions.
+- Akkustand über das Hersteller-Konto: Die App holt Akkustand, Reichweite und Ladestatus wieder direkt bei BMW und Mini, bei Volvo oder über Smartcar (viele Marken). Du findest das unter Einstellungen > Tanken und Laden > Ihr Elektroauto. Du brauchst dafür eigene, kostenlose Entwicklerschlüssel; eine frühere Anmeldung bei BMW oder Volvo kann weiter gelten.
+  EN: Battery level from the car maker's account: the app again gets the battery level, range and charging state straight from BMW and Mini, from Volvo, or through Smartcar (many brands). You'll find it in Settings > Fuel & charging > Your electric car. It needs your own free developer keys; an earlier sign-in with BMW or Volvo may still work.
+- Lädt das Auto, zeigt die Akku-Anzeige die restliche Ladezeit, wenn der Hersteller sie meldet.
+  EN: While the car is charging, the battery display shows the charging time left when the maker reports it.
+
+### Improved
+- Das Widget hat weiter Vorrang. Ein Wert vom Hersteller zählt nur, wenn das Auto ihn später gemeldet hat als den bekannten, damit ein alter Stand keinen neueren ersetzt.
+  EN: The widget still comes first. A level from the maker only counts when the car reported it later than the one already known, so an old level doesn't replace a newer one.
+- Beim Wechsel des Anbieters werden die alte Anmeldung und die alten Schlüssel gelöscht.
+  EN: Changing the provider deletes the old sign-in and the old keys.
 
 ## 1.0.246 — 2026-10-28
 

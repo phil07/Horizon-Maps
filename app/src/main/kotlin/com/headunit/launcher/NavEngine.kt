@@ -8994,7 +8994,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     val evHasLearned: Boolean get() = ev.evHasLearned
     /** The battery level is known without being set by hand: from the car maker's widget or the car itself (Android Auto). */
     val evLive: Boolean get() = ev.evNowPct() != null
-    val evFromWidget: Boolean get() = EvWidget.source(prefs) == "widget"
+    /** Where the battery level is from, for the route options. */
+    val evSource: String get() = when (EvWidget.source(prefs)) {
+        "widget" -> Lang.t("aus dem Widget", "from the widget")
+        "cloud" -> Lang.t("vom Hersteller", "from the car maker")
+        else -> L.t("from car")
+    }
     /** The battery level now: the last reading (or the level set before the trip) less what has been driven since. */
     fun evNowPct(): Int = Math.round(ev.evNowEstimatePct()).toInt()
 
@@ -9061,7 +9066,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun evDrive(speed: Double, prev: LL?, cur: LL, d: Double) {
         when {
             speed <= 0.8 -> ev.evIdle()
-            d in 3.0..200.0 -> ev.evTrack(speed, d)
+            d in 3.0..200.0 -> { EvWidget.droveAt = System.currentTimeMillis(); ev.evTrack(speed, d) }
             // a gap in the GPS (a tunnel): the way along the route counts, or nothing is learned from this stretch
             d > 200.0 && prev != null -> if (!(d < 5000.0 && ev.evGapOnRoute(speed, prev, cur, d))) ev.evGapBad = true
         }

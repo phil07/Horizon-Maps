@@ -599,6 +599,27 @@ internal object PreferenceKeys {
     /** The preferred charging networks (ids of ChargeOperators), and the most extra minutes they may cost. */
     const val EV_PREF_OPS = "evprefops"
     const val EV_PREF_MIN = "evprefmin"
+    // the battery level from the car maker's account (CarCloud.kt)
+    const val CLOUD = "cloudprov"
+    const val CLOUD_ID = "cloudid"
+    const val CLOUD_SECRET = "cloudsecret"
+    const val CLOUD_VCC = "cloudvcc"
+    const val CLOUD_ACCESS = "cloudaccess"
+    const val CLOUD_REFRESH = "cloudrefresh"
+    const val CLOUD_EXPIRES = "cloudexp"
+    const val CLOUD_STATE = "cloudstate"
+    const val CLOUD_VERIFIER = "cloudverifier"
+    /** The car: its number (VIN), or Smartcar's own for it. */
+    const val CLOUD_VEHICLE = "cloudveh"
+    const val CLOUD_SC_USER = "cloudscuser"
+    const val CLOUD_SC_CONN = "cloudscconn"
+    const val CLOUD_CONTAINER = "cloudcontainer"
+    const val CLOUD_CALLS = "cloudcalls"
+    /** How often it's asked (minutes); the maker's name is added ("cloudratebmw"). */
+    const val CLOUD_RATE = "cloudrate"
+    const val CLOUD_CHARGING = "cloudcharging"
+    const val CLOUD_CHARGE_MIN = "cloudchargemin"
+    const val CLOUD_AT = "cloudat"
     const val CHARGERS_ON_MAP = "chargersonmap"
     /** Charger files for France, the Netherlands and Brussels (big, so only when switched on). */
     const val CHARGERS_ABROAD = "frchargers"
@@ -667,7 +688,11 @@ class Prefs(ctx: Context) {
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
             "herekey", "esrikey", "maptilerkey", "mapillarykey", PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
-            "cloudsecret", "cloudvcc", "cloudaccess", "cloudrefresh", "cloudverifier", "cloudscuser", "cloudscconn")
+            PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
+            PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
+        /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
+        val NOT_BACKED_UP = setOf(PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
+            PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER)
         /** What this app starts with where the code it's built on starts differently (until you choose yourself). */
         val OWN_DEFAULTS = mapOf(
             // (in Germany a camera warning may not be on by itself while driving, and the other warnings are asked for, not given)
@@ -700,7 +725,7 @@ class Prefs(ctx: Context) {
      */
     fun exportJson(includeKeys: Boolean = false): String = synchronized(LOCK) {
         val o = JSONObject()
-        raw.forEach { (k, v) -> if (includeKeys || k !in SECRET_KEYS) o.put(k, v) }
+        raw.forEach { (k, v) -> if (k !in NOT_BACKED_UP && (includeKeys || k !in SECRET_KEYS)) o.put(k, v) }
         o.toString(2)
     }
 
@@ -719,7 +744,7 @@ class Prefs(ctx: Context) {
             val text0 = if (value == JSONObject.NULL) "" else value.toString()
             // API keys are restored when the backup has them (it was made with "Include API keys"); an empty one in the file
             // never wipes a key that's already set here
-            if (k in SECRET_KEYS && text0.isBlank()) continue
+            if (k in NOT_BACKED_UP || (k in SECRET_KEYS && text0.isBlank())) continue
             pending[k] = text0
         }
         // (a backup from before the app was rebuilt has the names and units of then)

@@ -176,6 +176,9 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
+        // (the car maker's account is asked while the app is in front, or guiding in the background)
+        CarCloud.phoneInUse = cloudInUse
+        CarCloud.start(applicationContext)
         if (savedInstanceState == null) handleShared(intent)
 
         val wanted = arrayListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -314,9 +317,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A destination shared from another app (a Google Maps link, a geo: link or an address). */
+    private val cloudInUse: () -> Boolean = { engine.appVisible || (engine.route != null && !engine.previewing) }
+
     private fun handleShared(i: android.content.Intent?) {
         // the Close button on the notification (desko1973, #439): as Close Horizon Nav in the app's menu
         if (i?.action == NavService.ACTION_CLOSE) { closeApp(); return }
+        if (CarCloud.handle(applicationContext, engine.prefs, i)) return
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true
@@ -376,7 +382,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (::engine.isInitialized) { engine.appVisible = true; SessionWatch.resumed(applicationContext) }
+        if (::engine.isInitialized) { engine.appVisible = true; CarCloud.start(applicationContext); SessionWatch.resumed(applicationContext) }
     }
 
     override fun onStop() {
@@ -394,6 +400,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         if (!::engine.isInitialized) return
         if (!RouteSync.carConnected()) NavService.stop(applicationContext)
+        // (not when the app was opened again meanwhile)
+        if (CarCloud.phoneInUse === cloudInUse) CarCloud.phoneInUse = { false }
         engine.shutdown()
     }
 }

@@ -1882,7 +1882,7 @@ internal fun ImmSpeed(engine: NavEngine) {
 }
 
 /** What the electric car's battery pill says: the level (%), the range (km), whether it's charging and how old the reading is (minutes). */
-private data class EvNow(val pct: Int, val km: Int?, val charging: Boolean, val ageMin: Long)
+private data class EvNow(val pct: Int, val km: Int?, val charging: Boolean, val ageMin: Long, val chargeMin: Int?)
 
 /**
  * The electric car's battery level and range: the last reading (car maker's widget or the car) moved on by what has been driven or
@@ -1895,7 +1895,7 @@ private fun EvBattery(engine: NavEngine) {
     val now by androidx.compose.runtime.produceState<EvNow?>(null, engine) {
         while (true) {
             value = if (com.headunit.launcher.EvWidget.readAt(engine.prefs) <= 0) null
-                else EvNow(Math.round(engine.ev.evNowEstimatePct()).toInt(), engine.ev.evEstimateKm(), engine.ev.evCharging(), engine.ev.evNowAgeMin() ?: 0L)
+                else EvNow(Math.round(engine.ev.evNowEstimatePct()).toInt(), engine.ev.evEstimateKm(), engine.ev.evCharging() || com.headunit.launcher.CarCloud.charging(engine.prefs), engine.ev.evNowAgeMin() ?: 0L, com.headunit.launcher.CarCloud.chargeMinLeft(engine.prefs))
             delay(2000L)
         }
     }
@@ -1906,6 +1906,7 @@ private fun EvBattery(engine: NavEngine) {
         Icon(if (e?.charging == true) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
         Text((if (old) "ca. " else "") + "${e?.pct ?: "–"} %", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
         e?.km?.let { Text("· " + Geo.fmtDist(it * 1000.0, engine.imperial), color = c.text, fontSize = 18.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
+        e?.chargeMin?.let { Text(com.headunit.launcher.Lang.t("· noch $it min", "· $it min left"), color = Good, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
         if (old && e != null) Text("· ${if (e.ageMin < 120) "${e.ageMin} min" else "${e.ageMin / 60} h"}", color = if (e.ageMin > 60) Warn else c.sub, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }

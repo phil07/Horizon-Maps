@@ -37,6 +37,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Ladesäulenregister der Bundesnetzagentur (abgefragt beim Kartendienst ArcGIS Online von Esri, USA) | Nur bei Elektroautos: Ladesäulen auf der Karte (abschaltbar) und für die Planung der Ladestopps, wenn der Akku nicht bis zum Ziel reicht | Kartenausschnitt; für die Planung die Route als Linie, ohne Start- und Zieladresse |
 | Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen auf der Karte und für die Planung der Ladestopps | Kartenausschnitt, die Route als Linie, dein Schlüssel |
 | MobiData BW (Baden-Württemberg); nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
+| BMW Group (Deutschland), Volvo Cars (Schweden), Smartcar Inc. (USA), nur wenn du das Konto einrichtest | Akkustand, Reichweite und Ladestatus deines Elektroautos | Deine Anmeldung und deine Schlüssel, Fahrzeugkennung; siehe Abschnitt „Hersteller-Konto“ |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß) bzw. Gebiete geladen werden; keine Suchbegriffe |
@@ -49,6 +50,15 @@ Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. E
 ## Ladestand aus dem Widget
 
 Für ein Elektroauto kannst du das Widget der App deines Autoherstellers auswählen. Die App liest Ladestand und Reichweite daraus auf deinem Gerät und sendet sie an keinen eigenen Dienst. Ist „Widget automatisch aktualisieren“ eingeschaltet, stößt die App das Widget regelmäßig an; dann fragt die App des Herstellers bei dessen Server nach, nach dessen Datenschutzbestimmungen.
+
+## Hersteller-Konto
+
+Wenn du unter Einstellungen > Tanken und Laden ein Konto bei BMW oder Mini, Volvo oder Smartcar einrichtest, holt die App Akkustand, Reichweite und Ladestatus deines Elektroautos dort ab. Dafür nutzt du dein eigenes Konto und deine eigenen Entwicklerschlüssel. Du meldest dich im Browser auf der Seite des Anbieters an; dein Passwort sieht die App nicht, sie erhält nur Zugangs- und Erneuerungstoken.
+
+- **Gespeichert:** Secret, Schlüssel und Tokens liegen verschlüsselt auf deinem Gerät, ebenso bei Smartcar deine Nutzer- und Verbindungs-ID. Die Fahrzeugnummer (VIN) bleibt ebenfalls auf dem Gerät. Tokens, Nutzer-ID und VIN kommen nie in eine Sicherung, Secret und Schlüssel nur, wenn du die Schlüssel ausdrücklich mitsicherst.
+- **Wann abgerufen wird:** nur solange die App offen ist, eine Route läuft oder Android Auto verbunden ist, im eingestellten Abstand.
+- **Wer die Daten bekommt:** Die Anfragen gehen direkt vom Gerät an den Hersteller bzw. an Smartcar, das sie an den Hersteller weiterleitet. Es gibt keinen Server der App dazwischen.
+- **Abmelden:** Die App beendet die Anmeldung bei Volvo und Smartcar und entfernt bei BMW ihren Datencontainer. Danach löscht sie Tokens und Fahrzeugdaten auf deinem Gerät. Die Freigabe bei BMW entfernst du selbst im My-BMW-Portal; die App weist dich darauf hin. Wechselst du den Anbieter, werden auch die alten Schlüssel gelöscht.
 
 ## Geteilte Meldungen
 

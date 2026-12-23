@@ -279,7 +279,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         // (1% a tap, and held down it runs on: it went in tens, so 32% or 35% couldn't be set, Dry-Secretary2456)
         val setPct = { d: Int -> engine.prefs.put(PreferenceKeys.EV_CHARGE_PCT, (engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100) + d).coerceIn(5, 100)) }
         // (the level from the car maker's widget, or the car's own over Android Auto, when there is one: nothing to set then)
-        if (engine.evLive) Text("${engine.evNowPct()}% · " + if (engine.evFromWidget) com.headunit.launcher.Lang.t("aus dem Widget", "from the widget") else L.t("from car"), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+        if (engine.evLive) Text("${engine.evNowPct()}% · " + engine.evSource, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
         else {
             StepPill("−", { setPct(-1) }, { engine.refreshEvPlan() })
             Text("$pct%", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
