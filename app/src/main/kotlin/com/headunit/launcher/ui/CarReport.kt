@@ -86,6 +86,7 @@ internal fun CarReportPanel(engine: NavEngine, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tile("traffic", Icons.Rounded.Traffic, L.t("Traffic jam"), Color(0xFFB01C2E), Color.White, Modifier.weight(1f))
             tile("mobilecam", Icons.Rounded.CameraAlt, L.t("Mobile camera"), Color(0xFF1E66F5), Color.White, Modifier.weight(1f))
+            tile("fixedcam", Icons.Rounded.CameraAlt, com.headunit.launcher.Lang.t("Fester Blitzer", "Fixed camera"), Color(0xFFD93B3B), Color.White, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tile("roadworks", Icons.Rounded.Construction, L.t("Roadworks"), Color(0xFFF97316), Color(0xFF2A1600), Modifier.weight(1f))

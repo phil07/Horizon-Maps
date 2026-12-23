@@ -11,7 +11,9 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.File
 
 /** A GPX track you imported (GitHub #153): [len] in metres, [at] when it was imported. */
-class GpxTrack(val id: String, val name: String, val len: Double, val at: Long, val pts: List<LL>, val group: String = "", val start: LL? = null)
+class GpxTrack(val id: String, val name: String, val len: Double, val at: Long, val pts: List<LL>, val group: String = "", val start: LL? = null,
+               /** The file's waypoints: the stops on the way (original #710). */
+               val stops: List<Place> = emptyList())
 
 /**
  * GPX tracks (GitHub #153): imported from a .gpx file (Komoot, Strava, Garmin, a track you recorded…), kept in files/gpx, shown on
@@ -59,7 +61,7 @@ object GpxStore {
                 // where it starts (the first point), for the search's distance
                 val a = o.optJSONArray("pts")
                 val st = if (a != null && a.length() >= 2) LL(a.getDouble(0), a.getDouble(1)) else null
-                GpxTrack(f.nameWithoutExtension, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), emptyList(), o.optString("group"), st)
+                GpxTrack(f.nameWithoutExtension, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), emptyList(), o.optString("group"), st, stopsOf(o))
             } catch (e: Exception) { null }
         }.sortedByDescending { it.at }
     } catch (e: Exception) { emptyList() }
@@ -75,7 +77,7 @@ object GpxStore {
             val o = JSONObject(f.readText()).put("group", g)
             f.writeText(o.toString())
         } catch (e: Exception) { return }
-        tracks = tracks.map { if (it.id == id) GpxTrack(it.id, it.name, it.len, it.at, emptyList(), g, it.start) else it }
+        tracks = tracks.map { if (it.id == id) GpxTrack(it.id, it.name, it.len, it.at, emptyList(), g, it.start, it.stops) else it }
     }
 
     /** Renames a group: every track in it moves to the new name. */
@@ -92,7 +94,7 @@ object GpxStore {
         val pts = ArrayList<LL>(a.length() / 2)
         var i = 0
         while (i + 1 < a.length()) { pts += LL(a.getDouble(i), a.getDouble(i + 1)); i += 2 }
-        GpxTrack(id, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), pts, o.optString("group"), pts.firstOrNull())
+        GpxTrack(id, o.optString("name"), o.optDouble("len", 0.0), o.optLong("at", 0L), pts, o.optString("group"), pts.firstOrNull(), stopsOf(o))
     } catch (e: Exception) { null }
 
     fun delete(c: Context, id: String) {
@@ -102,7 +104,7 @@ object GpxStore {
 
     /** Imports the picked file. Null when it worked, or why it didn't. (Call off the main thread.) */
     fun import(c: Context, uri: Uri): String? {
-        val (name, raw) = try { c.contentResolver.openInputStream(uri)?.use { parse(it) } ?: return L.t("Couldn't open that file") }
+        val (name, raw, marks) = try { c.contentResolver.openInputStream(uri)?.use { parse(it) } ?: return L.t("Couldn't open that file") }
             catch (e: Exception) { return L.t("That isn't a GPX file") }
         if (raw.size < 2) return L.t("That file has no track in it")
         // merge points closer than 15 m, then cap the count
@@ -122,9 +124,11 @@ object GpxStore {
         val arr = JSONArray()
         for (p in pts) { arr.put(Math.round(p.lat * 1e6) / 1e6); arr.put(Math.round(p.lon * 1e6) / 1e6) }
         val o = JSONObject().put("name", title).put("len", len).put("at", System.currentTimeMillis()).put("pts", arr)
+        val stops = marks.take(MAX_STOPS)
+        if (stops.isNotEmpty()) o.put("wpts", JSONArray().also { a -> for (s in stops) a.put(JSONObject().put("la", s.pos.lat).put("lo", s.pos.lon).put("n", s.name)) })
         return try {
             File(dir(c), "$id.json").writeText(o.toString())
-            val t = GpxTrack(id, title, len, System.currentTimeMillis(), emptyList(), "", pts.first())
+            val t = GpxTrack(id, title, len, System.currentTimeMillis(), emptyList(), "", pts.first(), stops)
             android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = listOf(t) + tracks.filter { it.id != id } }
             null
         } catch (e: Exception) { "Couldn't save the track" }
@@ -132,13 +136,13 @@ object GpxStore {
 
     /**
      * The track's name and points: the track points (trkpt) of every segment, or failing those a route's points (rtept), or
-     * failing those its waypoints (wpt) in order.
+     * failing those its waypoints (wpt) in order. And the waypoints with their names, whatever the points came from.
      */
-    private fun parse(input: java.io.InputStream): Pair<String, List<LL>> {
+    private fun parse(input: java.io.InputStream): Triple<String, List<LL>, List<Place>> {
         val p = android.util.Xml.newPullParser()
         p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
         p.setInput(input, null)
-        val trk = ArrayList<LL>(); val rte = ArrayList<LL>(); val wpt = ArrayList<LL>()
+        val trk = ArrayList<LL>(); val rte = ArrayList<LL>(); val wpt = ArrayList<LL>(); val names = HashMap<Int, String>()
         var name = ""
         var inTrkOrRte = 0
         var inWpt = false
@@ -158,7 +162,8 @@ object GpxStore {
                             if (++read > 400_000) break
                         }
                     }
-                    "name" -> if (name.isBlank() && !inWpt && (inTrkOrRte > 0 || p.depth <= 3)) name = try { p.nextText().trim() } catch (e: Exception) { "" }
+                    "name" -> if (inWpt) { try { names[wpt.size - 1] = p.nextText().trim().take(60) } catch (e: Exception) { } }
+                        else if (name.isBlank() && !inWpt && (inTrkOrRte > 0 || p.depth <= 3)) name = try { p.nextText().trim() } catch (e: Exception) { "" }
                 }
             } else if (ev == XmlPullParser.END_TAG) {
                 val tag = p.name.substringAfter(':')
@@ -167,7 +172,46 @@ object GpxStore {
             }
             ev = p.next()
         }
-        return name to (if (trk.size >= 2) trk else if (rte.size >= 2) rte else wpt)
+        return Triple(name, if (trk.size >= 2) trk else if (rte.size >= 2) rte else wpt,
+            wpt.mapIndexed { i, q -> Place(names[i].orEmpty().ifBlank { Lang.t("Wegpunkt ", "Waypoint ") + (i + 1) }, "", q) })
+    }
+
+    private const val MAX_STOPS = 60
+    /** The most stops one drive takes (TomTom allows 150 points in all, the track's own among them). */
+    const val DRIVE_STOPS = 25
+
+    private fun stopsOf(o: JSONObject): List<Place> {
+        val a = o.optJSONArray("wpts") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { Place(it.optString("n"), "", LL(it.optDouble("la"), it.optDouble("lo"))) } }
+    }
+
+    /** How far along [pts] each place is that lies by it (within 400 m), in order; the ones at its very start and end are left out. */
+    fun along(pts: List<LL>, places: List<Place>): List<Pair<Place, Double>> {
+        if (pts.size < 2) return emptyList()
+        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
+        return places.mapNotNull { p ->
+            val k = 111_320.0 * Math.cos(Math.toRadians(p.pos.lat)); var bd = Double.MAX_VALUE; var bo = 0.0
+            for (i in 0 until pts.size - 1) {
+                val ax = (pts[i].lon - p.pos.lon) * k; val ay = (pts[i].lat - p.pos.lat) * 110_540.0
+                val dx = (pts[i + 1].lon - pts[i].lon) * k; val dy = (pts[i + 1].lat - pts[i].lat) * 110_540.0
+                val l2 = dx * dx + dy * dy
+                val t = if (l2 > 0.0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
+                val d = Math.hypot(ax + dx * t, ay + dy * t)
+                if (d < bd) { bd = d; bo = cum[i] + (cum[i + 1] - cum[i]) * t }
+            }
+            if (bd <= 400.0 && bo > 100.0 && bo < cum.last() - 100.0) p to bo else null
+        }.sortedBy { it.second }
+    }
+
+    /** [stops] with the [track]'s points put in between, by how far along the track they are; a stop you added yourself (null) comes where it is. */
+    fun merged(stops: List<Pair<LL, Double?>>, track: List<Pair<LL, Double>>): List<LL> {
+        val out = ArrayList<LL>(); var i = 0
+        for ((p, at) in stops) {
+            if (at != null) while (i < track.size && track[i].second < at) out += track[i++].first
+            out += p
+        }
+        while (i < track.size) out += track[i++].first
+        return out
     }
 
     /**

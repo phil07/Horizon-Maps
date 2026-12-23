@@ -299,6 +299,7 @@ internal fun DockSpeed(engine: NavEngine) {
 @Composable
 internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int) {
     val c = LocalVw.current
+    val icons = tripIcons()
     Column {
         // (the numbers big and their units small, "1 h 25 min", so a long trip fits too)
         val big = if (time.length > 7) 27.sp else 36.sp
@@ -306,14 +307,16 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
             for (m in Regex("\\d+|\\D+").findAll(time)) if (m.value[0].isDigit()) append(m.value)
                 else { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = big * 0.56f, fontWeight = FontWeight.Bold)); append(m.value); pop() }
         } }
-        Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp)
-        Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
+        val figure = @Composable { Text(left, color = delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp) }
+        if (icons) FigureIcon(TripIcon.LEFT, L.t("time left"), 24.dp) { figure() } else figure()
+        if (!icons || delayMin >= 1) Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
             fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
     }
     Column {
         // (a 12-hour clock, "2:12 PM", is a little smaller so it fits)
-        Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-        Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+        val at = @Composable { Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+        val far = @Composable { Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp)) }
+        if (icons) { FigureIcon(TripIcon.ARRIVE, L.t("arrival"), 18.dp) { at() }; FigureIcon(TripIcon.DIST, L.t("to go"), 18.dp) { far() } } else { at(); far() }
     }
 }
 

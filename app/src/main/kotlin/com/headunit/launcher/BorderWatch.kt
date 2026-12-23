@@ -52,7 +52,7 @@ internal class BorderWatch(private val n: NavEngine) {
             toldVignette += need.cc
             n.raiseAlert("toll", Lang.t("Vignette nötig: ", "Vignette needed: ") + Countries.name(need.cc), 15_000, force = true,
                 sub = Lang.t("In etwa ", "In about ") + Geo.fmtDist(need.off - at, n.imperial))
-            n.speak(Vignette.spoken(need.cc), true)
+            n.speak(L.spoken { Vignette.spoken(need.cc) }, true)
             return
         }
         if (!n.prefs.b(PreferenceKeys.BORDER_NOTE, true)) return
@@ -60,6 +60,6 @@ internal class BorderWatch(private val n: NavEngine) {
         toldBorder += next.cc
         val info = BorderDrivingInfo.forCountry(next.cc) ?: return
         n.raiseAlert("border", info.country, 15_000, force = true, sub = info.short(limits = !Vehicle.lorry))
-        n.speak(info.spoken(limits = !Vehicle.lorry), true)
+        n.speak(L.spoken { info.spoken(limits = !Vehicle.lorry) }, true)
     }
 }

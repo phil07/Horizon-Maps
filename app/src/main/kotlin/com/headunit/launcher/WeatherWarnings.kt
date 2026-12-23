@@ -171,7 +171,7 @@ internal class WeatherWatch(private val n: NavEngine) {
                     said += w.id
                     val (what, where) = w.text(t)
                     n.raiseAlert("rain", what, 12_000, force = true, sub = where)
-                    n.speak("$what, $where", true)
+                    n.speak(L.spoken { w.text(t).let { (a, b) -> "$a, $b" } }, true)
                 }
             } catch (e: java.io.IOException) { }   // (asked again in 10 minutes)
             catch (e: org.json.JSONException) { softFail(e) }

@@ -217,10 +217,10 @@ class EvTrip(private val n: NavEngine) {
             put = p.stops
             if (have.isEmpty()) {
                 n.toast(Lang.t("Ladestopp eingeplant: ", "Charging stop added: ") + names, 7000)
-                n.speak(Lang.t("Der Akku reicht nicht bis zum Ziel. Ein Ladestopp ist eingeplant.", "The battery won't reach the destination. A charging stop has been added."), true)
+                n.speak(L.spoken { Lang.t("Der Akku reicht nicht bis zum Ziel. Ein Ladestopp ist eingeplant.", "The battery won't reach the destination. A charging stop has been added.") }, true)
             } else {
                 n.toast(Lang.t("Ladestopps neu geplant: ", "Charging stops planned again: ") + names, 7000)
-                n.speak(Lang.t("Die Ladestopps sind neu geplant.", "The charging stops have been planned again."), true)
+                n.speak(L.spoken { Lang.t("Die Ladestopps sind neu geplant.", "The charging stops have been planned again.") }, true)
             }
         }
     }

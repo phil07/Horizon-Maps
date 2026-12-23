@@ -66,8 +66,8 @@ internal class MotorwayWatch(private val n: NavEngine) {
             if (near) said.add(i.id + "far")
             n.raiseAlert("wrongdriver", Lang.t("Falschfahrer in ${Geo.fmtDist(ahead, n.imperial)}", "Wrong-way driver in ${Geo.fmtDist(ahead, n.imperial)}"), 15_000, force = true,
                 sub = Lang.t("Rechts fahren, nicht überholen", "Keep right, don't overtake"))
-            n.speak(Lang.t("Achtung, Falschfahrer gemeldet, in ${Geo.spoken(ahead, n.imperial)}. Bitte rechts fahren und nicht überholen.",
-                "Warning, wrong-way driver reported ${Geo.spoken(ahead, n.imperial)} ahead. Keep right and don't overtake."), true)
+            n.speak(L.spoken { Lang.t("Achtung, Falschfahrer gemeldet, in ${Geo.spoken(ahead, n.imperial)}. Bitte rechts fahren und nicht überholen.",
+                "Warning, wrong-way driver reported ${Geo.spoken(ahead, n.imperial)} ahead. Keep right and don't overtake.") }, true)
             return
         }
     }
@@ -91,7 +91,7 @@ internal class MotorwayWatch(private val n: NavEngine) {
         remindedAt = now
         n.raiseAlert("rescuelane", Lang.t("Rettungsgasse bilden", "Form a rescue lane"), 15_000, force = true,
             sub = Lang.t("Linke Spur nach links, alle anderen nach rechts", "Left lane to the left, all others to the right"))
-        n.speak(Lang.t("Stau. Rettungsgasse bilden: linke Spur nach links, alle anderen nach rechts.", "Traffic jam. Form a rescue lane: left lane to the left, all others to the right."), true)
+        n.speak(L.spoken { Lang.t("Stau. Rettungsgasse bilden: linke Spur nach links, alle anderen nach rechts.", "Traffic jam. Form a rescue lane: left lane to the left, all others to the right.") }, true)
     }
 
     companion object {

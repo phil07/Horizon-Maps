@@ -263,8 +263,15 @@ internal fun ImmPill(text: String, onClick: () -> Unit, icon: ImageVector? = nul
 }
 
 @Composable
-internal fun ImmStat(value: String, label: String, color: Color, compact: Boolean = false, readable: Boolean = false) {
+internal fun ImmStat(value: String, label: String, color: Color, compact: Boolean = false, readable: Boolean = false, icon: ImageVector? = null, note: Boolean = false) {
     val c = LocalVw.current
+    if (icon != null && tripIcons()) {
+        FigureIcon(icon, label, if (compact) 17.dp else 20.dp) {
+            Text(value, color = color, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (note) Text(label, color = c.sub, fontSize = if (compact) 11.sp else 12.sp, maxLines = 1, softWrap = false)
+        }
+        return
+    }
     Column {
         Text(value, color = color, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         Text(label, color = c.sub, fontSize = if (readable) legible(if (compact) 11f else 12f) else if (compact) 11.sp else 12.sp, maxLines = 1, softWrap = false)
@@ -1507,6 +1514,9 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
                     maxLines = 2, lineHeight = if (big) 19.sp else 16.sp)
             }
         }
+        Text(com.headunit.launcher.Lang.t("Fester Blitzer fehlt hier", "A fixed camera is missing here"), color = c.text,
+            fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(Look.TileShape).background(c.tile).pressClick { engine.report("fixedcam"); close() }.padding(14.dp))
         if (com.headunit.launcher.SpeedReports.on(engine.prefs)) Text(com.headunit.launcher.Lang.t("Tempolimit melden", "Report the speed limit"), color = c.text,
             fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(Look.TileShape).background(c.tile).pressClick { limit = true }.padding(14.dp))
@@ -1788,10 +1798,10 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim)
-                    ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim)
-                    ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim)
-                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                    ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim, icon = TripIcon.ARRIVE)
+                    ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim, icon = TripIcon.DIST)
+                    if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim, icon = TripIcon.BATTERY, note = engine.evHasLearned)
                 }
                 // send your arrival time (WhatsApp, a text...): only while stopped, so nobody picks a contact while driving (#213)
                 val shareCtx = androidx.compose.ui.platform.LocalContext.current
@@ -1837,10 +1847,10 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                     val figures: @Composable (Modifier) -> Unit = { m ->
                         // (grouped together on the left: spread across the card they looked stretched out)
                         Row(m, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true)
-                            ImmStat(e.arrive, L.t("arrival"), c.text, compact = true)
-                            ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true)
-                            if (evStat) ImmStat("$evPct%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true)
+                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                            ImmStat(e.arrive, L.t("arrival"), c.text, compact = true, icon = TripIcon.ARRIVE)
+                            ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, icon = TripIcon.DIST)
+                            if (evStat) ImmStat("$evPct%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true, icon = TripIcon.BATTERY, note = engine.evHasLearned)
                         }
                     }
                     val smallButtons: @Composable (Modifier) -> Unit = { m ->
@@ -2527,9 +2537,9 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             // (the figures take what room is left and are clipped if the screen is too narrow or its text too large, so the buttons
             // after them are never pushed off the edge: End went missing that way on a wide, large-text screen, GitHub #341)
             Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, readable = true)
-                ImmStat(e.arrive, L.t("arrival"), c.text, readable = true)
-                ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true)
+                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, readable = true, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                ImmStat(e.arrive, L.t("arrival"), c.text, readable = true, icon = TripIcon.ARRIVE)
+                ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true, icon = TripIcon.DIST)
             }
         }
         // the four things you do on the way, as one row of same-size tiles (fuel on the way, a stop, the sound in words, end)
@@ -3977,9 +3987,9 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                                     .padding(horizontal = 18.dp, vertical = if (sheetLike) 16.dp else 12.dp),
                                 horizontalArrangement = if (sheetLike) Arrangement.SpaceEvenly else Arrangement.spacedBy(24.dp),
                             ) {
-                                ImmStat(Geo.fmtDur(720.0), L.t("time left"), delayTint(0, c.surface))
-                                ImmStat(arrive, L.t("arrival"), c.text)
-                                ImmStat(Geo.fmtDist(8400.0, engine.imperial), L.t("to go"), c.text)
+                                ImmStat(Geo.fmtDur(720.0), L.t("time left"), delayTint(0, c.surface), icon = TripIcon.LEFT)
+                                ImmStat(arrive, L.t("arrival"), c.text, icon = TripIcon.ARRIVE)
+                                ImmStat(Geo.fmtDist(8400.0, engine.imperial), L.t("to go"), c.text, icon = TripIcon.DIST)
                             }
                         }
                         // the speedometer: the app's own, with example figures (just under the limit), so every speed setting shows

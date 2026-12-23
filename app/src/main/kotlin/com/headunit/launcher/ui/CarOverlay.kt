@@ -1142,10 +1142,10 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
             // with nothing between them, they ran into each other when the card was narrow, "19:206.2 …")
             // (each figure keeps its own width, up to its share, so they sit together at the start of the card with a gap between, #507)
             val m = if (share) Modifier.weight(1f, fill = false) else Modifier
-            CarStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) "+${e.delayMin} min" else L.t("left"), dc, m, share)
-            CarStat(e.arrive, L.t("arrive"), c.text, m, share)
-            CarStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, m, share)
-            engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share) }
+            CarStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) "+${e.delayMin} min" else L.t("left"), dc, m, share, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+            CarStat(e.arrive, L.t("arrive"), c.text, m, share, icon = TripIcon.ARRIVE)
+            CarStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, m, share, icon = TripIcon.DIST)
+            engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), if (p < 10) Bad else if (p < 20) Warn else Good, m, share, icon = TripIcon.BATTERY, note = engine.evHasLearned) }
         }
         // the whole route, and other routes (as in the app): Android Auto has no room left for them among its own buttons
         val small: @Composable (androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit, androidx.compose.ui.unit.Dp) -> Unit = { icon, id, act, sz ->
@@ -1163,7 +1163,7 @@ private fun TripCard(engine: NavEngine, actions: CarActions, fill: Boolean, aler
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = if (barShown) 5.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f).clipToBounds().carTap("trip-figs") { actions.stops() }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     DockFigures(e.arrive, Geo.fmtDur(e.secs), Geo.fmtDist(e.dist, engine.imperial), e.delayMin)
-                    engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good) }
+                    engine.evCardPct()?.let { p -> CarStat("$p%", L.t("on arrival"), if (p < 10) Bad else if (p < 20) Warn else Good, icon = TripIcon.BATTERY) }
                 }
                 if ("stop" in on) Box(Modifier.size(sz).clip(carShape(sz)).background(c.tile).carTap("tripstop") { actions.stops() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.AddLocationAlt, L.t("Add stop"), tint = c.accent, modifier = Modifier.size(sz * 0.52f))
@@ -1256,7 +1256,11 @@ private fun carButtonScale(engine: NavEngine): Float = engine.prefs.i(Preference
 
 /** A figure on the car trip card, with a label big enough to read at a glance (the app's own labels were tiny on a car screen). */
 @Composable
-private fun CarStat(value: String, label: String, color: Color, modifier: Modifier = Modifier, fit: Boolean = false) {
+private fun CarStat(value: String, label: String, color: Color, modifier: Modifier = Modifier, fit: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, note: Boolean = false) {
+    if (icon != null && tripIcons()) {
+        FigureIcon(icon, label, 20.dp, modifier) { CarStat(value, if (note) label else "", color, fit = fit) }
+        return
+    }
     val c = LocalVw.current
     Column(modifier) {
         // ([fit]: shrinks a little, down to 15sp, to fit a narrow share of the card, before it would ever be cut short)
@@ -1264,7 +1268,7 @@ private fun CarStat(value: String, label: String, color: Color, modifier: Modifi
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 22.sp, stepSize = 1.sp))
         else Text(value, color = color, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        Text(label, color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        if (label.isNotEmpty()) Text(label, color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

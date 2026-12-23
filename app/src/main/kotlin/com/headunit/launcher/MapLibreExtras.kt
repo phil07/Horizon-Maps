@@ -271,6 +271,6 @@ object MapExtras {
                     a("step", level, "#8E1C1C", 0.15, "#E03A32", 0.4, "#F39A1E", 0.75, "#2FB55A")))
                 .put("line-width", a("interpolate", a("exponential", 1.5), a("zoom"), 9, 1.0, 13, 2.2, 16, 4.0, 19, 8.0))
                 .put("line-offset", a("interpolate", a("exponential", 1.5), a("zoom"), 9, off(0.8), 13, off(2.0), 16, off(5.0), 19, off(14.0)))
-                .put("line-opacity", 0.85))
+                .put("line-opacity", 0.95))
     }
 }

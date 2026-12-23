@@ -52,9 +52,9 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(engine.dest?.name ?: L.t("Your destination"), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc)
-                        ImmStat(e.arrive, L.t("arrival"), c.text)
-                        ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text)
+                        ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                        ImmStat(e.arrive, L.t("arrival"), c.text, icon = TripIcon.ARRIVE)
+                        ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, icon = TripIcon.DIST)
                     }
                 }
                 ImmPill(L.t("End route"), { engine.endRoute() }, icon = Icons.Rounded.Close)

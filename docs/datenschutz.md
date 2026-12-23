@@ -107,7 +107,7 @@ Die App sendet keine Absturzberichte automatisch. Wenn du in den Einstellungen s
 
 ## Speicherdauer und Löschen
 
-Für eine passende Ankunftszeit merkt sich die App Start, Ziel, Uhrzeit und Dauer deiner letzten 300 Fahrten. Das bleibt auf dem Gerät. Löschen kannst du es unter Einstellungen > Tanken und Laden > „Gelerntes vergessen“. Außerdem merkt sie sich, wo und in welcher Richtung das Auto zuletzt angehalten hat, damit der Pfeil beim Start richtig zeigt. Auch das bleibt auf dem Gerät.
+Für eine passende Ankunftszeit merkt sich die App Start, Ziel, Uhrzeit und Dauer deiner letzten 300 Fahrten. Das bleibt auf dem Gerät. Löschen kannst du es unter Einstellungen > Tanken und Laden > „Gelerntes vergessen“. Außerdem merkt sie sich, wo und in welcher Richtung das Auto zuletzt angehalten hat, damit der Pfeil beim Start richtig zeigt. Feste Blitzer, die du selbst einträgst, speichert sie mit Ort und Richtung. Auch das bleibt auf dem Gerät.
 
 Alle lokal gespeicherten Daten löschst du, indem du die App-Daten in den Android-Einstellungen löschst oder die App deinstallierst.
 

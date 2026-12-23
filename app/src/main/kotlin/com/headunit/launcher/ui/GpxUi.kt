@@ -84,7 +84,7 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(t.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(Geo.fmtDist(t.len, engine.imperial), color = c.sub, fontSize = 13.sp)
+                        Text(Geo.fmtDist(t.len, engine.imperial) + stopCount(t), color = c.sub, fontSize = 13.sp)
                     }
                     if (ask) {
                         SButton(L.t("Yes, delete"), danger = true) { GpxStore.delete(ctx, t.id); ask = false }
@@ -139,6 +139,9 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
     }
 }
 
+/** " · 3 stops": the waypoints in the file, which are stops on the way. */
+private fun stopCount(t: GpxTrack): String = when (val n = t.stops.size) { 0 -> ""; 1 -> com.headunit.launcher.Lang.t(" · 1 Wegpunkt", " · 1 waypoint"); else -> com.headunit.launcher.Lang.t(" · $n Wegpunkte", " · $n waypoints") }
+
 /** The card on the map for a track you're looking at: its name and length, how far its start is, Drive this and Close. */
 @Composable
 internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
@@ -152,7 +155,7 @@ internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
         }
         Column(Modifier.weight(1f)) {
             Text(t.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = Geo.fmtDist(t.len, engine.imperial) + (if (toStart != null && toStart > 300.0) " · " + L.t("starts {0} away", Geo.fmtDist(toStart, engine.imperial)) else "")
+            val sub = Geo.fmtDist(t.len, engine.imperial) + stopCount(t) + (if (toStart != null && toStart > 300.0) " · " + L.t("starts {0} away", Geo.fmtDist(toStart, engine.imperial)) else "")
             Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ImmPill(L.t("Navigate"), { engine.driveTrack(t.id) }, filled = true)   // (was "Drive this": bijindas)

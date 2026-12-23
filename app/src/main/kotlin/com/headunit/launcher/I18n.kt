@@ -30,8 +30,30 @@ object L {
     private val tableCodes = listOf("nl", "de", "fr", "es", "it", "pt", "pl", "th", "ja", "id", "bg", "sl", "ro", "eu", "zh", "el", "cs", "fi", "zhs", "sk", "da", "hr", "ms", "hu", "tr", "sr", "ar", "he", "ur", "sv", "bs", "kn", "mr", "nb", "ru", "uk", "vi", "ml", "ta", "ko", "te", "ca", "sq", "esar", "esmx", "zhhk", "ptbr", "mk")
 
     // (a Compose state: screens showing text redraw in the new language as soon as it's changed)
-    var lang: String by androidx.compose.runtime.mutableStateOf(pick("auto"))
-        private set
+    private var appLang: String by androidx.compose.runtime.mutableStateOf(pick("auto"))
+
+    /** The app's language; inside [spoken], the voice's. Everything here ([t], [locale], the ordinals…) goes by it. */
+    val lang: String get() = if (voice == null) appLang else speaking.get() ?: appLang
+
+    /** The language of the spoken directions when it isn't the app's (Settings > Sound & voice, original #672), and its words. */
+    @Volatile private var voice: Phrases? = null
+    private val speaking = ThreadLocal<String?>()
+
+    /** Sets the voice's language from the setting ("" the app's own, or a code). True when it changed. */
+    fun setVoice(setting: String): Boolean {
+        val code = setting.takeIf { s -> supported.any { it.first == s } && s != appLang }
+        if (code == voice?.code) return false
+        voice = code?.let { Phrases(it, if (it == "en") emptyMap() else build(setOf(it))[it].orEmpty()) }
+        return true
+    }
+
+    /** Words to be said: worked out in the voice's language, whatever the app's is. */
+    fun <T> spoken(words: () -> T): T {
+        val v = voice ?: return words()
+        val was = speaking.get()
+        speaking.set(v.code)
+        try { return words() } finally { speaking.set(was) }
+    }
 
     /** The language as a Locale (for the voice, number formats and the route and search services). */
     val locale: Locale get() = when (lang) {
@@ -77,9 +99,9 @@ object L {
     /** Sets the language from the setting ("auto" or a code). True when it changed. */
     fun set(setting: String): Boolean {
         val n = pick(setting)
-        if (n == lang) return false
+        if (n == appLang) return false
         loaded(n)   // the words first, then the switch that redraws the screens, so they find them ready (#570)
-        lang = n
+        appLang = n
         return true
     }
 
@@ -758,6 +780,7 @@ object L {
      */
     private fun loaded(code: String): Map<String, String> {
         phrases.let { if (it.code == code) return it.map }
+        voice?.let { if (it.code == code) return it.map }
         synchronized(this) {
             phrases.let { if (it.code == code) return it.map }
             val built = if (code == "en") emptyMap() else build(setOf(code))[code].orEmpty()

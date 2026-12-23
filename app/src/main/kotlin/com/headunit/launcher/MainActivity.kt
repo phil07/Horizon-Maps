@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         val boot = getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE)
         val prefs = Prefs(applicationContext)
         // Set the chosen language before any recovery or compatibility screen is shown.
-        try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")) } catch (e: Exception) { }
+        try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")); L.setVoice(prefs.s(PreferenceKeys.VOICE_LANG, "")) } catch (e: Exception) { }
         val startedAt = System.currentTimeMillis()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             // (with the version and time, so a report left over from an older version can be told apart)
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         // on Android 10 and older the bars come back whenever anything pops up (a dialog, the keyboard, a system message): hide them again
         @Suppress("DEPRECATION")
         window.decorView.setOnSystemUiVisibilityChangeListener { vis ->
-            if (vis and android.view.View.SYSTEM_UI_FLAG_FULLSCREEN == 0) window.decorView.postDelayed({ if (!isFinishing) hideBars() }, 2500)
+            if (vis and android.view.View.SYSTEM_UI_FLAG_FULLSCREEN == 0 && !com.headunit.launcher.ui.StatusBarUi.over) window.decorView.postDelayed({ if (!isFinishing) hideBars() }, 2500)
         }
 
         // the Mapbox map needs OpenGL ES 3.0: on an older unit, say so plainly instead of showing a black map (or closing)
@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
 
         // Full screen switched on or off in Settings: the bars hide or come back straight away
         lifecycleScope.launch {
-            snapshotFlow { prefs.b(PreferenceKeys.FULLSCREEN, true) }.distinctUntilChanged().collect { hideBars() }
+            snapshotFlow { prefs.b(PreferenceKeys.FULLSCREEN, true) to prefs.b(PreferenceKeys.STATUS_BAR, false) }.distinctUntilChanged().collect { hideBars() }
         }
 
         // the next turn in the navigation notification (for car launchers, watches and other screens that read it);
@@ -192,18 +192,26 @@ class MainActivity : ComponentActivity() {
         // (in a floating or split-screen window the bars stay: hiding them also hides the window's own title bar, the part used
         // to drag, resize and maximise it, so the window was stuck at its size: Grouchy_Promotion with Taskbar)
         val windowed = Build.VERSION.SDK_INT >= 24 && try { isInMultiWindowMode } catch (e: Throwable) { false }
-        if (!full || windowed) { showBars(); return }
+        if (!full || windowed) { com.headunit.launcher.ui.StatusBarUi.over = false; showBars(); return }
+        // (Settings > Screen > Status bar over the map: it stays, see-through, with the map running on under it, original #686)
+        val keep = try { Prefs(applicationContext).b(PreferenceKeys.STATUS_BAR, false) } catch (e: Throwable) { false }
+        com.headunit.launcher.ui.StatusBarUi.over = keep
         try {
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            if (keep) window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) else window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            if (keep) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                @Suppress("DEPRECATION") window.statusBarColor = android.graphics.Color.TRANSPARENT
+                @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
+            }
             WindowCompat.setDecorFitsSystemWindows(window, false)
             cutoutMode(true)
             WindowInsetsControllerCompat(window, window.decorView).apply {
-                hide(WindowInsetsCompat.Type.systemBars())
+                if (keep) { hide(WindowInsetsCompat.Type.navigationBars()); show(WindowInsetsCompat.Type.statusBars()) } else hide(WindowInsetsCompat.Type.systemBars())
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
             if (Build.VERSION.SDK_INT < 30) {
                 @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or (if (keep) window.decorView.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else android.view.View.SYSTEM_UI_FLAG_FULLSCREEN) or
                     android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                     android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
             }

@@ -14,7 +14,7 @@ Horizon Maps is a navigation app for phones, car head units and Android Auto. Th
 
 ## Information stored on your device
 
-The app stores your home, work and saved places, recent searches and destinations, your trip log, imported GPX tracks and your settings. To get your arrival time right, it also remembers where and when your last 300 trips started and ended and how long they took (Settings > Fuel & charging, Forget what it learned, clears this). It also keeps where the car last stopped and which way it faced, so the arrow points the right way when you start. These stay on your device. Uninstalling the app, or clearing its storage, deletes them.
+The app stores your home, work and saved places, recent searches and destinations, your trip log, imported GPX tracks and your settings. To get your arrival time right, it also remembers where and when your last 300 trips started and ended and how long they took (Settings > Fuel & charging, Forget what it learned, clears this). It also keeps where the car last stopped and which way it faced, so the arrow points the right way when you start, and the fixed speed cameras you add yourself, with their position and direction. These stay on your device. Uninstalling the app, or clearing its storage, deletes them.
 
 If you allow Bluetooth, the app also stores the name and Bluetooth address of your cars, to recognise which one you are in, and your last known position when a car disconnects, to remember where you parked. A parking time you start is stored with the place of your car. All of this stays on your device; your cars are part of a backup only if you make one yourself. You can switch Bluetooth off in Settings.
 

@@ -44,7 +44,7 @@ internal class FuelRange(private val n: NavEngine) {
         val metres = km * 1000.0
         val text = Lang.t("Tank reicht noch etwa ", "Fuel for about ") + Geo.fmtDist(metres, n.imperial)
         n.raiseAlert("fuel", text, 12_000, force = true)
-        n.speak(Lang.t("Der Tank reicht noch für etwa ", "Fuel for about ") + Geo.spoken(metres, n.imperial), true)
+        n.speak(L.spoken { Lang.t("Der Tank reicht noch für etwa ", "Fuel for about ") + Geo.spoken(metres, n.imperial) }, true)
         n.scope.launch {
             val st = withContext(Dispatchers.IO) { try { nearest(r, p.pos, metres) } catch (e: Exception) { softFail(e); null } } ?: return@launch
             n.raiseAlert("fuel", text, 15_000, force = true, sub = Lang.t("Nächste Tankstelle: ", "Nearest station: ") + st.place.name + " · " + Geo.fmtDist(st.dist, n.imperial))

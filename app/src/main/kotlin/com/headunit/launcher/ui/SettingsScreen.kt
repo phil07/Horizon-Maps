@@ -574,7 +574,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
-        SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, L.t("On your route line and the trip card's route bar, the traffic colours run into each other instead of changing in steps"))
+        SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, Lang.t("Auf der Route, dem Routenbalken und den Straßen um dich gehen die Verkehrsfarben ineinander über, statt hart zu wechseln", "On your route line, the trip card's route bar and the roads round you, the traffic colours run into each other instead of changing in steps"))
     }
     SGroup(L.t("On your route")) {
         SToggle(prefs, L.t("Traffic lights"), "signals", true, if (prefs.b(PreferenceKeys.SIGNALS, true)) L.t("Only the ones on your route. Now: ") + engine.map.signalInfo() else null)
@@ -765,6 +765,8 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Avoid ferries"), "avoid_ferry", false)
         SToggle(prefs, L.t("Avoid car trains"), PreferenceKeys.AVOID_TRAIN, false, L.t("Trains that carry your car, like the Channel Tunnel shuttle or the Alpine tunnel trains"))
         SToggle(prefs, L.t("Avoid unpaved roads"), "avoid_unpaved", true)
+        SToggle(prefs, com.headunit.launcher.Lang.t("Straßen mit Spikereifen-Verbot meiden", "Avoid streets closed to studded tyres"), PreferenceKeys.AVOID_STUDDED, false,
+            com.headunit.launcher.Lang.t("Schweden: die gesperrten Straßen in Stockholm, Göteborg und Uppsala. Andere Verbote kennt die App nicht", "Sweden: the closed streets in Stockholm, Gothenburg and Uppsala. The app knows of no others"))
         SToggle(prefs, L.t("Avoid Clean Air Zones and ULEZ"), "avoidzones", false, L.t("A zone you start or finish in can't be avoided"))
     }
     SGroup(L.t("Choosing a route")) {
@@ -826,6 +828,9 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
             SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.LORRY_WEIGHT, 440, 35, 600, 5) { tonnes(it) }
             SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.LORRY_AXLE, 115, 50, 200, 5) { tonnes(it) }
             SToggle(prefs, L.t("Hazardous goods"), PreferenceKeys.LORRY_HAZMAT, false, L.t("Avoids tunnels and roads closed to hazardous loads"))
+            SChoice(Lang.t("ADR-Tunnelcode", "ADR tunnel code"), listOf("" to L.t("Off")) + Vehicle.ADR_CODES.map { it to it }, prefs.s(PreferenceKeys.LORRY_ADR, ""),
+                Lang.t("Aus den Beförderungspapieren. Mit C meidet die Route Tunnel der Kategorien C, D und E. Offline werden alle für Gefahrgut gesperrten Straßen gemieden",
+                    "From the transport document. With C, the route keeps out of tunnels of categories C, D and E. Offline, every road closed to hazardous goods is avoided")) { prefs.put(PreferenceKeys.LORRY_ADR, it) }
         }
     }
 }
@@ -926,6 +931,8 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Trip card")) {
         SToggle(prefs, L.t("Route bar on the trip card"), "routebar", true, L.t("Traffic, cameras, services and stops, with your progress"))
+        SToggle(prefs, Lang.t("Symbole statt Wörter", "Pictures instead of words"), PreferenceKeys.TRIP_ICONS, false,
+            Lang.t("Restzeit, Ankunft und Strecke mit einem Symbol davor statt einem Wort darunter. Auch in Android Auto", "Time left, arrival and distance with a picture before each instead of a word under it. On Android Auto too"))
         SToggle(prefs, L.t("Next services card"), "servicescard", true)
         SToggle(prefs, L.t("Hazard radar"), "hazardradar", false, (if (mi) L.t("The next 2 miles") else L.t("The next 3 km")) + L.t(": bends, crossings, schools, bumps, cameras and checks"))
     }
@@ -1023,6 +1030,9 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
             prefs.s(PreferenceKeys.CAM_HOW, "both")) { prefs.put(PreferenceKeys.CAM_HOW, it) }
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Camera pop-up"), PreferenceKeys.CAM_POPUP, true, L.t("The banner on screen as you come up to one. The camera badge on the map shows either way"))
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Off where they're banned"), "cambanobey", true, L.t("France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves"))
+        val mine = remember(prefs.s(PreferenceKeys.OWN_CAMERAS, "")) { com.headunit.launcher.OwnCameras.all(prefs).size }
+        SItem(Lang.t("Eigene Blitzer", "Your own cameras"), if (mine == 0) Lang.t("Fehlt ein fester Blitzer, trag ihn über den Melden-Knopf ein. Er bleibt auf diesem Gerät", "If a fixed camera is missing, add it with the Report button. It stays on this device")
+            else Lang.t("$mine eingetragen. Antippen auf der Karte entfernt einen einzelnen", "$mine added. Tap one on the map to take it off")) { if (mine > 0) SButton(L.t("Clear"), danger = true) { engine.clearOwnCameras() } }
         SToggle(prefs, L.t("Average speed checks"), "avgzones", true, L.t("Shows your average against the limit"), sign = "avg")
     }
     SGroup(L.t("Hazards"), footer = L.t("Speed bumps, schools, level crossings and fords come from OpenStreetMap, so some may be missing.")) {
@@ -1060,7 +1070,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun VoiceItem(prefs: Prefs, engine: NavEngine) {
     // (asked again after a language change, and slow to answer: off the main thread)
-    val voices by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), L.lang) { value = withContext(Dispatchers.IO) { engine.installedVoices() } }
+    val voices by androidx.compose.runtime.produceState(emptyList<Pair<String, Boolean>>(), L.lang, prefs.s(PreferenceKeys.VOICE_LANG, "")) { value = withContext(Dispatchers.IO) { engine.installedVoices() } }
     val now = prefs.s(PreferenceKeys.TTS_VOICE, "")
     val list = voices.take(8).mapIndexed { i, (name, net) -> name to Lang.t("Stimme ", "Voice ") + (i + 1) + if (net) " · online" else "" }
     val shown = if (now.isEmpty() || now == com.headunit.launcher.VoiceChoice.SYSTEM || list.any { it.first == now }) now else ""
@@ -1090,6 +1100,8 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
             if (it > 0) prefs.put(PreferenceKeys.VOICE_VIA_APP, true)
             engine.testVoice()
         }
+        SChoice(Lang.t("Sprache der Ansagen", "Language of the directions"), listOf("" to Lang.t("Wie die App", "Same as the app")) + L.supported, prefs.s(PreferenceKeys.VOICE_LANG, ""),
+            Lang.t("Nur das Gesprochene. Das Handy braucht eine Stimme für diese Sprache", "Only what is spoken. The phone needs a voice for that language")) { engine.setVoiceLanguage(it) }
         VoiceItem(prefs, engine)
         SItem(L.t("Voice and language"), L.t("Uses the system text-to-speech voice")) { SButton(L.t("Open")) { openSystemSettings(ctx, "com.android.settings.TTS_SETTINGS") } }
         SItem(L.t("Volume")) { SButton(L.t("Open")) { openSystemSettings(ctx, Settings.ACTION_SOUND_SETTINGS) } }
@@ -1600,6 +1612,8 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
                 com.headunit.launcher.Lang.t("Farbe von Menüs, Hervorhebungen und deinem Pfeil", "The colour of menus, highlights and your arrow")) { prefs.put(PreferenceKeys.NEON_ACCENT, it) }
         }
         if (prefs.neon() == null) {
+            if (android.os.Build.VERSION.SDK_INT >= 31) SChoice(Lang.t("App-Farben", "App colours"), listOf("" to L.t("Standard"), "system" to Lang.t("Vom Handy", "From the phone")), prefs.s(PreferenceKeys.APP_COLOURS, ""),
+                Lang.t("Vom Handy: Karten und Knöpfe in den Farben deines Hintergrunds (Material You). Die Landkarte bleibt, wie sie ist", "From the phone: cards and buttons in your wallpaper's colours (Material You). The map itself stays as it is")) { prefs.put(PreferenceKeys.APP_COLOURS, it) }
             SColours(Lang.t("Akzentfarbe", "Accent colour"), listOf("" to L.t("Standard"), "#1A73E8" to Lang.t("Blau", "Blue"), "#8AB4F8" to Lang.t("Hellblau", "Light blue"), "#1FA39A" to Lang.t("Türkis", "Turquoise"),
                 "#2E8B57" to Lang.t("Grün", "Green"), "#B97A00" to "Gold", "#D9661A" to "Orange", "#D7263D" to Lang.t("Rot", "Red"), "#D2508F" to Lang.t("Rosa", "Pink"), "#7B4FC9" to Lang.t("Violett", "Purple")),
                 prefs.s(PreferenceKeys.ACCENT_COLOUR, "")) { prefs.put(PreferenceKeys.ACCENT_COLOUR, it) }
@@ -1635,6 +1649,8 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Screen")) {
         SToggle(prefs, L.t("Full screen"), PreferenceKeys.FULLSCREEN, true, L.t("Hides the status and navigation bars. Turn off if your head unit has its own bar (climate, home button) that the map covers"))
+        if (prefs.b(PreferenceKeys.FULLSCREEN, true)) SToggle(prefs, Lang.t("Statusleiste über der Karte", "Status bar over the map"), PreferenceKeys.STATUS_BAR, false,
+            Lang.t("Uhr, Akku und Empfang bleiben im Vollbild sichtbar, durchsichtig über der Karte", "The clock, battery and signal stay in full screen, see-through over the map"))
         SToggle(prefs, L.t("Keep the screen on"), "keepon", true)
         SToggle(prefs, L.t("Keep the screen on without a route"), PreferenceKeys.KEEPON_NOROUTE, false, L.t("On a phone the screen stays on only while you navigate. Turn this on to keep it on while you just watch the map and traffic. Uses more battery"))
     }

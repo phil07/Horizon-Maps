@@ -1473,6 +1473,7 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
             Triple("breakdown", L.t("Broken down"), R.drawable.ic_car_breakdown to 0xFFFCAD70.toInt()),
             Triple("traffic", L.t("Traffic jam"), R.drawable.ic_car_traffic to 0xFFF28B82.toInt()),
             Triple("mobilecam", L.t("Mobile camera"), R.drawable.ic_car_mobilecam to 0xFF8AB4F8.toInt()),
+            Triple("fixedcam", com.headunit.launcher.Lang.t("Fester Blitzer", "Fixed camera"), R.drawable.ic_car_mobilecam to 0xFFF28B82.toInt()),
             Triple("roadworks", L.t("Roadworks"), R.drawable.ic_car_roadworks to 0xFFFCAD70.toInt()),
             Triple("closed", L.t("Road closed"), R.drawable.ic_car_closed to 0xFFF28B82.toInt()),
         )

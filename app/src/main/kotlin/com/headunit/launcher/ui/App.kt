@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -314,6 +315,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * scale, baseDensity.fontScale * mainTextScale),
     ) {
         // (the cards follow the map's own light too: in the dim dusk and dawn light before sunset they stayed white on a dark map)
+        StatusBarInk(dark || engine.mapLooksDark)
         VwTheme(dark || engine.mapLooksDark) {
             val c = LocalVw.current
             var settings by rememberSaveable { mutableStateOf(false) }
@@ -510,7 +512,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
 internal fun SafeArea(prefs: Prefs, content: @Composable () -> Unit) {
     // (the cards, buttons and screens stay clear of the camera; the map itself reaches round it in full screen: see bleedCutout)
     val full = prefs.b(PreferenceKeys.FULLSCREEN, true)
-    val ins = if (full) notchInsets() else notchInsets().union(WindowInsets.systemBars)
+    val ins = if (full) clearInsets() else notchInsets().union(WindowInsets.systemBars)
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).windowInsetsPadding(ins),
     ) { content() }
@@ -519,6 +521,24 @@ internal fun SafeArea(prefs: Prefs, content: @Composable () -> Unit) {
 
 /** Set by MainActivity on Android 9 to 14 while the window reaches into the camera notch's strip. */
 internal object NotchUi { var reach by androidx.compose.runtime.mutableStateOf(false) }
+
+/** Set by MainActivity while the status bar is kept over a full-screen map (Settings › Screen, original #686). */
+internal object StatusBarUi { var over by androidx.compose.runtime.mutableStateOf(false) }
+
+/** What the cards keep clear of in full screen, and the map runs on under: the camera notch, and the status bar when it is kept. */
+@Composable
+private fun clearInsets(): WindowInsets = if (StatusBarUi.over) notchInsets().union(WindowInsets.statusBars) else notchInsets()
+
+/** The status bar's clock and signs in dark writing by day and light at night, over the map. */
+@Composable
+internal fun StatusBarInk(dark: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val over = StatusBarUi.over
+    androidx.compose.runtime.LaunchedEffect(dark, over) {
+        val w = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        if (over) androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).isAppearanceLightStatusBars = !dark
+    }
+}
 
 /**
  * The camera notch's gap. Before Android 15 it only counts while the window reaches into it: otherwise Android keeps the app clear
@@ -535,7 +555,7 @@ private fun notchInsets(): WindowInsets =
 @Composable
 internal fun Modifier.bleedCutout(on: Boolean): Modifier {
     if (!on) return this
-    val ins = notchInsets()
+    val ins = clearInsets()
     val d = androidx.compose.ui.platform.LocalDensity.current
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     val l = ins.getLeft(d, dir); val t = ins.getTop(d); val rr = ins.getRight(d, dir); val b = ins.getBottom(d)

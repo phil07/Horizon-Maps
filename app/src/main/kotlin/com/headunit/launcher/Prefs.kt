@@ -483,6 +483,20 @@ internal object PreferenceKeys {
     const val LORRY_WEIGHT = "lorryt"
     const val LORRY_AXLE = "lorryaxle"
     const val LORRY_HAZMAT = "lorryhaz"
+    /** The load's ADR tunnel code: "B", "C", "D", "E", or "" (original #677). */
+    const val LORRY_ADR = "lorryadr"
+    /** Keep off the streets closed to studded tyres (StuddedBans.kt, original #673). */
+    const val AVOID_STUDDED = "avoidstudded"
+    /** Fixed speed cameras you added yourself (OwnCameras.kt, original #630). */
+    const val OWN_CAMERAS = "owncameras"
+    /** The language of the spoken directions: "" the app's, or a code of [L.supported] (original #672). */
+    const val VOICE_LANG = "voicelang"
+    /** The colours of the cards and buttons: "" Horizon's, or "system" (the phone's, Android 12 and later, original #676). */
+    const val APP_COLOURS = "appcolours"
+    /** Full screen with the status bar kept, see-through over the map (original #686). */
+    const val STATUS_BAR = "statusbarshown"
+    /** Pictures in place of the words under the trip card's figures (original #655). */
+    const val TRIP_ICONS = "tripicons"
     const val NORTH_UP_CAR = "northupcar"
     /** Stopped for 30 s: the map pulls back to a top-down view of the traffic round you. */
     const val STOPPED_OVERVIEW = "stopview"

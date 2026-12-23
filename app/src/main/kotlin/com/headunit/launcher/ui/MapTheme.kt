@@ -34,7 +34,7 @@ fun immSurface(): Color = LocalVw.current.let { if (Neon.on) it.surface else if 
  * with a Google-like blue accent.
  */
 fun navVw(c: Vw): Vw =
-    Neon.accent?.let { Neon.vw(c, it) } ?: if (c.rich) richVw(c)
+    Neon.accent?.let { Neon.vw(c, it) } ?: if (c.system) c else if (c.rich) richVw(c)
     else if (c.dock) dockVw(c)
     else if (c.dark) c.copy(
         bg = Color(0xFF10131C), panel = Color(0xFF181C29),
@@ -54,6 +54,7 @@ fun navVw(c: Vw): Vw =
  */
 fun glassVw(c: Vw): Vw =
     if (Neon.on) c.copy(surface = Color(0xD0080A11), tile = Color(0xA6141926))
+    else if (c.system) c.copy(surface = c.surface.copy(alpha = if (c.dark) 0.78f else 0.85f), tile = c.tile.copy(alpha = if (c.dark) 0.60f else 0.70f))
     else if (c.rich) {
         if (c.dark) c.copy(surface = Color(0xC71D1E23), tile = Color(0x992A2C33), line = Color(0x33FFFFFF))
         else c.copy(surface = Color(0xD9FFFFFF), tile = Color(0xB3F0F1F4), line = Color(0x1F141A26))

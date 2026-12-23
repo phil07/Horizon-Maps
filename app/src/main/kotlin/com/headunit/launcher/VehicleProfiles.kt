@@ -18,7 +18,7 @@ object VehicleProfiles {
     /** The settings that describe a car. */
     private val KEYS = LEARNED + EvWidget.CAR_KEYS + listOf(
         PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.VEHICLE, PreferenceKeys.LORRY_HEIGHT, PreferenceKeys.LORRY_WIDTH, PreferenceKeys.LORRY_LENGTH,
-        PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT,
+        PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT,
         PreferenceKeys.EV_BATTERY_KWH, PreferenceKeys.EVMPK, PreferenceKeys.EV_CHARGE_PCT, PreferenceKeys.EV_CAR, PreferenceKeys.EV_CAR_KWH, PreferenceKeys.EV_CAR_KW,
         PreferenceKeys.EV_CAR_CURVE, PreferenceKeys.EV_LEARN)
 

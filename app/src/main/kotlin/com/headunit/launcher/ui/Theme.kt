@@ -26,6 +26,8 @@ data class Vw(
     val rich: Boolean = false,
     /** Settings › Screen › App theme › Horizon: the map's own layout with floating capsules (see DockUi.kt). Never on the car screen. */
     val dock: Boolean = false,
+    /** The phone's own colours (Settings › Screen › App colours, original #676): the looks keep them instead of their own. */
+    val system: Boolean = false,
 )
 
 val DarkVw = Vw(true, Color(0xFF08090B), Color(0xFF232326), Color(0xFF303034), Color(0xFFF4F5F7), Color(0xFF9A9AA3), Color(0xFF3FA9F5), Color(0xFF3C3C41), Color(0xFF2A2A2D), Color(0xFF151517))
@@ -168,6 +170,7 @@ fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
     val neon = Neon.accent
     val dark = dark || neon != null
     var v = (neon?.let { Neon.vw(DarkVw, it) } ?: if (dark) DarkVw else LightVw).copy(rich = com.headunit.launcher.AppLook.rich, dock = com.headunit.launcher.AppLook.dock)
+    if (neon == null && systemColoursOn()) v = systemVw(androidx.compose.ui.platform.LocalContext.current, dark, v)
     // the own accent colour and map brightness (Settings > Screen & theme); neon keeps its own
     if (neon == null) com.headunit.launcher.AppLook.prefs?.let { p ->
         val light = p.i(if (dark) com.headunit.launcher.PreferenceKeys.MAP_LIGHT else com.headunit.launcher.PreferenceKeys.MAP_LIGHT_DAY, 0).coerceIn(-50, 50)
@@ -191,6 +194,24 @@ fun VwTheme(dark: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalVw provides v) {
         if (neon != null) MaterialTheme(colorScheme = scheme, typography = Neon.typography, content = content) else MaterialTheme(colorScheme = scheme, content = content)
     }
+}
+
+/** Whether the phone's colours are asked for and there (Android 12 and later). */
+internal fun systemColoursOn(): Boolean = android.os.Build.VERSION.SDK_INT >= 31 && com.headunit.launcher.AppLook.prefs?.s(com.headunit.launcher.PreferenceKeys.APP_COLOURS, "") == "system"
+
+/** [base] in the colours Android makes from the wallpaper. */
+@androidx.annotation.RequiresApi(31)
+private fun systemVw(ctx: android.content.Context, dark: Boolean, base: Vw): Vw {
+    val s = if (dark) androidx.compose.material3.dynamicDarkColorScheme(ctx) else androidx.compose.material3.dynamicLightColorScheme(ctx)
+    return base.copy(bg = s.background, surface = s.surfaceContainer, surface2 = s.surfaceContainerHigh, panel = s.surfaceContainer, tile = s.surfaceContainerHighest,
+        text = s.onSurface, sub = s.onSurfaceVariant, line = s.outlineVariant, accent = underWhite(s.primary), system = true)
+}
+
+/** [c] dark enough for the white writing on the app's buttons (Android's dark colours are pale, made for dark writing). */
+internal fun underWhite(c: Color): Color {
+    var out = c; var k = 0f
+    while (out.luminance() > 0.28f && k < 0.8f) { k += 0.05f; out = androidx.compose.ui.graphics.lerp(c, Color.Black, k) }
+    return out
 }
 
 val NavBlue = Color(0xFF4DA3FF)

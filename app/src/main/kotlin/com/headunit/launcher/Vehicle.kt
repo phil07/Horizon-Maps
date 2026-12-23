@@ -19,6 +19,8 @@ object Vehicle {
     @Volatile var weightT10 = 440
     @Volatile var axleT10 = 115
     @Volatile var hazmat = false
+    /** The load's ADR tunnel code: "B" to "E" (closed to that category of tunnel and every stricter one), "" for none (original #677). */
+    @Volatile var adrTunnel = ""
     /** Your top speed for arrival times in metres a second, 0 when off (GitHub #134): vans, lorries, towing. */
     @Volatile var topSpeedMs = 0.0
     /** Valhalla's soft preference for higher-class roads; online providers do not currently support this setting. */
@@ -30,6 +32,8 @@ object Vehicle {
     val TOP_MPH = listOf(0, 40, 45, 50, 52, 55, 56, 60, 62, 65, 70)
     val TOP_KMH = listOf(0, 60, 70, 80, 90, 100, 110, 120)
 
+    val ADR_CODES = listOf("B", "C", "D", "E")
+
     fun load(prefs: Prefs) {
         lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
         heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)
@@ -38,6 +42,7 @@ object Vehicle {
         weightT10 = prefs.i(PreferenceKeys.LORRY_WEIGHT, 440).coerceIn(35, 1000)
         axleT10 = prefs.i(PreferenceKeys.LORRY_AXLE, 115).coerceIn(10, 300)
         hazmat = prefs.b(PreferenceKeys.LORRY_HAZMAT, false)
+        adrTunnel = prefs.s(PreferenceKeys.LORRY_ADR, "").takeIf { it in ADR_CODES }.orEmpty()
         preferMainRoads = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
         val top = prefs.i(PreferenceKeys.TOP_SPEED, 0)
         topSpeedMs = if (top <= 0) 0.0 else if (prefs.s(PreferenceKeys.TOP_SPEED_UNIT, "mph") == "mph") top * 0.44704 else top / 3.6
@@ -58,6 +63,7 @@ object Vehicle {
         sb.append("&vehicleWeight=").append(weightT10 * 100)
         sb.append("&vehicleAxleWeight=").append(axleT10 * 100)
         if (hazmat) sb.append("&vehicleLoadType=otherHazmatGeneral")
+        if (adrTunnel.isNotEmpty()) sb.append("&vehicleAdrTunnelRestrictionCode=").append(adrTunnel)
         return sb.toString() + tomtomTop()
     }
 
@@ -81,7 +87,8 @@ object Vehicle {
             .put("length", lengthCm / 100.0)
             .put("weight", weightT10 / 10.0)
             .put("axle_load", axleT10 / 10.0)
-            .put("hazmat", hazmat).also { if (topKmh > 0) it.put("top_speed", topKmh) }))
+            // (it knows no tunnel codes: with one, it keeps off every road closed to hazardous goods)
+            .put("hazmat", hazmat || adrTunnel.isNotEmpty()).also { if (topKmh > 0) it.put("top_speed", topKmh) }))
     }
 
     /** A height in metres, with feet and inches too when [imperial] ("4.20 m · 13′ 9″"). */

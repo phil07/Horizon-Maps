@@ -4417,9 +4417,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** One of your own reports (accident, police…) tapped on the map, with where it is. */
     var onReportTap: ((LL) -> Unit)? = null
 
+    /** The speed cameras you added yourself: tapped, they can be taken off again. */
+    @Volatile var ownCams: List<LL> = emptyList()
+
     /** Your report badge nearest a tap, within about 28 dp of it. */
     private fun reportBadgeAt(sp: android.graphics.PointF): LL? {
-        val list = hazards.filter { it.second in 3..7 }
+        val list = hazards.filter { it.second in 3..7 } + ownCams.map { it to 7 }
         if (list.isEmpty()) return null
         val reach = 28f * mapView.resources.displayMetrics.density
         var best: LL? = null
