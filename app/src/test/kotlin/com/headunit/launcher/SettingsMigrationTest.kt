@@ -51,6 +51,12 @@ class SettingsMigrationTest {
         assertEquals(off, SettingsMigration.run(off))
     }
 
+    @Test fun sunTimesOnAndroidAutoCarryOver() {
+        assertEquals("sun", run("carsun" to "true")["cartheme"]); assertEquals("sun", run("carsun" to "true", "cartheme" to "car")["cartheme"])
+        assertEquals("night", run("carsun" to "true", "cartheme" to "night")["cartheme"])
+        assertNull(run("carsun" to "false")["cartheme"]); assertNull(run("carsun" to "true")["carsun"])
+    }
+
     @Test fun theMapsChargerFilterCarriesOver() {
         assertEquals("150", run("chgfilterkw" to "300")["evminkw"])
         assertNull(run("chgfilterkw" to "0")["evminkw"])

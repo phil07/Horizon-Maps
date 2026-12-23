@@ -51,9 +51,11 @@ internal object SettingsMigration {
 
     /** The networks ticked for "Only these providers", by their ids; today their names are typed in. */
     private const val ONLY_NETWORKS = "charger_only_ops"
+    /** The former "Sun times on Android Auto" switch: one of the choices for the car screen's day and night now. */
+    private const val CAR_SUN = "carsun"
 
     fun needed(all: Map<String, String>): Boolean =
-        FROM_BEFORE in all || ONLY_NETWORKS in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
+        FROM_BEFORE in all || ONLY_NETWORKS in all || CAR_SUN in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
 
     /** The former "Only these providers" field: names that hid every other charger. */
     private fun typedNetworks(all: Map<String, String>) = !all["evproviders"].isNullOrBlank() && "evprovidersonly" !in all
@@ -98,6 +100,8 @@ internal object SettingsMigration {
             out["evproviders"] = rest.joinToString(", ")
             out["evprovidersonly"] = "true"
         }
+        // (it only counted while the screen followed the car)
+        if (out.remove(CAR_SUN) == "true" && (out["cartheme"] ?: "car") == "car") out["cartheme"] = "sun"
         // choices that don't exist any more
         change("vehicle") { v -> if (v == "camper") "car" else v }
         change("lanestyle") { v -> v.takeIf { it != "hero" } }

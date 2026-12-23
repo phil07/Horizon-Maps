@@ -1752,6 +1752,9 @@ private fun AndroidAutoSection(prefs: Prefs) {
         if (com.headunit.launcher.BuildConfig.STORE != "play") SToggle(prefs, L.t("Search bar and places on the map"), PreferenceKeys.CAR_MAPUI, true, L.t("Off for a car with a rotary knob: the full map, with Search, Home and Work under Places (★)"))
         if (com.headunit.launcher.BuildConfig.STORE != "play" && prefs.b(PreferenceKeys.CAR_MAPUI, true)) SChoice(L.t("Hide them after"), listOf("30" to L.t("30 s"), "60" to L.t("1 min"), "120" to L.t("2 min"), "300" to L.t("5 min"), "0" to L.t("Never")),
             prefs.s(PreferenceKeys.CAR_MAPUI_HIDE, "0"), L.t("Comes back when you touch the screen")) { prefs.put(PreferenceKeys.CAR_MAPUI_HIDE, it) }
+        // (the same choice as in the car's own Settings; the car screen picks it up within seconds)
+        if (prefs.neon() == null) SChoice(com.headunit.launcher.Lang.t("Tag und Nacht im Auto", "Day and night in the car"), listOf("car" to L.t("Car"), "sun" to L.t("Sun times"), "phone" to L.t("Phone"), "day" to L.t("Day"), "night" to L.t("Night"), "dusk" to L.t("Dusk")),
+            prefs.s(PreferenceKeys.CARTHEME, "car"), com.headunit.launcher.Lang.t("Sonnenzeiten: für Autos, deren Display bei Licht auch tagsüber dunkel wird", "Sun times: for cars whose screen goes dark whenever the headlights are on, even by day")) { prefs.put(PreferenceKeys.CARTHEME, it) }
         SToggle(prefs, L.t("Sound button on the map"), PreferenceKeys.CAR_SOUND_BTN, true, L.t("Sound on / Alerts only / Muted, when not navigating. Off leaves more room for Recent places; the same choice is in the car's Settings"))
     }
     // Voice search from the car screen's microphone button listens through the app, which needs the microphone allowed. Android
