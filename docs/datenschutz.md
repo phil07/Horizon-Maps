@@ -97,6 +97,8 @@ Die App sendet keine Absturzberichte automatisch. Wenn du in den Einstellungen s
 
 ## Speicherdauer und Löschen
 
+Für eine passende Ankunftszeit merkt sich die App Start, Ziel, Uhrzeit und Dauer deiner letzten 300 Fahrten. Das bleibt auf dem Gerät. Löschen kannst du es unter Einstellungen > Tanken und Laden > „Gelerntes vergessen“.
+
 Alle lokal gespeicherten Daten löschst du, indem du die App-Daten in den Android-Einstellungen löschst oder die App deinstallierst.
 
 ## Deine Rechte

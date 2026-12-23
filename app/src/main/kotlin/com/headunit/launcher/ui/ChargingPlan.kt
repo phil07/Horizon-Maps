@@ -157,7 +157,7 @@ private fun OpenChargeMapItem(prefs: Prefs) {
             "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0)") }) {
         if (prefs.s(PreferenceKeys.OCM_KEY, "").isNotBlank()) SButton(Lang.t("Schlüssel testen", "Test key")) {
             result = Lang.t("Wird geprüft …", "Checking …")
-            scope.launch { result = withContext(Dispatchers.IO) { ChargerInfo.testOcm(prefs.s(PreferenceKeys.OCM_KEY, "")) } }
+            scope.launch { result = withContext(Dispatchers.IO) { com.headunit.launcher.KeyTest.of(PreferenceKeys.OCM_KEY, prefs)?.note.orEmpty() } }
         }
     }
 }

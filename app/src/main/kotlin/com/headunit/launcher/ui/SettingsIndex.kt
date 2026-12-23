@@ -383,6 +383,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Mapillary client token", "Tempolimits von Straßenfotos", "Speed limits", 16),
     SettingRef("Met Office API key", "UK weather from the Met Office", "Weather", 16),
     SettingRef("TomTom API key", "", "Map accounts", 16),
+    SettingRef("Test all keys", "Schlüssel testen, prüfen, API", "Check your keys", 16),
     SettingRef("Mapbox access token", "", "Map accounts", 16),
     SettingRef("Use", "", "Routes, search and traffic", 16),
     SettingRef("Feedback or a problem", "Send a bug report or an idea, with the app version and your unit", "Feedback", 17),

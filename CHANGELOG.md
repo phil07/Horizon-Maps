@@ -1,18 +1,16 @@
 ## Unreleased
 
 ### New
-- Grenzinfo: Etwa 20 km vor der Grenze nennt die App das nächste Land mit den üblichen Tempolimits und dem Notruf und zeigt Währung und Sprachen. Einmal je Land und Fahrt, abschaltbar unter Einstellungen > Routen und Fahrzeug.
-  EN: Border info: about 20 km before the border the app names the next country with its usual speed limits and emergency number, and shows its currency and languages. Once per country and trip; it can be switched off in Settings > Routes & vehicle.
-- Die Routenauswahl zeigt bei Fahrten ins Ausland die Länder auf dem Weg, zum Beispiel „Deutschland → Österreich → Italien“, auch in Android Auto.
-  EN: For trips abroad, the route choice shows the countries on the way, such as "Germany → Austria → Italy", in Android Auto too.
-- Feiertage: Beim Start einer Route zeigt ein kurzer Hinweis, ob in einem Land auf dem Weg heute oder morgen Feiertag ist. Regionale Feiertage sind als solche gekennzeichnet. Abschaltbar.
-  EN: Public holidays: when a route starts, a short note shows whether today or tomorrow is a public holiday in a country on the way. Regional holidays are marked as such. It can be switched off.
-- Schlüssel sichern: Deine API-Schlüssel lassen sich in einer eigenen Datei mit Passwort sichern und wiederherstellen (Einstellungen > Sicherung). Dateien aus der früheren Version funktionieren auch.
-  EN: Back up your keys: your API keys can be saved to a file of their own with a password, and restored (Settings > Backup). Files from the earlier version work too.
+- Suchergebnisse zeigen jetzt, ob ein Geschäft gerade geöffnet ist und wann es schließt oder öffnet, am Handy und in Android Auto. Dafür brauchst du einen TomTom-Schlüssel.
+  EN: Search results now show whether a shop is open right now and when it closes or opens, on the phone and in Android Auto. This needs a TomTom key.
+- Die Ankunftszeit richtet sich jetzt auch mit Internet nach dir: Ab der dritten Fahrt auf derselben Strecke zur ähnlichen Uhrzeit zählt, wie lange du vorher gebraucht hast, sonst dein gewohntes Tempo. Staus zählen weiter mit. Alles Gelernte bleibt auf dem Gerät und lässt sich in den Einstellungen löschen.
+  EN: The arrival time now adapts to you with a connection too: from the third trip on the same route at a similar time of day it counts how long you took before, otherwise your usual pace. Traffic jams still count. What is learned stays on the device and can be cleared in the settings.
+- Alle Schlüssel testen: Unter Einstellungen > Schlüssel & Konten prüfst du alle eingetragenen API-Schlüssel auf einmal.
+  EN: Test all keys: Settings > Keys & accounts checks every API key you entered in one go.
 
 ### Fixed
-- Der Hinweis nach dem Grenzübertritt ist jetzt auf Deutsch und kommt nicht mehr, wenn das Land schon vor der Grenze angesagt wurde.
-  EN: The notification after crossing a border is now in German when the app is, and no longer appears when the country was already announced before the border.
+- Der Hinweis, wann du für Zuhause oder Arbeit losfahren solltest, lernt jetzt auch aus Fahrten mit Internet. Bisher zählten nur Fahrten mit Offline-Routen.
+  EN: The hint for when to leave for home or work now learns from trips with a connection too. Until now only trips on offline routes counted.
 
 ## 1.0.246 — 2026-10-28
 

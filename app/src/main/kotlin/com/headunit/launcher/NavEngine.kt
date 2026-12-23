@@ -40,6 +40,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     internal val chargerMap = ChargerMap(this)
     internal val garageMap = GarageMap(this)
     internal val borders = BorderWatch(this)
+    internal val pace = TripPace(this)
     private val holidays = HolidayNote(this)
     internal val tripShare = TripShare(this)
     /** Place searches run here, apart from everything else, so one stuck on a slow server can just be left behind. */
@@ -3953,9 +3954,6 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return rs.map { r -> try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r } }
     }
 
-    /** The route's own time when this trip set off (offline routes), so the real time can be learnt on arrival; 0: not learnt. */
-    private var tripBase = 0.0
-
     /** Starts the chosen route. An electric trip waits for its charging stops first, unless it is to go on [atOnce] (stops changed on the way, say). */
     fun beginNavigation(atOnce: Boolean = false) {
         if (!previewing) return
@@ -3968,7 +3966,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         route?.let { holidays.start(it) }
         // where this trip started, for "Route back" when you arrive
         tripFrom = fix?.pos
-        tripBase = route?.baseTime ?: 0.0
+        pace.start(route, tripFrom, dest?.pos)
         // the other screen (phone or car) follows onto the same trip
         dest?.let { d -> try { RouteSync.started(this, d, via, charge.planned) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
@@ -8206,9 +8204,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             etaSmoothSecs = secs; etaSmoothAt = nowMs; etaSmoothFor = r
             // (the time at the charging stops still ahead comes on top; it is no part of the drive the traffic is compared with)
             val charging = charge.secsAtStops()
-            val arrive = Clock.hm(nowMs + ((secs + charging) * 1000).toLong())
+            // your own pace, or how long this very trip took you before. (Only in what's shown: another route is compared with this one
+            // on the route service's own times)
+            if (!previewing) pace.track(r, progress, { a, b -> r.delays.any { it.end > a && it.off < b } || incDelaysRoute === r && incDelays.any { it.end > a && it.off < b } }) { remainFrom(r, it) }
+            val mine = pace.secs(secs, delayMin * 60.0)
+            val arrive = Clock.hm(nowMs + ((mine + charging) * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, secs + charging, delayMin)
+            eta = EtaInfo(arrive, rem, mine + charging, delayMin)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }
@@ -8218,7 +8220,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val now = System.currentTimeMillis()
                 stopEtas = via.mapIndexed { n, v ->
                     val o = offs.getOrElse(n) { r.len }
-                    val s = (if (base > 0) secs * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0) + charge.secsAtStops(n)
+                    val s = (if (base > 0) mine * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0) + charge.secsAtStops(n)
                     StopEta(v, Clock.hm(now + (s * 1000).toLong()), max(0.0, o - progress), s)
                 }
             }
@@ -8413,13 +8415,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val sideA = try { arrivalSide(r, r.steps.lastOrNull()?.maneuver ?: "") } catch (e: Exception) { "" }
                 val a = ArrivalInfo(dest, dest?.name ?: "Destination", dd, secsT, if (secsT > 0) dd / secsT else 0.0, sideA, if (liveFuelOn()) fuelCostOf(dd) else null)
                 try { finishDriven(dest?.name ?: L.t("Destination")) } catch (e: Exception) { }
-                // how long it really took, for next time ([JourneyTimes]; offline routes, real drives only)
-                val tf = tripFrom; val td = dest?.pos
-                if (tripBase > 0 && tf != null && td != null && simMode == 0 && (isCar || !RouteSync.carConnected())) {
-                    val b = tripBase; val st = navStartMs
-                    scope.launch(Dispatchers.IO) { try { JourneyTimes.record(ctx, tf, td, st, b, secsT) } catch (e: Exception) { } }
-                }
-                tripBase = 0.0
+                // how long it really took, for next time (real drives only)
+                if (simMode == 0 && (isCar || !RouteSync.carConnected())) pace.arrived(tripFrom, dest?.pos, navStartMs, secsT)
                 arrival = a
                 navStartMs = 0L
                 tripShare.stop(quiet = true)

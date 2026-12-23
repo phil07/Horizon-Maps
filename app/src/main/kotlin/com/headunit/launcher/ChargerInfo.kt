@@ -245,19 +245,6 @@ object ChargerInfo {
         }
     }
 
-    /** Checks an Open Charge Map key with one small request (for Settings). Returns a short German/English result. Blocking. */
-    fun testOcm(key: String): String {
-        val k = key.trim(); if (k.isEmpty()) return Lang.t("Kein Schlüssel eingetragen", "No key entered")
-        return try {
-            val arr = JSONArray(Http.text("$OCM/poi?output=json&key=${URLEncoder.encode(k, "UTF-8")}&latitude=52.52&longitude=13.405&distance=5&distanceunit=KM&maxresults=3&compact=true&verbose=false", readMs = 20_000, what = "Open Charge Map"))
-            Lang.t("Schlüssel funktioniert (${arr.length()} Ladesäulen in Berlin-Mitte gefunden)", "Key works (${arr.length()} chargers found in central Berlin)")
-        } catch (e: Exception) {
-            val m = e.message ?: e.javaClass.simpleName
-            if (m.startsWith("HTTP 401") || m.startsWith("HTTP 403")) Lang.t("Schlüssel abgelehnt – bitte prüfen", "Key refused – please check it")
-            else Lang.t("Keine Verbindung zu Open Charge Map: ", "Couldn't reach Open Charge Map: ") + m.take(60)
-        }
-    }
-
     private fun operators(key: String): Map<Int, String> {
         ocmOperators?.let { return it }
         return try {

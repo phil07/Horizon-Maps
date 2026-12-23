@@ -1694,12 +1694,7 @@ private fun CarHereCard(engine: NavEngine, h: NavEngine.HereCard) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val st = d?.hours?.let { com.headunit.launcher.OpeningHours.state(it) }
-                if (st != null) Row {
-                    Text(if (st.first) L.t("Open now") else L.t("Closed"), color = if (st.first) Good else Bad, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    val more = if (st.first) (if (st.second.isBlank()) L.t("Open 24 hours") else L.t("closes {0}", st.second)) else if (st.second.isNotBlank()) L.t("opens {0}", st.second) else ""
-                    if (more.isNotBlank()) Text(" · $more", color = c.sub, fontSize = 14.sp, maxLines = 1)
-                }
+                OpenLine(d?.hours?.let { com.headunit.launcher.OpeningHours.state(it) } ?: h.place.open?.state(), size = 14.sp)
                 if (h.distM >= 0) Text(if (h.etaSecs > 0) L.t("{0} · arrive {1}", Geo.fmtDist(h.distM, engine.imperial),
                         com.headunit.launcher.Clock.format().format(java.util.Date(System.currentTimeMillis() + (h.etaSecs * 1000).toLong())))
                     else L.t("{0} away", Geo.fmtDist(h.distM, engine.imperial)), color = c.sub, fontSize = 14.sp, maxLines = 1)

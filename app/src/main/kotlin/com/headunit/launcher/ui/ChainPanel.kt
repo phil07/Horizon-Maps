@@ -216,6 +216,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                             Column(Modifier.weight(1f)) {
                                 Text(road, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (area.isNotEmpty()) Text(area, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                OpenLine(s.place.open?.state())
                                 if (s.chargerExtra.isNotBlank()) Text(s.chargerExtra, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (s.chargerFree.isNotBlank()) Text(s.chargerFree, color = if (s.chargerFree.startsWith("0 of")) Color(0xFFF2C2BF) else Color(0xFF9BE3B0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
@@ -244,6 +245,7 @@ internal fun ChainPanel(engine: NavEngine, modifier: Modifier) {
                         Column(Modifier.weight(1f)) {
                             Text(road, color = c.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (area.isNotEmpty()) Text(area, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            OpenLine(s.place.open?.state())
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(extra ?: time ?: dist, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)

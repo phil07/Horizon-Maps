@@ -589,6 +589,8 @@ internal object PreferenceKeys {
     /** How you drive: speed against the limit, how briskly you speed up, and your speed where there's no limit. */
     const val EV_STYLE = "evstyle"
     const val EV_ACCEL = "evaccel"
+    /** Your driving time against the route's, learned (see TripPace). */
+    const val ETA_PACE = "etapace"
     const val EV_FREE_KMH = "evfreekmh"
     /** The chosen electric car (see EvCars): its name, usable battery, top charging power and charging curve. */
     const val EV_CAR = "evcar"

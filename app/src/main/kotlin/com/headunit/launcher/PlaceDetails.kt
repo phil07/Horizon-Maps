@@ -131,6 +131,12 @@ object OpeningHours {
         return false to ""
     }
 
+    /** What follows "Open now" or "Closed" for a [state]: when that changes, or "". */
+    fun until(state: Pair<Boolean, String>): String = when {
+        state.first -> if (state.second.isBlank()) L.t("Open 24 hours") else L.t("closes {0}", state.second)
+        else -> if (state.second.isNotBlank()) L.t("opens {0}", state.second) else ""
+    }
+
     /** The hours written out in the phone's language ("Mon–Sat 07:00–22:00 · Sun 10:00–16:00"), or the original if unreadable. */
     fun pretty(s: String): String {
         val w = parse(s) ?: return s
@@ -150,7 +156,7 @@ object OpeningHours {
 
     private fun hm(min: Int): String { val m = min % 1440; return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60) }
 
-    private fun dayName(d: Int): String {
+    internal fun dayName(d: Int): String {
         val names = java.text.DateFormatSymbols.getInstance(L.locale).shortWeekdays   // [1] = Sunday
         val idx = ((d % 7) + 7) % 7
         return names[if (idx == 6) 1 else idx + 2].trimEnd('.')

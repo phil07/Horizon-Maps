@@ -1531,14 +1531,13 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
 }
 
 
-/** What the app has learned about you and your electric car from its drives. */
+/** What the app has learned about you and your car from its drives. */
 @Composable
 private fun EvLearnedGroup(engine: NavEngine) {
-    if (!engine.isEv) return
     var rows by remember { mutableStateOf(engine.ev.learnedSummary()) }
     SGroup(L.t("What your car has learned")) {
         for ((what, v) in rows) SItem(what) { Text(v, color = LocalVw.current.sub, fontSize = 15.sp) }
-        SItem(L.t("Forget what it learned")) { SButton(L.t("Clear"), danger = true) { engine.ev.resetLearned(); rows = engine.ev.learnedSummary() } }
+        SItem(L.t("Forget what it learned"), com.headunit.launcher.Lang.t("Auch deine gemerkten Fahrzeiten", "Your remembered trip times too")) { SButton(L.t("Clear"), danger = true) { engine.ev.resetLearned(); rows = engine.ev.learnedSummary() } }
     }
 }
 
@@ -1918,6 +1917,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     if (engine.hasKey && engine.hasMapbox) SGroup(L.t("Routes, search and traffic"), footer = L.t("Auto uses Mapbox while the Mapbox map is showing, and TomTom otherwise. If the one in use stops working (its daily limit, a refused key, an outage), the other takes over by itself for a while.")) {
         SChoice(L.t("Use"), listOf("auto" to L.t("Auto"), "tomtom" to L.t("TomTom"), "mapbox" to L.t("Mapbox")), prefs.s(PreferenceKeys.DATAPROV, "auto")) { prefs.put(PreferenceKeys.DATAPROV, it) }
     }
+    KeyTestGroup(prefs)
 }
 
 // ------------------------------------------------------------------ About & backup

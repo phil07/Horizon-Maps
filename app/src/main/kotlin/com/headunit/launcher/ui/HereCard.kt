@@ -116,12 +116,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     if (h.distM >= 0) Text(if (h.etaSecs > 0 && !driving) L.t("{0} · arrive {1}", Geo.fmtDist(h.distM, engine.imperial),
                             com.headunit.launcher.Clock.format().format(java.util.Date(System.currentTimeMillis() + (h.etaSecs * 1000).toLong())))
                         else L.t("{0} away", Geo.fmtDist(h.distM, engine.imperial)), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val st = d?.hours?.let { com.headunit.launcher.OpeningHours.state(it) }
-                    if (st != null) Row(Modifier.padding(top = 4.dp)) {
-                        Text(if (st.first) L.t("Open now") else L.t("Closed"), color = if (st.first) Good else Bad, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        val more = if (st.first) (if (st.second.isBlank()) L.t("Open 24 hours") else L.t("closes {0}", st.second)) else if (st.second.isNotBlank()) L.t("opens {0}", st.second) else ""
-                        if (more.isNotBlank()) Text(" · $more", color = c.sub, fontSize = 13.sp, maxLines = 1)
-                    }
+                    OpenLine(d?.hours?.let { com.headunit.launcher.OpeningHours.state(it) } ?: h.place.open?.state(), Modifier.padding(top = 4.dp))
                     // a dropped pin: the road as a sign, the area
                     if (dropped) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         RoadBadge(h)
@@ -344,4 +339,15 @@ private fun landColour(cls: String, road: String): Color = when (cls) {
     "hospital" -> Color(0xFFFF5A5A)
     "residential", "building" -> Color(0xFF6FA8FF)
     else -> when (road) { "motorway", "motorway_link" -> Color(0xFF3C8CFF); "trunk", "primary" -> Color(0xFF3DBE6E); else -> Color(0xFF6FA8FF) }
+}
+
+/** "Open now · closes 20:00" in green, or "Closed · opens 08:00" in red; nothing when it isn't known. */
+@Composable
+internal fun OpenLine(state: Pair<Boolean, String>?, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 13.sp) {
+    state ?: return
+    Row(modifier) {
+        Text(if (state.first) L.t("Open now") else L.t("Closed"), color = if (state.first) Good else Bad, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        val more = com.headunit.launcher.OpeningHours.until(state)
+        if (more.isNotBlank()) Text(" · $more", color = LocalVw.current.sub, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }

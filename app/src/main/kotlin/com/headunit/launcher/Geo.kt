@@ -27,6 +27,8 @@ data class Step(val off: Double, val maneuver: String, val street: String, val m
  * search service gave the point on the street in front of it (an address's entrance), so it needn't be looked for again.
  */
 data class Place(val name: String, val sub: String, val pos: LL, val web: String = "", val onStreet: Boolean = false) {
+    /** When it's open, if the search said so (TomTom, shops and the like). Not saved, and no part of what makes two places the same. */
+    var open: OpenTimes? = null
     /** "28 wrengardens" for "28 Wren Gardens, Alder Holt": the house number and street, to tell one address from two. Blank when not an address. */
     // (worked out once per place: search results are compared with each other many times as you type)
     val addressKey: String by lazy {
@@ -315,6 +317,7 @@ object TomTomRest {
                 if (ep.optString("type") == "main") break
             }
             val p = Place(name, sub, at, poi?.optString("url").orEmpty(), onStreet)
+            p.open = poi?.let { OpenTimes.of(it) }
             if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
         }
     }
@@ -347,7 +350,7 @@ object TomTomRest {
         val k = URLEncoder.encode(key, "UTF-8")
         val enc = URLEncoder.encode(q, "UTF-8").replace("+", "%20")
         val out = ArrayList<Place>()
-        val url = "https://api.tomtom.com/search/2/poiSearch/$enc.json?key=$k&lat=${near.lat}&lon=${near.lon}&radius=$radius&limit=50&language=en-GB"
+        val url = "https://api.tomtom.com/search/2/poiSearch/$enc.json?key=$k&lat=${near.lat}&lon=${near.lon}&radius=$radius&limit=50&language=en-GB${OpenTimes.ASK}"
         parsePlaces(JSONObject(get(url, 8000, 12000)).optJSONArray("results") ?: JSONArray(), q, out)
         return out
     }
@@ -387,7 +390,7 @@ object TomTomRest {
         // 1. classic fuzzy search
         var classicErr: Exception? = null
         try {
-            var url = "$SEARCH/$enc.json?key=$k&limit=15&language=$lang&typeahead=true&minFuzzyLevel=1&maxFuzzyLevel=2&idxSet=POI,Addr,Str,Xstr,Geo,PAD"
+            var url = "$SEARCH/$enc.json?key=$k&limit=15&language=$lang&typeahead=true&minFuzzyLevel=1&maxFuzzyLevel=2&idxSet=POI,Addr,Str,Xstr,Geo,PAD${OpenTimes.ASK}"
             if (cc.isNotEmpty()) url += "&countrySet=$cc"
             if (near != null) url += "&lat=${near.lat}&lon=${near.lon}"
             // (a language this search turns down: the same search in English)

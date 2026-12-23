@@ -198,7 +198,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     itemsIndexed(found) { i, p ->
                         val d = if (here != null) Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial) else ""
-                        CarSearchLine(p.name, p.sub, d, Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) }, go = true)
+                        CarSearchLine(p.name, p.sub, d, Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) }, go = true, open = p.open?.state())
                     }
                 }
             }
@@ -239,7 +239,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
 }
 
 @Composable
-private fun CarSearchLine(title: String, sub: String, trail: String, icon: ImageVector, tint: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, go: Boolean = false) {
+private fun CarSearchLine(title: String, sub: String, trail: String, icon: ImageVector, tint: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, go: Boolean = false, open: Pair<Boolean, String>? = null) {
     val c = LocalVw.current
     // a tile, as the rows in the app's panels (the 2 dp under each keeps them apart; the row's tap is the whole tile, Go included)
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(RoundedCornerShape(Look.TILE)).background(c.tile).then(modifier).heightIn(min = h).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -249,6 +249,7 @@ private fun CarSearchLine(title: String, sub: String, trail: String, icon: Image
             // (a long name goes onto a second line before it is cut short: on a small screen "Johnsonville Fish…" twice looked the same, pc4096)
             Text(title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            OpenLine(open, size = 14.sp)
         }
         if (trail.isNotBlank()) Text(trail, color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
         if (go) Box(Modifier.padding(start = 10.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.accent).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {

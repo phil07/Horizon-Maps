@@ -454,6 +454,7 @@ internal class EvEstimate(private val n: NavEngine) {
 
     /** A route is over: how you drove is kept for the next trips (blended in). */
     internal fun evTripDone() {
+        n.pace.done(evLearner())
         // with Android Auto the car's engine learns from the trip; the phone following it would count it a second time
         if (evLearner()) {
             fun blend(key: String, start: Double, now: Double, lo: Double, hi: Double) {
@@ -480,6 +481,7 @@ internal class EvEstimate(private val n: NavEngine) {
     /** Clears what's been learned about your driving and your car's use. */
     fun resetLearned() {
         listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_FREE_KMH, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_STATE).forEach { n.prefs.put(it, "") }
+        n.pace.forget()
         evStyleSum = 0.0; evStyleM = 0.0; evFreeSum = 0.0; evFreeM = 0.0; evAccSum = 0.0; evAccT = 0.0
     }
 
@@ -489,6 +491,7 @@ internal class EvEstimate(private val n: NavEngine) {
         val out = ArrayList<Pair<String, String>>()
         out += Lang.t("Tempo gegenüber Limit", "Speed against the limit") to String.format(Locale.getDefault(), "%+.0f %%", (evStyle() - 1.0) * 100)
         out += Lang.t("Tempo ohne Limit", "Speed with no limit") to "${Math.round(evFreeKmh())} km/h"
+        out += Lang.t("Fahrzeit gegenüber der Route", "Driving time against the route's") to String.format(Locale.getDefault(), "%+.0f %%", (n.pace.pace() - 1.0) * 100)
         if (isEv) {
             out += Lang.t("Verbrauch Stadt / Land / Autobahn", "Use town / country / motorway") to l.joinToString(" / ") { String.format(Locale.getDefault(), "%+.0f %%", (it - 1.0) * 100) }
         }

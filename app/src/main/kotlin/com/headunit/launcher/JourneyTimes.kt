@@ -12,13 +12,16 @@ import java.util.Calendar
  *    weekday rush hours and on town roads than on motorways, and
  *  - your own journeys: how long trips from the same place to the same place, at the same sort of time, really took you. Once
  *    there are two or more of them, they're used instead of the general estimate.
+ * Trips with live traffic are learned too, against the time the route gave with it ([TripPace]).
  */
 object JourneyTimes {
     private const val FILE = "journeys"
     private const val KEY = "trips"
     private const val MAX_TRIPS = 300
 
-    private class Trip(val fLat: Double, val fLon: Double, val tLat: Double, val tLon: Double, val weekend: Boolean, val minute: Int, val ratio: Double)
+    private class Trip(val fLat: Double, val fLon: Double, val tLat: Double, val tLon: Double, val weekend: Boolean, val minute: Int, val ratio: Double,
+        /** Learned on a route with live traffic: how far off its time was (see [TripPace]); not to be mixed with the offline ones. */
+        val live: Boolean)
 
     @Volatile private var cache: MutableList<Trip>? = null
 
@@ -46,14 +49,14 @@ object JourneyTimes {
     }
 
     /** Your own trips like this one (starting within 400 m, ending within 250 m, the same kind of day, within 90 minutes of the time). */
-    fun learnedFactor(ctx: Context, from: LL, to: LL, atMs: Long): Double? {
+    fun learnedFactor(ctx: Context, from: LL, to: LL, atMs: Long, live: Boolean = false): Double? {
         val c = Calendar.getInstance().apply { timeInMillis = atMs }
         val dow = c.get(Calendar.DAY_OF_WEEK)
         val weekend = dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
         val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         val all = trips(ctx)
         val like = synchronized(all) { all.filter { t ->
-            t.weekend == weekend && minOf(Math.abs(t.minute - m), 1440 - Math.abs(t.minute - m)) <= 90 &&
+            t.live == live && t.weekend == weekend && minOf(Math.abs(t.minute - m), 1440 - Math.abs(t.minute - m)) <= 90 &&
                 Geo.dist(LL(t.fLat, t.fLon), from) < 400.0 && Geo.dist(LL(t.tLat, t.tLon), to) < 250.0
         } }.takeLast(12)
         if (like.size < 2) return null
@@ -63,7 +66,7 @@ object JourneyTimes {
     }
 
     /** A trip you finished: [baseSecs] the route's own time when you set off, [actualSecs] how long it really took. */
-    fun record(ctx: Context, from: LL, to: LL, startMs: Long, baseSecs: Double, actualSecs: Double) {
+    fun record(ctx: Context, from: LL, to: LL, startMs: Long, baseSecs: Double, actualSecs: Double, live: Boolean = false) {
         if (baseSecs < 240.0 || actualSecs < 240.0) return
         val ratio = actualSecs / baseSecs
         // (stops on the way, a detour or a wrong turn: not a fair time for the trip)
@@ -71,7 +74,7 @@ object JourneyTimes {
         val c = Calendar.getInstance().apply { timeInMillis = startMs }
         val dow = c.get(Calendar.DAY_OF_WEEK)
         val t = Trip(from.lat, from.lon, to.lat, to.lon, dow == Calendar.SATURDAY || dow == Calendar.SUNDAY,
-            c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), ratio)
+            c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), ratio, live)
         val all = trips(ctx)
         synchronized(all) {
             all += t
@@ -101,6 +104,12 @@ object JourneyTimes {
         return ms.sorted()[ms.size / 2]
     }
 
+    /** Forgets every trip. */
+    fun clear(ctx: Context) {
+        val all = trips(ctx)
+        synchronized(all) { all.clear(); save(ctx, all) }
+    }
+
     private fun trips(ctx: Context): MutableList<Trip> {
         cache?.let { return it }
         val out = ArrayList<Trip>()
@@ -108,7 +117,7 @@ object JourneyTimes {
             val a = JSONArray(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, "[]"))
             for (i in 0 until a.length()) {
                 val o = a.optJSONObject(i) ?: continue
-                out += Trip(o.getDouble("fa"), o.getDouble("fo"), o.getDouble("ta"), o.getDouble("to"), o.optBoolean("we"), o.optInt("m"), o.getDouble("r"))
+                out += Trip(o.getDouble("fa"), o.getDouble("fo"), o.getDouble("ta"), o.getDouble("to"), o.optBoolean("we"), o.optInt("m"), o.getDouble("r"), o.optBoolean("l"))
             }
         } catch (e: Exception) { }
         val list = java.util.Collections.synchronizedList(out)
@@ -118,7 +127,7 @@ object JourneyTimes {
 
     private fun save(ctx: Context, all: List<Trip>) {
         val a = JSONArray()
-        for (t in all) a.put(JSONObject().put("fa", t.fLat).put("fo", t.fLon).put("ta", t.tLat).put("to", t.tLon).put("we", t.weekend).put("m", t.minute).put("r", t.ratio))
+        for (t in all) a.put(JSONObject().put("fa", t.fLat).put("fo", t.fLon).put("ta", t.tLat).put("to", t.tLon).put("we", t.weekend).put("m", t.minute).put("r", t.ratio).put("l", t.live))
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, a.toString()).apply()
     }
 }
