@@ -57,7 +57,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren, 3D-Wahrzeichen und Suchdateien für die Offline-Suche | Welche Kartenteile (etwa 11 km groß), Wahrzeichen bzw. Gebiete geladen werden; keine Suchbegriffe |
 | ntfy.sh (nur wenn du Handy und Radio koppelst) | Ziele vom Handy ans Radio senden | Das Ziel, verschlüsselt mit deinem Kopplungscode |
-| GitHub (GitHub Inc., USA) | Offline-Pakete, 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
+| GitHub (GitHub Inc., USA) | Offline-Pakete (aus dem Originalprojekt), 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
 | GeoNames | Ortsnamen für die Offline-Suche | Nur der Abruf der Dateien |
 
 Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. Einige sitzen in den USA; dorthin werden Daten dann auf Grundlage der jeweiligen Garantien des Anbieters (z. B. Standardvertragsklauseln, EU-US Data Privacy Framework) übermittelt.

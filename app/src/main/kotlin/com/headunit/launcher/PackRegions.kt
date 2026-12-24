@@ -15,15 +15,13 @@ data class PackRegion(val id: String, val name: String, val group: String, val p
                       val parent: String = "",
                       /** Other names it goes by (Bayern for Bavaria), for working out which region you're in. */
                       val also: List<String> = emptyList()) {
-    // every area is built in this app's own repo, except the regions inside countries other than Germany: those come from the
-    // project this app is based on
-    val url: String get() = "${if (parent.isBlank() || parent == "germany") RELEASES else BASE_RELEASES}/pack-$id"
+    // every area comes from the project this app is based on, which builds them all and rebuilds them regularly
+    val url: String get() = "$RELEASES/pack-$id"
     /** Where the speed limit and camera files are: the same release. */
     val extrasUrl: String get() = url
 }
 
-const val RELEASES = "https://github.com/phil07/Horizon-Maps/releases/download"
-const val BASE_RELEASES = "https://github.com/benbishop028-arch/Horizon-Maps/releases/download"
+const val RELEASES = "https://github.com/benbishop028-arch/Horizon-Maps/releases/download"
 
 object PackRegions {
     fun idOf(path: String): String {

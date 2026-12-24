@@ -1,5 +1,6 @@
 package com.headunit.launcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,5 +21,9 @@ class PackUpdateTest {
         assertTrue(OfflineRouter.sameBuild(now, now + h / 2))
         assertFalse(OfflineRouter.sameBuild(now, now - 2000 * h))
         assertTrue("no dates to go by", OfflineRouter.sameBuild(0L, now))
+    }
+
+    @Test fun `every area comes from the original project`() {
+        for (r in PackRegions.all) { assertEquals(r.id, "https://github.com/benbishop028-arch/Horizon-Maps/releases/download/pack-${r.id}", r.url); assertEquals(r.url, r.extrasUrl) }
     }
 }
