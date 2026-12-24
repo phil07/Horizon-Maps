@@ -6639,7 +6639,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun incidentLabel(i: Incident): String = when (i.cat) {
         "roadWorks" -> "Roadworks"; "roadClosed" -> "Road closed"; "accident" -> "Accident"; "breakdown" -> "Broken-down vehicle"
-        "jam" -> "Traffic jam"; "laneClosed" -> "Lane closed"; "danger" -> "Hazard"
+        "jam" -> "Traffic jam"; "laneClosed" -> "Lane closed"; "danger" -> "Hazard"; "mayBeShut" -> "Road may be closed"
         // Mapbox only writes its incidents in English ("Police directing traffic"): in another language a known kind is named in
         // that language and anything else is called an incident, rather than showing English (desko1973, #240)
         else -> if (i.id.startsWith("mb-") && L.lang != "en" && i.text.isNotBlank())
@@ -7540,8 +7540,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Looks them up for about 7 km round you, every 5 minutes, or sooner once you've gone 4 km. */
     private fun areaIncidents(pos: LL) {
-        val feed = roadFeed(pos)
-        if ((!hasKey && feed == null) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
+        val feed = roadFeed(pos); val hz = eventsOn(pos)
+        if ((!hasKey && feed == null && !hz) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
             if (nearIncidents.isNotEmpty()) { nearIncidents = emptyList(); pushHazards(hzProgress) }
             return
         }
@@ -7556,7 +7556,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val tt = if (hasKey) try { TomTomRest.incidents(apiKey, pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { null } else emptyList()
                 // Spain's and the Netherlands' official incidents too (free, no key needed)
                 val dg = if (feed != null) try { feed.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
-                if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg
+                // England's closures, roadworks and queues, nearest first (RoadEvents.kt)
+                val own = if (hz) RoadEvents.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat, route = false).sortedBy { i -> i.pts.minOf { Geo.dist(it, pos) } } else emptyList()
+                if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg + own
             } ?: return@launch
             val tt = got.first.filter { it.cat.lowercase() in setOf("roadclosed", "roadworks", "laneclosed") }
             nearIncidents = (tt + RoadFeed.withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
@@ -7610,10 +7612,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return sharedNear.any { it.type == "traffic_jam" && SharedReportLogic.flatDist(p, it.lat, it.lon) < 1500.0 }
     }
 
+    /** [RoadEvents] is used here: only with no key, as TomTom's incidents cover the same roads. */
+    private fun eventsOn(p: LL): Boolean = !hasKey && prefs.b(PreferenceKeys.INCIDENTS, true) && RoadEvents.covers(p)
+
     /** The map icon for an incident: roadworks and closures from anyone; accidents, hazards and broken-down cars from the official sources. */
     private fun hazardKind(inc: Incident): Int = when (inc.cat.lowercase()) {
-        "roadclosed" -> 2; "roadworks", "laneclosed" -> 1
-        else -> if (!RoadFeed.official(inc)) -1 else when (inc.cat) { "breakdown" -> reportIcon("breakdown"); "accident" -> reportIcon("accident"); "danger" -> reportIcon("hazard"); else -> -1 }
+        "roadclosed" -> 2; "roadworks", "laneclosed", "maybeshut" -> 1
+        else -> if (!RoadFeed.official(inc) && !inc.id.startsWith(RoadEvents.ID)) -1 else when (inc.cat) { "breakdown" -> reportIcon("breakdown"); "accident" -> reportIcon("accident"); "danger" -> reportIcon("hazard"); else -> -1 }
     }
 
     private fun checkIncidents(r: Route, progress: Double) {
@@ -7622,10 +7627,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // TomTom's incident data when there's a key; otherwise any that came with the route
         val fromRoute = !hasKey && r.incidents.isNotEmpty()
         val here = r.pts.getOrNull(r.cum.indexOfFirst { it >= progress }.coerceAtLeast(0)) ?: r.pts.firstOrNull()
-        val feed = here?.let { roadFeed(it) }
+        val feed = here?.let { roadFeed(it) }; val hz = here != null && eventsOn(here)
         val autobahn = motorways.roads(r, progress, 40_000.0).isNotEmpty()
         if (simMode == 0) try { motorways.checkWrongWay(r, progress, incMatches.map { it.first }) } catch (e: Exception) { softFail(e) }
-        if ((!hasKey && !fromRoute && feed == null && !autobahn) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
+        if ((!hasKey && !fromRoute && feed == null && !autobahn && !hz) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
         val now = System.currentTimeMillis()
         if (now - incAt > 180_000) {
             incAt = now
@@ -7643,6 +7648,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             val dg = (if (feed != null) try { feed.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()) +
                                 (if (autobahn) motorways.incidents(r, progress) else emptyList())
                             val base = when {
+                                hz -> RoadEvents.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01, route = true).let { RoadEvents.beside(it, r.pts, r.cum, progress - 200, progress + 40_000) }
                                 fromRoute -> r.incidents
                                 hasKey -> try { TomTomRest.incidents(apiKey, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { if (dg.isEmpty()) throw e else emptyList() }
                                 else -> emptyList()
@@ -7650,6 +7656,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             val list = base + RoadFeed.withoutDuplicates(dg, base)
                             val out = ArrayList<Triple<Incident, Double, String>>()
                             for (inc in list) {
+                                if (inc.id.startsWith(RoadEvents.ID)) {
+                                    val off = RoadEvents.along(inc.pts, r.pts, r.cum, progress - 200, progress + 40_000)
+                                    if (off >= 0) out += Triple(inc, off, incidentLabel(inc))
+                                    continue
+                                }
                                 var bestOff = -1.0
                                 // A point incident has no direction metadata: require it to be very close to this route.
                                 // A line incident must also follow the route's direction; nearby parallel roads are not enough.
@@ -7754,7 +7765,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // given, the stretch at a crawl (about 25, 15 or 7 km/h by how bad it is)
             if (inc.cat.equals("roadClosed", true)) continue
             val len = endOff - startOff
-            val est = if (inc.delaySec > 0) inc.delaySec.toDouble() else if (jam) {
+            val est = if (inc.delaySec > 0) inc.delaySec.toDouble() else if (jam && !inc.id.startsWith(RoadEvents.ID)) {
                 val crawl = when (inc.mag) { 3 -> 7.0; 2 -> 15.0; else -> 25.0 } / 3.6
                 max(0.0, len / crawl - len / freeMs)
             } else 0.0

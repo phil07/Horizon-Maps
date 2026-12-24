@@ -1,14 +1,8 @@
 ## Unreleased
 
 ### New
-- Routen ohne Download und ohne Schlüssel: Die App lädt nur die Straßen, die eine Fahrt braucht, und behält sie für später. Bisher gibt es Straßen für Großbritannien, Australien und Ozeanien. Weitere Länder kommen ohne App-Update dazu, sobald ihre Dateien fertig sind. Über mobile Daten fragt die App ab 10 MB vorher (Einstellungen > Offline-Karten).
-  EN: Routes with nothing downloaded and no key: the app gets just the roads a trip needs and keeps them for later. So far there are roads for Great Britain, Australia and Oceania. Other countries follow with no app update as soon as their files are ready. On mobile data it asks before a download of more than 10 MB (Settings > Offline maps).
-- Freie Ladesäulen live für Großbritannien (MFG EV Power und Clenergy EV). Finnland, die Niederlande und Frankreich folgen ohne App-Update, sobald ihre Daten bereitstehen. Auch die Planung der Ladestopps nutzt diese Ladesäulen.
-  EN: Live chargers for Great Britain (MFG EV Power and Clenergy EV). Finland, the Netherlands and France follow with no app update once their data is there. Charging stops are planned with these chargers too.
-
-### Improved
-- Suche ohne Schlüssel: Straßen, Hausnummern, Geschäfte, Tankstellen und Parkplätze kommen aus kleinen Dateien für deine Gegend. Das geht schneller und klappt später auch ohne Empfang. Bisher für Großbritannien, weitere Länder folgen.
-  EN: Search without a key: streets, house numbers, businesses, fuel and parking come from small files for your area. That is quicker, and works later with no signal. Great Britain so far, other countries follow.
+- England: Sperrungen, Baustellen und Staus ohne TomTom-Schlüssel, aus den amtlichen Daten von National Highways. Die App warnt davor und zeigt sie auf der Karte. Ist eine Sperrung geplant, aber noch nicht bestätigt, steht dort „Straße evtl. gesperrt“.
+  EN: England: closures, roadworks and queues with no TomTom key, from National Highways' official data. The app warns you and shows them on the map. Where a closure is planned but not confirmed yet, it says "Road may be closed".
 
 ## 1.0.246 — 2026-10-28
 
