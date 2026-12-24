@@ -6,11 +6,12 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Clean Air Zones, ULEZ, low emission zones and charging zones in Great Britain, from OpenStreetMap
+ * Clean Air Zones, ULEZ, low emission zones and charging zones in Great Britain, and Germany's Umweltzonen, from OpenStreetMap
  * (boundary=low_emission_zone and similar). Downloaded once and refreshed monthly; only as good as the map data.
  */
 object Zones {
-    class Zone(val name: String, val rings: List<List<LL>>) {
+    class Zone(val name: String, val rings: List<List<LL>>, /** The country: "GB" (a charge may apply) or "DE" (only with the green sticker). */ val cc: String = "GB") {
+        val umwelt: Boolean get() = cc == "DE"
         val minLat = rings.minOf { r -> r.minOf { it.lat } }
         val maxLat = rings.maxOf { r -> r.maxOf { it.lat } }
         val minLon = rings.minOf { r -> r.minOf { it.lon } }
@@ -23,7 +24,7 @@ object Zones {
     @Volatile private var done = 0
     @Volatile var status = ""
 
-    private fun file(ctx: Context) = File(ctx.filesDir, "zones.json")
+    private fun file(ctx: Context) = File(ctx.filesDir, "zones2.json")
 
     /** The zones known on this device (empty until the first download has worked). */
     fun all(ctx: Context): List<Zone> {
@@ -40,7 +41,7 @@ object Zones {
                     val pa = rs.getJSONArray(k)
                     (0 until pa.length() / 2).map { j -> LL(pa.getDouble(j * 2), pa.getDouble(j * 2 + 1)) }
                 }.filter { it.size >= 4 }
-                if (rings.isNotEmpty()) out += Zone(o.optString("n"), rings)
+                if (rings.isNotEmpty()) out += Zone(o.optString("n"), rings, o.optString("c", "GB"))
             }
         } catch (e: Exception) { }
         cache = out
@@ -97,7 +98,27 @@ object Zones {
         return r.filterIndexed { i, _ -> i % step == 0 } + r.last()
     }
 
-    /** Downloads the zones for Great Britain (blocking: call it off the main thread). */
+    /**
+     * The zones that matter for this car. German ones let in every vehicle with the green sticker, so they only count without one
+     * (Settings), and not for motorcycles, which need none.
+     */
+    fun mine(ctx: Context, prefs: Prefs): List<Zone> =
+        if (prefs.b(PreferenceKeys.GREEN_STICKER, false) || Vehicle.isMotorbike(prefs)) all(ctx).filter { !it.umwelt } else all(ctx)
+
+    /** Those of [zones] a route from [a] to [b] could go through: the ones near the line between them, the nearest first. */
+    fun between(zones: List<Zone>, a: LL, b: LL, max: Int = 12): List<Zone> {
+        val pad = 0.25
+        val s = minOf(a.lat, b.lat) - pad; val n = maxOf(a.lat, b.lat) + pad; val w = minOf(a.lon, b.lon) - pad; val e = maxOf(a.lon, b.lon) + pad
+        val kx = Math.cos(Math.toRadians((a.lat + b.lat) / 2)); val dx = (b.lon - a.lon) * kx; val dy = b.lat - a.lat; val len = dx * dx + dy * dy
+        fun off(z: Zone): Double {
+            val x = ((z.minLon + z.maxLon) / 2 - a.lon) * kx; val y = (z.minLat + z.maxLat) / 2 - a.lat
+            val t = if (len <= 0.0) 0.0 else ((x * dx + y * dy) / len).coerceIn(0.0, 1.0)
+            return Math.hypot(x - t * dx, y - t * dy)
+        }
+        return zones.filter { it.maxLat > s && it.minLat < n && it.maxLon > w && it.minLon < e }.sortedBy { off(it) }.take(max)
+    }
+
+    /** Downloads the zones for Great Britain and Germany (blocking: call it off the main thread). */
     fun fetch(ctx: Context) {
         val seen = done
         synchronized(lock) {
@@ -112,8 +133,9 @@ object Zones {
     }
 
     private fun download(ctx: Context) {
-        val q = "[out:json][timeout:90];(relation[\"boundary\"~\"^(low_emission_zone|congestion_charge|clean_air_zone)$\"](49.8,-8.7,60.9,1.9);" +
-            "way[\"boundary\"~\"^(low_emission_zone|congestion_charge|clean_air_zone)$\"](49.8,-8.7,60.9,1.9););out geom;"
+        val kinds = "\"boundary\"~\"^(low_emission_zone|congestion_charge|clean_air_zone)$\""
+        val gb = "(49.8,-8.7,60.9,1.9)"; val de = "(47.2,5.8,55.1,15.1)"
+        val q = "[out:json][timeout:90];(" + listOf("[$kinds]$gb", "[\"boundary\"=\"low_emission_zone\"]$de").joinToString("") { "relation$it;way$it;" } + ");out geom;"
         val els = Overpass.query(q, 15000, 120000, 3)
         val out = JSONArray()
         var n = 0
@@ -136,12 +158,17 @@ object Zones {
             }
             val rings = stitch(ways).map { thin(it, 400) }
             if (rings.isEmpty()) continue
+            // (the box round Germany takes in its neighbours too: only the zones inside its borders are kept)
+            val mid = rings[0].let { r -> LL(r.sumOf { it.lat } / r.size, r.sumOf { it.lon } / r.size) }
+            val cc = if (mid.lon < 1.9 && mid.lat > 49.8) "GB" else Countries.at(mid)
+            if (cc != "GB" && cc != "DE") continue
             val ra = JSONArray()
             for (r in rings) { val pa = JSONArray(); for (p in r) { pa.put(Math.round(p.lat * 1e5) / 1e5); pa.put(Math.round(p.lon * 1e5) / 1e5) }; ra.put(pa) }
-            out.put(JSONObject().put("n", name).put("r", ra))
+            out.put(JSONObject().put("n", name).put("c", cc).put("r", ra))
             n++
         }
         file(ctx).writeText(out.toString())
+        File(ctx.filesDir, "zones.json").delete()   // (the list from before, without Germany)
         cache = null
         all(ctx)
         if (n == 0) status = L.t("No zones found in the map data")

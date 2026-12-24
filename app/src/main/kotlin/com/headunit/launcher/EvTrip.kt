@@ -52,7 +52,7 @@ class EvTrip(private val n: NavEngine) {
         if (put.isEmpty()) 0.0 else n.via.take(count).sumOf { p -> stopFor(p)?.let { (it.minutes + EvPlan.PLUG_MIN) * 60.0 } ?: 0.0 }
 
     /** The trip is over, or another one is coming. */
-    fun reset() { put = emptyList(); plans = emptyList(); pending = false; startWaiting = false; shortNow = null; asked++; checkedAt = 0L }
+    fun reset() { warmed.clear(); put = emptyList(); plans = emptyList(); pending = false; startWaiting = false; shortNow = null; asked++; checkedAt = 0L }
 
     /** Another destination: the charge at the last charging stop becomes the battery now, which can be changed on the route options. */
     fun newTrip() {
@@ -120,6 +120,19 @@ class EvTrip(private val n: NavEngine) {
         (own + charging.map { it.n.place }).sortedBy { RouteExtras.project(r, it.pos, 5000.0)?.first ?: Double.MAX_VALUE }
 
     // ---- under way ----
+
+    private val warmed = HashSet<String>()
+    /** A while before the next fast charger: a reminder to warm the battery, which only the car itself can do. Once for each stop. */
+    fun preheat() {
+        val before = prefs.i(PreferenceKeys.EV_PREHEAT, PREHEAT_MIN)
+        if (before <= 0 || !on || n.quiet() || n.simMode != 0) return
+        val e = n.stopEtas.firstOrNull() ?: return
+        val s = stopFor(e.place) ?: return
+        if (!preheatNow(e.secs, before, s.n.kw) || !warmed.add("%.4f,%.4f".format(java.util.Locale.US, e.place.pos.lat, e.place.pos.lon))) return
+        val min = Math.round(e.secs / 60.0).toInt()
+        n.toast(Lang.t("In $min Min. am Schnelllader: Jetzt den Akku im Auto vorwärmen", "Fast charger in $min min: warm up the battery in the car now"), 9000)
+        n.speak(L.spoken { Lang.t("In $min Minuten erreichst du den Schnelllader. Wärme jetzt den Akku vor.", "You reach the fast charger in $min minutes. Warm up the battery now.") }, true)
+    }
 
     /** The stop [p] is reached. At a charging stop the battery counts from the level planned there, until the car reports a newer one. */
     fun reached(p: Place) {
@@ -312,5 +325,9 @@ class EvTrip(private val n: NavEngine) {
         const val CHARGER_KM = 30
         const val MIN_KW = 50
         const val PREF_MIN = 10
+        const val PREHEAT_MIN = 30
+
+        /** Time for the reminder: within [before] minutes of a fast charger (or one of unknown power), but not when it is too late to help. */
+        internal fun preheatNow(secs: Double, before: Int, kw: Int?): Boolean = secs <= before * 60.0 && secs > 5 * 60.0 && (kw == null || kw >= 50)
     }
 }

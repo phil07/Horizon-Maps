@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_places">Your places</string>
+    <string name="widget_places_text">Home, Work and saved places, with the driving time</string>
+</resources>

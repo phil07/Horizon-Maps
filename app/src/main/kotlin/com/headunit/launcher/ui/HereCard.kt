@@ -195,6 +195,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$link")
                     try { ctx.startActivity(android.content.Intent.createChooser(i, L.t("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
+                if (!driving && engine.isEv) RoundAction(Icons.Rounded.EvStation, "ABRP", c.text) { com.headunit.launcher.Abrp.open(engine, h.place) }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
             }
             naming?.let { cur ->

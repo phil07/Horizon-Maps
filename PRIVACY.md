@@ -18,6 +18,14 @@ The app stores your home, work and saved places, recent searches and destination
 
 If you allow Bluetooth, the app also stores the name and Bluetooth address of your cars, to recognise which one you are in, and your last known position when a car disconnects, to remember where you parked. A parking time you start is stored with the place of your car. All of this stays on your device; your cars are part of a backup only if you make one yourself. You can switch Bluetooth off in Settings.
 
+If you switch on "Suggest appointments as destinations", the app reads the next entries of your calendar on the device. Their titles and times never leave it. An entry's address goes to the place search (TomTom with your own key, otherwise Photon and Nominatim), and the place found and your last known position go to TomTom for the driving time. You can switch it off in Settings.
+
+For this and for the home-screen widget, the app remembers where the device was when the app was last open. If you add the widget, that position and up to four of your saved places go to TomTom (only with your own key) for the driving times when you leave the app or tap Refresh.
+
+The battery review keeps the destination, distance, charge level and use of an electric car's drives on the device. You can clear it in Settings.
+
+If you tap "ABRP" on a place, that place is handed to the app or website of A Better Routeplanner. Nothing goes there otherwise.
+
 You can export the trip log as a PDF or a table. The file goes only to the app you choose to send it with.
 
 ## Information sent to services the app uses

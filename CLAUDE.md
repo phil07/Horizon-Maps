@@ -5,6 +5,7 @@
 - Do not use agents (subagents) for anything; do all the work directly.
 - Push only to `main`, never to other branches.
 - The app can be built and tested locally: install the Android SDK (compileSdk 36, build-tools 35, NDK 27, CMake 3.22.1) outside the repo and run Gradle in a copy of the project; there is no `gradlew`. If only JDK 21 is there, change `jvmToolchain(17)` in the copy only. Run the unit tests and both editions' builds before a push. CI (GitHub Actions, release-apk.yml) makes the published build, so check its result after each push.
+- With every new version: check the original project (new commits and issues) and bring in what is new there, except its own live-traffic test, its Plus subscription and what only works in Great Britain. Then bring the README section "What this app adds" up to date, in English and in German.
 - Never commit the signing keystore or any API key or token.
 - Before every push to `main`, empty the `## Unreleased` section of CHANGELOG.md completely, then write new entries for the user-facing changes in that push only (German, with an `EN:` line each). The app's "What's new" card shows only what is in that section. The section must only hold the current changes; nothing from earlier pushes stays in it.
 

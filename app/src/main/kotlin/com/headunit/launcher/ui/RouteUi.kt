@@ -624,9 +624,31 @@ internal fun GarageLabel(g: com.headunit.launcher.Garage?, modifier: Modifier = 
         modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(g.colour())).padding(horizontal = 8.dp, vertical = 3.dp))
 }
 
-/** Route options row: the clean air / low emission zones this route goes into. */
+/** What to know about the Umweltzonen [names] on a route. */
+internal fun umweltText(names: List<String>): String = com.headunit.launcher.Lang.t("Umweltzone: ", "Umweltzone: ") + names.take(3).joinToString(", ") +
+    (if (names.size > 3) " +${names.size - 3}" else "") + com.headunit.launcher.Lang.t(". Nur mit grüner Plakette.", ". Only with the green sticker.")
+
+/** Route options row: the German Umweltzonen on this route, for a car without the green sticker (Settings). */
+@Composable
+private fun UmweltRow(engine: NavEngine) {
+    val z = engine.routeUmwelt
+    if (z.isEmpty()) return
+    val replan = { engine.dest?.let { engine.startRoute(it, engine.departMin, true) } }
+    Row(
+        Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp).horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Rounded.Eco, null, tint = Good, modifier = Modifier.size(20.dp))
+        Text(umweltText(z), color = LocalVw.current.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        Pill(com.headunit.launcher.Lang.t("Habe ich", "I have it"), false, { engine.prefs.put(PreferenceKeys.GREEN_STICKER, true); engine.stickerChanged() })
+        if (!engine.prefs.b(PreferenceKeys.AVOIDZONES, false)) Pill(L.t("Avoid zones"), false, { engine.prefs.put(PreferenceKeys.AVOIDZONES, true); replan() })
+    }
+}
+
+/** Route options rows: the clean air / low emission zones this route goes into. */
 @Composable
 fun ZonesRow(engine: NavEngine) {
+    UmweltRow(engine)
     val z = engine.routeZones
     if (z.isEmpty()) return
     val c = LocalVw.current

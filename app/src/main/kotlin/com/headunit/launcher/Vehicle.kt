@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * The vehicle routes are planned for (Settings > Routes > Vehicle): a car, or a lorry with its size and weight, so routes
+ * The vehicle routes are planned for (Settings > Routes > Vehicle): a car, a motorcycle, or a lorry with its size and weight, so routes
  * keep off low bridges, weight limits and lorry bans. Read from the settings before every route ([load]).
  *
  * TomTom takes every measurement (lorry mode), the offline router (Valhalla's truck mode) takes every measurement too,
@@ -12,6 +12,10 @@ import java.util.Locale
  */
 object Vehicle {
     @Volatile var lorry = false
+    /** A motorcycle, and whether its routes go for bends rather than speed (Settings > Routes > Vehicle). */
+    @Volatile var motorbike = false
+    @Volatile var curvy = false
+    fun isMotorbike(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.VEHICLE, "car") == "motorbike"
     @Volatile var heightCm = 400
     @Volatile var widthCm = 255
     @Volatile var lengthCm = 1650
@@ -36,6 +40,8 @@ object Vehicle {
 
     fun load(prefs: Prefs) {
         lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
+        motorbike = isMotorbike(prefs)
+        curvy = motorbike && prefs.b(PreferenceKeys.CURVY, false)
         heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)
         widthCm = prefs.i(PreferenceKeys.LORRY_WIDTH, 255).coerceIn(150, 400)
         lengthCm = prefs.i(PreferenceKeys.LORRY_LENGTH, 1650).coerceIn(400, 3000)
@@ -55,7 +61,7 @@ object Vehicle {
 
     /** TomTom's lorry mode (empty for a car). Weights in kilograms, sizes in metres. */
     fun tomtom(): String {
-        if (!lorry) return tomtomTop()
+        if (!lorry) return (if (motorbike) "&travelMode=motorcycle" else "") + tomtomTop()
         val sb = StringBuilder("&travelMode=truck&vehicleCommercial=true")
         sb.append("&vehicleHeight=").append(f(heightCm / 100.0))
         sb.append("&vehicleWidth=").append(f(widthCm / 100.0))
@@ -71,13 +77,14 @@ object Vehicle {
     fun valhalla(req: JSONObject) {
         val topKmh = if (topSpeedMs > 0.0) Math.round(topSpeedMs * 3.6).toInt().coerceIn(10, 252) else 0
         if (!lorry) {
-            req.put("costing", "auto")
+            val mode = if (motorbike) "motorcycle" else "auto"
+            req.put("costing", mode)
             val options = JSONObject()
             if (topKmh > 0) options.put("top_speed", topKmh)
             // (avoiding motorways: Valhalla's strongest "keep off highways"; it still takes one where there's no other way)
-            if (avoidMotorways) options.put("use_highways", 0.0)
+            if (avoidMotorways || curvy) options.put("use_highways", 0.0)
             else OfflineRoadPreference.useHighways(preferMainRoads)?.let { options.put("use_highways", it) }
-            if (options.length() > 0) req.put("costing_options", JSONObject().put("auto", options))
+            if (options.length() > 0) req.put("costing_options", JSONObject().put(mode, options))
             return
         }
         req.put("costing", "truck")

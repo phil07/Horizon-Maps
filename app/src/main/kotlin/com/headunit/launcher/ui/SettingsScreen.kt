@@ -361,7 +361,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                         7 -> AlertsSection(prefs, engine)
                         8 -> SoundSection(prefs, engine)
                         9 -> LayoutSection(prefs, engine)
-                        10 -> { PlacesSection(engine); MyRoutesGroup(engine, onShown = onClose); GpxGroup(engine, onShown = onClose); PhoneLinkGroup(prefs); SharingGroups(prefs) }
+                        10 -> { PlacesSection(engine); CalendarGroup(engine); MyRoutesGroup(engine, onShown = onClose); GpxGroup(engine, onShown = onClose); PhoneLinkGroup(prefs); SharingGroups(prefs) }
                         11 -> FuelSection(prefs, engine)
                         12 -> { OfflineMapsContent(prefs, engine); OfflinePlacesGroup(engine) }
                         13 -> ScreenSection(prefs, engine)
@@ -777,8 +777,12 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
 private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
     val lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
     SGroup(L.t("Vehicle"), footer = if (lorry) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
-        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else "car",
-            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else null) { prefs.put(PreferenceKeys.VEHICLE, it) }
+        val bike = Vehicle.isMotorbike(prefs)
+        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "motorbike" to Lang.t("Motorrad", "Motorcycle"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else if (bike) "motorbike" else "car",
+            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (bike) Lang.t("Regen und Unwetter meldet die App früher. Umweltzonen gelten für Motorräder nicht", "Rain and severe weather are announced earlier. German Umweltzonen don't apply to motorcycles") else null) { prefs.put(PreferenceKeys.VEHICLE, it); Vehicle.load(prefs) }
+        if (bike) SToggle(prefs, Lang.t("Kurvige Strecken", "Winding routes"), PreferenceKeys.CURVY, false,
+            Lang.t("Kurvige kleine Straßen statt der schnellsten Route, möglichst ohne Autobahn. Am besten mit TomTom-Schlüssel, offline werden nur Autobahnen gemieden",
+                "Winding small roads instead of the quickest way, with as little motorway as possible. Best with a TomTom key; offline it only keeps off motorways"))
         // your top speed for arrival times (vans, lorries, towing), in the units you drive in (GitHub #134)
         run {
             val c = LocalVw.current
@@ -1033,6 +1037,8 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Zones and reminders")) {
         SToggle(prefs, L.t("Clean Air Zones and ULEZ"), "zonewarn", true)
+        SToggle(prefs, Lang.t("Grüne Umweltplakette vorhanden", "Green environmental sticker"), PreferenceKeys.GREEN_STICKER, false,
+            Lang.t("Mit Plakette darf dein Auto in alle deutschen Umweltzonen, dann kommt dazu kein Hinweis bei der Routenauswahl", "With it your car may enter every German Umweltzone, so the route choice says nothing about them"))
         SToggle(prefs, L.t("Break reminder after 2 hours"), "breakremind", true)
         ZonesItem()
     }
@@ -1486,7 +1492,13 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
                 L.t("On a route, how many minutes off it a charger can be and still be listed. Bigger finds chargers further from the road")) { prefs.put(PreferenceKeys.EV_DETOUR_MIN, it.toIntOrNull() ?: 0) }
             SToggle(prefs, L.t("Show petrol stations too"), PreferenceKeys.EV_SHOW_FUEL, false, L.t("The Fuel button on the map page (on the phone and Android Auto). Off: Charging takes its place"))
         }
-        SGroup(Lang.t("Ladestopps", "Charging stops")) { ChargingPlanItems(prefs, mi) }
+        SGroup(Lang.t("Ladestopps", "Charging stops")) {
+            ChargingPlanItems(prefs, mi)
+            SChoice(Lang.t("Ans Vorwärmen erinnern", "Remind me to warm the battery"), listOf("0" to Lang.t("Aus", "Off"), "20" to L.t("{0} min", 20), "30" to L.t("{0} min", 30), "45" to L.t("{0} min", 45)),
+                prefs.i(PreferenceKeys.EV_PREHEAT, com.headunit.launcher.EvTrip.PREHEAT_MIN).toString(),
+                Lang.t("So lange vor einem eingeplanten Schnelllader. Das Vorwärmen startest du selbst im Auto", "This long before a planned fast charger. You start the warming in the car yourself")) { prefs.put(PreferenceKeys.EV_PREHEAT, it.toIntOrNull() ?: 0) }
+        }
+        EvReviewGroup(engine)
     }
     // what a trip costs: the price, and the running total
     SGroup(if (ev) Lang.t("Stromkosten", "Electricity cost") else L.t("Fuel cost on the route options"), footer = if (ev) null else L.t("With both filled in, each route shows roughly what it will cost in fuel.")) {

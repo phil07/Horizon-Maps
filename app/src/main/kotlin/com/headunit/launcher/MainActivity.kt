@@ -335,6 +335,15 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // Home, Work or a saved place from the app's icon or the widget
+        Shortcuts.target(i, engine.places)?.let { p ->
+            lifecycleScope.launch {
+                var n = 0
+                while (engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
+                engine.goTo(p)
+            }
+            return
+        }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true
@@ -397,7 +406,22 @@ class MainActivity : ComponentActivity() {
         if (::engine.isInitialized) { engine.appVisible = true; CarCloud.start(applicationContext); SessionWatch.resumed(applicationContext) }
     }
 
+    @Volatile private var homeScreenAt = 0L
+    /** The places on the app's icon and the home-screen widget, as they are now, and the next look at the calendar. */
+    private fun updateHomeScreen() {
+        val ctx = applicationContext; val p = engine.prefs
+        engine.fix?.pos?.let { TravelTime.remember(p, it) }
+        Thread {
+            Shortcuts.update(ctx, p)
+            // (the times are asked for again at most every ten minutes)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (homeScreenAt == 0L || now - homeScreenAt > 600_000L) { homeScreenAt = now; PlacesWidget.refresh(ctx, p) } else PlacesWidget.show(ctx, p)
+            CalendarTrips.check(ctx, p)
+        }.start()
+    }
+
     override fun onStop() {
+        if (::engine.isInitialized) updateHomeScreen()
         super.onStop()
         // closed or put away normally: not a failed start
         try { SessionWatch.stopped(applicationContext) } catch (e: Throwable) { }

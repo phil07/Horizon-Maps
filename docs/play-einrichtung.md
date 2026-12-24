@@ -30,7 +30,7 @@ Bewahre Schlüssel-Text und Passwort zusätzlich an einem sicheren Ort auf (z. B
    - **App-Zugriff**: Alle Funktionen ohne Anmeldung verfügbar.
    - **Inhaltsbewertung**: Fragebogen ausfüllen (keine problematischen Inhalte).
    - **Zielgruppe**: ab 18.
-   - **Datensicherheit**: Standort (genau und ungefähr) wird erhoben und weitergegeben, für App-Funktionen, nicht verpflichtend gespeichert; Übertragung verschlüsselt; keine Kontodaten. Geräte-Kennung (zufällig, für geteilte Meldungen).
+   - **Datensicherheit**: Standort (genau und ungefähr) wird erhoben und weitergegeben, für App-Funktionen, nicht verpflichtend gespeichert; Übertragung verschlüsselt; keine Kontodaten. Geräte-Kennung (zufällig, für geteilte Meldungen). Kalender: Termine werden nur auf dem Gerät gelesen, die Adresse eines Termins wird für Ortssuche und Fahrzeit weitergegeben (freiwillig, für App-Funktionen).
    - **Vordergrunddienste**: Standort, Zweck „Navigation“.
 
 ## 4. Erster Upload (von Hand, verlangt Google)

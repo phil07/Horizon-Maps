@@ -436,6 +436,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
                 // a route asked for with no key and nothing downloaded: the box for one
+                CalendarPoll(engine)
+                if (engine.tourOpen && !settings && !PipUi.on) TourDialog(engine) { engine.tourOpen = false }
                 if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message

@@ -560,6 +560,20 @@ internal object PreferenceKeys {
     const val WXADVICE = "wxadvice"
     const val ZEBRAS = "zebras"
     const val ZONEWARN = "zonewarn"
+    /** The car has Germany's green environmental sticker: its Umweltzonen are open to it, so nothing is said about them. */
+    const val GREEN_STICKER = "greensticker"
+    /** Appointments as destinations (CalendarTrips.kt): on or off, the addresses looked up, and the entries already told about. */
+    const val CALENDAR = "calendar"
+    const val CALENDAR_PLACES = "calendarplaces"
+    const val CALENDAR_TOLD = "calendartold"
+    /** Where the phone was when the app was last open, and the driving times on the home-screen widget (TravelTime.kt, PlacesWidget.kt). */
+    const val LAST_SEEN = "lastseen"
+    const val WIDGET_TIMES = "widgettimes"
+    /** Motorcycle: routes go for winding roads instead of the quickest way. */
+    const val CURVY = "curvy"
+    /** The electric car's drives with their forecast and use ([EvReview]), and minutes before a fast charger to be reminded to warm the battery (0: never). */
+    const val EV_DRIVES = "evdrives"
+    const val EV_PREHEAT = "evpreheat"
     const val VOICE_CHANNEL = "voicechan"
     /** The music is paused while the voice speaks, instead of lowered (bluelions25 #338: lowered, but not low enough). */
     const val VOICE_PAUSES_MUSIC = "voicepausesmusic"
@@ -763,7 +777,7 @@ class Prefs(ctx: Context) {
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
-        val NOT_BACKED_UP = setOf(PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
+        val NOT_BACKED_UP = setOf(PreferenceKeys.CALENDAR_PLACES, PreferenceKeys.CALENDAR_TOLD, PreferenceKeys.LAST_SEEN, PreferenceKeys.WIDGET_TIMES, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
             PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER, PreferenceKeys.CLOUD_CAR,
             // (what only holds for this phone, now)
             PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL, PreferenceKeys.TRIP_DEVICE, PreferenceKeys.LIMIT_DEVICE)

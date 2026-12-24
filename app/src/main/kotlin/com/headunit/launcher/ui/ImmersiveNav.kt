@@ -590,6 +590,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
                 // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
+                if (!engine.homeTucked && q.isEmpty() && engine.results.isEmpty()) EventCard(engine)
                 if (!engine.homeTucked) engine.shownTrack?.let { t -> TrackCard(engine, t) }
               } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!searchAtBottom) searchBar()
@@ -598,6 +599,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // the weather where you are, small, just under the search bar (not while you search)
                 if ((narrow || !landOpen) && !tucked && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) WeatherChip(engine)
                 if (!tucked && !sheetMode) engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
+                if (!tucked && !sheetMode && q.isEmpty() && engine.results.isEmpty()) EventCard(engine)
                 // a GPX track you're looking at (Settings › Places & trips › GPX tracks › Show)
                 if (!tucked) engine.shownTrack?.let { t -> TrackCard(engine, t) }
                 val showResults = engine.results.isNotEmpty()
@@ -1621,6 +1623,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.Wc, L.t("Toilets"), Color(0xFF4C8DFF), find("toilets")),
                     if (engine.route != null) TileSpec(Icons.Rounded.LocalParking, L.t("Parking"), Color(0xFF4C8DFF), find("parking")) else null,
                     if (engine.route != null) TileSpec(Icons.Rounded.Apartment, L.t("Services"), Color(0xFF12A4B4), find("services")) else null,
+                    if (engine.route == null) TileSpec(Icons.Rounded.Route, com.headunit.launcher.Lang.t("Rundtour", "Round trip"), Color(0xFFD4537E), { engine.tourOpen = true; close() }) else null,
                     if (engine.dest != null) TileSpec(Icons.Rounded.Place, L.t("Park at end"), Color(0xFFEA4335), { engine.loadNearby("parking", true); close() }) else null,
                 )
                 SheetHeading(if (engine.route != null) L.t("Find along the route") else L.t("Find nearby"))

@@ -135,7 +135,7 @@ The things most people look for first.
 *Vehicle, avoid, choosing, starting*
 
 **Vehicle**
-- **Vehicle**: car, van or lorry. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
+- **Vehicle**: car, motorcycle or lorry. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
 
 **Avoid**
@@ -224,6 +224,7 @@ The things most people look for first.
 
 **Zones and reminders**
 - **Clean Air Zones and ULEZ**: a warning before you enter one.
+- **Green environmental sticker**: on, the route choice says nothing about German Umweltzonen.
 - **Break reminder after 2 hours**.
 
 **Reports from other drivers**
@@ -282,6 +283,9 @@ The things most people look for first.
 - **Recent destinations**: the places you've been to, also remembered for searching without signal.
 - **Trip log**: your drives, with distance, moving time and top speed.
 
+**Appointments**
+- **Suggest appointments as destinations**: the next calendar entry with an address is on the map up to 3 hours before, and a notification says when to leave. Off to start with; the calendar is only read on the device.
+
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
 - **GPX tracks**: tracks you've imported, to drive or show.
@@ -308,6 +312,8 @@ The things most people look for first.
 - **Charger speed**: hide chargers slower than 22, 50 or 150 kW (chargers of unknown speed still show).
 - **Charger detour**: how many minutes off the route a charger can be and still be listed.
 - **Only these providers**: names separated by commas; blank shows all.
+- **Remind me to warm the battery**: 20, 30 or 45 minutes before a planned fast charger.
+- **Battery review**: what each drive was forecast to leave in the battery and what was left, the use per week, and how good the estimate is.
 - **Efficiency**, **Usable battery (kWh)** (60 if left blank), **Electricity price per kWh**.
 
 **Fuel cost**

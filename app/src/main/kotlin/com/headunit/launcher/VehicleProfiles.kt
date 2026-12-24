@@ -13,14 +13,15 @@ object VehicleProfiles {
     data class Car(val id: String, val name: String, val bt: List<String>, val data: Map<String, String>, val full: Boolean = true)
 
     /** What was used and learned driving a car, which says nothing about another one. */
-    private val LEARNED = listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STATE, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_FREE_KMH)
+    private val LEARNED = listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STATE, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_FREE_KMH,
+        PreferenceKeys.EV_DRIVES)
 
     /** The settings that describe a car. */
     private val KEYS = LEARNED + EvWidget.CAR_KEYS + listOf(
         PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.VEHICLE, PreferenceKeys.LORRY_HEIGHT, PreferenceKeys.LORRY_WIDTH, PreferenceKeys.LORRY_LENGTH,
         PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT,
         PreferenceKeys.EV_BATTERY_KWH, PreferenceKeys.EVMPK, PreferenceKeys.EV_CHARGE_PCT, PreferenceKeys.EV_CAR, PreferenceKeys.EV_CAR_KWH, PreferenceKeys.EV_CAR_KW,
-        PreferenceKeys.EV_CAR_CURVE, PreferenceKeys.EV_LEARN)
+        PreferenceKeys.EV_CAR_CURVE, PreferenceKeys.EV_LEARN, PreferenceKeys.GREEN_STICKER, PreferenceKeys.CURVY)
 
     /** The parts of the app that hold a car's values in memory. */
     interface Listener { fun beforeSwitch() {}; fun afterSwitch() }

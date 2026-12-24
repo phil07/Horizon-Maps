@@ -20,6 +20,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Battery level from the car maker's widget:** the app reads the charge from the home-screen widget of your car maker's app, with no login. Or sign in with your own BMW, Volvo or Smartcar account
 - **A battery estimate that learns from your driving:** it counts hills, wind, temperature and your own style, with the charging curve of your car model
 - **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
+- **Battery review:** what each drive was forecast to use against what it took, and your use week by week
+- **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free (Germany's official register, MobiData BW and more)
 
 ### 🚦 Speed limits and warnings
@@ -31,11 +33,16 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, routes without a vignette, and public holidays
 - **Start from anywhere** on the route choice, and the waypoints of a GPX file as stops
+- **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
+- **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
+- **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
+- **German Umweltzonen** on the route, for cars without the green sticker
 - **Lorries:** ADR tunnel codes B to E for dangerous goods
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
 ### 🅿️ Car and parking
+- **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
 - **Several cars,** each with its own settings, switched by the car's Bluetooth
 - **Car parks with free spaces** on the map (Germany and nearby cities), and a parking timer that reminds you in time for the walk back
 - **Range on the tank** for petrol and diesel cars that give their fuel level over Android Auto
@@ -59,6 +66,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Akkustand über das Widget des Herstellers:** Die App liest den Ladestand aus dem Startbildschirm-Widget der Hersteller-App, ganz ohne Anmeldung. Oder du meldest dich mit deinem eigenen Konto bei BMW, Volvo oder Smartcar an
 - **Eine Akku-Schätzung, die aus deinen Fahrten lernt:** mit Steigungen, Wind, Temperatur und deinem Fahrstil, dazu die Ladekurve deines Automodells
 - **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
+- **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
+- **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
 
 ### 🚦 Tempolimits und Warnungen
@@ -70,11 +79,16 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, Routen ohne Vignette und Feiertage
 - **Anderer Startpunkt** in der Routenauswahl, und die Wegpunkte einer GPX-Datei als Zwischenstopps
+- **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
+- **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
+- **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
+- **Deutsche Umweltzonen** auf der Route, für Autos ohne grüne Plakette
 - **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
 ### 🅿️ Auto und Parken
+- **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
 - **Mehrere Autos,** jedes mit eigenen Einstellungen, erkannt am Bluetooth des Autos
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
 - **Reichweite des Tanks** für Benziner und Diesel, die ihren Tankstand über Android Auto melden

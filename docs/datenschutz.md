@@ -15,14 +15,21 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 ## Berechtigungen
 
 - **Standort (genau und ungefähr):** für Kartenposition, Routenführung, Warnungen und die Suche in der Nähe. Während einer Navigation nutzt die App den Standort auch, wenn sie im Hintergrund läuft; dafür zeigt Android eine dauerhafte Benachrichtigung.
-- **Benachrichtigungen:** für die Navigations-Benachrichtigung und die Parkzeit mit ihrer Erinnerung.
+- **Benachrichtigungen:** für die Navigations-Benachrichtigung, die Parkzeit mit ihrer Erinnerung und die Erinnerung an Termine.
 - **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Bei einem Benziner oder Diesel liest sie auf dem gleichen Weg den Tankfüllstand für die Reichweitenwarnung. Beides bleibt auf dem Gerät.
 - **Bluetooth (freiwillig):** um zu erkennen, mit welchem Auto sich das Handy verbindet, und um dir beim Trennen die zuletzt bekannte Position als Parkplatz zu merken. Gespeichert werden Name und Bluetooth-Adresse des Autos; beides bleibt auf dem Gerät und steht nur in einer Sicherung, die du selbst erstellst. In den Einstellungen abschaltbar.
-- **Start nach dem Einschalten:** nur damit eine laufende Parkzeit und ihre Erinnerung einen Neustart des Handys überstehen.
+- **Kalender (freiwillig):** nur wenn du „Termine als Ziel vorschlagen“ einschaltest. Die App liest die nächsten Termine auf dem Gerät, um einen mit Adresse als Ziel vorzuschlagen und dich ans Losfahren zu erinnern. Titel und Zeiten verlassen das Gerät nicht. Die Adresse geht an die Ortssuche (TomTom mit eigenem Schlüssel, sonst Photon und Nominatim), der gefundene Ort und deine zuletzt bekannte Position für die Fahrzeit an TomTom. In den Einstellungen abschaltbar.
+- **Start nach dem Einschalten:** damit eine laufende Parkzeit mit ihrer Erinnerung und, falls eingeschaltet, die Erinnerung an Termine einen Neustart des Handys überstehen.
 - **Installierte Apps sehen (nur GitHub-Version):** um die Widgets für den Ladestand aufzulisten. Die Liste verlässt das Gerät nicht.
 - **Mikrofon:** nur für die Sprachsuche, wenn du sie antippst. Die Sprache wandelt der Spracherkennungsdienst deines Geräts in Text um.
 - **Benachrichtigungszugriff (freiwillig):** um Titel und Bild des laufenden Lieds in der Medienleiste zu zeigen. Das bleibt auf dem Gerät.
 - **Internet:** für Karten, Routen und die unten genannten Dienste.
+
+## Startbildschirm, Rückblick und andere Apps
+
+- **Widget „Deine Ziele“ (nur wenn du es anlegst):** Für die Fahrzeiten gehen deine zuletzt bekannte Position und bis zu vier deiner gespeicherten Orte an TomTom (nur mit eigenem Schlüssel), wenn du die App verlässt oder im Widget auf Aktualisieren tippst. Dafür und für Termine merkt sich die App auf dem Gerät, wo es war, als sie zuletzt offen war.
+- **Akku-Rückblick:** Ziel, Strecke, Ladestand und Verbrauch der Fahrten mit einem Elektroauto bleiben auf dem Gerät. Du kannst sie in den Einstellungen löschen; in einer Sicherung stehen sie nur, wenn du selbst eine erstellst.
+- **ABRP:** Tippst du bei einem Ort auf „ABRP“, übergibt die App diesen Ort an die App oder Webseite von A Better Routeplanner. Ohne Antippen geht nichts dorthin.
 
 ## Dienste, mit denen die App Daten austauscht
 

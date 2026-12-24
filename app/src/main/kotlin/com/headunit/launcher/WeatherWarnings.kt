@@ -165,7 +165,7 @@ internal class WeatherWatch(private val n: NavEngine) {
                 val t = System.currentTimeMillis()
                 // one warning covers many districts: the first along the way is named
                 fun place(w: WeatherWarning) = w.box?.let { b -> line.indexOfFirst { it.lat in b[0]..b[2] && it.lon in b[1]..b[3] } }?.takeIf { it >= 0 } ?: line.size
-                val fresh = found.filter { it.current(t, 3_600_000L) && it.id !in said }.groupBy { it.id }.map { (_, ws) -> ws.minByOrNull(::place)!! }
+                val fresh = found.filter { it.current(t, if (Vehicle.motorbike) 7_200_000L else 3_600_000L) && it.id !in said }.groupBy { it.id }.map { (_, ws) -> ws.minByOrNull(::place)!! }
                     .sortedWith(compareByDescending<WeatherWarning> { it.level }.thenBy(::place))
                 for (w in fresh.take(2)) {
                     said += w.id
@@ -179,11 +179,11 @@ internal class WeatherWatch(private val n: NavEngine) {
         }
     }
 
-    /** The route's way of the next hour (at its own average speed, 150 km at most), a point every few kilometres. */
+    /** The route's way of the next hour (two on a motorcycle; at its own average speed, 150 km at most), a point every few kilometres. */
     private fun nextHour(r: Route): List<LL> {
         if (r.len <= 0 || r.time <= 0) return emptyList()
         val from = n.curProgress
-        val ahead = min(r.len - from, min(r.len / r.time * 3600.0, 150_000.0))
+        val ahead = min(r.len - from, min(r.len / r.time * (if (Vehicle.motorbike) 7200.0 else 3600.0), 150_000.0))
         val step = max(2000.0, ahead / 45)
         val out = ArrayList<LL>(); var i = 0; var d = from
         while (d <= from + ahead && out.size < 50) {

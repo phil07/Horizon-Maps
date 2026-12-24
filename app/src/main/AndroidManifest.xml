@@ -28,6 +28,8 @@
     <!-- which car the phone connected to, and where you parked when it disconnected (asked for in Settings) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- appointments as destinations: asked for when it is switched on in Settings -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -163,6 +165,20 @@
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
+        </receiver>
+        <!-- when to leave for the next appointment (CalendarTrips) -->
+        <receiver android:name=".CalendarReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- the home-screen widget: your places, each one tap from its route -->
+        <receiver android:name=".PlacesWidget" android:exported="true" android:label="@string/widget_places">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/places_widget" />
         </receiver>
         <!-- hands the exported trip log to the app it's sent with -->
         <provider

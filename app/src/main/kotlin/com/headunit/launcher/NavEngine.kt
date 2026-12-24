@@ -170,6 +170,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     // saved places, departure planner, road info
     val places = PlaceStore(prefs)
     val trips = TripStore(prefs)
+    /** An electric car's drives: what was forecast and what they took. */
+    internal val evReview by lazy { EvReviewTrack(this) }
     var pendingSave by mutableStateOf<String?>(null)
     var departMin by mutableIntStateOf(0)
     var departAtMs by mutableLongStateOf(0L)
@@ -305,6 +307,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var barProgress by mutableDoubleStateOf(0.0)
     /** Clean air / low emission zones the chosen route goes into (shown on the route options). */
     var routeZones by mutableStateOf<List<String>>(emptyList())
+    /** Germany's Umweltzonen on the chosen route, for a car without the green sticker. */
+    var routeUmwelt by mutableStateOf<List<String>>(emptyList())
     /** True while the GPS has dropped out (a tunnel) and the position is being estimated along the route. */
     var deadReckoning by mutableStateOf(false)
     /** The GPS was good and has now been gone for a while (a car park, a garage), so the arrow stands still or is a rough guess. */
@@ -484,7 +488,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun simpleFirst(got: List<Route>): List<Route> {
         // (Settings > Routes > Prefer simpler routes off: the quickest always comes first)
-        if (got.size < 2 || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return got
+        if (got.size < 2 || Vehicle.curvy || prefs.b(PreferenceKeys.ROUTE_ECO, false)) return got
         // (TomTom's first route isn't always the quickest of those it sends, original #656. With something to avoid its order stays: a
         // quicker one may well be the one with the toll)
         val rs = if (TomTomRest.avoid.isEmpty() && TomTomRest.avoidRects.isEmpty() && !TomTomRest.avoidVignette && TomTomRest.tollCountries.isEmpty()) got.sortedBy { it.time } else got
@@ -1933,12 +1937,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** Which clean air / low emission zones the chosen route goes into, for the route options. */
+    fun stickerChanged() = updateRouteZones()
+
     private fun updateRouteZones() {
         borders.look()
-        val r = route ?: run { routeZones = emptyList(); return }
+        val r = route ?: run { routeZones = emptyList(); routeUmwelt = emptyList(); return }
         scope.launch {
-            val names = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.all(ctx)).map { it.first.name }.distinct() } catch (e: Exception) { emptyList() } }
-            if (route === r) routeZones = names
+            val zs = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.mine(ctx, prefs)).map { it.first } } catch (e: Exception) { emptyList() } }
+            if (route === r) { routeZones = zs.filter { !it.umwelt }.map { it.name }.distinct(); routeUmwelt = zs.filter { it.umwelt }.map { it.name }.distinct() }
         }
     }
 
@@ -3347,7 +3353,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         OfflineRouter.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
         if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
-            for (z in Zones.all(ctx)) {
+            val zs = Zones.mine(ctx, prefs)
+            for (z in if (from != null && to != null) Zones.between(zs, from, to) else zs.filter { !it.umwelt }) {
                 if ((from != null && Zones.inside(z, from)) || (to != null && Zones.inside(z, to))) continue
                 if (z.maxLat - z.minLat > 1.2 || z.maxLon - z.minLon > 1.8) continue
                 rects += LL(z.minLat, z.minLon) to LL(z.maxLat, z.maxLon)
@@ -3366,7 +3373,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (prefs.b(PreferenceKeys.AVOID_TRAIN, false)) "carTrains" else null,
             if (prefs.b(PreferenceKeys.AVOID_UNPAVED, true)) "unpavedRoads" else null,
         )
-        TomTomRest.routeType = if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
+        TomTomRest.routeType = if (Vehicle.curvy) "thrilling" else if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
         // electric: TomTom's eco route for an electric car uses the least battery, from how much the car uses at different speeds
         TomTomRest.evParams = if (isEv && prefs.b(PreferenceKeys.ROUTE_ECO, false)) {
             ev.evTomTom()
@@ -3458,6 +3465,42 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
+    // ---- round trips ([RoundTrip]) ----
+    fun canPlan(): Boolean = hasOnline || OfflineRouter.installed(ctx)
+    /** The page to ask for one is open. */
+    var tourOpen by mutableStateOf(false)
+
+    /** Up to three round trips like [w] from where you are, the ones that fit best first. */
+    suspend fun findTours(w: TourWish): List<Tour> {
+        val start = startFrom?.pos ?: fix?.pos ?: return emptyList()
+        syncRoutePrefs(start, start)
+        val online = hasOnline && online()
+        if (!online && !OfflineRouter.installed(ctx)) return emptyList()
+        val asked = System.currentTimeMillis()
+        fun one(i: Int, way: Pair<Double, Boolean>): Tour? = try {
+            RoundTrip.plan(start, w, way, "tour$asked-$i") { via, radius ->
+                if (online) TomTomRest.tour(apiKey, start, via, radius * 0.25, w.curvy) else OfflineRouter.routes(ctx, start, start, via, -1.0).firstOrNull()
+            }
+        } catch (e: java.io.IOException) { if (online) throw e else null } catch (e: Exception) { softFail(e); null }
+        return withContext(Dispatchers.IO) {
+            val ways = RoundTrip.ways(w.dir).withIndex()
+            // (the offline router does one route at a time; online one way without a road, over the sea say, doesn't spoil the others)
+            val got = if (online) ways.map { (i, x) -> async { try { Result.success(one(i, x)) } catch (e: java.io.IOException) { Result.failure(e) } } }.map { it.await() }
+                else ways.map { (i, x) -> Result.success(one(i, x)) }
+            val l = got.mapNotNull { it.getOrNull() }
+            if (l.isEmpty()) got.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+            l
+        }
+    }
+
+    /** Shows a round trip on the map; Navigate on its card drives it like a GPX track. */
+    fun showTour(t: Tour) {
+        shownTrack = t.track
+        map.setTrack(t.track.pts)
+        following = false
+        fitMap(t.track.pts, panel = false)
+    }
+
     fun closeTrack() {
         shownTrack = null
         map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null)
@@ -3480,6 +3523,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (here != null) {
                 var bi = 0; var bd = Double.MAX_VALUE
                 for ((i, q) in t.pts.withIndex()) { val d = Geo.dist(q, here); if (d < bd) { bd = d; bi = i } }
+                // (a round trip ends where it starts: at its start the whole of it is still to come)
+                if (Geo.dist(t.pts.first(), t.pts.last()) < 300.0 && Geo.dist(t.pts.first(), here) < 300.0) { bi = 0; bd = Geo.dist(t.pts.first(), here) }
                 if (bd < 300.0) { var m = 0.0; for (i in 1..bi) m += Geo.dist(t.pts[i - 1], t.pts[i]); stops = stops.filter { it.second > m + 100.0 } }
                 pts = if (bd < 300.0) pts.filter { v -> t.pts.indexOf(v) > bi + 3 }
                 else if (Geo.dist(t.pts.first(), here) > 300.0) listOf(t.pts.first()) + pts else pts
@@ -3837,13 +3882,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         dest?.let { d -> try { RouteSync.started(this, d, via, charge.planned) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist; ev.evSinceNav = 0.0
+        try { evReview.begin() } catch (e: Exception) { softFail(e) }
         try { startDriven() } catch (e: Exception) { }
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
         dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
         following = true
         // Settings › Satellite photos: the photos along this route, kept on the phone
         route?.let { r -> SatTileCache.routeStarted(ctx, prefs, r.pts, ::onWifi) }
-        routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= 70 }?.let {
+        // (on a motorcycle rain matters sooner)
+        routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= (if (Vehicle.motorbike) 40 else 70) }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
             raiseAlert("rain", L.t(if (snow) "Snow expected in about {0} min on your route" else "Rain expected in about {0} min on your route", it.minutes), 6000)
             speak(L.spoken { L.t(if (snow) "Snow expected in about {0} minutes on your route" else "Rain expected in about {0} minutes on your route", it.minutes) }, true)
@@ -4147,7 +4194,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     fun endRoute() {
         tripShare.stop(quiet = true)
-        if (route != null && !previewing) try { ev.evTripDone() } catch (e: Exception) { softFail(e) }
+        if (route != null && !previewing) try { evReview.done(arrived = false); ev.evTripDone() } catch (e: Exception) { softFail(e) }
         voiceHold = false
         resetTripMode()
         // (what ended a trip under way, for the problem report: a route that ends by itself, as on carlb051's Home button, #226)
@@ -5307,6 +5354,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private val notServices = Regex("apartment|flats|residen|picnic|play|rest ?area|rest stop|lay-?by|toilet|viewpoint|car ?park|parking|rastplatz|parkplatz|aire de repos|aire de pique|area di sosta|área de descanso|rustplaats|parkeerplaats", RegexOption.IGNORE_CASE)
 
     /** A destination shared from another app: routes straight to coordinates, or puts text in the search box. */
+    /** One of your places, tapped on the home screen. */
+    fun goTo(p: Place) {
+        externalTick++
+        startRoute(p)
+        try { RouteSync.offerToCar(this, p) } catch (e: Exception) { }
+    }
+
     fun openShared(t: SharedTarget) {
         externalTick++
         val p = t.pos
@@ -7619,8 +7673,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (previewing || simMode != 0 || faster != null || !prefs.b(PreferenceKeys.FASTER_ROUTE, true) || shadow() || altBusy) return
             if (remainingSecs < (if (live) 300 else 900) || now - lastFasterCheck < (if (live) 120_000L else 240_000L)) return
         }
-        // (driving a GPX track: a "faster" way would leave the track, so none is offered)
-        if (trackVia.isNotEmpty()) return
+        // (driving a GPX track or a winding route: a "faster" way would leave it, so none is offered)
+        if (trackVia.isNotEmpty() || Vehicle.curvy) return
         lastFasterCheck = now
         altBusy = true
         val ahead = cur.pts.drop(lastIdx.coerceIn(0, max(0, cur.pts.size - 2))).filterIndexed { i, _ -> i % 3 == 0 }
@@ -8080,6 +8134,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val s = (if (base > 0) mine * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0) + charge.secsAtStops(n)
                     StopEta(v, Clock.hm(now + (s * 1000).toLong()), max(0.0, o - progress), s)
                 }
+                try { charge.preheat() } catch (e: Exception) { softFail(e) }
             }
             // #287: the new route begins at the current position; scale its local progress into the trip still remaining.
             routeFrac = (routeFracBase + (1f - routeFracBase) * (1.0 - frac).toFloat()).coerceIn(0f, 1f)
@@ -8272,7 +8327,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 arrival = a
                 navStartMs = 0L
                 tripShare.stop(quiet = true)
-                try { ev.evTripDone() } catch (e: Exception) { softFail(e) }
+                try { evReview.done(arrived = simMode == 0); ev.evTripDone() } catch (e: Exception) { softFail(e) }
                 arrivalMoment(a)
                 scope.launch { delay(20_000); if (arrival === a) dismissArrival() }
             }
@@ -8924,6 +8979,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return job
     }
 
+    /** The use along the route is worked out with its heights: the arrival forecast can be kept. */
+    internal fun evPlanReady(): Boolean = route != null && evPlanFor === route && evCum != null && route?.elev != null
+
     private var evReadAt = 0L
     private var evLast = -100
     /** Every real position: [d] metres since the last one. Counts what the drive takes from the battery, and learns from it. */
@@ -8936,6 +8994,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         ev.evWatchCharging(speed)
         if (!isEv || !evLive) return
+        try { evReview.tick() } catch (e: Exception) { softFail(e) }
         // a reading that differs from the estimate has the charging stops looked at again (not every reading does: it may search online)
         val at = EvWidget.readAt(prefs); val now = evNowPct()
         val surprise = at != evReadAt && evReadAt > 0L && abs(now - evLast) >= 3
@@ -9252,7 +9311,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             .filter { h -> r.tunnels.none { t -> h.off >= t.first - 10.0 && h.off <= t.second + 10.0 } }
                         val avg = av.mapNotNull { RouteExtras.placeAvg(r, it) }.sortedBy { it.start }
                         val stops = vs.mapNotNull { RouteExtras.project(r, it.pos, 300.0)?.first }
-                        val zs = if (zoneWarn) Zones.entries(r, Zones.all(ctx)).map { it.first.name to it.second } else emptyList()
+                        val zs = if (zoneWarn) Zones.entries(r, Zones.all(ctx).filter { !it.umwelt }).map { it.first.name to it.second } else emptyList()
                         Placed(r, svc, fuelText, hzOn, avg, stops, zs)
                     }
                     // #280: route placement is asynchronous too; an old result must not repaint signs after a reroute.

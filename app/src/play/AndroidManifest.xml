@@ -19,6 +19,8 @@
         <intent>
             <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
+        <!-- A Better Routeplanner, to hand it a destination -->
+        <package android:name="com.iternio.abrpapp" />
         <!-- Volkswagen -->
         <package android:name="com.volkswagen.weconnect" />
         <!-- Audi -->

@@ -245,6 +245,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         Pill(L.t("+ Fuel"), engine.stopMode && engine.nearbyKind == "fuel", { engine.stopMode = true; engine.loadNearby("fuel", false) })
         Pill(L.t("+ Charger"), engine.stopMode && engine.nearbyKind == "charging", { engine.stopMode = true; engine.loadNearby("charging", false) })
         if (engine.prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry") Pill(L.t("+ Lorry park"), engine.stopMode && engine.nearbyKind == "lorrypark", { engine.stopMode = true; engine.loadNearby("lorrypark", false) })
+        if (com.headunit.launcher.Vehicle.isMotorbike(engine.prefs)) Pill(com.headunit.launcher.Lang.t("Kurvig", "Winding"), engine.prefs.b(PreferenceKeys.CURVY, false), {
+            engine.prefs.put(PreferenceKeys.CURVY, !engine.prefs.b(PreferenceKeys.CURVY, false)); engine.dest?.let { engine.startRoute(it, engine.departMin, true) } })
         Pill(if (engine.via.isEmpty()) L.t("+ Stop") else L.t("Edit stops"), false, { engine.stopsEditor = true })
     }
     val leavePart: @Composable () -> Unit = {
@@ -638,6 +640,10 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
             ArrivalStat("${Math.round(a.avgMs * k)} ${if (imp) "mph" else "km/h"}", "average")
             // what the drive really cost, from the distance driven (Settings › Places and trips › Live fuel cost, #316)
             a.fuelCost?.let { ArrivalStat(formatMoney(engine.prefs, it), L.t(if (engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV") "charging" else "fuel")) }
+        }
+        // an electric car: what is left, against what was shown as the trip started
+        if (engine.isEv) engine.evReview.planned?.let { plan ->
+            Text(com.headunit.launcher.Lang.t("Akku ${engine.evNowPct()} %, beim Start waren $plan % berechnet", "Battery ${engine.evNowPct()}%, $plan% was forecast at the start"), color = c.sub, fontSize = 14.sp)
         }
         engine.arrivalParking?.let { pk ->
             Row(

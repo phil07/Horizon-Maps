@@ -591,7 +591,7 @@ object TomTomRest {
         // The newer Orbis routing API does not return any guidance, so it is only a fallback for the line itself.
         // ([noToll]: the toll-free route asked for alongside one with tolls)
         val avoids = if (noToll && "tollRoads" !in avoid) avoid + "tollRoads" else avoid
-        val prefs = avoids.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
+        val prefs = avoids.joinToString("") { "&avoid=$it" } + typeQuery(routeType)
         // the direction you are travelling stops the route sending you the wrong way down the road you are on (used when rerouting)
         val hd = if (headingDeg >= 0) "&vehicleHeading=${headingDeg.toInt() % 360}" else ""
         val classic = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
@@ -614,6 +614,12 @@ object TomTomRest {
         attempts += "$classic&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic"
         attempts += classic
+        }
+        // (motorcycles are a trial at TomTom, and winding routes only go up to 900 km: refused, the way a car would go)
+        val special = Vehicle.motorbike || routeType == "thrilling"
+        if (special) attempts += "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text" + avoids.joinToString("") { "&avoid=$it" } +
+            "$hd$lang&sectionType=traffic&sectionType=lanes"
+        if (!quick) {
         // the Orbis fallback cannot take areas to avoid, so it is only used for ordinary requests
         // (nor a lorry's size: a lorry gets no route rather than a car's one under a low bridge)
         // (nor for the toll-free route: it can't be told to keep off toll roads, so its route could have them)
@@ -671,7 +677,9 @@ object TomTomRest {
                 if (noToll && !m.startsWith("HTTP 400")) break
                 // (a request with the toll sections refused: the same one without them comes next and tells whether it was them)
                 if (u.endsWith(tollQ)) { if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break; continue }
-                if (m.startsWith("HTTP 400") && u.contains("sectionType=tunnel")) tunnelSecOk = false
+                // (a motorcycle or a winding route can be what was refused: that says nothing about the sections)
+                if (special) { }
+                else if (m.startsWith("HTTP 400") && u.contains("sectionType=tunnel")) tunnelSecOk = false
                 else if (m.startsWith("HTTP 400") && u.contains("sectionType=speedLimit")) speedSecOk = false
                 // no signal, a bad key or too many requests: trying the other request variants cannot help (and only uses up the quota)
                 if (!m.startsWith("HTTP") || m.startsWith("HTTP 401") || m.startsWith("HTTP 403") || m.startsWith("HTTP 429")) break
@@ -691,6 +699,26 @@ object TomTomRest {
         // (refused with the toll sections and then a route without them: this server won't give them)
         if (tollRefused && got.isNotEmpty()) tollSecOk = false
         return got to applied
+    }
+
+    private fun typeQuery(type: String): String = when (type) { "fastest" -> ""; "thrilling" -> "&routeType=thrilling&windingness=high"; else -> "&routeType=$type" }
+
+    /**
+     * A way from [start] back to it that comes within [near] metres of each of [via], over roads used only once where it can. The points are
+     * circles, so it needn't turn round at the end of a farm track to touch one.
+     */
+    fun tour(key: String, start: LL, via: List<LL>, near: Double, curvy: Boolean): Route? {
+        fun at(p: LL) = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
+        val plain = (listOf(start) + via + start).joinToString(":") { at(it) }
+        val loc = (listOf(at(start)) + via.map { URLEncoder.encode("circle(" + at(it) + "," + near.toInt().coerceIn(500, 20_000) + ")", "UTF-8").replace("%2C", ",") } + at(start)).joinToString(":")
+        val tail = "/json?key=${URLEncoder.encode(key, "UTF-8")}&traffic=true&routeRepresentation=polyline"
+        val keep = avoid.joinToString("") { "&avoid=$it" }; val once = "&avoid=alreadyUsedRoads"; val type = if (curvy) typeQuery("thrilling") else ""
+        // (the exact points last, in case circles are refused)
+        for (u in listOf(loc + tail + keep + once + type + Vehicle.tomtom(), loc + tail + keep + type, plain + tail + keep + type, plain + tail + keep).distinct()) {
+            val body = try { get("$CLASSIC/$u", 10_000, 25_000) } catch (e: IOException) { if (e.message.orEmpty().startsWith("HTTP 400")) continue else throw e }
+            return JSONObject(body).optJSONArray("routes")?.optJSONObject(0)?.let { parse(it) }
+        }
+        return null
     }
 
     /** What to ask TomTom's search for each kind of place. */
@@ -796,7 +824,7 @@ object TomTomRest {
         val k = URLEncoder.encode(key, "UTF-8")
         val loc = (listOf(from) + via + listOf(to)).joinToString(":") { "${it.lat},${it.lon}" }
         val iso = URLEncoder.encode(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(arriveAtMs)), "UTF-8")
-        val prefs = avoid.joinToString("") { "&avoid=$it" } + (if (routeType != "fastest") "&routeType=$routeType" else "")
+        val prefs = avoid.joinToString("") { "&avoid=$it" } + typeQuery(routeType)
         val body = get("$CLASSIC/$loc/json?key=$k&arriveAt=$iso&traffic=true&routeRepresentation=none$prefs", 10000, 20000)
         val sum = JSONObject(body).optJSONArray("routes")?.optJSONObject(0)?.optJSONObject("summary") ?: return null
         val dep = sum.optString("departureTime")
