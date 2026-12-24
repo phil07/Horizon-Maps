@@ -2,7 +2,7 @@
 
 Free sat nav for Android car head units, that also runs on Android Auto. No ads, no account and no tracking.
 
-This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps)**, which most of it comes from, and adds its own features on top: see **[What this app adds](#-what-this-app-adds)**. Like the original it is free software under the [GPL-3.0](LICENSE).
+This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps)**, which most of it comes from, and adds its own features on top: see **[What this app adds](#-what-this-app-adds)** (auch auf Deutsch). Like the original it is free software under the [GPL-3.0](LICENSE).
 
 ⬇️ **[Download the latest version](https://github.com/phil07/Horizon-Maps/releases/tag/app)**: install the APK, and the app updates itself from then on.
 
@@ -49,6 +49,47 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🔑 Keys
 - **Test all your keys with one tap,** and back them up in a file locked with a password
+
+<details>
+<summary><b>🇩🇪 Auf Deutsch: Was diese App zusätzlich kann</b></summary>
+
+Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). Es gibt kein Plus-Abo, und nichts kostet extra.
+
+### 🔋 Elektroautos
+- **Akkustand über das Widget des Herstellers:** Die App liest den Ladestand aus dem Startbildschirm-Widget der Hersteller-App, ganz ohne Anmeldung. Oder du meldest dich mit deinem eigenen Konto bei BMW, Volvo oder Smartcar an
+- **Eine Akku-Schätzung, die aus deinen Fahrten lernt:** mit Steigungen, Wind, Temperatur und deinem Fahrstil, dazu die Ladekurve deines Automodells
+- **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
+- **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
+
+### 🚦 Tempolimits und Warnungen
+- **Mehrere Quellen stimmen über das Tempolimit ab:** OpenStreetMap, TomTom, HERE, Mapillary, amtliche Dienste und andere Fahrer, auch mit Limits, die nur zu bestimmten Zeiten gelten
+- **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
+- **Amtliche Unwetterwarnungen** entlang deiner Route
+- **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
+
+### 🧭 Routen
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, Routen ohne Vignette und Feiertage
+- **Anderer Startpunkt** in der Routenauswahl, und die Wegpunkte einer GPX-Datei als Zwischenstopps
+- **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut
+- **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
+- **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
+
+### 🅿️ Auto und Parken
+- **Mehrere Autos,** jedes mit eigenen Einstellungen, erkannt am Bluetooth des Autos
+- **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
+- **Reichweite des Tanks** für Benziner und Diesel, die ihren Tankstand über Android Auto melden
+- **Fahrtenliste als PDF oder Tabelle,** mit markierten Geschäftsfahrten
+
+### 🎨 Aussehen und Satellit
+- **Neon-Aussehen,** und die App in den Farben deines Handys (ab Android 12)
+- **Mehr Satellitenbilder:** Luftbilder der deutschen Landesämter, mit eigenem Schlüssel auch Esri oder MapTiler. Die Bilder der Landesämter und die freien Sentinel-2-Bilder lassen sich für die Strecke vorab speichern
+- **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
+- **Alle früheren Kartendesigns** neben den neuen
+
+### 🔑 Schlüssel
+- **Alle Schlüssel mit einem Tipp testen** und in einer Datei mit Passwort sichern
+
+</details>
 
 ---
 
