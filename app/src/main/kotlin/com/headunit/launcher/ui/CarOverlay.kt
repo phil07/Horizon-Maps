@@ -209,7 +209,7 @@ private fun CarLiveSettings(engine: NavEngine, dark: State<Boolean>) {
     OnChange(detail) { map.setMapDetail(detail) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)
     OnChange(trafficGreen) { map.setTrafficGreen(trafficGreen) }
-    val carModel = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
+    val carModel = com.headunit.launcher.MapThemes.car(prefs)
     OnChange(carModel) { map.setCarModel(carModel) }
     val roadName = prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200)
     OnChange(roadName) { map.setRoadNameScale(roadName / 100f) }

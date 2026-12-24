@@ -458,9 +458,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     fun setColours(c: String) {
-        val v = if (c in setOf("mapbox", "horizon", "twilight", "faded", "grey") || c in ThemeLut.ids) c else if (c == "moonlight") "horizon" else "mapbox"
+        val v = if (c in setOf("mapbox", "horizon", "twilight", "faded", "grey") || c in ThemeLut.ids || c in MapThemes.ids) c else if (c == "moonlight") "horizon" else "mapbox"
         if (v == colours) return
         colours = v
+        // (some themes have a route line of their own)
+        main0.post { mirrorLook() }
         // the colours are part of how the map loads (and Horizon is a different base map), so it's loaded again
         if (isMapboxStyle(wantedStyle)) { loadedStyle = null; setStyleUrl(baseStyle()) }
         else if (wantedStyle != null && !slotsOn) { loadedStyle = null; setStyleUrl(wantedStyle!!) }
@@ -544,8 +546,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var customApplied: Set<String> = emptySet()
 
     private fun customSpec(): CustomLook.Spec? = if (!customOn || satellite) null else if (lightPreset == "night" || lightPreset == "dusk") customNight else customDay
-    // (Custom colours' route colour wins; otherwise the one picked in Settings > Route line colour, #623; blank = the usual blue)
+    // (Custom colours' route colour wins; otherwise the one picked in Settings > Route line colour, #623; blank = the theme's, or the usual blue)
     private fun customRouteCol(): String? = customSpec()?.route ?: prefs.s(PreferenceKeys.ROUTE_COLOUR, "").takeIf { it.isNotBlank() }
+        ?: if (satellite) null else MapThemes.route(colours, nightStyle)
 
     fun setCustom(on: Boolean, dayJson: String?, nightJson: String?, widthPct: Int) {
         val d = CustomLook.parse(dayJson); val n = CustomLook.parse(nightJson)
@@ -5707,8 +5710,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
-    /** A small top-down picture of a car model in a colour, for choosing one in Settings. */
-    fun carPreview(model: String, col: String): Bitmap = renderSprite(carParts(col, model), 300.0 / 5.4, 0.0, 0.0, true)
+    /** A small picture of a car model in a colour, from behind and above, for choosing one in Settings. Slow: not on the main thread. */
+    fun carPreview(model: String, col: String): Bitmap? =
+        CarPicture.draw(ctx, model, try { android.graphics.Color.parseColor(col) } catch (e: Exception) { -1 }, 200, 200 / 5.6, 32.0, 58.0, 18.0)
+
+    /** The Car picture locator: the newer cars from their 3D files, the older ones as their simple shapes. */
+    private fun carSprite(col: String, yaw: Double, pitch: Double): Bitmap {
+        val unit = 300.0 / 4.4 * 0.6
+        val pic = if (carModel in MapThemes.newCars) CarPicture.draw(ctx, carModel, try { android.graphics.Color.parseColor(col) } catch (e: Exception) { -1 }, 300, unit, yaw, pitch) else null
+        val under = renderSprite(if (pic != null) emptyList() else carParts(col), unit, yaw, pitch, true)
+        if (pic != null) Canvas(under).drawBitmap(pic, 0f, 0f, null)
+        return under
+    }
 
     private fun carParts(col: String, model: String = carModel): List<Prism> {
         val body = shade(col, 1f); val lower = shade(col, 0.9f); val roof = shade(col, 1.05f)
@@ -5953,7 +5966,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 Thread {
                     val bmp = try {
                         if (custom) customImage(cOpts.getOrNull(0) ?: "", cClear)?.let { renderCustom(it, yawB.toDouble(), pitB.toDouble(), !upright, cCircle) }
-                        else if (car) renderSprite(carParts(col), 300.0 / 4.4 * 0.6, yawB.toDouble(), pitB.toDouble(), true)
+                        else if (car) carSprite(col, yawB.toDouble(), pitB.toDouble())
                         else renderSprite(arrowParts(col, look), 300.0 * 0.42, yawB.toDouble(), pitB.toDouble(), false, look)
                     } catch (e: Throwable) { null }
                     main0.post {
@@ -6143,10 +6156,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (v.visibility != android.view.View.VISIBLE) v.visibility = android.view.View.VISIBLE
     }
     /** A white chevron pointing along the line (to the right in the picture, which is "along the line" for line placement). */
-    private fun chevronBitmap(): Bitmap {
+    private fun chevronBitmap(onPale: Boolean = false): Bitmap {
         val b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        // (dark on a pale route line, where white can't be seen)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (onPale) 0xFF1B2A45.toInt() else 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         c.drawPath(Path().apply { moveTo(20f, 12f); lineTo(42f, 32f); lineTo(20f, 52f) }, p)
         return b
     }
@@ -6694,6 +6708,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { camEase(b.build(), max(1, ms).toLong()) } catch (e: Throwable) { }
     }
 
+    /** Half the map's longer side, in pixels. */
+    fun halfPx(): Double = max(mapView.width, mapView.height) / 2.0
+
     /** Moves the camera instantly (no animation). Called every frame by the glide loop so motion never stalls between GPS fixes. */
     fun cameraSet(c: LL, bearing: Double, tilt: Double, zoom: Double, topPadFraction: Double, leftPadFraction: Double) {
         // a negative side fraction pads from the right instead (the mirrored, left-hand drive layout)
@@ -6702,6 +6719,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             // an eased move still running would fight this one (the old map stopped it the same way)
             camCancel()
+            PerfStats.moves++
             camSet(CameraOptions.Builder().center(Point.fromLngLat(c.lon, c.lat)).pitch(tilt).zoom(zoom).bearing(bearing).padding(edge(pd)).build())
         } catch (e: Throwable) { }
         mirrorCam()
@@ -6851,6 +6869,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (lampRoadsNew) main0.post { refreshLamps() }
     }
 
+    /** The next [metres] of the road at [p] (already on it), heading [heading], from the same roads; null when that isn't known. */
+    internal fun roadAhead(p: LL, heading: Double, metres: Double): RoadAhead.Path? {
+        val list = roadInfo
+        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 60_000L) return null
+        if (aheadFrom !== list) {
+            aheadFrom = list
+            aheadLines = list.map { r -> RoadAhead.Line(DoubleArray(r.pts.size * 2) { i -> r.pts[i / 2].let { if (i % 2 == 0) it.latitude() else it.longitude() } }, r.oneway == true || r.cls == "motorway" || r.cls == "motorway_link") }
+        }
+        return RoadAhead.path(p.lat, p.lon, heading, metres, aheadLines)
+    }
+    private var aheadFrom: List<RoadPiece>? = null
+    private var aheadLines: List<RoadAhead.Line> = emptyList()
+
     /**
      * Moves a GPS position onto the nearest drawn road that runs the way you are heading, or returns null when none is close enough.
      * It never waits on the map: it uses the roads the map last reported (the engine tries the speed-limit roads first anyway).
@@ -6860,7 +6891,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     fun snapToRoad(p: LL, heading: Double): LL? {
         val list = roadInfo
-        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 20_000L) return null
+        // (they are read again at least every 15 seconds while you move: a minute allows for a slow device)
+        if (list.isEmpty() || android.os.SystemClock.uptimeMillis() - roadSegsAt > 60_000L) return null
         return try {
             val k = Math.cos(Math.toRadians(p.lat)) * 111320.0
             val k2 = 110574.0
@@ -7355,7 +7387,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val day = !nightStyle; val im = theme == "immersive"; val own = customRouteCol()
             val route = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
                 else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
-            val case = if (richRoute && own == null) routeCaseRich(day)
+            val case = (if (own != null && !satellite && own == MapThemes.route(colours, !day)) MapThemes.routeEdge(colours, !day) else null)
+                ?: if (richRoute && own == null) routeCaseRich(day)
                 else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
@@ -7363,7 +7396,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val look = RouteLook(routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() },
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
                 glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
-                chevron = mirrorChev ?: chevronBitmap().also { mirrorChev = it }, chevrons = chevOn,
+                chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
                 doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC")
             m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case, look)
         } catch (e: Throwable) { }
@@ -7371,6 +7404,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private var mirrorFlat: Boolean? = null
     private var mirrorChev: Bitmap? = null
+    private var mirrorChevDark = false
     /** Tells the second map whether its flat arrow shows (only when that changes). */
     private fun mirrorArrow(flat: Boolean) { if (mirrorFlat != flat) { mirrorFlat = flat; mirror?.arrowShown(flat) } }
 
@@ -7686,7 +7720,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         tiltNow = 0.0
         val cp = CameraOptions.Builder().center(Point.fromLngLat(lon, lat)).zoom(zoom).pitch(0.0).bearing(0.0)
             .padding(EdgeInsets(0.0, 0.0, 0.0, 0.0)).build()
-        try { camEase(cp, (1600L)) } catch (e: Throwable) { }
+        // (a slower device gets there sooner: every zoom level on the way is map to load that is gone again at once)
+        try { camEase(cp, if (DeviceClass.quick()) 1600L else 1000L) } catch (e: Throwable) { }
     }
 
     private fun mapPixelRatio(): Double = pixelRatioUsed.toDouble()
@@ -7695,7 +7730,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         /** Stands in for the access token until one is entered (the map can't even be created without some token). */
         const val NO_TOKEN = "pk.none"
         /** The car shapes for the "Car" locator, in the order they're offered. */
-        val CAR_MODELS = listOf("saloon", "hatch", "estate", "suv", "pickup", "van", "sports")
+        val CAR_MODELS = MapThemes.cars
     }
 }
 

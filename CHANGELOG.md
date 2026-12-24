@@ -1,8 +1,28 @@
 ## Unreleased
 
+### New
+- Acht neue 3D-Autos für deine Position: Supersportwagen, Cabrio, Stadtauto, Geländewagen, Wohnmobil, Taxi, Lkw und Rennwagen, in jeder Farbe. Die Bilder in der Auswahl zeigen die Autos jetzt in 3D.
+  EN: Eight new 3D cars for your place on the map: supercar, convertible, city car, off-roader, camper van, taxi, lorry and racing car, in any colour. The pictures for choosing a car now show it in 3D.
+- Sechs neue Kartendesigns: Schwarz & Gold, Synthwave, Blaupause, Kirschblüte, Carbon & Eis und Polarlicht, jeweils für Tag und Nacht und mit eigener Routenfarbe. Alle bisherigen Designs bleiben.
+  EN: Six new map themes: Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice and Aurora, each for day and night with its own route colour. All the earlier themes stay.
+- Zwischenstopps im Fahrtbalken: Sie erscheinen als nummerierte Punkte, wie auf der Karte.
+  EN: Stops on the progress bar: they show as numbered discs, as on the map.
+
 ### Improved
-- Verkehr am Tag besser zu erkennen: Autobahnen und große Hauptstraßen sind auf der Tageskarte grau statt gelb, solange „Live-Verkehr“ an ist. Eine freie Straße sieht so nicht mehr wie eine mit zähem Verkehr aus.
-  EN: Traffic is easier to see by day: motorways and big main roads are grey instead of yellow on the day map while "Live traffic" is on, so a clear road no longer looks like a slow one.
+- Flüssiger auf Autoradios, wenn die Karte beim Fahren weit herausgezoomt ist und wenn die Routenübersicht aufgeht. Der Flug entlang einer neuen Route ist dort zu Beginn aus und lässt sich in den Einstellungen einschalten.
+  EN: Smoother on head units with the map zoomed far out while driving, and when the route overview opens. The fly-through along a new route starts off there and can be switched on in Settings.
+- Suche in Offline-Karten: Kleine Tippfehler stören nicht mehr. Fehlt eine Hausnummer, wird sie aus den Nachbarn geschätzt und mit „Ungefähr“ markiert.
+  EN: Search in offline maps: small typing slips no longer matter. A missing house number is worked out from its neighbours and marked "Approximate".
+- Offline-Karten aktualisieren sich sicherer: Eine neue Karte lädt erst von selbst, wenn sie vollständig bereitsteht und genug Platz ist. Über einen Handy-Hotspot fragt die App vorher.
+  EN: Safer updates of offline maps: a new map downloads by itself only once all of it is online and there is room for it. On a phone's hotspot the app asks first.
+
+### Fixed
+- Dein Pfeil bleibt ohne Route auf der Straße, auch weit herausgezoomt, und folgt Kurven gleichmäßig.
+  EN: Your arrow stays on the road with no route, also zoomed far out, and follows bends smoothly.
+- Route ohne TomTom-Schlüssel und ohne Offline-Karte: Das Eingabefeld für den Schlüssel öffnet sich jetzt direkt.
+  EN: A route with no TomTom key and no offline map: the box for the key now opens straight away.
+- „Offline“ steht nicht mehr an Suchergebnissen, wenn du verbunden bist.
+  EN: Search results no longer say "offline" while you are connected.
 
 ## 1.0.246 — 2026-10-28
 

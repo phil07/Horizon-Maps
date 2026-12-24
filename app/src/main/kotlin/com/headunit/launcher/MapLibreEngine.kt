@@ -176,8 +176,9 @@ object MapLibreEngine {
     // (then measured against Mapbox's dusk: a lighter, greyer mauve with a warm rose in it, not blue-grey)
     private val DUSK_BUILDING = arrayOf("#625F72", "#686578", "#6F6C7F", "#777487")
     /** The colour theme the map is painted in (Settings › Map colours): [key] changes whenever it does; [fn] gives a colour as it shows.
-     *  [farOut]: at night the land is lighter far out (not in the neon look, whose land stays black). */
-    class MapTheme(val key: String, val farOut: Boolean = true, private val f: (String) -> String) {
+     *  [look]: a theme with colours of its own for every part ([MapThemes.paint]). [farOut]: at night the land is lighter far out (not
+     *  in the neon look, whose land stays black). */
+    class MapTheme(val key: String, val look: MapThemes.Look? = null, val farOut: Boolean = true, private val f: (String) -> String) {
         private val done = HashMap<String, String>()
         fun fn(hex: String): String = synchronized(done) { done.getOrPut(hex) { f(hex) } }
     }
@@ -190,6 +191,11 @@ object MapLibreEngine {
      * see [CustomLook.parts]) for the map's day, dusk or night colours. Null: the map's own colours.
      */
     fun themeFor(id: String, dark: Boolean, dusk: Boolean, own: Map<String, String>, tint: String, str: Int): MapTheme? {
+        // (the themes with their own colours: the buildings and landmarks here, the rest of the map by layer, see withScenery)
+        MapThemes.look(id, dark, own)?.let { l ->
+            val b = MapThemes.buildings(l); val set = buildingSet(dark, dusk); val mark = landmarkTint(dark)
+            return MapTheme(listOf(id, dark, dusk, own.toSortedMap().toString()).joinToString("|"), l) { hex -> val i = set.indexOf(hex); if (i >= 0) b[i] else if (hex == mark) b[2] else hex }
+        }
         // (Twilight: Horizon by day, and a deeper purple-blue night, as it is on the other maps)
         val twi = if (id == "twilight" && dark && !dusk) mapOf("land" to "#2D3358", "buildings" to "#454C78", "roads" to "#464E7C", "main" to "#5E67A0") else emptyMap()
         val want = twi + own
@@ -555,6 +561,10 @@ object MapLibreEngine {
         overlay.setAreaOccluders(tg.latitude, tg.longitude, cp.zoom, feats)
     }
 
+    /** Until when the camera is on a long sweep (a route's overview, flying to a place) on a slower device; 0: it isn't. */
+    @Volatile private var sweepUntil = 0L
+    fun sweeping(): Boolean = sweepUntil != 0L && android.os.SystemClock.uptimeMillis() < sweepUntil
+
     @Volatile private var greensAt = doubleArrayOf(999.0, 999.0)
     private var greensWhen = 0L
 
@@ -600,30 +610,32 @@ object MapLibreEngine {
      */
     private fun sendRoads(map: MapLibreMap, nav: MapBinding, overlay: LandmarkLayer) {
         val cp = map.cameraPosition; val tg = cp.target ?: return
-        // (further out only the big roads, for the kind of road you're on: on a motorway the map is often zoomed out past the lamps)
-        if (cp.zoom < 12.8) return
+        // (however far out the map is: the arrow is kept on these roads with no route. It used to get only the big ones zoomed out, and
+        // none at all further out, so it drifted off the road there)
         val close = cp.zoom >= 13.8
         val now = android.os.SystemClock.elapsedRealtime()
-        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 20000L) return
-        if (now - roadsSentWhen < 1200L) return
+        if (LandmarkIndex.metres(tg.latitude, tg.longitude, roadsSentAt[0], roadsSentAt[1]) < 100.0 && now - roadsSentWhen < 15000L) return
+        if (now - roadsSentWhen < (if (close) 1200L else 3000L)) return
         if (!sendBusy.compareAndSet(false, true)) return
         roadsSentWhen = now
         val lat0 = tg.latitude; val lon0 = tg.longitude; val zoom = cp.zoom
         roadWork.execute {
             try {
-                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, 1300.0) } ?: return@execute
-                val dLat = 1300.0 / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
+                val parts = PerfStats.timed("roads (background)") { TileRoads.around(overlay.buildings, lat0, lon0, if (close) 1300.0 else 600.0) } ?: return@execute
+                val dLat = (if (close) 1300.0 else 600.0) / 111320.0; val dLon = dLat / Math.max(0.2, Math.cos(Math.toRadians(lat0)))
                 val out = ArrayList<MapBinding.MirrorRoad>()
-                for (p in parts) for (l in p.lines) {
+                // (the roads right round you first: in a big city the limit was reached before the one you were on)
+                for (round in 0..1) for (p in parts) for (l in p.lines) {
                     if (out.size > 3000) break
-                    if (l.tunnel || l.cls == "rail" || (!close && l.cls != "motorway" && l.cls != "trunk" && l.cls != "primary" && l.cls != "secondary")) continue
-                    val a = DoubleArray(l.pts.size); var near = false; var i = 0
+                    if (l.tunnel || l.cls == "rail") continue
+                    val a = DoubleArray(l.pts.size); var near = false; var beside = false; var i = 0
                     while (i + 1 < a.size) {
                         a[i] = l.pts[i + 1]; a[i + 1] = l.pts[i]
                         if (Math.abs(a[i] - lat0) < dLat && Math.abs(a[i + 1] - lon0) < dLon) near = true
+                        if (Math.abs(a[i] - lat0) < 0.0036 && Math.abs(a[i + 1] - lon0) < 0.0036 * dLon / dLat) beside = true
                         i += 2
                     }
-                    if (!near) continue
+                    if (!near || beside != (round == 0)) continue
                     // (named as the Mapbox map names its roads)
                     val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
                     out += MapBinding.MirrorRoad(cls, l.oneway, a)
@@ -865,6 +877,7 @@ object MapLibreEngine {
             }
             out.put(l)
         }
+        if (sat == null) theme?.look?.let { MapThemes.paint(out, it, dark) }
         val edged = if (sat != null) out else shoreline(out, dark)
         if (dark && sat == null && theme?.farOut != false) farOut(edged)
         // road number badges, just over the street names
@@ -1199,7 +1212,7 @@ object MapLibreEngine {
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
                 } }; Unit }
-                map.addOnCameraMoveListener { follow(); lanes(true)
+                map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
                     try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
                     try { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.second) } catch (e: Throwable) { }
@@ -1249,6 +1262,12 @@ object MapLibreEngine {
                     navLayers[0] = nl
                     nl.street = overlay.street
                     nl.onZoomShift = { overlay.mapZoomShift = it }
+                    // (a sweep across the map: on anything but a fast phone drawn at an even 30 a second, rather than as many as it can
+                    // manage with gaps between, and with no buildings, trees, lanes or roads read for the places it passes over)
+                    nl.onSweep = { ms ->
+                        if (ms > 0L) { if (!DeviceClass.quick()) { sweepUntil = android.os.SystemClock.uptimeMillis() + ms + 400L; try { view.setMaximumFps(30) } catch (e: Throwable) { } } }
+                        else if (sweepUntil != 0L) { sweepUntil = 0L; try { view.setMaximumFps(120) } catch (e: Throwable) { } }
+                    }
                     // rain or snow: drawn by the 3D layer; while it falls the map is redrawn about 25 times a second (20 on a slower device)
                     val wxTick = object : Runnable {
                         override fun run() {

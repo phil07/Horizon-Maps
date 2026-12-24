@@ -16,9 +16,9 @@ data class MapColours(val base: String, val custom: Boolean, val day: String, va
 /** The map's colours as the settings say: the chosen theme, your own Custom one, or the neon look's dark city. */
 fun Prefs.mapColours(): MapColours {
     if (neon() != null) return NEON_CITY
-    val theme = s(PreferenceKeys.MAP_COLOURS, "horizon")
+    val theme = MapThemes.theme(this)
     if (theme != "custom") return MapColours(theme, false, "", "", 100)
-    return MapColours(s(PreferenceKeys.CUSTOM_BASE, "mapbox"), true, s(PreferenceKeys.CUSTOM_DAY, ""), s(PreferenceKeys.CUSTOM_NIGHT, ""), i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
+    return MapColours(MapThemes.customBase(this), true, s(PreferenceKeys.CUSTOM_DAY, ""), s(PreferenceKeys.CUSTOM_NIGHT, ""), i(PreferenceKeys.CUSTOM_ROUTE_W, 100))
 }
 
 internal const val NEON_LAND = "#070B16"

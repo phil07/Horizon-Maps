@@ -425,7 +425,7 @@ class CarNavSession : Session() {
         map.setTrafficGreen(prefs.b(PreferenceKeys.TRAFFIC_GREEN, false))
         map.setBlendTraffic(prefs.b(PreferenceKeys.BLEND_TRAFFIC, true))
         map.setRichRoute(com.headunit.launcher.AppLook.rich)
-        map.setCarModel(prefs.s(PreferenceKeys.CAR_MODEL, "saloon"))
+        map.setCarModel(com.headunit.launcher.MapThemes.car(prefs))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
         map.setColours(prefs.mapColours())
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))

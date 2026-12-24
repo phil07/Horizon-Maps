@@ -1121,6 +1121,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 toast(L.t("Offline pack ready"), 3000)
             } catch (e: Throwable) {
                 packStatus = L.t("Download failed. Tap Download again to carry on.")
+                prefs.put(DATA_WAIT, (System.currentTimeMillis() + 12 * 3_600_000L).toString())
             } finally {
                 packBusy = false; packDownloading = null; packRev++; restyle()
                 PackDownloadService.stop(ctx)
@@ -2554,8 +2555,22 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun autoDataNow(): Boolean {
         val mode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
         if (mode == "off" || route != null || (fix?.speed ?: 0.0) > 3.0) return false
-        return mode == "always" || onWifi()
+        // (a phone's hotspot is Wi-Fi too, but it's mobile data that's paid for: there it's offered instead. After a download that failed,
+        // it waits half a day, or a big map that stops half-way would be started again every half hour)
+        if (System.currentTimeMillis() < (prefs.s(DATA_WAIT, "0").toLongOrNull() ?: 0L)) return false
+        return mode == "always" || (onWifi() && unmetered())
     }
+
+    private fun unmetered(): Boolean = try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    } catch (e: Exception) { false }
+
+    /** Room to update [id] by itself: the new roads arrive (in parts, then joined) before the old ones go. */
+    private fun roomToUpdate(id: String): Boolean = try {
+        val d = OfflineRouter.packDir(ctx, id)
+        d.usableSpace > 2 * maxOf(java.io.File(d, "tiles.tar").length(), java.io.File(d, "map.pmtiles").length()) * 11 / 10 + 500_000_000L
+    } catch (e: Exception) { false }
 
     fun checkDataUpdates() {
         // (the phone or head unit does this; the car screen, the same app, doesn't do it twice)
@@ -2567,12 +2582,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val snoozed = (prefs.s(PreferenceKeys.DATASNOOZE, "0").toLongOrNull() ?: 0L) > System.currentTimeMillis()
         if (snoozed && !auto) return
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+            val (found, room) = withContext(Dispatchers.IO) {
+                val l = OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+                l to l.all { roomToUpdate(it) }
             }
             // updated by itself: the first now, the others one after another as each finishes (as Update does)
-            if (found.isNotEmpty() && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
-            else dataUpdates = found
+            if (found.isNotEmpty() && room && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
+            else if (!snoozed) dataUpdates = found
             // UK pump prices (with your Fuel Finder details): only what's changed since last time, so a small download. On the same
             // Wi-Fi / mobile data setting as the rest, but while driving too, as prices are what you want on the way (ricres77, #428)
             val dataMode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
@@ -2587,6 +2603,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
     /** Areas still to update by themselves after the one downloading now. */
     private var autoPending: List<String> = emptyList()
+    private val DATA_WAIT = "dataautowait"
 
     /** Updates the first area with newer data (the others follow, one at a time, as each finishes). */
     fun updateData(id: String) {
@@ -2727,8 +2744,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // a postcode district on its own ("M25") is also how roads are named: it goes third, as online, so the motorway
             // still comes first
             val districtOnly = addr.isNotEmpty() && addr.all { it.sub == OfflinePostcodes.districtSub() }
-            if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
-            else gpx + own + files + addr + pack + towns
+            val all = if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
+                else gpx + own + files + addr + pack + towns
+            // (the downloaded area answers first with a connection too: "offline" there looked like the search wasn't working)
+            val mark = L.t(" · offline")
+            if (online()) all.map { if (mark in it.sub) it.copy(sub = it.sub.replace(mark, "")) else it } else all
         } catch (e: Throwable) { emptyList() }
     }
 
@@ -3662,7 +3682,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
         resume = null
         if (!keepVia) { via = stops; charge.newTrip() }
-        if (!hasOnline && !OfflineRouter.installed(ctx)) { toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000); return }
+        if (!hasOnline && !OfflineRouter.installed(ctx)) {
+            // (the box for the key straight away; only a message on the car screen, which has no keyboard for it)
+            if (isCar) toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000) else askTomTomKey = true
+            return
+        }
         val from = fix?.pos ?: map.center() ?: return
         if (fix == null) toast(L.t("No GPS fix yet: routing from the map centre. Use the demo drive to simulate."), 5000)
         busy = true
@@ -3703,7 +3727,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 rs = rsAll
                 shortRoute = usedOffline && OfflineRouter.endsShort
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
-                else if (usedOffline) toast(L.t("Offline route: no traffic or live data"), 4000)
+                // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
+                // when the online routes should have answered and didn't)
+                else if (usedOffline && (hasOnline || !online())) toast(L.t("Offline route: no traffic or live data"), 4000)
                 if (rs[0].steps.isEmpty()) toast(L.t("This key returned no turn instructions. Check it has TomTom Routing API access"), 6000)
                 if (departInMin > 0 && !usedOffline && !departApplied) toast(L.t("Departure time not supported here: showing live traffic"), 4000)
                 departMin = departInMin
@@ -3741,8 +3767,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (plan != planGen) return@launch
                 // a short fly-through along the new route first (not when stops change mid-drive)
                 // (on long routes the fly-through has to load map tiles all along the way, which made the start of a trip stutter;
-                // those go straight to the overview)
-                if (!startNow && prefs.b(PreferenceKeys.CINEMATIC, true) && rs[0].len < 40_000.0) {
+                // those go straight to the overview. It starts on for a fast phone only: a head unit stuttered through all of it)
+                if (!startNow && prefs.b(PreferenceKeys.CINEMATIC, DeviceClass.quick()) && rs[0].len < 40_000.0) {
                     val r0 = rs[active.coerceIn(0, rs.size - 1)]
                     map.flyRoute(r0.pts, r0.cum, r0.len, 50.0) { if (previewing && routes === rs) fitMap(allPts) }
                 } else fitMap(allPts)
@@ -5410,8 +5436,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun autoPace(frameNs: Long) {
         if (frameNs - paceAtNs < 2_000_000_000L) return
         val renders = PerfStats.renders - paceRenders
-        val ticks = PerfStats.ticks - paceTicks
-        paceAtNs = frameNs; paceRenders = PerfStats.renders; paceTicks = PerfStats.ticks
+        val ticks = PerfStats.moves - paceTicks
+        paceAtNs = frameNs; paceRenders = PerfStats.renders; paceTicks = PerfStats.moves
         if (prefs.s(PreferenceKeys.MAP_FPS, "auto") != "auto") return
         val moving = following && !previewing && camReady && gSpeed > 2.0
         if (!moving || ticks < autoFps) { paceLow = 0; return }
@@ -5499,6 +5525,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var frameCount = 0L
     private var glideFps = 30
 
+    /** With no route: the road ahead of the last position (see [RoadAhead]), and where the arrow should be on it now. */
+    private var mAhead: RoadAhead.Path? = null
+    private val aheadAt = DoubleArray(3)
+
     private fun glideTick(frameNs: Long) {
         // never do more work than the map can actually draw: on a slow head unit this frees the CPU for rendering
         if (frameNs - fpsReadNs > 1_000_000_000L) {
@@ -5585,10 +5615,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         } else {
             val gp = gPos ?: f.pos
             val mp = mPos ?: f.pos
-            val rad = Math.toRadians(mHead)
+            // (along the road you're on where it's known, or straight on the way you were last heading)
+            val road = mAhead
+            if (road != null) road.at(gSpeed * (age + mLate), aheadAt)
+            val way = if (road != null) aheadAt[2] else mHead
+            val rad = Math.toRadians(way)
             val kLon = 111320.0 * cos(Geo.rad(gp.lat))
-            val predLat = (mp.lat) + cos(rad) * gSpeed * (age + mLate) / 110574.0
-            val predLon = (mp.lon) + Math.sin(rad) * gSpeed * (age + mLate) / kLon
+            val predLat = if (road != null) aheadAt[0] else (mp.lat) + cos(rad) * gSpeed * (age + mLate) / 110574.0
+            val predLon = if (road != null) aheadAt[1] else (mp.lon) + Math.sin(rad) * gSpeed * (age + mLate) / kLon
             var nLat = gp.lat + cos(rad) * gSpeed * dt / 110574.0
             var nLon = gp.lon + Math.sin(rad) * gSpeed * dt / kLon
             val eN = (predLat - nLat) * 110574.0; val eE = (predLon - nLon) * kLon
@@ -5598,7 +5632,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // (on a walk or ride, slow or standing: the way you face by the compass; the arrow didn't turn below about 5 km/h)
             val fh = faceHead
             if (fh != null) gHead = easeAngle(gHead, fh, dt, 0.15)
-            else if (mSpeed > 1.5) gHead = easeAngle(gHead, mHead, dt, 0.35)
+            else if (mSpeed > 1.5) gHead = easeAngle(gHead, way, dt, 0.35)
             lookB = gHead
         }
         val gp = gPos ?: return
@@ -5663,6 +5697,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val lc = lastCamSet
         if (lc != null && abs(lc[0] - glCamPos.lat) < 2e-8 && abs(lc[1] - glCamPos.lon) < 2e-8 && abs(angDiff(lc[2], camB)) < 0.03 &&
             abs(lc[3] - camT) < 0.03 && abs(lc[4] - camZ) < 0.002 && abs(lc[5] - camPad) < 0.0005 && abs(lc[6] - camLeft) < 0.0005) return
+        // (zoomed far out, a thirtieth of a second's driving moves the map a fraction of a pixel: it waits until there is a step you could
+        // see, instead of drawing the same picture 30 times a second)
+        if (lc != null && !camCatchUp && glideStep(lc[0], lc[1], glCamPos.lat, glCamPos.lon, camZ, angDiff(lc[2], camB), camT - lc[3], camZ - lc[4], camPad - lc[5], camLeft - lc[6], map.halfPx()) < 0.4) return
         lastCamSet = doubleArrayOf(glCamPos.lat, glCamPos.lon, camB, camT, camZ, camPad, camLeft)
         map.cameraSet(glCamPos, camB, camT, camZ, camPad, camLeft)
     }
@@ -5879,15 +5916,21 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (glideRoute !== r || gPos == null) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
                 // standing still: the arrow stays where it stopped instead of creeping along with the GPS wander
                 if (!isStill || glideRoute !== r) mProg = s.progress
-                glideOnRoute = true
+                glideOnRoute = true; mAhead = null
             } else {
                 glideRoute = null; glideOnRoute = false
                 // standing still: the arrow (and the map round it) stays where you stopped, facing the same way
                 val held = if (isStill) mPos else null
                 // kept on the road down to a crawl too (it used to let go below about 4 mph, so the arrow drifted off the road as
                 // you slowed for lights), matched along the last good direction
-                mPos = held ?: if (p.speed > 0.5 && prefs.b(PreferenceKeys.SNAPROAD, true)) (Overpass.snapToRoad(p.pos, headNow) ?: map.snapToRoad(p.pos, headNow) ?: p.pos) else p.pos
+                val snapped = if (held == null && p.speed > 0.5 && prefs.b(PreferenceKeys.SNAPROAD, true)) (Overpass.snapToRoad(p.pos, headNow) ?: map.snapToRoad(p.pos, headNow)) else null
+                mPos = held ?: snapped ?: p.pos
                 if (!isStill) mHead = headNow
+                // the road from here on, for the arrow to follow round its bends until the next position comes
+                if (held == null) mAhead = if (snapped == null || sp < 1.0) null else try {
+                    val m = (sp * 4.0 + 20.0).coerceAtMost(200.0)
+                    Overpass.roadAhead(snapped, headNow, m) ?: map.roadAhead(snapped, headNow, m)
+                } catch (e: Exception) { null }
                 val gp = gPos
                 if (gp == null || Geo.dist(gp, p.pos) > 150.0) { gPos = p.pos; gHead = headNow }
             }
@@ -8699,7 +8742,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 mAt = android.os.SystemClock.elapsedRealtime()
                 mProg = 0.0
                 mSpeed = 0.0
-                mPos = latest.pos
+                mPos = latest.pos; mAhead = null
                 mHead = heading
                 camReady = false
                 camCatchUp = false
@@ -9883,7 +9926,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             mAt = android.os.SystemClock.elapsedRealtime()
             mProg = 0.0
             mSpeed = 0.0
-            mPos = real.pos
+            mPos = real.pos; mAhead = null
             mHead = real.heading
             lastDraw = 0L
 
@@ -10333,4 +10376,15 @@ object CarData {
     /** Runtime permissions (granted through Android Auto) for the car's speed and its battery level. */
     const val CAR_SPEED = "com.google.android.gms.permission.CAR_SPEED"
     const val CAR_FUEL = "com.google.android.gms.permission.CAR_FUEL"
+}
+
+/**
+ * About how many pixels of a screen the picture moves between two places of the camera: the distance at that zoom, and how far the edge of
+ * the screen ([half] pixels from the middle) moves with a turn, a tilt, a zoom or a shift.
+ */
+internal fun glideStep(lat0: Double, lon0: Double, lat1: Double, lon1: Double, zoom: Double, turn: Double, tilt: Double, dz: Double, dPad: Double, dSide: Double, half: Double): Double {
+    // (a point of the map is counted as two pixels, and near the bottom of a tilted view it is drawn larger)
+    val mpp = 78271.517 * Math.cos(Math.toRadians(lat1)) / Math.pow(2.0, zoom) / 2.5
+    val e = (lon1 - lon0) * 111320.0 * Math.cos(Math.toRadians(lat1)); val n = (lat1 - lat0) * 110574.0
+    return Math.hypot(e, n) / mpp + (Math.abs(Math.toRadians(turn)) + Math.abs(Math.toRadians(tilt)) + Math.abs(dz) * 0.7 + Math.abs(dPad) + Math.abs(dSide)) * half
 }

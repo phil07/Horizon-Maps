@@ -16,7 +16,7 @@ This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/be
 
 ### 🗺️ The map
 - Smooth 3D map with buildings, landmarks and trees, and optional 3D hills
-- Your locator: a 3D car (saloon, hatchback, estate, SUV, pickup, van or sports) in any colour, an arrow, or your own picture
+- Your locator: a 3D car (saloon, hatchback, estate, SUV, pickup, van, sports, supercar, convertible, city car, off-roader, camper van, taxi, lorry or racing car) in any colour, an arrow, or your own picture
 - 2D / 3D view, remembered between drives
 - Day, night, auto and headlight-linked themes, plus satellite view
 - Your zoom and North Up are remembered, and you can set your own default zoom

@@ -120,7 +120,7 @@ The things most people look for first.
 
 **Your arrow**
 - **Model shape**: an arrow, a 3D car, a 3D model file of your own, or a picture.
-- For a car: **Car type** (saloon, hatchback, estate, SUV, pickup, van, sports), its colour, **Model size**, **Glow** (a soft blue glow, the model lit brightly).
+- For a car: **Car type** (saloon, hatchback, estate, SUV, pickup, van, sports, supercar, convertible, city car, off-roader, camper van, taxi, lorry, racing car), its colour, **Model size**, **Glow** (a soft blue glow, the model lit brightly).
 - For a picture: **Picture** (a PNG with a see-through background looks best; point its top the way you drive), **Turns with you**, **Remove white background**, **Round crop**.
 - **Headlight beam at night**: a soft cone of light on the road ahead after dark, while you're moving.
 
@@ -155,7 +155,7 @@ The things most people look for first.
 
 **Starting a route**
 - **Auto-start route countdown** and **Auto-start countdown**: start navigation by itself after a countdown.
-- **Fly along a new route**: a 3-second 3D fly-through before the overview (tap the map to skip).
+- **Fly along a new route**: a 3-second 3D fly-through before the overview (tap the map to skip). Starts on for fast phones only; on head units it goes straight to the overview until you switch it on.
 - **Fly over route button**: on the route options, a 3D flight along the whole drive.
 
 ## Turn card & lanes

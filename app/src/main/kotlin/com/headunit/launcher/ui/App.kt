@@ -227,7 +227,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
     LaunchedEffect(arrowPct) { map.setArrowScale(arrowPct / 100f * com.headunit.launcher.ARROW_FULL) }
-    val carModel = prefs.s(PreferenceKeys.CAR_MODEL, "saloon")
+    val carModel = com.headunit.launcher.MapThemes.car(prefs)
     LaunchedEffect(carModel) { map.setCarModel(carModel) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)
     LaunchedEffect(trafficGreen) { map.setTrafficGreen(trafficGreen) }
