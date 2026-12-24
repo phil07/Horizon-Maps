@@ -439,6 +439,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 CalendarPoll(engine)
                 if (engine.tourOpen && !settings && !PipUi.on) TourDialog(engine) { engine.tourOpen = false }
                 if (engine.askTomTomKey && !settings && !PipUi.on) TomTomKeyDialog(prefs) { engine.askTomTomKey = false }
+                // no key and nothing downloaded: the roads a trip needs (asks first on mobile data, then how far it has got)
+                if (!PipUi.on) RoadsDialog(engine)
                 // short messages (saved, sent, no signal...) show over everything
                 val curMsg = engine.message
                 val lastMsg = remember { mutableStateOf(curMsg) }

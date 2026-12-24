@@ -51,6 +51,18 @@ object OfflineSearchDb {
         open.clear()
     }
 
+    private val withNear = HashMap<String, Boolean>()
+
+    /** Reads the fuel, parking and food list ([NearFiles]) of the downloaded area that covers all of [at]. Null when there's none (or it's from before the files had one). */
+    fun <T> near(ctx: Context, at: List<LL>, read: (SQLiteDatabase) -> T): T? {
+        val id = OfflineRouter.areaWith(ctx, "search-osm.sqlite", *at.toTypedArray()) ?: return null
+        val f = file(OfflineRouter.packDir(ctx, id), "osm")
+        val db = db(f) ?: return null
+        val has = synchronized(withNear) { withNear.getOrPut(f.path + f.lastModified()) { hasNear(db) } }
+        return if (has) read(db) else null
+    }
+    internal fun hasNear(db: SQLiteDatabase): Boolean = db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'near'", null).use { it.moveToFirst() }
+
     /** One match: [approx] for a house number worked out from the ones either side, [open] when it's from the other open data. Lower scores are better. */
     internal class Hit(val place: Place, val score: Double, val approx: Boolean = false, val open: Boolean = false, val cat: String = "", val exact: Boolean = false)
 

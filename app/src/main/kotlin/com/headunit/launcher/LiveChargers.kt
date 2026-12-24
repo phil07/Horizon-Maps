@@ -1,88 +1,148 @@
 package com.headunit.launcher
 
-import android.content.Context
+import android.os.SystemClock
 import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
 
 /**
- * How many charge points are free now, from the public feeds that need no key: Baden-Württemberg (MobiData BW, by the station's number in
- * Germany's register) and France (transport.data.gouv.fr, by the charge point's number). The Dutch counts are in their file already.
+ * How many chargers are free, from the charging networks' own open data (server/traffic/chargers.js puts Britain's in one
+ * small file, fetched whole). Whole countries come from [LiveSquares]. They are matched up here. With nothing recent, nothing is said.
  */
 internal object LiveChargers {
-    private const val BW_URL = "https://api.mobidata-bw.de/ocpdb/api/public/datex/v3.5/json/realtime"
-    private const val BW_TTL_MS = 3 * 60_000L
-    private val BW = MapBox(47.5, 7.4, 49.8, 10.5)
+    const val CREDIT = "Great Britain: MFG EV Power and Clenergy EV open data, published under the Public Charge Point Regulations 2023.\n" +
+        "Netherlands: NDW (DOT-NL), CC0.\nFrance: transport.data.gouv.fr, Licence Ouverte 2.0.\nFinland: Fintraffic / digitraffic.fi, licence CC BY 4.0. The data has been put in a shorter form."
+    private const val OLD = 10 * 60_000L
+    private const val KEEP = 100_000L
 
-    // (10 MB each time and not compressed, so not more often)
-    private val frFile = FileFetch("fr_live.csv", "https://transport.data.gouv.fr/resources/84098/download", 10 * 60_000L) { input, w -> input.bufferedReader().copyTo(w) }
+    val offered: Boolean get() = base.isNotBlank()
+    internal var base = BuildConfig.SEARCH_FILES.trim().trimEnd('/')
 
-    /** A station's free points and the points whose state is known. */
-    class Count(val free: Int, val known: Int)
+    /** One network: its sites as latitude, longitude, free, total, one after another. [age] is how old its answer was when it came. */
+    class Network(val name: String, val known: List<String>, val age: Long, val lat: DoubleArray, val lon: DoubleArray, val free: IntArray, val total: IntArray,
+                  val kw: IntArray, val plugs: Array<String>, val title: Array<String>, val address: Array<String>)
 
-    @Volatile private var bw: Map<String, Count> = emptyMap()
-    private var bwAt = 0L
-    private var bwTried = 0L
+    @Volatile private var last: List<Network> = emptyList()
+    @Volatile private var cameAt = 0L
+    private var askedAt = 0L
 
-    /** Germany's register stations in [sites] with their free points, where the feed has them. Never throws. Blocking. */
-    fun german(sites: List<ChargerSite>): List<ChargerSite> {
-        if (sites.none { it.pos in BW }) return sites
-        val live = bwCounts()
-        return if (live.isEmpty()) sites else sites.map { s -> s.with(s.ids.mapNotNull { live[it] }) }
+    /** Great Britain, whose networks each have their own feed. */
+    private fun british(p: LL) = p.lat in 49.8..61.0 && p.lon in -8.7..1.9
+
+    /** Free and total for each of [spots] (where it is, and its name on the map) that a network says something recent about. Not for the main thread. */
+    fun at(spots: List<Pair<LL, String>>): Map<Int, Pair<Int, Int>> {
+        if (!offered || spots.isEmpty()) return emptyMap()
+        fetch(spots.map { it.first }, 1.0)
+        return match(spots, recent())
     }
 
-    /** France's stations in [sites] with their free points. Never throws. Blocking. */
-    fun french(ctx: Context, sites: List<ChargerSite>): List<ChargerSite> {
-        val wanted = sites.flatMapTo(HashSet()) { it.ids }
-        if (wanted.isEmpty()) return sites
-        val f = frFile.get(ctx) ?: return sites
-        if (System.currentTimeMillis() - f.lastModified() > ChargerFile.LIVE_FOR_MS) return sites
-        val live = try { f.bufferedReader().use { parseFr(it, wanted) } } catch (e: Exception) { softFail(e); return sites }
-        return sites.map { s -> s.with(s.ids.mapNotNull { id -> live[id]?.let { Count(if (it) 1 else 0, 1) } }) }
+    /** Fetches what there is within [km] of [points], if it is time to. Not for the main thread. */
+    fun fetch(points: List<LL>, km: Double) {
+        if (points.any { british(it) }) fetchBritish()
+        LiveSquares.fetch(points, km)
     }
-
-    /** Nothing known: as it was. */
-    private fun ChargerSite.with(c: List<Count>): ChargerSite {
-        val known = c.sumOf { it.known }
-        return if (known == 0) this else copy(free = c.sumOf { it.free }, total = known)
+    @Synchronized private fun fetchBritish() {
+        val now = SystemClock.elapsedRealtime()
+        if (askedAt != 0L && now - askedAt <= KEEP) return
+        askedAt = now
+        try { val (text, wall) = get(); val l = parse(text, if (wall > 0) wall else System.currentTimeMillis()); cameAt = SystemClock.elapsedRealtime(); last = l } catch (e: Exception) { }
     }
+    fun wanted(p: LL?) = offered && p != null && (british(p) || LiveSquares.covers(p))
+    private fun recent() = SystemClock.elapsedRealtime().let { now -> last.filter { it.age + now - cameAt < OLD } } + LiveSquares.recent()
 
-    @Synchronized
-    private fun bwCounts(): Map<String, Count> {
-        val now = System.currentTimeMillis()
-        if (now - bwTried !in 0..BW_TTL_MS) {
-            bwTried = now
-            try { bw = parseBw(Http.text(BW_URL, what = "MobiData BW")); bwAt = now } catch (e: Exception) { softFail(e) }
-        }
-        return if (now - bwAt < ChargerFile.LIVE_FOR_MS) bw else emptyMap()
-    }
+    /** The networks' sites that aren't on [have] (the map knows only some of them) and that [inside] wants, from what was last fetched. */
+    fun missing(have: List<Pair<LL, String>>, inside: (LL) -> Boolean): List<Nearby> = if (offered) missing(have, recent(), inside) else emptyList()
 
-    fun parseBw(text: String): Map<String, Count> {
-        val out = HashMap<String, Count>()
-        val sites = JSONObject(text).getJSONObject("payload").getJSONObject("aegiEnergyInfrastructureStatusPublication").optJSONArray("energyInfrastructureSiteStatus") ?: return out
-        for (i in 0 until sites.length()) {
-            val stations = sites.optJSONObject(i)?.optJSONArray("energyInfrastructureStationStatus") ?: continue
-            for (k in 0 until stations.length()) {
-                val st = stations.optJSONObject(k) ?: continue
-                val id = st.optJSONObject("reference")?.optString("idG").orEmpty()
-                val points = st.optJSONArray("refillPointStatus") ?: continue
-                val states = (0 until points.length()).map { points.optJSONObject(it)?.optJSONObject("aegiRefillPointStatus")?.optJSONObject("status")?.optString("value").orEmpty() }
-                    .filter { it.isNotEmpty() && it != "unknown" }
-                if (id.isNotEmpty()) out[id] = Count(states.count { it == "available" }, states.size)
+    internal fun missing(have: List<Pair<LL, String>>, networks: List<Network>, inside: (LL) -> Boolean): List<Nearby> {
+        val names = have.map { it.second.lowercase() }; val out = ArrayList<Nearby>()
+        for (n in networks) {
+            val on = assign(n, networks, have, names)
+            for (s in n.lat.indices) {
+                if (on[s] >= 0) continue
+                val p = LL(n.lat[s], n.lon[s]); if (!inside(p)) continue
+                out += Nearby(Place(n.title[s].ifBlank { n.name }, n.address[s], p), 0.0,
+                    listOf(if (n.kw[s] > 0) "${n.kw[s]} kW" else "", n.plugs[s], n.name).filter { it.isNotBlank() }.joinToString(" · "),
+                    kw = n.kw[s].takeIf { it > 0 }, op = n.name)
             }
         }
         return out
     }
 
-    /** Charge point -> free now, for the [wanted] ones whose state is known. */
-    fun parseFr(input: java.io.Reader, wanted: Set<String>): Map<String, Boolean> {
-        val out = HashMap<String, Boolean>()
-        Csv.read(input) { r ->
-            val id = r("id_pdc_itinerance")
-            if (id in wanted) {
-                val works = r("etat_pdc"); val used = r("occupation_pdc")
-                if (works == "hors_service" || used == "occupe" || used == "reserve") out[id] = false
-                else if (works == "en_service" && used == "libre") out[id] = true
-            }
+    private fun get(): Pair<String, Long> {
+        Net.check()
+        val c = URL("$base/chargers/live.json").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 5000; c.readTimeout = 8000; c.useCaches = false
+            c.setRequestProperty("User-Agent", "HorizonNav/1.0")
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            return c.inputStream.bufferedReader().use { it.readText() } to c.date
+        } finally { c.disconnect() }
+    }
+
+    internal fun parse(text: String, wall: Long): List<Network> {
+        val j = JSONObject(text); if (j.optInt("format") != 1) throw IOException("a newer file")
+        val l = j.getJSONArray("networks")
+        return (0 until l.length()).map { i ->
+            val o = l.getJSONObject(i); val s = o.getJSONArray("sites"); val k = o.getJSONArray("known"); val n = s.length()
+            val r = List(n) { s.getJSONArray(it) }
+            Network(o.getString("name"), List(k.length()) { k.getString(it) }, max(0L, wall - o.getLong("at") * 1000L), DoubleArray(n) { r[it].getInt(0) / 1e5 }, DoubleArray(n) { r[it].getInt(1) / 1e5 },
+                IntArray(n) { r[it].getInt(2) }, IntArray(n) { r[it].getInt(3) }, IntArray(n) { r[it].optInt(4) }, Array(n) { r[it].optString(5) }, Array(n) { r[it].optString(6) }, Array(n) { r[it].optString(7) })
         }
-        return out
+    }
+
+    /** Other networks: a charger with one of these in its name isn't given someone else's figures, however close it is. */
+    private val others = Regex("gridserve|electric highway|instavolt|osprey|tesla|supercharger|bp ?pulse|bp ?chargemaster|polar|shell|ubitricity|ionity|pod ?point|" +
+        "fastned|genie ?point|\\bmer\\b|char\\.?gy|connected kerb|blink|jolt|be\\.?ev|swarco|chargeplace|evyve|raw charging|believ|\\bzest\\b|\\besb\\b|allego|applegreen|sainsbury|" +
+        "smart charge|\\brolec\\b|vend electric|evpoint|roam|sourc?e ?london|\\bsse\\b|weev|drax|\\beon\\b|e\\.on|\\bezo\\b|virta|moto charging")
+
+    /**
+     * The charger in [spots] each of a network's sites belongs to, or -1: one named after the network within 150 m, or the nearest with no
+     * other network's name within 60 m.
+     */
+    private fun assign(n: Network, networks: List<Network>, spots: List<Pair<LL, String>>, names: List<String>): IntArray {
+        val named = BooleanArray(names.size) { i -> n.known.any { it in names[i] } }
+        val open = BooleanArray(names.size) { i -> named[i] || (!others.containsMatchIn(names[i]) && networks.none { o -> o !== n && o.known.any { k -> k in names[i] } }) }
+        return IntArray(n.lat.size) { s ->
+            var best = -1; var score = Double.MAX_VALUE
+            for (i in spots.indices) {
+                val p = spots[i].first
+                if (!open[i] || abs(p.lat - n.lat[s]) > 0.002 || abs(p.lon - n.lon[s]) > 0.004) continue
+                val d = away(p, n.lat[s], n.lon[s])
+                if (d > if (named[i]) 150.0 else 60.0) continue
+                val v = if (named[i]) d else d + 1000.0
+                if (v < score) { score = v; best = i }
+            }
+            best
+        }
+    }
+    private fun away(p: LL, lat: Double, lon: Double) = hypot((p.lat - lat) * 111320.0, (p.lon - lon) * 111320.0 * cos(Math.toRadians(p.lat)))
+
+    /** Free and total for each of [spots]. With two networks at the same charger, the one it is named after or the nearest is used, never a mix. */
+    internal fun match(spots: List<Pair<LL, String>>, networks: List<Network>): Map<Int, Pair<Int, Int>> {
+        class Got(var free: Int, var total: Int, var score: Double)
+        val out = HashMap<Int, Got>(); val names = spots.map { it.second.lowercase() }
+        for (n in networks) {
+            val mine = HashMap<Int, Got>(); val on = assign(n, networks, spots, names)
+            for (s in on.indices) {
+                val i = on[s]; if (i < 0) continue
+                val v = away(spots[i].first, n.lat[s], n.lon[s]) + if (n.known.any { it in names[i] }) 0.0 else 1000.0
+                val g = mine.getOrPut(i) { Got(0, 0, v) }
+                g.free += n.free[s]; g.total += n.total[s]; if (v < g.score) g.score = v
+            }
+            for ((i, g) in mine) if (g.score < (out[i]?.score ?: Double.MAX_VALUE)) out[i] = g
+        }
+        return out.mapValues { it.value.free to it.value.total }
+    }
+
+    fun text(v: Pair<Int, Int>?) = if (v == null) "No live info" else "${v.first} of ${v.second} free"
+    /** [text]'s answer in the app's language. */
+    fun shown(s: String): String {
+        val m = Regex("(\\d+) of (\\d+) free").matchEntire(s) ?: return L.t(s)
+        return L.t("{0} of {1} free", m.groupValues[1], m.groupValues[2])
     }
 }

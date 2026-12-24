@@ -10,7 +10,7 @@ import java.net.URLEncoder
 data class Nearby(val place: Place, val dist: Double, val extra: String, val price: Double? = null, val detourMin: Int = -1, val ahead: Boolean = false, val unit: String = "p",
                   /** A charger's id for TomTom's live availability (empty when not known). */
                   val chargeId: String = "",
-                  /** Live availability for a charger: "8 of 12 free", "No live info", or empty while not asked. */
+                  /** Live availability for a charger ([LiveChargers.shown] puts it in the app's language): "8 of 12 free", "No live info", or empty while not asked. */
                   val free: String = "",
                   /** A charger's power (kW) and network, where known. */
                   val kw: Int? = null, val op: String? = null,
@@ -775,7 +775,8 @@ object Overpass {
         return if (v.length <= 22) v else null
     }
 
-    private fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
+    /** The server's list (or [NearFiles]') as places, with the details worth showing for each kind. */
+    internal fun parseNearby(els: JSONArray, kind: String, c: LL): List<Nearby> {
         val out = ArrayList<Nearby>()
         for (i in 0 until els.length()) {
             val e = els.getJSONObject(i)

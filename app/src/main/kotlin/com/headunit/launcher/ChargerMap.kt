@@ -75,9 +75,9 @@ internal class ChargerMap(private val n: NavEngine) {
 
     private fun find(area: MapBox, fast: Boolean, known: List<ChargerSite>?): Found {
         val reg = known ?: try { if (n.online()) ChargerInfo.inBox(n.prefs, area, fast) else null } catch (e: Exception) { softFail(e); null }
-        val out = ArrayList(LiveChargers.german(reg.orEmpty()))
+        val out = ArrayList(LiveCounts.german(reg.orEmpty()))
         if (abroad) {
-            val more = NdwChargers.inBox(n.ctx, area) + BruChargers.inBox(n.ctx, area) + LiveChargers.french(n.ctx, FrChargers.inBox(n.ctx, area))
+            val more = NdwChargers.inBox(n.ctx, area) + BruChargers.inBox(n.ctx, area) + LiveCounts.french(n.ctx, FrChargers.inBox(n.ctx, area))
             out += if (fast) more.filter { it.kw == null || it.kw >= FAST_KW } else more
         }
         return Found(reg, out)

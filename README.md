@@ -23,6 +23,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free (Germany's official register, MobiData BW and more)
+- **Live chargers count when charging stops are planned,** not only in the lists of chargers
 
 ### 🚦 Speed limits and warnings
 - **Several sources vote on the speed limit:** OpenStreetMap, TomTom, HERE, Mapillary, official feeds and other drivers, including limits that only apply at certain times
@@ -55,6 +56,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **All the earlier map themes** as well as the new ones
 
 ### 🔑 Keys
+- **Routes and search with nothing downloaded and no key** are free in every edition, also on Google Play
 - **Test all your keys with one tap,** and back them up in a file locked with a password
 
 <details>
@@ -69,6 +71,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
+- **Live gemeldete Ladesäulen zählen auch bei der Planung der Ladestopps,** nicht nur in den Listen
 
 ### 🚦 Tempolimits und Warnungen
 - **Mehrere Quellen stimmen über das Tempolimit ab:** OpenStreetMap, TomTom, HERE, Mapillary, amtliche Dienste und andere Fahrer, auch mit Limits, die nur zu bestimmten Zeiten gelten
@@ -101,6 +104,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Alle früheren Kartendesigns** neben den neuen
 
 ### 🔑 Schlüssel
+- **Routen und Suche ohne Download und ohne Schlüssel** sind in jeder Ausgabe kostenlos, auch bei Google Play
 - **Alle Schlüssel mit einem Tipp testen** und in einer Datei mit Passwort sichern
 
 </details>
@@ -119,7 +123,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - Junction close-ups at exits and slip roads
 
 ### 🧭 Navigation
-- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search
+- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Great Britain, Australia and Oceania now, other countries as their files are added)
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
@@ -184,7 +188,7 @@ The map needs no key. A TomTom key adds online routes, the best address search, 
 3. Paste it into the TomTom box.
 
 **Good to know**
-- **Without a key** you still get the map, offline routes (download an area first), OpenStreetMap search and free satellite photos.
+- **Without a key** you still get the map, offline routes (download an area first, or let the app get the roads each trip needs by itself, where there are files for it), OpenStreetMap search and free satellite photos.
 - **Cost:** TomTom has a free allowance that one person's driving won't use up.
 - **One key on several devices** (phone and head unit) is fine.
 - **Lorry drivers:** add the TomTom key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).

@@ -1,24 +1,14 @@
 ## Unreleased
 
 ### New
-- Rundtour: Wähle Dauer oder Strecke und eine Richtung, die App schlägt bis zu drei Touren vor, die wieder am Start enden (Kartenoptionen > In der Nähe suchen).
-  EN: Round trip: pick a time or a distance and a direction, and the app offers up to three drives that end where they start (Map options > Find nearby).
-- Motorrad als Fahrzeugtyp: auf Wunsch mit kurvigen Strecken statt der schnellsten Route. Regen und Unwetter meldet die App früher (Einstellungen > Routen und Fahrzeug).
-  EN: Motorcycle as a vehicle: with winding routes instead of the quickest way if you like. Rain and severe weather are announced earlier (Settings > Routes & vehicle).
-- Termine als Ziel: Der nächste Kalendereintrag mit Adresse steht auf der Karte, und ein Hinweis sagt dir, wann du losfahren solltest. Einschalten unter Einstellungen > Orte und Fahrten.
-  EN: Appointments as destinations: the next calendar entry with an address is on the map, and a notification says when to leave. Switch it on in Settings > Places & trips.
-- Widget für den Startbildschirm: Zuhause, Arbeit und deine Orte mit Fahrzeit, ein Tipp startet die Route.
-  EN: Home-screen widget: Home, Work and your places with the driving time, one tap starts the route.
-- Schnellstart: Halte das App-Symbol gedrückt und fahre direkt nach Hause, zur Arbeit oder zu einem deiner Orte.
-  EN: Quick start: press and hold the app's icon to drive straight to Home, Work or one of your places.
-- Akku-Rückblick: Was wurde für die Fahrt berechnet und was war wirklich übrig? Dazu dein Verbrauch pro Woche (Einstellungen > Tanken und Laden).
-  EN: Battery review: what was forecast for a drive and what was really left, with your use per week (Settings > Fuel & charging).
-- Erinnerung ans Vorwärmen: etwa 30 Minuten vor einem geplanten Schnelllader. Zeit einstellbar oder aus.
-  EN: Reminder to warm the battery: about 30 minutes before a planned fast charger. The time can be changed or switched off.
-- Umweltzonen: Die Routenauswahl zeigt, wenn die Strecke durch eine deutsche Umweltzone führt. Mit „Habe ich“ gibst du an, dass du die grüne Plakette hast.
-  EN: Umweltzonen: the route choice shows when the way goes through a German Umweltzone. With "I have it" you say that you have the green sticker.
-- ABRP: Elektroauto-Fahrer geben einen Ort mit einem Tipp an A Better Routeplanner weiter.
-  EN: ABRP: with an electric car, hand a place to A Better Routeplanner with one tap.
+- Routen ohne Download und ohne Schlüssel: Die App lädt nur die Straßen, die eine Fahrt braucht, und behält sie für später. Bisher gibt es Straßen für Großbritannien, Australien und Ozeanien. Weitere Länder kommen ohne App-Update dazu, sobald ihre Dateien fertig sind. Über mobile Daten fragt die App ab 10 MB vorher (Einstellungen > Offline-Karten).
+  EN: Routes with nothing downloaded and no key: the app gets just the roads a trip needs and keeps them for later. So far there are roads for Great Britain, Australia and Oceania. Other countries follow with no app update as soon as their files are ready. On mobile data it asks before a download of more than 10 MB (Settings > Offline maps).
+- Freie Ladesäulen live für Großbritannien (MFG EV Power und Clenergy EV). Finnland, die Niederlande und Frankreich folgen ohne App-Update, sobald ihre Daten bereitstehen. Auch die Planung der Ladestopps nutzt diese Ladesäulen.
+  EN: Live chargers for Great Britain (MFG EV Power and Clenergy EV). Finland, the Netherlands and France follow with no app update once their data is there. Charging stops are planned with these chargers too.
+
+### Improved
+- Suche ohne Schlüssel: Straßen, Hausnummern, Geschäfte, Tankstellen und Parkplätze kommen aus kleinen Dateien für deine Gegend. Das geht schneller und klappt später auch ohne Empfang. Bisher für Großbritannien, weitere Länder folgen.
+  EN: Search without a key: streets, house numbers, businesses, fuel and parking come from small files for your area. That is quicker, and works later with no signal. Great Britain so far, other countries follow.
 
 ## 1.0.246 — 2026-10-28
 

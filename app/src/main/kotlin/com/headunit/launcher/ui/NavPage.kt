@@ -829,7 +829,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                         val none = n.free.startsWith("0 of"); val unknown = n.free.startsWith("No")
                         val fg = if (unknown) c.sub else if (none) Color(0xFFF2C2BF) else Color(0xFF9BE3B0)
                         val bg = if (unknown) c.tile else if (none) Color(0xFF3A2224) else Color(0xFF1E3A28)
-                        Text(n.free, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        Text(com.headunit.launcher.LiveChargers.shown(n.free), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                     GarageLabel(n.garage, Modifier.padding(start = 8.dp))

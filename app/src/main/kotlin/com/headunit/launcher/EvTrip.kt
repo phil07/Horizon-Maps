@@ -295,6 +295,9 @@ class EvTrip(private val n: NavEngine) {
         // chargers known to be slower are left out. Ones of unknown power stay, as a last resort
         fun wanted(c: Nearby) = (slowest <= 0 || c.kw == null || c.kw >= slowest) && n.chargerProviderOk(c)
         fun onRoute(c: Nearby, maxOff: Double): Nearby? = RouteExtras.project(r, c.place.pos, maxOff)?.let { (at, off) -> c.copy(dist = at, detourMin = n.detour(off), ahead = true) }
+        // what the charging networks say themselves, fetched meanwhile (LiveChargers.kt)
+        val part = RouteExtras.line(r, from, r.len, 800.0, 140)
+        val warm = n.warmLiveChargers(3.0) { part }
         // TomTom's list and the registers at the same time (each takes a second or more)
         val tomtom = async(Dispatchers.IO) {
             if (!n.hasKey) emptyList() else try {
@@ -312,10 +315,11 @@ class EvTrip(private val n: NavEngine) {
             out += added
             // TomTom gives at most 20: OpenStreetMap's too when few of known power are left
             if (out.count { it.kw != null } < 10) try {
-                ChargerInfo.enrich(Overpass.nearbyAlong("charging", RouteExtras.line(r, from, r.len, 1500.0, 45), 900), reg)
+                ChargerInfo.enrich(n.osmAlong("charging", RouteExtras.line(r, from, r.len, 1500.0, 45), 900), reg)
                     .filter { wanted(it) && !ChargerInfo.near(it.place.pos, known + added) }.mapNotNullTo(out) { onRoute(it, reachM * 0.75) }
             } catch (e: Exception) { softFail(e) }
-            out
+            // (then the networks' own sites that nobody above knew)
+            n.withLiveSites(out, warm, false, { part.size > 1 && NearFiles.off(part, it) <= reachM }) { s -> if (wanted(s) && !ChargerInfo.near(s.place.pos, out)) onRoute(s, reachM) else null } ?: out
         }
     }
 

@@ -553,6 +553,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private var ttSearchWarned = false
 
+    /** OpenStreetMap's places of [kind] near [c]: from the search files where they cover it, else its public server. */
+    internal fun osmNearby(kind: String, c: LL, radius: Int): List<Nearby> = NearFiles.around(ctx, kind, c, radius) ?: Overpass.nearby(kind, c, radius)
+    internal fun osmAlong(kind: String, line: List<LL>, radius: Int): List<Nearby> = NearFiles.along(ctx, kind, line, radius) ?: Overpass.nearbyAlong(kind, line, radius)
+
     /** Places of a kind nearby from whichever service is set up. */
     private fun netPoiNearby(kind: String, c: LL, radius: Int): List<Nearby> =
         TomTomRest.poiNearby(apiKey, kind, c, radius)
@@ -1688,6 +1692,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         if (firstFix) {
             map.cameraTo(cur, null, if (tilt3d) 55.0 else 0.0, 15.5, 0, 0.0)
+            // the small search files round here, once the map has settled, so the first search is quick (no key only)
+            scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                try { if (piecesFor(cur) && online()) SearchPieces.fetchFor(ctx, "", cur, countryCode(), nearIsDownloaded(cur)) { true } } catch (e: Exception) { }
+                // then the roads round here, only on a connection that isn't paid for by the megabyte
+                delay(20_000)
+                try { if (roadsFor(listOf(cur)) && online() && RoadPieces.unmetered(ctx)) RoadPieces.prepare(ctx, cur) { RoadPieces.unmetered(ctx) && !hasKey } } catch (e: Exception) { }
+            }
         }
         // current weather is only used for the rain effect on the map, so it is only fetched when that is switched on
         // (every 10 minutes: showers come and go quicker than the 20 it used to be)
@@ -2038,7 +2050,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         scope.launch {
             val list = withContext(Dispatchers.IO) {
                 // OpenStreetMap first: it has the prices, opening hours and spaces where they're mapped; TomTom or Mapbox if it finds none
-                val osm = try { if (online()) Overpass.nearby("parking", d.pos, 700) else emptyList() } catch (e: Exception) { emptyList() }
+                val osm = try { NearFiles.around(ctx, "parking", d.pos, 700) ?: if (online()) Overpass.nearby("parking", d.pos, 700) else emptyList() } catch (e: Exception) { emptyList() }
                 // (car parks with no name in OpenStreetMap showed as just "Car park", three times over, Dotancom #490: when some have no
                 // name, TomTom's or Mapbox's list is asked too and its named ones are used first)
                 val bare = L.t("Car park")
@@ -2727,7 +2739,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val withFiles = OfflineSearchDb.areasWithFiles(ctx)
             val act = OfflineRouter.activeId(ctx)
             val oldLists = OfflineRouter.installedIds(ctx).filter { it !in withFiles }
-            val files = (if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
+            val whole = if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)
+            // with no key, the small search files fetched as they're needed too, when the downloaded areas had little
+            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, q, near!!, countryCode(), nearIsDownloaded(near), alive) else emptyList()
+            val files = (whole + small.filter { s -> whole.none { it.name.equals(s.name, true) && Geo.dist(it.pos, s.pos) < 150 } }).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
             val addr0 = (if (act != null && act in withFiles) emptyList() else OfflineRouter.searchAddresses(ctx, q, near, alive)).let { a ->
                 if (a.isNotEmpty() || OfflinePostcodes.parse(q) == null && OfflinePostcodes.houseAndPostcode(q) == null && !OfflinePostcodes.looksLikeAny(q)) a else {
@@ -2790,7 +2805,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         extra.forEachIndexed { i, p -> if (p.web.startsWith("gpx:") || all.none { it.first.name.equals(p.name, true) && Geo.dist(it.first.pos, p.pos) < 300 || Geo.dist(it.first.pos, p.pos) < 40 || it.first.sameAddress(p) }) all += p to (1000 + i) }
         fun strong(p: Place) = p.name.lowercase().let { it == full || it.startsWith(full) }
         fun d(p: Place) = if (near != null) Geo.dist(near, p.pos) else 0.0
-        val top = all.filter { strong(it.first) }.sortedBy { d(it.first) }
+        var top = all.filter { strong(it.first) }.sortedBy { d(it.first) }
+        // the search files' own results are already in order: the city of Leeds before a nearer "Leeds Close"
+        if (net.isEmpty()) top = all.filter { it.first.name.trim().lowercase() == full } + top.filter { it.first.name.trim().lowercase() != full }
         // the others in the search service's order, but a far-away one gives way to a few nearer ones: a city 700 km off used to
         // come before the street or shop down the road (TheDMAl #327). Gently, so a place asked for by its town still comes first
         fun farBy(p: Place): Int { val km = d(p) / 1000.0; return when { near == null || km < 30 -> 0; km < 150 -> 3; km < 500 -> 6; else -> 10 } }
@@ -2805,6 +2822,25 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * car) when they have fewer than 5.
      */
     private val osmOnly: Boolean get() = !hasKey
+
+    /** Whether searches round [near] can use the small search files ([SearchPieces]). */
+    private fun piecesFor(near: LL?): Boolean = osmOnly && SearchPieces.offered(near)
+
+    /** A downloaded area with search files covers this place, so its pieces aren't needed. */
+    private fun nearIsDownloaded(near: LL): Boolean = OfflineSearchDb.KINDS.any { OfflineRouter.areaWith(ctx, "search-$it.sqlite", near) != null }
+
+    /**
+     * [offlineMatches], then again with the small search files this search needs, if any had to be fetched. What's found first is shown
+     * meanwhile ([show]). Waits at most 5 seconds; the fetch itself carries on, so the next letter typed has it.
+     */
+    private suspend fun matchesFetching(q: String, near: LL?, show: (List<Place>) -> Unit = {}): List<Place> {
+        val first = offlineMatches(q, near)
+        if (near == null || q.trim().length < 3 || !piecesFor(near)) return first
+        if (first.isNotEmpty()) show(first)
+        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
+        return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
+    }
 
     fun search(q: String, typed: Boolean = false) {
         val gen = ++searchGen
@@ -2824,7 +2860,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             val shops = shopsJob(q, near, typed)
             if (osmOnly) {
-                val local = offlineMatches(q, near)
+                val local = matchesFetching(q, near) { results = rankResults(q, near, emptyList(), it) }
                 if (local.size >= (if (typed) 3 else 5)) { results = withShops(shops, q, near, postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local))) { results = it }; return@launch }
                 if (local.isNotEmpty()) results = rankResults(q, near, emptyList(), local)
                 val pcJob = postcodeJob(q)
@@ -2907,7 +2943,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private suspend fun findNamed(q: String, near: LL?): List<Place> {
         // (free search: the downloaded lists first, as in the main search)
         if (osmOnly) {
-            val local = offlineMatches(q, near)
+            val local = matchesFetching(q, near)
             if (local.size >= 5) return rankResults(q, near, emptyList(), local)
             val net = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             return rankResults(q, near, net ?: emptyList(), local)
@@ -2932,7 +2968,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             var tries = 0
             while (waitingFor === to && tries < 150) {
                 delay(8000); tries++
-                if (online() && !busy) { startRoute(to, departInMin, keepVia); delay(6000) }
+                if (online() && !busy && roadAsk == null) { startRoute(to, departInMin, keepVia); delay(6000) }
             }
             if (waitingFor === to) waitingFor = null
         }
@@ -3037,6 +3073,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             while (i < r.pts.size) { ahead += r.pts[i]; i += step }
             if (ahead.lastOrNull() != r.pts.last()) ahead += r.pts.last()
             val chargerData = java.util.concurrent.ConcurrentHashMap<String, Nearby>()
+            val warm = if (chargers) warmLiveChargers(3.0) { ahead } else null
             fun chargerKey(p: Place) = String.format(Locale.US, "%.5f,%.5f", p.pos.lat, p.pos.lon)
             val found: List<Pair<Place, Int>> = withContext(Dispatchers.IO) {
                 val all = ArrayList<Pair<Place, Int>>()
@@ -3075,12 +3112,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t
+                if (chargers) withLiveSites(out.map { (p, _) -> chargerData[chargerKey(p)] ?: Nearby(p, 0.0, "") }, warm, false, { ahead.size > 1 && NearFiles.off(ahead, it) <= 2500.0 }) { it }
+                    ?.drop(out.size)?.forEach { n -> chargerData[chargerKey(n.place)] = n; out += n.place to -1 }
                 val own = if (category) emptyList() else out.filter { chainHit(it.first, q) }
                 if (own.size >= 2) own else out
             }
             val from = fix?.pos ?: ahead.first()
             val fuelList = category && q == "petrol station"
-            val spots0 = found.mapNotNull { (p, t) ->
+            // (not on the main thread: there can be hundreds, each measured against the whole route)
+            val spots0 = withContext(Dispatchers.Default) { found.mapNotNull { (p, t) ->
                 // where it is against the route: the nearest point of the route still ahead
                 var best = Double.MAX_VALUE; var at = -1
                 var j = i0
@@ -3091,7 +3131,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val charger = if (chargers) chargerData[chargerKey(p)] else null
                 ChainSpot(p, Geo.dist(from, p.pos), -1.0, -1.0, detour, ahead = (r.cum[at] - prog).coerceAtLeast(0.0), off = best,
                     chargerExtra = charger?.extra.orEmpty(), chargerId = charger?.chargeId.orEmpty())
-            }
+            } }
             // chargers: only the providers and speeds chosen in Settings, and none further off than the Charger detour (#343)
             val evKw = prefs.i(PreferenceKeys.EV_MIN_KW, 0); val evMine = ChargeOperators.onlyMine(prefs)
             val spots1 = if (chargers) spots0.filter { s -> chargerPlaceOk(s.place, evKw, evMine, s.chargerExtra) && (evDetourMin <= 0 || s.detour < 0 || s.detour <= evDetourMin * 60.0) } else spots0
@@ -3114,23 +3154,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             chainBusy = false
             following = false
             drawChain()
-            if (chargers && hasKey && online()) {
-                val ids = spots.map { it.chargerId }.filter { it.isNotBlank() }.distinct().take(MAX_LIVE_CHARGERS)
-                if (ids.isNotEmpty()) scope.launch {
-                    val live = withContext(Dispatchers.IO) {
-                        val out = LinkedHashMap<String, Pair<Int, Int>?>()
-                        for (batch in ids.chunked(3)) {
-                            batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { deferred ->
-                                val (id, value) = deferred.await()
-                                out[id] = value
-                            }
-                        }
-                        out
-                    }
-                    if (chain !== view) return@launch
-                    val updated = view.spots.map { s ->
-                        if (s.chargerId.isBlank() || s.chargerId !in live) s else s.copy(chargerFree = live[s.chargerId]?.let { (free, total) -> "$free of $total free" } ?: "No live info")
-                    }
+            if (chargers && online()) {
+                scope.launch {
+                    val live = liveChargers(spots.map { Triple(it.place, it.chargerExtra, it.chargerId) })
+                    if (live.isEmpty() || chain !== view) return@launch
+                    val updated = view.spots.mapIndexed { i, s -> if (i !in live) s else s.copy(chargerFree = LiveChargers.text(live[i])) }
                     chain = view.copy(spots = updated)
                     chainSel = chainSel?.let { selected -> updated.firstOrNull { it.place.pos == selected.place.pos } } ?: updated.firstOrNull()
                     drawChain(fit = false)
@@ -3466,7 +3494,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     // ---- round trips ([RoundTrip]) ----
-    fun canPlan(): Boolean = hasOnline || OfflineRouter.installed(ctx)
+    fun canPlan(): Boolean = hasOnline || OfflineRouter.installed(ctx) || roadsHere()
     /** The page to ask for one is open. */
     var tourOpen by mutableStateOf(false)
 
@@ -3475,11 +3503,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val start = startFrom?.pos ?: fix?.pos ?: return emptyList()
         syncRoutePrefs(start, start)
         val online = hasOnline && online()
-        if (!online && !OfflineRouter.installed(ctx)) return emptyList()
+        if (!online && !canPlan()) return emptyList()
         val asked = System.currentTimeMillis()
         fun one(i: Int, way: Pair<Double, Boolean>): Tour? = try {
             RoundTrip.plan(start, w, way, "tour$asked-$i") { via, radius ->
-                if (online) TomTomRest.tour(apiKey, start, via, radius * 0.25, w.curvy) else OfflineRouter.routes(ctx, start, start, via, -1.0).firstOrNull()
+                if (online) TomTomRest.tour(apiKey, start, via, radius * 0.25, w.curvy) else (roadReroute(start, start, via, -1.0) ?: OfflineRouter.routes(ctx, start, start, via, -1.0)).firstOrNull()
             }
         } catch (e: java.io.IOException) { if (online) throw e else null } catch (e: Exception) { softFail(e); null }
         return withContext(Dispatchers.IO) {
@@ -3727,7 +3755,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         syncRoutePrefs(fix?.pos ?: map.center(), to.pos, newTrip = !keepVia)
         resume = null
         if (!keepVia) { via = stops; charge.newTrip() }
-        if (!hasOnline && !OfflineRouter.installed(ctx)) {
+        // (whatever an earlier trip was asking or fetching ends with it)
+        roadAsk?.answer?.complete(false); roadGet?.stop = true
+        if (!hasOnline && !OfflineRouter.installed(ctx) && !roadsFor(listOfNotNull(fix?.pos ?: map.center(), to.pos))) {
             // (the box for the key straight away; only a message on the car screen, which has no keyboard for it)
             if (isCar) toast(L.t("To plan routes, add a free TomTom key in Settings, or download the offline pack"), 7000) else askTomTomKey = true
             return
@@ -3750,6 +3780,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val target = kotlinx.coroutines.withTimeoutOrNull(1500L) { look.await() } ?: to.pos
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
+                    // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
+                    roadRoutes(from, target, routeVia(), -1.0, to.name) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
@@ -3823,6 +3855,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation(atOnce = startNow)
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
+                if (e is RoadPieces.Stopped) { cancelWaiting(); return@launch }
                 val m = e.message ?: ""
                 if (m.contains("signal")) {
                     // the phone says it's connected, but the route services couldn't be reached (a weak signal out in the country,
@@ -3860,7 +3893,103 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * trip really took you before ([JourneyTimes]): there's no live traffic for them, and the roads' own speeds alone ran early.
      */
     private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0): List<Route> {
-        val rs = offStudded(OfflineRouter.routes(ctx, from, to, via, hd)) { OfflineRouter.routes(ctx, from, to, via, hd) }
+        return withUsualTimes(offStudded(OfflineRouter.routes(ctx, from, to, via, hd)) { OfflineRouter.routes(ctx, from, to, via, hd) }, to)
+    }
+
+    /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
+    private fun roadsFor(stops: List<LL>): Boolean = !hasOnline && RoadPieces.offered(stops) &&
+        !(OfflineRouter.installed(ctx) && OfflineRouter.installedIds(ctx).isEmpty()) && OfflineRouter.areaFor(ctx, *stops.toTypedArray()) == null
+
+    /** Whether trips from here use the small road files (for the switch in Settings). */
+    fun roadsHere(): Boolean = !hasOnline && RoadPieces.offered(listOfNotNull(fix?.pos ?: map.center()))
+
+    /** Asking before a big download on mobile data. (Screen state.) */
+    class RoadAsk(val name: String, val mb: Long) { val answer = kotlinx.coroutines.CompletableDeferred<Boolean>() }
+    var roadAsk by mutableStateOf<RoadAsk?>(null)
+    /** A big download of roads going on, for the trip to [name]. (Screen state.) */
+    class RoadGet(val name: String, val total: Long) {
+        @Volatile var stop = false
+        var done by mutableLongStateOf(0L)
+        var secs by mutableIntStateOf(-1)
+        var hidden by mutableStateOf(false)
+    }
+    var roadGet by mutableStateOf<RoadGet?>(null)
+
+    /**
+     * Routes from the small road files ([RoadPieces]), fetching what this trip still needs; null when they don't cover it (or don't
+     * apply), so the usual ways are tried. A big download on mobile data asks first, or on the car's screen says where to allow it.
+     */
+    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+        val stops = listOf(from) + via + to
+        if (!roadsFor(stops)) return null
+        return try { roadRoutesNow(stops, hd, name, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
+            catch (e: RoadPieces.Stopped) { if (alive() && startDownloaded(from)) null else throw e }
+    }
+
+    /** A downloaded area has the start of the trip: it can still give a route as far as its edge. */
+    private fun startDownloaded(from: LL) = OfflineRouter.installed(ctx) && OfflineRouter.areaFor(ctx, from) != null
+
+    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+        val from = stops.first(); val to = stops.last(); val via = stops.subList(1, stops.size - 1)
+        var why: Exception? = null
+        for (wide in listOf(false, true)) {
+            var need = try { RoadPieces.need(ctx, stops, wide) } catch (e: java.io.IOException) { throw IllegalStateException("no signal", e) } ?: return null
+            // (the wider look is a second try: not worth a big download on mobile data, as there may just be no road near the place)
+            if (wide && (need.missing.isEmpty() || need.bytes > RoadPieces.ASK_OVER && !RoadPieces.unmetered(ctx))) break
+            try { fetchRoads(need, name, alive) } catch (e: RoadPieces.Renewed) {
+                need = RoadPieces.need(ctx, stops, wide) ?: return null
+                fetchRoads(need, name, alive)
+            }
+            try { return pieceRoutes(from, to, via, hd) } catch (e: Exception) { why = e }
+        }
+        throw why ?: IllegalStateException(L.t("No offline route"))
+    }
+
+    private suspend fun fetchRoads(need: RoadPieces.Need, name: String, alive: () -> Boolean) {
+        if (need.missing.isNotEmpty() && !online()) throw IllegalStateException("no signal")
+        val big = need.bytes > RoadPieces.ASK_OVER
+        val mb = Math.round(need.bytes / 1e6)
+        if (big && !RoadPieces.unmetered(ctx) && !prefs.b(PreferenceKeys.ROADS_MOBILE, false)) {
+            if (isCar) throw IllegalStateException(L.t("This trip needs a {0} MB download. Start it on your phone, or turn on “{1}” in Settings › {2}", mb, L.t("Always download on mobile data"), L.t("Offline maps")))
+            val a = RoadAsk(name, mb)
+            roadAsk = a; busy = false
+            try { if (!a.answer.await()) throw RoadPieces.Stopped() } finally { if (roadAsk === a) roadAsk = null }
+            if (!alive()) throw RoadPieces.Stopped()
+            busy = true
+        }
+        val g = RoadGet(name, need.bytes)
+        if (big && !isCar) roadGet = g
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        try {
+            RoadPieces.fetch(ctx, need, { alive() && !g.stop }) { d ->
+                g.done = d
+                val ms = android.os.SystemClock.elapsedRealtime() - t0
+                if (ms > 1500 && d > 0) g.secs = ((need.bytes - d) * ms / d / 1000).toInt()
+            }
+        } catch (e: RoadPieces.Full) { throw IllegalStateException(L.t("There isn't enough free space for the roads"), e) }
+        catch (e: RoadPieces.Stopped) { throw e } catch (e: RoadPieces.Renewed) { throw e }
+        catch (e: java.io.IOException) { throw IllegalStateException("no signal", e) }
+        finally { if (roadGet === g) roadGet = null }
+    }
+
+    /** A new route on the way: what's on the device if it has the roads here, else the few it needs. Never asks while you drive. */
+    private fun roadReroute(from: LL, to: LL, via: List<LL>, hd: Double): List<Route>? {
+        val stops = listOf(from) + via + to
+        if (!roadsFor(stops)) return null
+        fun plan() = pieceRoutes(from, to, via, hd)
+        val here = RoadPieces.need(ctx, listOf(from), net = false) ?: return null
+        if (here.missing.isEmpty()) try { return plan() } catch (e: Exception) { }
+        val need = try { RoadPieces.need(ctx, stops) } catch (e: Exception) { null } ?: return null
+        if (need.missing.isNotEmpty() && online() && (need.bytes <= RoadPieces.ASK_OVER || RoadPieces.unmetered(ctx) || prefs.b(PreferenceKeys.ROADS_MOBILE, false)))
+            try { RoadPieces.fetch(ctx, need, { true }) } catch (e: Exception) { }
+        return try { plan() } catch (e: Exception) { if (startDownloaded(from)) null else throw e }
+    }
+
+    /** The same as [offlineRoutes], from the small road files on the device. */
+    private fun pieceRoutes(from: LL, to: LL, via: List<LL>, hd: Double): List<Route> =
+        withUsualTimes(offStudded(OfflineRouter.pieceRoutes(ctx, from, to, via, hd)) { OfflineRouter.pieceRoutes(ctx, from, to, via, hd) }, to)
+
+    private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
         return rs.map { r -> try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r } }
     }
@@ -4044,6 +4173,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (Prefer main roads: a reroute asks for the other ways too and keeps to main roads like a new route does; asking for the
         // quickest alone sent you back through the side streets as soon as you missed a turn, #402)
         val alts = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false) && viaPts.isEmpty()
+        roadReroute(from, to, viaPts, hd)?.let { return@withContext it to true }
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
         try { mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
@@ -4955,6 +5085,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
         nearbyFitWanted = !pickBest && !isCar
+        val road by lazy { if (alongRoute && rt != null) RouteExtras.line(rt, progress, progress + 80_000.0, 1000.0, 90) else emptyList() }
+        val warm = if (kind == "charging") (if (road.size > 1) road.let { l -> warmLiveChargers(3.0) { l } } else warmLiveChargers(radius / 1000.0) { listOf(centre) }) else null
         scope.launch {
             try {
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
@@ -4974,13 +5106,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     if (mwOnly) {
                         if (alongRoute && rt != null) {
                             val line = RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60)
-                            val raw = Overpass.nearbyAlong("services_mw", line, 1200)
+                            val raw = osmAlong("services_mw", line, 1200)
                             return@async raw.mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 1500.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
                         }
-                        return@async Overpass.nearby("services_mw", centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        return@async osmNearby("services_mw", centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     if (fuelLive) {
                         try { FuelFinder.refresh(ctx, prefs) } catch (e: Exception) { /* use what is stored */ }
@@ -5031,11 +5163,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     // lorry parks and services that take lorries: OpenStreetMap only (TomTom's and Mapbox's place searches don't tell them apart)
                     if (kind == "lorrypark") {
                         return@async if (alongRoute && rt != null) {
-                            Overpass.nearbyAlong("lorrypark", RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60), 1500).mapNotNull { n ->
+                            osmAlong("lorrypark", RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60), 1500).mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 2000.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
-                        } else Overpass.nearby("lorrypark", centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        } else osmNearby("lorrypark", centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     // bioethanol: only stations mapped as selling E85 (TomTom's search can't tell which do)
                     val e85 = kind == "fuel" && (fuelType == "E85" || fuelType == "LPG")
@@ -5043,11 +5175,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val osmKind = if (fuelType == "LPG") "fuel_lpg" else "fuel_e85"
                     if (e85) {
                         return@async if (alongRoute && rt != null) {
-                            Overpass.nearbyAlong(osmKind, RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45), 1500).mapNotNull { n ->
+                            osmAlong(osmKind, RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45), 1500).mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 2000.0, progress) ?: return@mapNotNull null
                                 if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                             }
-                        } else Overpass.nearby(osmKind, centre, 15_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                        } else osmNearby(osmKind, centre, 15_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     // TomTom's place search first (quick, and it knows the detour time along a route); OpenStreetMap if that fails
                     if (hasOnline && online()) {
@@ -5066,16 +5198,22 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                     if (alongRoute && rt != null) {
                         val line = RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45)
-                        val raw = Overpass.nearbyAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else 900)
+                        val raw = osmAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else 900)
                         raw.mapNotNull { n ->
                             val pr = RouteExtras.project(rt, n.place.pos, maxOf(1200.0, evOffM), progress) ?: return@mapNotNull null
                             if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                         }
-                    } else Overpass.nearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                    } else osmNearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }
-                val list = if (kind == "charging") found?.let { filterChargers(it) }
+                val list = if (kind == "charging") withLiveSites(found, warm, !(alongRoute && rt != null), { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
+                        // (picking the best stop on its own: only a quick charger will do)
+                        if (pickBest && (kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null else
+                        if (alongRoute && rt != null) RouteExtras.project(rt, n.place.pos, maxOf(2500.0, evOffM + 500.0), progress)?.takeIf { it.first >= progress - 100 }
+                            ?.let { n.copy(dist = it.first - progress, detourMin = detour(it.second), ahead = true) }
+                        else n.copy(dist = Geo.dist(origin, n.place.pos))
+                    }?.let { l -> withContext(Dispatchers.Default) { filterChargers(l) } }
                     else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }
                     else found
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
@@ -5317,25 +5455,58 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** The most chargers asked about live availability at once: each one is a TomTom request on the user's own key. */
     private val MAX_LIVE_CHARGERS = 15
+    private val MOST_LIVE_SITES = 250
 
-    /** Live connector counts, with no more than three TomTom requests in flight at once. */
+    /**
+     * How many are free at each charger (its place, its details and its TomTom id): from the networks' own data first, then TomTom's for
+     * the rest, with no more than three of its requests in flight at once. Null for one TomTom has no live answer for.
+     */
+    private suspend fun liveChargers(list: List<Triple<Place, String, String>>): Map<Int, Pair<Int, Int>?> = withContext(Dispatchers.IO) {
+        val out = HashMap<Int, Pair<Int, Int>?>(LiveChargers.at(list.map { (p, extra, _) -> p.pos to p.name + " " + extra }))
+        if (hasKey) {
+            val rest = list.indices.filter { it !in out && list[it].third.isNotBlank() }.groupBy { list[it].third }
+            for (batch in rest.keys.take(MAX_LIVE_CHARGERS).chunked(3))
+                batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { d -> val (id, v) = d.await(); rest[id]?.forEach { out[it] = v } }
+        }
+        out
+    }
+
+    /** Starts fetching what the networks say within [km] of [points], to be ready when the map's chargers are. */
+    internal fun warmLiveChargers(km: Double, points: () -> List<LL>) =
+        if (online() && points().any { LiveChargers.wanted(it) }) scope.launch(Dispatchers.IO) { LiveChargers.fetch(points(), km) } else null
+
+    /**
+     * [found] with the networks' sites the map doesn't know ([inside] says which are wanted, [put] adds how far). They aren't waited for long.
+     * Some countries have thousands in reach: the nearest are kept when you want them [round] you, the quickest when they're along a route.
+     */
+    internal suspend fun withLiveSites(found: List<Nearby>?, warm: kotlinx.coroutines.Job?, round: Boolean, inside: (LL) -> Boolean, put: (Nearby) -> Nearby?): List<Nearby>? {
+        if (warm == null) return found
+        kotlinx.coroutines.withTimeoutOrNull(4_000L) { warm.join() }
+        val more = withContext(Dispatchers.IO) { LiveChargers.missing(found.orEmpty().map { it.place.pos to it.place.name + " " + it.extra }, inside).let { l ->
+            if (round) filterChargers(l.mapNotNull(put)).sortedBy { it.dist }.take(MOST_LIVE_SITES)
+            else (if (l.size <= MOST_LIVE_SITES) l else l.sortedByDescending { n -> kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0 }.take(MOST_LIVE_SITES)).mapNotNull(put)
+        } }
+        return if (more.isEmpty()) found else found.orEmpty() + more
+    }
+
     private fun fillChargerAvailability() {
-        val list = nearby
-        if (!hasKey || !online() || list.none { it.chargeId.isNotBlank() }) return
+        val list = nearby; val asked = nearbyGen
+        if (!online() || list.isEmpty()) return
         scope.launch {
-            val ids = list.map { it.chargeId }.filter { it.isNotBlank() }.distinct().take(MAX_LIVE_CHARGERS)
-            val got = withContext(Dispatchers.IO) {
-                val out = LinkedHashMap<String, Pair<Int, Int>?>()
-                for (batch in ids.chunked(3)) {
-                    batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { deferred ->
-                                val (id, value) = deferred.await()
-                                out[id] = value
-                            }
-                }
-                out
+            val got = liveChargers(list.map { Triple(it.place, it.extra, it.chargeId) })
+            if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+            val by = list.indices.filter { it in got }.associate { list[it].place.pos to LiveChargers.text(got[it]) }
+            if (by.isNotEmpty()) nearby = nearby.map { n -> by[n.place.pos]?.let { n.copy(free = it) } ?: n }
+            // while the list stays open, the networks' own figures are kept up to date (they are already in the app's hands: no key is used)
+            var ours = withContext(Dispatchers.IO) { LiveChargers.at(list.map { it.place.pos to it.place.name + " " + it.extra }) }.keys.map { list[it].place.pos }.toSet()
+            while (ours.isNotEmpty()) {
+                delay(120_000L)
+                if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+                val now = withContext(Dispatchers.IO) { LiveChargers.at(list.map { it.place.pos to it.place.name + " " + it.extra }) }.entries.associate { list[it.key].place.pos to it.value }
+                if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+                nearby = nearby.map { n -> val p = n.place.pos; if (p in now) n.copy(free = LiveChargers.text(now[p])) else if (p in ours) n.copy(free = "") else n }
+                ours = ours + now.keys
             }
-            if (nearbyKind != "charging" || nearby !== list) return@launch
-            nearby = list.map { n -> if (n.chargeId in got) n.copy(free = got[n.chargeId]?.let { (f, t) -> "$f of $t free" } ?: "No live info") else n }
         }
     }
 
@@ -7168,6 +7339,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun previewEta(to: LL): Double {
         val from = fix?.pos ?: return -1.0
         if (Geo.dist(from, to) < 150.0) return -1.0
+        // (from the small road files only when they're already here: a look at a place downloads nothing)
+        if (roadsFor(listOf(from, to))) return if (RoadPieces.need(ctx, listOf(from, to), net = false)?.missing?.isEmpty() == true)
+            pieceRoutes(from, to, emptyList(), -1.0).firstOrNull()?.time ?: -1.0 else -1.0
         if (OfflineRouter.installed(ctx)) return offlineRoutes(from, to, emptyList()).firstOrNull()?.time ?: -1.0
         if (!online() || !hasKey) return -1.0
         return netRoutes(from, to, false, 0L, emptyList(), -1.0, true).firstOrNull()?.time ?: -1.0
@@ -8751,8 +8925,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val live = if (online()) garagesNear(d, 700) else null
             val list = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
                 withContext(Dispatchers.IO) {
-                    try { if (hasOnline && online()) netPoiNearby("parking", d, 700) else Overpass.nearby("parking", d, 700) }
-                    catch (e: Exception) { try { Overpass.nearby("parking", d, 700) } catch (e2: Exception) { emptyList() } }
+                    try { if (hasOnline && online()) netPoiNearby("parking", d, 700) else osmNearby("parking", d, 700) }
+                    catch (e: Exception) { try { osmNearby("parking", d, 700) } catch (e2: Exception) { emptyList() } }
                 }
             }
             val garages = live?.let { kotlinx.coroutines.withTimeoutOrNull(5_000L) { it.await() } }.orEmpty()

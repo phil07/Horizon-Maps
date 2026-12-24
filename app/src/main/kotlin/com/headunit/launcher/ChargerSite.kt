@@ -2,7 +2,7 @@ package com.headunit.launcher
 
 /**
  * Charge points at one spot, for the map: the power a car gets there ([kw]), how many there are and how many are free now ([free],
- * null when nobody says). [ids] are the names the live feeds know them by (see [LiveChargers]).
+ * null when nobody says). [ids] are the names the live feeds know them by (see [LiveCounts]).
  */
 internal data class ChargerSite(
     val pos: LL, val kw: Int? = null, val total: Int? = null, val free: Int? = null, val op: String? = null, val ids: List<String> = emptyList(),
