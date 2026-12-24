@@ -37,7 +37,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
-- **German Umweltzonen** on the route, for cars without the green sticker
+- **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
 - **Lorries:** ADR tunnel codes B to E for dangerous goods
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
@@ -85,7 +85,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
-- **Deutsche Umweltzonen** auf der Route, für Autos ohne grüne Plakette
+- **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
 - **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
@@ -211,7 +211,7 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 | Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
-| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key | Closures, roadworks and queues in England |
+| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the list of low emission zones is the same file for everyone | Closures and roadworks in England, Finland and France, low emission zones |
 | HERE, Mapillary (only with your key) | Your last few positions, or the area around you | Speed limits |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |

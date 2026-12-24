@@ -307,6 +307,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var barProgress by mutableDoubleStateOf(0.0)
     /** Clean air / low emission zones the chosen route goes into (shown on the route options). */
     var routeZones by mutableStateOf<List<String>>(emptyList())
+    /** At least one of [routeZones] is in Great Britain, where you pay to drive in; elsewhere it takes a sticker or signing up. */
+    var routeZonesPaid by mutableStateOf(false)
     /** Germany's Umweltzonen on the chosen route, for a car without the green sticker. */
     var routeUmwelt by mutableStateOf<List<String>>(emptyList())
     /** True while the GPS has dropped out (a tunnel) and the position is being estimated along the route. */
@@ -816,7 +818,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // clean air zones are downloaded once and refreshed monthly
         scope.launch {
             delay(15_000)
-            try { if (Zones.needsRefresh(ctx) && online()) { withContext(Dispatchers.IO) { Zones.fetch(ctx) }; zonesVersion++ } } catch (e: Exception) { }
+            try { if (Zones.needsRefresh(ctx) && online()) { withContext(Dispatchers.IO) { Zones.fetch(ctx) }; zonesVersion++ } else withContext(Dispatchers.IO) { Zones.all(ctx) } } catch (e: Exception) { }
         }
     }
 
@@ -1956,7 +1958,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val r = route ?: run { routeZones = emptyList(); routeUmwelt = emptyList(); return }
         scope.launch {
             val zs = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.mine(ctx, prefs)).map { it.first } } catch (e: Exception) { emptyList() } }
-            if (route === r) { routeZones = zs.filter { !it.umwelt }.map { it.name }.distinct(); routeUmwelt = zs.filter { it.umwelt }.map { it.name }.distinct() }
+            if (route === r) { val other = zs.filter { !it.umwelt }; routeZonesPaid = other.any { it.cc == "GB" }; routeZones = other.map { it.name }.distinct(); routeUmwelt = zs.filter { it.umwelt }.map { it.name }.distinct() }
         }
     }
 
@@ -1988,7 +1990,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             appendLine(SharedReportSync.status() + " · showing: ${if (sharedShowOn()) "yes" else "no"} · sharing: ${prefs.s(PreferenceKeys.SHARED_SEND, "not asked")}")
             TomTomRest.lastIncidentError?.let { appendLine("Traffic incidents turned down by TomTom: $it") }
             appendLine("Map view: " + (if (map.isSatellite) "satellite" else "standard") + " · map on screen: " + (if (map.styleShown) map.shownMap else "not yet (${map.shownMap})") +
-                (if (lastMapError.isNotBlank()) " · last map error: $lastMapError" else "") + (if (map.lastTileError.isNotBlank()) " · last missing piece: ${map.lastTileError}" else ""))
+                (if (lastMapError.isNotBlank()) " · last map error: $lastMapError" else "") + (if (MapNet.spared > 0) " · map pieces from the device: ${MapNet.spared}" else "") + (if (map.lastTileError.isNotBlank()) " · last missing piece: ${map.lastTileError}" else ""))
             appendLine("Arrow: " + map.arrowNote)
             appendLine("Frame rate: ${prefs.s(PreferenceKeys.MAP_FPS, "auto")} · map sharpness: ${prefs.mapSharpness()}% · map detail: ${prefs.mapDetail()} · steering wheel: ${if (mirrored) "left (traffic on the right)" else "right (traffic on the left)"}")
             if (perfLine.isNotBlank()) appendLine("Performance: $perfLine")
@@ -3382,7 +3384,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         OfflineRouter.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
         if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
             val zs = Zones.mine(ctx, prefs)
-            for (z in if (from != null && to != null) Zones.between(zs, from, to) else zs.filter { !it.umwelt }) {
+            for (z in if (from != null && to != null) Zones.between(zs, from, to) else emptyList()) {
                 if ((from != null && Zones.inside(z, from)) || (to != null && Zones.inside(z, to))) continue
                 if (z.maxLat - z.minLat > 1.2 || z.maxLon - z.minLon > 1.8) continue
                 rects += LL(z.minLat, z.minLon) to LL(z.maxLat, z.maxLon)
@@ -7657,8 +7659,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             val out = ArrayList<Triple<Incident, Double, String>>()
                             for (inc in list) {
                                 if (inc.id.startsWith(RoadEvents.ID)) {
-                                    val off = RoadEvents.along(inc.pts, r.pts, r.cum, progress - 200, progress + 40_000)
-                                    if (off >= 0) out += Triple(inc, off, incidentLabel(inc))
+                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) -> out += Triple(it, off, incidentLabel(it)) }
                                     continue
                                 }
                                 var bestOff = -1.0

@@ -1,8 +1,16 @@
 ## Unreleased
 
 ### New
-- England: Sperrungen, Baustellen und Staus ohne TomTom-Schlüssel, aus den amtlichen Daten von National Highways. Die App warnt davor und zeigt sie auf der Karte. Ist eine Sperrung geplant, aber noch nicht bestätigt, steht dort „Straße evtl. gesperrt“.
-  EN: England: closures, roadworks and queues with no TomTom key, from National Highways' official data. The app warns you and shows them on the map. Where a closure is planned but not confirmed yet, it says "Road may be closed".
+- Umweltzonen in vielen weiteren Ländern: Die Routenauswahl und die Warnung vor der Einfahrt kennen jetzt gut 160 Zonen, auch in Frankreich, Spanien, Italien, Belgien und den Niederlanden. „Umweltzonen meiden“ gilt dort ebenfalls. Die deutschen Zonen kommen aus derselben Liste und laden zuverlässiger.
+  EN: Low emission zones in many more countries: the route choice and the warning before you drive in now know about 160 zones, in France, Spain, Italy, Belgium and the Netherlands too. Avoiding zones works there as well. The German ones come from the same list and load more reliably.
+- Finnland und Frankreich: Sperrungen, Baustellen, Unfälle und Pannen ohne TomTom-Schlüssel, in Frankreich nur auf Autobahnen und Hauptstraßen.
+  EN: Finland and France: closures, roadworks, crashes and broken-down vehicles with no TomTom key, in France on motorways and main roads only.
+
+### Fixed
+- Fehlende Straßen bei schwachem Empfang: Kommt ein Kartenteil nicht an, nimmt die App ihn jetzt aus deiner heruntergeladenen Karte.
+  EN: Roads missing with a weak signal: when a piece of the map does not arrive, the app now takes it from your downloaded area.
+- Falscher Spurhinweis: Liegen die richtigen Spuren nicht nebeneinander, steht unter dem Bild nicht mehr „Die linken 3 Spuren benutzen“.
+  EN: Wrong lane advice: when the right lanes aren't next to each other, the text under the picture no longer says "Use the left three lanes".
 
 ## 1.0.246 — 2026-10-28
 

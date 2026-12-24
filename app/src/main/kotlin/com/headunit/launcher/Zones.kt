@@ -2,15 +2,18 @@ package com.headunit.launcher
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.GZIPInputStream
 
 /**
- * Clean Air Zones, ULEZ, low emission zones and charging zones in Great Britain, and Germany's Umweltzonen, from OpenStreetMap
- * (boundary=low_emission_zone and similar). Downloaded once and refreshed monthly; only as good as the map data.
+ * Clean Air Zones, ULEZ, low emission zones and charging zones all over the world, Germany's Umweltzonen among them, from OpenStreetMap,
+ * put in one small file by the original project. Downloaded once and refreshed monthly; only as good as the map data.
  */
 object Zones {
-    class Zone(val name: String, val rings: List<List<LL>>, /** The country: "GB" (a charge may apply) or "DE" (only with the green sticker). */ val cc: String = "GB") {
+    class Zone(val name: String, val rings: List<List<LL>>, /** The country, where known: "GB" (a charge may apply), "DE" (only with the green sticker) or another. */ val cc: String = "GB") {
         val umwelt: Boolean get() = cc == "DE"
         val minLat = rings.minOf { r -> r.minOf { it.lat } }
         val maxLat = rings.maxOf { r -> r.maxOf { it.lat } }
@@ -24,29 +27,39 @@ object Zones {
     @Volatile private var done = 0
     @Volatile var status = ""
 
-    private fun file(ctx: Context) = File(ctx.filesDir, "zones2.json")
+    private fun file(ctx: Context) = File(ctx.filesDir, "zones-world.json")
+    /** Britain's and Germany's only, from an older version of the app: used until the new list has come. */
+    private fun older(ctx: Context) = File(ctx.filesDir, "zones2.json")
 
     /** The zones known on this device (empty until the first download has worked). */
     fun all(ctx: Context): List<Zone> {
         cache?.let { return it }
-        val f = file(ctx)
+        val f = file(ctx).takeIf { it.exists() } ?: older(ctx)
         if (!f.exists()) return emptyList()
-        val out = ArrayList<Zone>()
-        try {
-            val a = JSONArray(f.readText())
-            for (i in 0 until a.length()) {
-                val o = a.getJSONObject(i)
-                val rs = o.getJSONArray("r")
-                val rings = (0 until rs.length()).map { k ->
-                    val pa = rs.getJSONArray(k)
-                    (0 until pa.length() / 2).map { j -> LL(pa.getDouble(j * 2), pa.getDouble(j * 2 + 1)) }
-                }.filter { it.size >= 4 }
-                if (rings.isNotEmpty()) out += Zone(o.optString("n"), rings, o.optString("c", "GB"))
-            }
-        } catch (e: Exception) { }
+        val out = try { read(f.readText()) } catch (e: Exception) { softFail(e); emptyList() }
         cache = out
         status = summary(out)
         return out
+    }
+
+    internal fun read(text: String): List<Zone> {
+        val out = ArrayList<Zone>()
+        val a = JSONArray(text)
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            val rs = o.getJSONArray("r")
+            val rings = (0 until rs.length()).map { k ->
+                val pa = rs.getJSONArray(k)
+                (0 until pa.length() / 2).map { j -> LL(pa.getDouble(j * 2), pa.getDouble(j * 2 + 1)) }
+            }.filter { it.size >= 4 }
+            if (rings.isNotEmpty()) out += Zone(o.optString("n").ifBlank { L.t("Low emission zone") }, rings, country(rings[0]))
+        }
+        return out
+    }
+
+    private fun country(r: List<LL>): String {
+        val mid = LL(r.sumOf { it.lat } / r.size, r.sumOf { it.lon } / r.size)
+        return Countries.at(mid) ?: if (mid.lat in 49.8..60.9 && mid.lon in -8.7..1.9) "GB" else ""
     }
 
     /**
@@ -63,39 +76,6 @@ object Zones {
     fun needsRefresh(ctx: Context): Boolean {
         val f = file(ctx)
         return !f.exists() || System.currentTimeMillis() - f.lastModified() > 30L * 86_400_000L
-    }
-
-    /** Joins the outer ways of a boundary into closed rings. */
-    private fun stitch(ways: List<List<LL>>): List<List<LL>> {
-        val left = ways.filter { it.size >= 2 }.toMutableList()
-        val rings = ArrayList<List<LL>>()
-        fun same(a: LL, b: LL) = Math.abs(a.lat - b.lat) < 1e-7 && Math.abs(a.lon - b.lon) < 1e-7
-        while (left.isNotEmpty()) {
-            val ring = ArrayList(left.removeAt(0))
-            var grew = true
-            while (!same(ring.first(), ring.last()) && grew) {
-                grew = false
-                val it = left.iterator()
-                while (it.hasNext()) {
-                    val w = it.next()
-                    when {
-                        same(ring.last(), w.first()) -> { ring.addAll(w.drop(1)); it.remove(); grew = true }
-                        same(ring.last(), w.last()) -> { ring.addAll(w.asReversed().drop(1)); it.remove(); grew = true }
-                        else -> continue
-                    }
-                    if (same(ring.first(), ring.last())) break
-                }
-            }
-            if (ring.size >= 4) rings += ring
-        }
-        return rings
-    }
-
-    /** Keeps at most [max] points of a ring, so checks and route avoidance stay quick. */
-    private fun thin(r: List<LL>, max: Int): List<LL> {
-        if (r.size <= max) return r
-        val step = Math.ceil(r.size / max.toDouble()).toInt()
-        return r.filterIndexed { i, _ -> i % step == 0 } + r.last()
     }
 
     /**
@@ -118,7 +98,7 @@ object Zones {
         return zones.filter { it.maxLat > s && it.minLat < n && it.maxLon > w && it.minLon < e }.sortedBy { off(it) }.take(max)
     }
 
-    /** Downloads the zones for Great Britain and Germany (blocking: call it off the main thread). */
+    /** Downloads the list (blocking: call it off the main thread). */
     fun fetch(ctx: Context) {
         val seen = done
         synchronized(lock) {
@@ -133,45 +113,19 @@ object Zones {
     }
 
     private fun download(ctx: Context) {
-        val kinds = "\"boundary\"~\"^(low_emission_zone|congestion_charge|clean_air_zone)$\""
-        val gb = "(49.8,-8.7,60.9,1.9)"; val de = "(47.2,5.8,55.1,15.1)"
-        val q = "[out:json][timeout:90];(" + listOf("[$kinds]$gb", "[\"boundary\"=\"low_emission_zone\"]$de").joinToString("") { "relation$it;way$it;" } + ");out geom;"
-        val els = Overpass.query(q, 15000, 120000, 3)
-        val out = JSONArray()
-        var n = 0
-        for (i in 0 until els.length()) {
-            val e = els.getJSONObject(i)
-            val tags = e.optJSONObject("tags") ?: JSONObject()
-            val name = tags.optString("name").ifBlank { tags.optString("official_name") }.ifBlank { L.t("Low emission zone") }
-            val ways = ArrayList<List<LL>>()
-            if (e.optString("type") == "way") {
-                val g = e.optJSONArray("geometry") ?: continue
-                ways += (0 until g.length()).map { k -> g.getJSONObject(k).let { LL(it.getDouble("lat"), it.getDouble("lon")) } }
-            } else {
-                val ms = e.optJSONArray("members") ?: continue
-                for (k in 0 until ms.length()) {
-                    val m = ms.getJSONObject(k)
-                    if (m.optString("type") != "way" || m.optString("role") == "inner") continue
-                    val g = m.optJSONArray("geometry") ?: continue
-                    ways += (0 until g.length()).mapNotNull { j -> g.optJSONObject(j)?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } }
-                }
-            }
-            val rings = stitch(ways).map { thin(it, 400) }
-            if (rings.isEmpty()) continue
-            // (the box round Germany takes in its neighbours too: only the zones inside its borders are kept)
-            val mid = rings[0].let { r -> LL(r.sumOf { it.lat } / r.size, r.sumOf { it.lon } / r.size) }
-            val cc = if (mid.lon < 1.9 && mid.lat > 49.8) "GB" else Countries.at(mid)
-            if (cc != "GB" && cc != "DE") continue
-            val ra = JSONArray()
-            for (r in rings) { val pa = JSONArray(); for (p in r) { pa.put(Math.round(p.lat * 1e5) / 1e5); pa.put(Math.round(p.lon * 1e5) / 1e5) }; ra.put(pa) }
-            out.put(JSONObject().put("n", name).put("c", cc).put("r", ra))
-            n++
-        }
-        file(ctx).writeText(out.toString())
-        File(ctx.filesDir, "zones.json").delete()   // (the list from before, without Germany)
-        cache = null
-        all(ctx)
-        if (n == 0) status = L.t("No zones found in the map data")
+        Net.check()
+        val c = URL(BuildConfig.SEARCH_FILES.trim().trimEnd('/') + "/zones/world.json.gz").openConnection() as HttpURLConnection
+        val text = try {
+            c.connectTimeout = 15_000; c.readTimeout = 30_000; c.setRequestProperty("User-Agent", "HorizonNav/1.0"); c.setRequestProperty("Accept-Encoding", "identity")
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+            GZIPInputStream(c.inputStream).use { String(it.readBytes(), Charsets.UTF_8) }
+        } finally { c.disconnect() }
+        val l = read(text); if (l.isEmpty()) throw IOException("empty")
+        val part = File(ctx.filesDir, "zones-world.part"); part.writeText(text)
+        if (!part.renameTo(file(ctx))) throw IOException("not saved")
+        older(ctx).delete()
+        cache = l
+        status = summary(l)
     }
 
     fun inside(z: Zone, p: LL): Boolean {

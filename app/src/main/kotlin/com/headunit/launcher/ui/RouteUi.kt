@@ -624,6 +624,10 @@ internal fun GarageLabel(g: com.headunit.launcher.Garage?, modifier: Modifier = 
         modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(g.colour())).padding(horizontal = 8.dp, vertical = 3.dp))
 }
 
+/** What to know about the other zones on the route. */
+internal fun zonesText(engine: NavEngine): String = L.t("Goes into ") + engine.routeZones.joinToString(", ") +
+    (if (engine.routeZonesPaid) L.t(". A charge may apply.") else com.headunit.launcher.Lang.t(". Oft nur mit Plakette oder Anmeldung.", ". Often only with a sticker or after signing up."))
+
 /** What to know about the Umweltzonen [names] on a route. */
 internal fun umweltText(names: List<String>): String = com.headunit.launcher.Lang.t("Umweltzone: ", "Umweltzone: ") + names.take(3).joinToString(", ") +
     (if (names.size > 3) " +${names.size - 3}" else "") + com.headunit.launcher.Lang.t(". Nur mit grüner Plakette.", ". Only with the green sticker.")
@@ -657,7 +661,7 @@ fun ZonesRow(engine: NavEngine) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Rounded.Eco, null, tint = Warn, modifier = Modifier.size(20.dp))
-        Text(L.t("Goes into ") + z.joinToString(", ") + L.t(". A charge may apply."), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(zonesText(engine), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (!engine.prefs.b(PreferenceKeys.AVOIDZONES, false)) Pill(L.t("Avoid zones"), false, { engine.prefs.put(PreferenceKeys.AVOIDZONES, true); engine.dest?.let { engine.startRoute(it, engine.departMin, true) } })
     }
 }

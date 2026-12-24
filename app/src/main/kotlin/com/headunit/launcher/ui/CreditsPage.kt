@@ -106,6 +106,7 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     if (com.headunit.launcher.RoadEvents.base.isNotBlank()) SItem(L.t("Roadworks and incidents"), com.headunit.launcher.RoadEvents.CREDIT,
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
+                    SItem(L.t("Weather"), "Weather data by Open-Meteo.com, licence CC BY 4.0", onClick = { openLink(ctx, "https://open-meteo.com/") })
                     if (com.headunit.launcher.LiveChargers.offered) SItem(L.t("Live chargers"), com.headunit.launcher.LiveChargers.CREDIT)
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }

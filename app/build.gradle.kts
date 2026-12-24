@@ -172,6 +172,8 @@ dependencies {
     // MapLibre Native: the free, open-source map engine, in both editions. Its 64-bit libraries are made for 16 KB memory pages (as
     // Google Play requires); it also has 32-bit ones.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
+    // (what MapLibre itself downloads with, at its version: named here so MapNet.kt can step in when a piece of map does not arrive)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Small, fast JVM tests for camera and GPS decision policies; these don't require a device.
     testImplementation("junit:junit:4.13.2")

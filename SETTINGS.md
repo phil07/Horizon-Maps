@@ -223,7 +223,7 @@ The things most people look for first.
 - **Speed bumps**, **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
 
 **Zones and reminders**
-- **Clean Air Zones and ULEZ**: a warning before you enter one.
+- **Clean Air Zones and ULEZ**: a warning before you enter one, all over the world. German Umweltzonen aren't announced while driving, only on the route choice.
 - **Green environmental sticker**: on, the route choice says nothing about German Umweltzonen.
 - **Break reminder after 2 hours**.
 
