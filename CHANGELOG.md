@@ -1,13 +1,5 @@
 ## Unreleased
 
-### Improved
-- Offline-Karten kommen jetzt für alle Länder und Regionen aus dem Originalprojekt, das sie regelmäßig erneuern will. Schon geladene Karten bleiben. Gibt es eine neuere, bietet die App sie an.
-  EN: Offline maps for every country and region now come from the original project, which plans to renew them regularly. Maps you already have stay. When there is a newer one, the app offers it.
-
-### Fixed
-- Die deutschen Bundesländer lassen sich wieder einzeln als Offline-Karte laden.
-  EN: The German states can be downloaded as offline maps of their own again.
-
 ## 1.0.246 — 2026-10-28
 
 ### Improved in-app updates

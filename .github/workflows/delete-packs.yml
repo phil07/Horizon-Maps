@@ -1,0 +1,48 @@
+# Deletes this repo's own offline maps: every release whose tag starts with "pack-", and those tags. Nothing else is touched.
+# The app gets its offline maps from the original project (PackRegions.RELEASES), so they are no longer used here.
+#
+# It only runs by hand: Actions > Alte Karten löschen > Run workflow. "Nur anzeigen" lists what would go, "Löschen" deletes it for good.
+# It is safe to run again: a run that stopped half way just carries on.
+name: Alte Karten löschen
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Was soll passieren?"
+        type: choice
+        options: ["Nur anzeigen", "Löschen"]
+        default: "Nur anzeigen"
+permissions:
+  contents: write
+concurrency:
+  group: delete-packs
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Alte Karten löschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          packs() { gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("pack-")) | "\(.id) \(.tag_name)"'; }
+          tags() { git ls-remote --tags --refs origin 'refs/tags/pack-*' | cut -f2; }
+          packs > packs.txt; tags > tags.txt
+          echo "$(wc -l < packs.txt) Karten-Releases und $(wc -l < tags.txt) Tags gefunden."
+          cat packs.txt
+          if [ "$MODE" != "Löschen" ]; then echo "Nur angezeigt, nichts gelöscht." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          failed=0
+          while read -r id tag; do
+            # (GitHub slows down a caller that changes too much at once)
+            if gh api -X DELETE "repos/$REPO/releases/$id" < /dev/null; then echo "gelöscht: $tag"; else echo "::warning::$tag ging nicht"; failed=1; fi
+            sleep 1
+          done < packs.txt
+          # the tags go last, and only once every release is gone: a release without its tag would turn into a draft
+          if [ "$failed" = 0 ] && [ -s tags.txt ]; then xargs -n 50 git push --quiet origin --delete < tags.txt; fi
+          left="$(packs | wc -l) Karten-Releases und $(tags | wc -l) Tags sind noch da."
+          echo "$left" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$failed"

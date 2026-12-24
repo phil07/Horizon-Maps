@@ -8,7 +8,7 @@ import java.net.URL
  * OpenStreetMap and published as a release called "pack-<id>". England & Wales and Great Britain are "pack-ew" and "pack-gb".
  *
  * The id comes from the Geofabrik path with the continent dropped: europe/france → "france", north-america/us/georgia → "us-georgia".
- * The "Build country packs" workflow uses exactly the same rule, so the app always knows where a pack will be.
+ * The original project's "Build country packs" workflow uses exactly the same rule, so the app always knows where a pack will be.
  */
 data class PackRegion(val id: String, val name: String, val group: String, val path: String, val country: String,
                       /** For a region inside a country (Bavaria in Germany): the country's pack id. Blank for a whole area. */
