@@ -2,13 +2,53 @@
 
 Free sat nav for Android car head units, that also runs on Android Auto. No ads, no account and no tracking.
 
-This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps)** and adds its own features on top, such as the electric car's battery level read from the car maker's widget and its own battery use estimate. Like the original it is free software under the [GPL-3.0](LICENSE).
+This app is based on **[Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps)**, which most of it comes from, and adds its own features on top: see **[What this app adds](#-what-this-app-adds)**. Like the original it is free software under the [GPL-3.0](LICENSE).
 
 ⬇️ **[Download the latest version](https://github.com/phil07/Horizon-Maps/releases/tag/app)**: install the APK, and the app updates itself from then on.
 
 ⚙️ **[Every setting explained](SETTINGS.md)**: what each option in Settings does.
 
 🔌 **[Using Horizon from other apps](INTEGRATION.md)**: for launcher and app developers: starting navigation and showing the next turn.
+
+---
+
+## ⭐ What this app adds
+
+Everything here is on top of the original Horizon Maps (compared in December 2026). There is no Plus subscription, and nothing costs extra.
+
+### 🔋 Electric cars
+- **Battery level from the car maker's widget:** the app reads the charge from the home-screen widget of your car maker's app, with no login. Or sign in with your own BMW, Volvo or Smartcar account
+- **A battery estimate that learns from your driving:** it counts hills, wind, temperature and your own style, with the charging curve of your car model
+- **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
+- **Chargers on the map** with their power and, where it's published, how many are free (Germany's official register, MobiData BW and more)
+
+### 🚦 Speed limits and warnings
+- **Several sources vote on the speed limit:** OpenStreetMap, TomTom, HERE, Mapillary, official feeds and other drivers, including limits that only apply at certain times
+- **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
+- **Official severe weather warnings** along your route
+- **Your own speed cameras:** add a fixed camera the map doesn't have
+
+### 🧭 Routes
+- **Borders:** which vignettes and section tolls the route needs, routes without a vignette, and public holidays
+- **Start from anywhere** on the route choice, and the waypoints of a GPX file as stops
+- **Lorries:** ADR tunnel codes B to E for dangerous goods
+- **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
+- **Arrival times that learn your own pace**, on the device only
+
+### 🅿️ Car and parking
+- **Several cars,** each with its own settings, switched by the car's Bluetooth
+- **Car parks with free spaces** on the map (Germany and nearby cities), and a parking timer that reminds you in time for the walk back
+- **Range on the tank** for petrol and diesel cars that give their fuel level over Android Auto
+- **Trip log as PDF or table,** with business trips marked
+
+### 🎨 Look and satellite
+- **Neon look,** and the app in your phone's own colours (Android 12 and newer)
+- **More satellite photos:** the German state surveying offices, and Esri or MapTiler with your own key. The surveying offices' and the free Sentinel-2 photos can be kept on the device for the way ahead
+- **Directions in another language than the app,** and icons in place of words on the trip card
+- **All the earlier map themes** as well as the new ones
+
+### 🔑 Keys
+- **Test all your keys with one tap,** and back them up in a file locked with a password
 
 ---
 
