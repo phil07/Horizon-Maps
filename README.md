@@ -18,7 +18,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🔋 Electric cars
 - **Battery level from the car maker's widget:** the app reads the charge from the home-screen widget of your car maker's app, with no login. Or sign in with your own BMW, Volvo or Smartcar account
-- **A battery estimate that learns from your driving:** it counts hills, wind, temperature and your own style, with the charging curve of your car model
+- **A finer battery estimate:** the original learns from your drives and counts hills and cold too; here the wind, wet roads, your own style and the charging curve of your car model count as well
 - **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP with one tap
@@ -33,9 +33,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, routes without a vignette, and public holidays
-- **Start from anywhere** on the route choice, and the waypoints of a GPX file as stops
+- **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
-- **Motorhomes** as a vehicle of their own: height, width, weight and axle weight without the bans for lorries, and pitches, waste disposal and LPG along the way
+- **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, and pitches, waste disposal and LPG along the way
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
@@ -54,11 +54,17 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Neon look,** and the app in your phone's own colours (Android 12 and newer)
 - **More satellite photos:** the German state surveying offices, and Esri or MapTiler with your own key. The surveying offices' and the free Sentinel-2 photos can be kept on the device for the way ahead
 - **Directions in another language than the app,** and icons in place of words on the trip card
-- **All the earlier map themes** as well as the new ones
+- **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
 
 ### 🔑 Keys
 - **Routes and search with nothing downloaded and no key** are free in every edition, also on Google Play
 - **Test all your keys with one tap,** and back them up in a file locked with a password
+
+### ↔️ What only the original has
+- **Horizon Maps Plus,** the paid subscription in its Google Play version, which brings online routes and traffic with no key of your own
+- **Its test of its own live traffic,** worked out from buses and motorway signs around Southampton
+
+Everything else new in the original is brought over regularly.
 
 <details>
 <summary><b>🇩🇪 Auf Deutsch: Was diese App zusätzlich kann</b></summary>
@@ -67,7 +73,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🔋 Elektroautos
 - **Akkustand über das Widget des Herstellers:** Die App liest den Ladestand aus dem Startbildschirm-Widget der Hersteller-App, ganz ohne Anmeldung. Oder du meldest dich mit deinem eigenen Konto bei BMW, Volvo oder Smartcar an
-- **Eine Akku-Schätzung, die aus deinen Fahrten lernt:** mit Steigungen, Wind, Temperatur und deinem Fahrstil, dazu die Ladekurve deines Automodells
+- **Eine genauere Akku-Schätzung:** Aus deinen Fahrten lernen und Steigungen und Kälte einrechnen kann auch das Original. Hier zählen zusätzlich Wind, nasse Straßen, dein Fahrstil und die Ladekurve deines Automodells
 - **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP
@@ -82,9 +88,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, Routen ohne Vignette und Feiertage
-- **Anderer Startpunkt** in der Routenauswahl, und die Wegpunkte einer GPX-Datei als Zwischenstopps
+- **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
-- **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze, Entsorgung und Autogas unterwegs
+- **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze, Entsorgung und Autogas unterwegs
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
@@ -103,11 +109,17 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Neon-Aussehen,** und die App in den Farben deines Handys (ab Android 12)
 - **Mehr Satellitenbilder:** Luftbilder der deutschen Landesämter, mit eigenem Schlüssel auch Esri oder MapTiler. Die Bilder der Landesämter und die freien Sentinel-2-Bilder lassen sich für die Strecke vorab speichern
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
-- **Alle früheren Kartendesigns** neben den neuen
+- **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
 
 ### 🔑 Schlüssel
 - **Routen und Suche ohne Download und ohne Schlüssel** sind in jeder Ausgabe kostenlos, auch bei Google Play
 - **Alle Schlüssel mit einem Tipp testen** und in einer Datei mit Passwort sichern
+
+### ↔️ Was nur das Original hat
+- **Horizon Maps Plus,** das kostenpflichtige Abo der Google-Play-Version, das Online-Routen und Verkehr ohne eigenen Schlüssel bringt
+- **Den Test eines eigenen Live-Verkehrs,** berechnet aus Bussen und Autobahnschildern rund um Southampton
+
+Alles andere Neue aus dem Original wird regelmäßig übernommen.
 
 </details>
 
@@ -116,27 +128,32 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ## Features
 
 ### 🗺️ The map
-- Smooth 3D map with buildings, landmarks and trees, and optional 3D hills
+- A free 3D map from OpenStreetMap that needs no key: buildings, trees, thousands of real 3D landmarks, and optional 3D hills
+- The road's real lanes and arrows drawn on the map close in, where they're known
 - Your locator: a 3D car (saloon, hatchback, estate, SUV, pickup, van, sports, supercar, convertible, city car, off-roader, camper van, taxi, lorry or racing car) in any colour, an arrow, or your own picture
 - 2D / 3D view, remembered between drives
 - Day, night, auto and headlight-linked themes, plus satellite view
 - Your zoom and North Up are remembered, and you can set your own default zoom
 - Traffic overview when you're stopped (can be switched off)
-- Junction close-ups at exits and slip roads
+- Zooms in on your lanes before junctions, exits and slip roads
+- Live weather on the map: rain, snow, fog and a rain radar
+- Trees that follow the seasons, with lights at Christmas and pumpkins at Halloween
 
 ### 🧭 Navigation
 - Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Germany and most of western Europe, the Americas, Africa, Asia, Russia, Australia and Oceania now, the rest of Europe as its files are added)
+- Closures, roadworks and queues with no key in England, the Netherlands, France, Finland, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec, Toronto and 21 US states
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
-- Lane guidance on the turn card, plus a lane sign over the road at junctions
+- Lane guidance on the turn card and on the map, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive, or rerouting by itself with an announcement and a way back
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries
-- Lorry (HGV) routes: enter your lorry's height, width, length and weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
+- A warning before low emission and clean air zones in many countries, and routes that avoid them
+- Lorry (HGV) routes: enter your lorry's height, width, length, weight and axle weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
-- Live fuel prices in the UK, France, Austria and Germany, plus E85
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
 - A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
-- One-tap stops along the route: fuel, charging, coffee, food, services and toilets
+- One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets
 - Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock
 - Move the speed limit and speedometer to the bottom, middle or top of the screen
@@ -193,13 +210,13 @@ The map needs no key. A TomTom key adds online routes, the best address search, 
 - **Without a key** you still get the map, offline routes (download an area first, or let the app get the roads each trip needs by itself, where there are files for it), OpenStreetMap search and free satellite photos.
 - **Cost:** TomTom has a free allowance that one person's driving won't use up.
 - **One key on several devices** (phone and head unit) is fine.
-- **Lorry drivers:** add the TomTom key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).
+- **Lorry and motorhome drivers:** add the TomTom key. It's the only online service that checks every measurement (length, axle weight and hazardous goods as well as height and weight).
 
 ---
 
 ## 🔒 Privacy: what leaves the car
 
-No account, no ads and no tracking. The only Horizon Nav servers are the one for reports from other drivers and this app's own for live trip links and reported speed limits; both can be switched off. The app talks directly to these services, and only for the feature you're using:
+No account, no ads and no tracking. The original project runs a small server for reports from other drivers and a store of map files that are the same for everyone; this app has a server of its own for live trip links and reported speed limits. Both servers can be switched off. The app talks directly to these services, and only for the feature you're using. The full details are in the [privacy policy](PRIVACY.md) ([auf Deutsch](docs/datenschutz.md)).
 
 | Service | What it gets | What for |
 |---|---|---|
@@ -210,10 +227,14 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 | TomTom (with your key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
 | OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
 | Open-Meteo, RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
-| Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
+| Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |
+| Fuel price services (each country has its own) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
-| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the lists of low emission zones and speed cameras are the same files for everyone | Closures and roadworks in England, France, Finland, the Netherlands and more, low emission zones, speed cameras, extra 3D buildings (squares of up to 50 km) |
+| The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
+| Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers, for electric cars |
+| MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |
+| BMW, Volvo or Smartcar (only when you sign in) | Your sign-in with them | The car's battery level |
 | HERE, Mapillary (only with your key) | Your last few positions, or the area around you | Speed limits |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
@@ -226,7 +247,7 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 
 **Where the offline data comes from:** maps, places, addresses, speed limits and cameras from OpenStreetMap (© OpenStreetMap contributors, ODbL). UK postcodes in the offline packs for Great Britain from Ordnance Survey's Code-Point Open, under the Open Government Licence: Contains Ordnance Survey data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026. US ZIP codes in the US packs from the U.S. Census Bureau's ZIP Code Tabulation Areas (Gazetteer files, public domain).
 
-**Needs signal:** live traffic, online search, weather, fuel prices and updates.
+**Needs signal:** live traffic, closures, online search, weather, fuel prices and updates.
 
 ---
 
@@ -235,12 +256,12 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 - **The APK download stops at 100% and never finishes:** this is the browser, not the app. Try another browser, or once it's installed, update from inside the app (Settings › About & backup).
 - **Blank map:** the free map needs internet. Check you have signal, or download an area for offline use. TomTom features need your key in Settings › Keys & accounts.
 - **"No signal" all the time, even though there is signal:** check the head unit's **date and time**. When they're wrong, every secure connection fails and looks like no signal.
-- **Laggy on a slower head unit:** in Settings, turn off Shadows and Trees in parks, and lower the Map sharpness.
+- **Laggy on a slower head unit:** in Settings › Performance, lower the Map sharpness, and turn off Shadows and Trees in parks (Settings › 3D & light).
 - **Phone getting hot or the battery draining on Android Auto:** set the frame rate to Auto (60 uses a lot of battery). The app also draws fewer frames by itself when the phone gets warm.
-- **Driver's display shows only the app icon:** your car's Android Auto may not offer that screen to navigation apps. If it does but causes trouble, turn it off in Android Auto's Settings › Map on the driver's display.
+- **Driver's display shows only the app icon:** your car's Android Auto may not offer that screen to navigation apps. If it does but causes trouble, turn it off in the app's own settings on the car screen: Map on the driver's display.
 - **An area says it "hasn't been built yet":** that region's pack isn't ready. Pick the whole country for now, or try again later.
-- **Spoken directions missing:** check your device's text-to-speech voice is installed. If you hear the beeps but not the voice, try Settings › Sound › Voice channel › Media.
-- **Lorry: "No route found":** no route could be found that your lorry fits. Check the measurements in Settings › Routes › Vehicle. Lorry routes are only as good as the limits on the map, so always follow the road signs.
+- **Spoken directions missing:** check your device's text-to-speech voice is installed. If you hear the beeps but not the voice, try Settings › Sound & voice › Voice channel › Media.
+- **Lorry or motorhome: "No route found":** no route could be found that your vehicle fits. Check the measurements in Settings › Routes & vehicle. These routes are only as good as the limits on the map, so always follow the road signs.
 
 ---
 
@@ -258,9 +279,9 @@ See [CHANGELOG.md](CHANGELOG.md) for what's changed in each version.
 
 ## 🙌 Contributors
 
-A big thank you to the people who have sent code, not just reports:
+A big thank you to the people who have sent code to the original project, not just reports:
 
-- **[yurividal](https://github.com/yurividal)**: Android Auto settings that apply straight away, the new speedometer positions and compact style, the split-screen trip bar, and wider Button and Card sizes ([#128](https://github.com/phil07/Horizon-Maps/pull/128)); then the search and settings cards, voice search, the routes box and the app's look on the car screen ([#144](https://github.com/phil07/Horizon-Maps/pull/144))
+- **[yurividal](https://github.com/yurividal)**: Android Auto settings that apply straight away, the new speedometer positions and compact style, the split-screen trip bar, and wider Button and Card sizes ([#128](https://github.com/benbishop028-arch/Horizon-Maps/pull/128)); then the search and settings cards, voice search, the routes box and the app's look on the car screen ([#144](https://github.com/benbishop028-arch/Horizon-Maps/pull/144))
 - **[Smile9799](https://github.com/Smile9799)**: fixes that got the app's automatic tests compiling and passing again
 
 Thanks for all the testing! 🙏

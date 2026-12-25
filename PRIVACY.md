@@ -1,6 +1,6 @@
 # Horizon Maps privacy policy
 
-Last updated: 23 December 2026
+Last updated: 25 December 2026
 
 Horizon Maps is a navigation app for phones, car head units and Android Auto. This policy explains what information the app uses, where it goes, and the choices you have. It also applies to Horizon Nav, the same app published on GitHub. The app is based on [Horizon Maps by benbishop028-arch](https://github.com/benbishop028-arch/Horizon-Maps); "the original project" below means that project and its developer.
 
@@ -54,6 +54,8 @@ To work, the app sends requests to these services. A request contains only what 
 - **Low emission zones and speed cameras (Cloudflare R2):** now and then the app downloads one list of the world's zones and one of its speed cameras from the original project's storage. They are the same files for everyone.
 - **Closures and roadworks in England, France, Finland, the Netherlands, Luxembourg, New Zealand and parts of Australia, Canada and the USA (Cloudflare R2):** with no TomTom key, in or near these countries the app downloads closures, roadworks and queues from the original project's storage, in squares of about 28 km near you or along the route. Your IP address and which squares are downloaded can be seen, so roughly which area you are in or driving through.
 - **OpenStreetMap services (Nominatim, Photon, Overpass):** place search, addresses, speed limits and road details near you, the roundabouts along your route, a fuel station when the tank runs low, and which country you are in (asked with a rounded position).
+- **OpenStreetMap walking and cycling routes (routing.openstreetmap.de):** used when there is no TomTom key, or if TomTom fails. It receives where the walk or ride starts and ends.
+- **Met Office:** UK weather, only if you add your own free Met Office key. It receives your position to about 10 metres, and your key.
 - **Open-Meteo and RainViewer:** the weather and rain radar for your area. With Live weather switched on, an electric car also asks Open-Meteo for the temperature where you are, and for the heights of about 100 points spread along your route (to work out how hills and cold change the battery use). Those points are the route's shape, so Open-Meteo can see where you are heading. Nothing else about you is sent.
 - **Terrain Tiles (Amazon Web Services open data):** ground heights for the hill shading, only with Hill shading switched on. It receives the area of the map you're looking at, plus your IP address.
 - **Postcodes.io:** looking up UK postcodes you search for.

@@ -1,6 +1,6 @@
 # Datenschutzerklärung für Horizon Nav
 
-Stand: 23. Dezember 2026
+Stand: 25. Dezember 2026
 
 
 ## Verantwortlicher
@@ -41,6 +41,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Esri, MapTiler (nur mit eigenem Schlüssel) | Satellitenbilder | Kartenausschnitt |
 | TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
 | OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems und overpass.private.coffee), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Kreisverkehre auf der Route, Tankstellen bei wenig Sprit, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
+| Met Office (nur mit eigenem Schlüssel) | Wetter in Großbritannien | Position auf etwa 10 m genau, dein Schlüssel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
 | Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
