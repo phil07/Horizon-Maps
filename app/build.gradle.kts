@@ -156,7 +156,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.core:core-ktx:1.16.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // The map is drawn with MapLibre (below), in both editions; the Mapbox map library is no longer used. Small stand-ins in
     // src/main/kotlin/com/mapbox keep the app's layer code the same.
     // GeoJSON shapes (points, lines, features): Mapbox's small open-source (MIT) GeoJSON library, the one the app's map code is written
@@ -166,12 +166,12 @@ dependencies {
     implementation("androidx.car.app:app:1.8.0")
     implementation("androidx.car.app:app-projected:1.8.0")
     // Offline routing engine (Valhalla) that runs on downloaded road data, with the libraries it needs at run time
-    implementation("io.github.rallista:valhalla-mobile:0.6.4")
+    implementation("io.github.rallista:valhalla-mobile:0.6.6")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
 
     // MapLibre Native: the free, open-source map engine, in both editions. Its 64-bit libraries are made for 16 KB memory pages (as
     // Google Play requires); it also has 32-bit ones.
-    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
     // (what MapLibre itself downloads with, at its version: named here so MapNet.kt can step in when a piece of map does not arrive)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
