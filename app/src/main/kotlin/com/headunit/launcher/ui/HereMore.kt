@@ -5,9 +5,11 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
@@ -62,10 +64,12 @@ internal fun HereMoreActions(engine: NavEngine, h: NavEngine.HereCard, dropped: 
     val c = LocalVw.current
     var open by remember(h.place) { mutableStateOf("") }
     val online = engine.online()
-    if (online) RoundAction(Icons.Rounded.PhotoCamera, Lang.t("Straßenfoto", "Street photo"), c.text) { open = "photo" }
-    if (online && engine.route == null && h.distM > 5_000) RoundAction(Icons.Rounded.Train, "Park+Ride", c.text) { open = "ride" }
-    if (dropped) RoundAction(Icons.Rounded.Block, Lang.t("Straße sperren", "Shut the road off"), c.text) { open = "block" }
-    if (online) RoundAction(Icons.Rounded.EditLocationAlt, Lang.t("Kartenfehler", "Map mistake"), c.text) { open = "note" }
+    if (online || dropped) Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (online) RoundAction(Icons.Rounded.PhotoCamera, Lang.t("Straßenfoto", "Street photo"), c.text) { open = "photo" }
+        if (online && engine.route == null && h.distM > 5_000) RoundAction(Icons.Rounded.Train, "Park+Ride", c.text) { open = "ride" }
+        if (dropped) RoundAction(Icons.Rounded.Block, Lang.t("Straße sperren", "Shut the road off"), c.text) { open = "block" }
+        if (online) RoundAction(Icons.Rounded.EditLocationAlt, Lang.t("Kartenfehler", "Map mistake"), c.text) { open = "note" }
+    }
     val close = { open = "" }
     when (open) {
         "photo" -> PhotoDialog(engine, h.place, close)

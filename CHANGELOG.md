@@ -1,22 +1,16 @@
 ## Unreleased
 
-### New
-- Straßen selbst sperren: Halte auf der Karte auf eine Straße und tippe auf „Straße sperren“. Deine Routen meiden sie dann, auf Zeit oder dauerhaft.
-  EN: Shut roads off yourself: hold on a road on the map and tap "Shut the road off". Your routes then keep off it, for a while or for good.
-- Park+Ride: Die Ortskarte zeigt Parkplätze vor der Stadt mit Bus oder Bahn ab dort und deiner Ankunftszeit.
-  EN: Park+Ride: a place's card shows car parks outside the town, with the bus or train from there and when you arrive.
-- Straßenfoto und Bewertungen zu einem Ort, sofern es dort welche gibt.
-  EN: A street photo and reviews of a place, where there are any.
-- Kartenfehler direkt an OpenStreetMap melden, ohne Konto.
-  EN: Report map mistakes straight to OpenStreetMap, with no account.
-- Anzeige für die Windschutzscheibe: nächste Abbiegung, Tempo und Limit gespiegelt. Du findest sie während der Fahrt im Menü unter „Scheibe“.
-  EN: Windscreen display: the next turn, speed and limit mirrored. It's in the menu while driving, under "Windscreen".
-- Gespeicherte Orte auf mehreren Geräten über deine eigene Nextcloud oder einen WebDAV-Speicher. Einrichten unter Einstellungen > Orte und Fahrten.
-  EN: Saved places on several devices through your own Nextcloud or WebDAV storage. Set it up in Settings > Places & trips.
-- Plus Codes in der Suche, zum Beispiel „4HPG+X6 München“.
-  EN: Plus codes in the search, for example "4HPG+X6 München".
-- Android Auto: eigene Größe für die Routenauswahl.
-  EN: Android Auto: a size of its own for the route choice.
+### Improved
+- API-Schlüssel kommen jetzt verschlüsselt in die Sicherung. Lege dafür einmal ein Passwort fest: Einstellungen > Info und Sicherung. Ohne Passwort bleiben sie aus der Sicherung heraus.
+  EN: API keys now go into the backup encrypted. Set a password for that once: Settings > About & backup. Without one they stay out of the backup.
+- Neue Fassungen der Bausteine für Android Auto, die Karte, die Offline-Routen und die Oberfläche.
+  EN: New versions of the parts for Android Auto, the map, offline routes and the screens.
+- „Straße sperren“, „Straßenfoto“, „Park+Ride“ und „Kartenfehler“ stehen auf der Ortskarte in einer eigenen Zeile und sind gleich zu sehen.
+  EN: "Shut the road off", "Street photo", "Park+Ride" and "Map mistake" have a row of their own on a place's card, so they're seen straight away.
+
+### Fixed
+- Routenauswahl in Android Auto: Die Ankunftszeit steht jetzt auch auf Deutsch da.
+  EN: Route choice in Android Auto: the arrival time is now written in your language.
 
 ## 1.0.246 — 2026-10-28
 

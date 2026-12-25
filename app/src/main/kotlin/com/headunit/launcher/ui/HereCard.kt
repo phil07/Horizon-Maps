@@ -201,8 +201,9 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.EvStation, "ABRP", c.text) { com.headunit.launcher.Abrp.open(engine, h.place) }
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.DirectionsCar, com.headunit.launcher.Lang.t("Ans Auto", "To the car"), c.text) { com.headunit.launcher.CarApp.send(ctx, h.place) }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
-                HereMoreActions(engine, h, dropped)
             }
+            // (a row of their own: at the end of the one above they'd be off the edge of a phone's screen)
+            HereMoreActions(engine, h, dropped)
             naming?.let { cur ->
                 fun keep() {
                     engine.places.favourites().firstOrNull { Geo.dist(it.pos, h.place.pos) < 60.0 }?.let { engine.places.renameFavourite(it, cur) }

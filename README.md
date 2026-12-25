@@ -84,7 +84,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🔑 Keys
 - **Routes and search with nothing downloaded and no key** are free in every edition, also on Google Play
-- **Test all your keys with one tap,** and back them up in a file locked with a password
+- **Test all your keys with one tap,** and back them up encrypted, on their own or with the rest of your settings
 
 ### ↔️ What only the original has
 - **Horizon Maps Plus,** the paid subscription in its Google Play version, which brings online routes and traffic with no key of your own
@@ -165,7 +165,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🔑 Schlüssel
 - **Routen und Suche ohne Download und ohne Schlüssel** sind in jeder Ausgabe kostenlos, auch bei Google Play
-- **Alle Schlüssel mit einem Tipp testen** und in einer Datei mit Passwort sichern
+- **Alle Schlüssel mit einem Tipp testen** und verschlüsselt sichern, einzeln oder mit den übrigen Einstellungen
 
 ### ↔️ Was nur das Original hat
 - **Horizon Maps Plus,** das kostenpflichtige Abo der Google-Play-Version, das Online-Routen und Verkehr ohne eigenen Schlüssel bringt

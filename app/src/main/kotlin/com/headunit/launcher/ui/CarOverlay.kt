@@ -1356,7 +1356,7 @@ private fun CarRoutePreview(engine: NavEngine, side: Boolean = false) {
                 // (electric: with the charging the route needs)
                 val secs = r.time + engine.charge.extraSecs(r)
                 Text(Geo.fmtDur(secs), color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${Geo.fmtDist(r.len, engine.imperial)} · ${L.t("arrive {0}", fmt.format(java.util.Date(baseMs + (secs * 1000).toLong())))}", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(L.t("{0} · arrive {1}", Geo.fmtDist(r.len, engine.imperial), fmt.format(java.util.Date(baseMs + (secs * 1000).toLong()))), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (ev) ChargingLine(engine, r)
                 val via = viaOf(r)
                 val delayMin = Math.round(r.delay / 60.0).toInt()
