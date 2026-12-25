@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__TinyFish__fetch_content",
+      "mcp__TinyFish__search"
+    ]
+  }
+}
