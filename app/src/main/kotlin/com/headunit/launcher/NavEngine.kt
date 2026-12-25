@@ -1014,6 +1014,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     fun shutdown() {
         RouteSync.unregister(this)
         VehicleProfiles.listeners.remove(carSwitch)
+        onToast = null
+        // (Android Auto's engine: the phone's takes over again, instead of asking the one that has ended)
+        if (EvWidget.staleCheck === staleReading) EvWidget.staleCheck = null
         stopLocation(); simJob?.cancel(); tts?.shutdown(); try { clearVia() } catch (e: Exception) { }
         // everything this engine had running (its timers, lookups and the map glide) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
@@ -1023,8 +1026,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         netCallback?.let { try { (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(it) } catch (e: Exception) { } }; netCallback = null
     }
 
+    /** Android Auto shows this engine's short messages itself (the overlay on the car's map has no room for them). */
+    @Volatile var onToast: ((String, Long) -> Unit)? = null
+
     fun toast(msg: String, ms: Long = 4000) {
         message = L.branded(msg)
+        try { onToast?.invoke(L.branded(msg), ms) } catch (e: Exception) { softFail(e) }
         msgAction = null
         val token = ++msgToken
         scope.launch { delay(ms); if (token == msgToken) { message = null; msgAction = null } }
@@ -3807,14 +3814,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
                     // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
-                    roadRoutes(from, target, routeVia(), -1.0, to.name) { plan == planGen }?.let { usedOffline = true; return@withContext it }
+                    roadRoutes(from, target, routeVia(), -1.0, to.name, !startNow) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
-                    if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia()) }
+                    if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) }
                     else try { netRoutes(from, target, true, departMs, routeVia(), simple = true) }
                     catch (e: Exception) {
-                        if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia()) } else throw e
+                        if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) } else throw e
                     }
                 }
                 if (plan != planGen) return@launch
@@ -3922,8 +3929,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * Routes from the downloaded pack, with arrival times that allow for the usual traffic at this hour, or for how long the same
      * trip really took you before ([JourneyTimes]): there's no live traffic for them, and the roads' own speeds alone ran early.
      */
-    private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0): List<Route> {
-        return withUsualTimes(offStudded(OfflineRouter.routes(ctx, from, to, via, hd)) { OfflineRouter.routes(ctx, from, to, via, hd) }, to)
+    private fun offlineRoutes(from: LL, to: LL, via: List<LL>, hd: Double = -1.0, others: Boolean = false): List<Route> {
+        return withUsualTimes(offStudded(OfflineRouter.routes(ctx, from, to, via, hd, others)) { OfflineRouter.routes(ctx, from, to, via, hd, others) }, to)
     }
 
     /** Whether a trip through [stops] can be planned from the small road files: no key, and no downloaded area has all of it. */
@@ -3949,17 +3956,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * Routes from the small road files ([RoadPieces]), fetching what this trip still needs; null when they don't cover it (or don't
      * apply), so the usual ways are tried. A big download on mobile data asks first, or on the car's screen says where to allow it.
      */
-    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+    private suspend fun roadRoutes(from: LL, to: LL, via: List<LL>, hd: Double, name: String, others: Boolean, alive: () -> Boolean): List<Route>? {
         val stops = listOf(from) + via + to
         if (!roadsFor(stops)) return null
-        return try { roadRoutesNow(stops, hd, name, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
+        return try { roadRoutesNow(stops, hd, name, others, alive) } catch (e: IllegalStateException) { if (startDownloaded(from)) null else throw e }
             catch (e: RoadPieces.Stopped) { if (alive() && startDownloaded(from)) null else throw e }
     }
 
     /** A downloaded area has the start of the trip: it can still give a route as far as its edge. */
     private fun startDownloaded(from: LL) = OfflineRouter.installed(ctx) && OfflineRouter.areaFor(ctx, from) != null
 
-    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, alive: () -> Boolean): List<Route>? {
+    private suspend fun roadRoutesNow(stops: List<LL>, hd: Double, name: String, others: Boolean, alive: () -> Boolean): List<Route>? {
         val from = stops.first(); val to = stops.last(); val via = stops.subList(1, stops.size - 1)
         var why: Exception? = null
         for (wide in listOf(false, true)) {
@@ -3970,7 +3977,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 need = RoadPieces.need(ctx, stops, wide) ?: return null
                 fetchRoads(need, name, alive)
             }
-            try { return pieceRoutes(from, to, via, hd) } catch (e: Exception) { why = e }
+            try { return pieceRoutes(from, to, via, hd, others) } catch (e: Exception) { why = e }
         }
         throw why ?: IllegalStateException(L.t("No offline route"))
     }
@@ -4016,8 +4023,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** The same as [offlineRoutes], from the small road files on the device. */
-    private fun pieceRoutes(from: LL, to: LL, via: List<LL>, hd: Double): List<Route> =
-        withUsualTimes(offStudded(OfflineRouter.pieceRoutes(ctx, from, to, via, hd)) { OfflineRouter.pieceRoutes(ctx, from, to, via, hd) }, to)
+    private fun pieceRoutes(from: LL, to: LL, via: List<LL>, hd: Double, others: Boolean = false): List<Route> =
+        withUsualTimes(offStudded(OfflineRouter.pieceRoutes(ctx, from, to, via, hd, others)) { OfflineRouter.pieceRoutes(ctx, from, to, via, hd, others) }, to)
 
     private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
@@ -9284,16 +9291,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (!isEv || !evLive) return
         try { evReview.tick() } catch (e: Exception) { softFail(e) }
         // a reading that differs from the estimate has the charging stops looked at again (not every reading does: it may search online)
+        if (EvWidget.staleCheck == null) EvWidget.staleCheck = staleReading
         val at = EvWidget.readAt(prefs); val now = evNowPct()
         val surprise = at != evReadAt && evReadAt > 0L && abs(now - evLast) >= 3
         evReadAt = at; evLast = now
         if (surprise) charge.recheck()
     }
 
+    /** (an unchanged figure after using more than 1 % is the old one shown again, not a new reading) */
+    private val staleReading: () -> Boolean = { ev.evUsedSinceReadPct() >= 1.0 }
+
     /** Starts reading the car maker's battery widget, if one was chosen. */
     private fun evWidgetStart() {
-        // (an unchanged figure after using more than 1 % is the old one shown again, not a new reading)
-        EvWidget.staleCheck = { ev.evSinceRead / ev.evBatteryKwh() * 100.0 >= 1.0 }
+        EvWidget.staleCheck = staleReading
         EvWidget.start(ctx, prefs)
     }
 

@@ -45,7 +45,7 @@ class EvTrip(private val n: NavEngine) {
     private fun someTakenOff() = put.any { s -> n.via.none { same(it.pos, s.n.place.pos) } }
 
     /** What charging at [s] costs in euros, where the price is known, and the price itself. */
-    internal fun cost(s: EvStop): Double? = ChargePrices.known(prefs, s.n)?.let { it.perKwh * (s.toPct - s.arrPct).coerceAtLeast(0) / 100.0 * n.ev.evBatteryKwh() + it.fee }
+    internal fun cost(s: EvStop): Double? = ChargePrices.known(prefs, s.n)?.let { it.total((s.toPct - s.arrPct).coerceAtLeast(0) / 100.0 * n.ev.evBatteryKwh(), s.minutes) }
     /** What all of [stops] cost together, null unless every price is known. */
     internal fun cost(stops: List<EvStop>): Double? { var sum = 0.0; for (s in stops) sum += cost(s) ?: return null; return sum.takeIf { stops.isNotEmpty() } }
 

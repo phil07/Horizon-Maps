@@ -28,8 +28,10 @@ object EvWidget {
     private const val TAG_AT = "evwidgetat"
     private const val TAG_PROVIDER = "evwidgetprov"
     private const val TAG_SRC = "evsrc"
+    /** What the widget itself last showed and when it was new, as "63@time" (the last reading may be the car's own). */
+    private const val TAG_SHOWN = "evwidgetshown"
     /** What belongs to one car (VehicleProfiles): its widget (the id first) and the last reading. */
-    internal val CAR_KEYS = listOf(TAG_ID, TAG_PROVIDER, TAG_AT, TAG_SRC, PreferenceKeys.EV_NOW_PCT, PreferenceKeys.EV_NOW_KM)
+    internal val CAR_KEYS = listOf(TAG_ID, TAG_PROVIDER, TAG_AT, TAG_SRC, TAG_SHOWN, PreferenceKeys.EV_NOW_PCT, PreferenceKeys.EV_NOW_KM)
 
     private var host: AppWidgetHost? = null
     private var view: AppWidgetHostView? = null
@@ -96,7 +98,7 @@ object EvWidget {
         if (old >= 0 && old != id && !VehicleProfiles.widgetUsedElsewhere(p, old)) try { host(ctx).deleteAppWidgetId(old) } catch (e: Exception) { softFail(e) }
         val info = try { AppWidgetManager.getInstance(ctx).getAppWidgetInfo(id) } catch (e: Exception) { null }
         // a different widget: the reading of the old one doesn't apply to it
-        if (old != id) { p.put(PreferenceKeys.EV_NOW_PCT, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); p.put(TAG_AT, "") }
+        if (old != id) { p.put(PreferenceKeys.EV_NOW_PCT, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); p.put(TAG_AT, ""); p.put(TAG_SHOWN, "") }
         p.put(TAG_ID, id); p.put(TAG_PROVIDER, info?.provider?.flattenToString() ?: "")
         stop(); start(ctx, p)
     }
@@ -108,7 +110,7 @@ object EvWidget {
         val id = widgetId(p)
         stop()
         if (id >= 0 && !VehicleProfiles.widgetUsedElsewhere(p, id)) try { host(ctx).deleteAppWidgetId(id) } catch (e: Exception) { softFail(e) }
-        p.put(TAG_ID, -1); p.put(TAG_AT, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); lastPct = null; lastAt = 0L
+        p.put(TAG_ID, -1); p.put(TAG_AT, ""); p.put(TAG_SHOWN, ""); p.put(PreferenceKeys.EV_NOW_KM, ""); lastPct = null; lastAt = 0L
     }
 
     /** Another car is in use: its own last reading is shown, and its widget is read from the next [start]. */
@@ -195,7 +197,26 @@ object EvWidget {
         main.post { main.removeCallbacks(tapJob); tapPrefs = null }
     }
 
-    private val refreshWords = listOf("aktualis", "refresh", "reload", "neu laden", "update", "sync", "abrufen")
+    private val refreshWords = listOf("aktualis", "refresh", "reload", "neu laden", "update", "sync", "abrufen",
+        "actualis", "actualiz", "atualiz", "aggiorna", "vernieuw", "verversen", "opdater", "oppdater", "uppdater", "päivitä", "odśwież", "aktualiz", "obnov", "frissít", "yenile")
+    /** Buttons that do something with the car: never tapped by the app. */
+    private val carWords = listOf("lock", "schloss", "riegel", "schließ", "öffn", "open", "door", "tür", "trunk", "kofferraum", "frunk", "window", "fenster",
+        "climat", "klima", "heiz", "heat", "defrost", "hvac", "vent", "lüft", "horn", "hupe", "honk", "blink", "flash", "light", "licht",
+        "start", "stop", "charg", "lade", "engine", "motor", "power", "alarm", "remote", "sentry")
+
+    /** Something in the widget that can be tapped: the [words] it is labelled with itself, its [id]'s name, and what is written [inside] it. */
+    internal class Button(val words: String, val id: String, val inside: String, val area: Long)
+
+    /**
+     * Which of [all] is the refresh button of a widget [whole] in size: the one that says so. Widgets built with Glance (VW and others)
+     * give their buttons no names, only numbers ("glance_view_id_016"): then the smallest one that isn't most of the widget is taken, which
+     * is the refresh icon (the big one opens the app). One that says it is something else is never taken: it could unlock the car.
+     */
+    internal fun refreshButton(all: List<Button>, whole: Long): Int? {
+        fun Button.says(l: List<String>) = (words + " " + id + " " + inside).lowercase().let { t -> l.any { it in t } }
+        all.indexOfFirst { b -> (b.words + " " + b.id).lowercase().let { t -> refreshWords.any { it in t } } }.let { if (it >= 0) return it }
+        return all.indices.filter { i -> val b = all[i]; b.area in 1 until whole.coerceAtLeast(1L) / 4 && b.words.none { it.isLetter() } && !b.says(carWords) }.minByOrNull { all[it].area }
+    }
 
     /** Finds the widget's refresh button and taps it. True if one was found and tapped. Main thread only. */
     private fun tapRefresh(): Boolean {
@@ -207,31 +228,22 @@ object EvWidget {
                 v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
                 v.layout(0, 0, w, h)
             }
-            val found = ArrayList<Pair<View, String>>()
+            val found = ArrayList<Pair<View, Button>>()
             fun walk(x: View) {
                 // (never the widget as a whole: tapping that usually opens the app)
                 if (x !== v && x.hasOnClickListeners()) {
-                    val words = buildList {
-                        x.contentDescription?.toString()?.let { add(it) }
-                        (x as? TextView)?.text?.toString()?.let { add(it) }
-                        if (x.id != View.NO_ID) try { add(x.resources.getResourceEntryName(x.id)) } catch (e: Exception) { softFail(e) }
-                    }.joinToString(" ")
-                    found += x to words
+                    fun own(y: View) = listOfNotNull(y.contentDescription?.toString(), (y as? TextView)?.text?.toString()).joinToString(" ")
+                    fun below(y: View): String = if (y is ViewGroup) (0 until y.childCount).joinToString(" ") { val z = y.getChildAt(it); own(z) + " " + below(z) } else ""
+                    val id = if (x.id == View.NO_ID) "" else try { x.resources.getResourceEntryName(x.id) } catch (e: Exception) { softFail(e); "" }
+                    found += x to Button(own(x), id, below(x), if (x.width > 0 && x.height > 0) x.width.toLong() * x.height else 0L)
                 }
                 if (x is ViewGroup) for (i in 0 until x.childCount) walk(x.getChildAt(i))
             }
             walk(v)
-            // widgets built with Glance (VW and others) give their buttons no names, only numbers ("glance_view_id_016"): then the
-            // smallest clickable thing that isn't most of the widget is taken, which is the refresh icon (the big one opens the app)
-            val hit = found.firstOrNull { (_, w) -> val l = w.lowercase(); refreshWords.any { l.contains(it) } }?.first
-                ?: run {
-                    val whole = (v.width.toLong() * v.height).coerceAtLeast(1L)
-                    found.map { it.first }.filter { x -> x.width > 0 && x.height > 0 && x.width.toLong() * x.height < whole / 4 }
-                        .minByOrNull { x -> x.width.toLong() * x.height }
-                }
+            val hit = refreshButton(found.map { it.second }, v.width.toLong() * v.height)?.let { found[it].first }
             if (hit == null) {
                 refreshNote = Lang.t("$at: kein Aktualisieren-Knopf gefunden", "$at: no refresh button found") +
-                    (if (found.isNotEmpty()) " (" + found.joinToString(", ") { it.second.ifBlank { "?" }.take(30) } + ")" else "")
+                    (if (found.isNotEmpty()) " (" + found.joinToString(", ") { (_, b) -> listOf(b.words, b.id, b.inside.trim()).firstOrNull { it.isNotBlank() }.orEmpty().ifEmpty { "?" }.take(30) } + ")" else "")
                 return false
             }
             hit.performClick()
@@ -309,18 +321,28 @@ object EvWidget {
         if (pct == null) return
         val first = firstAfterStart && src == "widget"
         if (src == "widget") firstAfterStart = false
-        val stored = shownPct(p)
+        val stored = shownPct(p); val now = System.currentTimeMillis()
+        val shown = if (src == "widget") p.s(TAG_SHOWN, "").split('@').let { l -> l[0].toIntOrNull()?.let { it to (l.getOrNull(1)?.toLongOrNull() ?: 0L) } } else null
+        // the car's own reading came after what the widget shows: the widget's old figure doesn't replace it
+        if (shown != null && pct == shown.first && source(p) != "widget" && (first || droveAt > shown.second)) return
         // the widget's first update after it is started (also after a restart of the app) is the figure it already showed: the same
         // level as stored is not a new reading, so its time is kept (it used to be stamped as fresh and the estimate jumped back)
         if (first && pct == stored) {
             if (nowPct == null) { nowPct = stored; nowKm = p.s(PreferenceKeys.EV_NOW_KM, "").toIntOrNull() }
             return
         }
-        if (pct == stored && staleCheck?.invoke() == true) return
-        val now = System.currentTimeMillis()
+        if (pct == stored && sameIsOld(staleCheck?.invoke() == true, droveAt, readAt(p), now)) return
+        if (src == "widget") p.put(TAG_SHOWN, "$pct@$now")
         // no range in this reading: work it out from the level, rather than keep an older one
         publish(p, pct, km ?: fallbackKm(p, pct), src, now)
     }
+
+    /**
+     * Whether a level that is the same as the last one is just the old one shown again: when 1 % or more was [used] since, and while the
+     * car is on the road (a minute's drive takes less than 1 %, so an old figure used to count as new each time the widget was refreshed,
+     * and the level stood still). Once it has stood for a while, the same figure is a new reading.
+     */
+    internal fun sameIsOld(used: Boolean, droveAt: Long, readAt: Long, now: Long): Boolean = used || (droveAt > readAt && now - droveAt < 10 * 60_000L)
 
     /** The range in km the widget shows, e.g. "212 km" (its figures can be split into separate pieces of text, so they're joined first). */
     internal fun findKm(texts: List<String>): Int? {
@@ -335,13 +357,17 @@ object EvWidget {
         // text that mentions the battery first, then any percentage
         // "Ladeziel 80 %" is a target, not the level: skip texts that say target or limit
         // a text naming a target or limit is never read as the level, also not in the search through all texts
-        val plain = texts.filter { t -> val l = t.lowercase(); listOf("ziel", "limit", "target").none { l.contains(it) } }
+        // (the word and its figure can be two pieces of text: then the figure after the word is the target)
+        val plain = texts.filterIndexed { i, t -> val l = t.lowercase(); listOf("ziel", "limit", "target").none { l.contains(it) } && !(i > 0 && targetWord.matches(texts[i - 1].trim())) }
         val keyed = plain.filter { t -> val l = t.lowercase(); listOf("akku", "batter", "soc", "ladestand").any { l.contains(it) } }
         for (t in keyed + plain) {
             for (m in re.findAll(t)) { val v = m.groupValues[1].toIntOrNull() ?: continue; if (v in 0..100) return v }
         }
+        // ("%63", as in Turkish)
+        for (t in keyed + plain) Regex("%\\s?(\\d{1,3})(?![\\d.,])").find(t)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 0..100 }?.let { return it }
         return null
     }
+    private val targetWord = Regex("((lade|akku|batterie)?-?(ziel|limit|grenze)|ziel-?(ladestand|soc)|max\\.? ladestand|(charg(e|ing) |battery )?(target|limit)|target (charge|level|soc|battery))\\s*:?", RegexOption.IGNORE_CASE)
 
     /** The out-of-sight widget: lays itself out at a home-screen size after every update and reads its text. */
     private class ReadingView(ctx: Context) : AppWidgetHostView(ctx) {

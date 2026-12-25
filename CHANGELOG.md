@@ -1,18 +1,32 @@
 ## Unreleased
 
 ### New
-- Amtliche Warnungen auf der Strecke: Hochwasser, Großbrände, Gefahrstoffe und Ähnliches in Deutschland (Einstellungen > Warnungen).
-  EN: Official warnings on the way: floods, big fires, hazardous substances and the like in Germany (Settings > Alerts).
-- Raststätten entlang der Route: in Deutschland mit Rastplätzen der Autobahn GmbH, Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie.
-  EN: Services along the route: in Germany with the motorway company's rest areas, room for cars and lorries, toilets, showers and food.
-- Sehenswertes in der Nähe oder entlang der Route, mit kurzer Beschreibung aus Wikipedia.
-  EN: Sights nearby or along the route, with a short description from Wikipedia.
-- Ortskarte: Pegelstand großer Flüsse in Deutschland, wenn ein Pegel in der Nähe ist.
-  EN: Place card: the water level of big rivers in Germany, when a gauge is close by.
+- Routen ohne Schlüssel: Ein neues Ziel bietet bis zu zwei weitere Wege an (nicht bei Zwischenstopps oder sehr langen Strecken).
+  EN: Routes without a key: a new destination offers up to two other ways to go (not with stops or on very long trips).
+
+### Improved
+- Ladesäulen: „Frei“ oder „belegt“ gibt es jetzt in ganz Deutschland an viel mehr Säulen, auch ohne TomTom-Schlüssel.
+  EN: Chargers: many more in all of Germany now say how many are free, without a TomTom key too.
+- Ladekosten: Minutenpreise und Blockiergebühren werden angezeigt und mitgerechnet.
+  EN: Charging costs: prices by the minute and blocking fees are shown and counted.
+- Andere Routen sind im hellen Design besser zu sehen: dunkelgrau mit weißem Rand.
+  EN: Other routes are easier to see in light mode: dark grey with a white edge.
 
 ### Fixed
-- Karte: Bäume bleiben beim Verschieben dieselben, und ihr Schmuck sitzt richtig.
-  EN: Map: trees stay the same as the map moves, and their decorations line up with them.
+- Akkustand: Ein alter Wert aus dem Widget gilt beim Fahren nicht mehr als neu, und er ersetzt keinen neueren Wert vom Auto.
+  EN: Battery level: an old figure from the widget no longer counts as new while driving, and doesn't replace a newer one from the car.
+- Akku-Widget: Die App tippt keine Knöpfe mehr an, die erkennbar etwas anderes tun als aktualisieren, zum Beispiel Entriegeln oder Klima.
+  EN: Battery widget: the app no longer taps buttons that clearly do something other than refresh, such as unlock or climate.
+- Akku-Widget: Das Ladeziel wird nicht mehr mit dem Akkustand verwechselt.
+  EN: Battery widget: the charging target is no longer taken for the battery level.
+- Android Auto: Kurze Meldungen wie „Route fehlgeschlagen“ oder „Kein Signal“ erscheinen jetzt auch im Auto.
+  EN: Android Auto: short messages such as "Route failed" or "No signal" now show in the car too.
+- Parkplätze: Reine Lkw-Stellplätze an Autobahnen erscheinen nicht mehr als Pkw-Parkplätze.
+  EN: Parking: lorry bays at motorway rest areas no longer show as car parks.
+- Die Benachrichtigung während der Fahrt ist jetzt in deiner Sprache.
+  EN: The notification while driving is now in your language.
+- Möglicher Absturz behoben, wenn die Navigation direkt nach dem Start wieder endete.
+  EN: Fixed a possible crash when navigation ended right after it started.
 
 ## 1.0.246 — 2026-10-28
 

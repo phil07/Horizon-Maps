@@ -24,7 +24,10 @@ class PricesTest {
             point(22000, "ac", """{"priceType":{"value":"flatRate"},"value":1.0},{"priceType":{"value":"pricePerKWh"},"value":0.39}"""),
             point(22000, "ac", """{"priceType":{"value":"pricePerMinute"},"value":0.1}""")))
         assertEquals(2, l.size)
-        assertEquals(0.77, ChargePrices.pick(l, 300)!!.perKwh, 1e-4)
+        val fast = ChargePrices.pick(l, 300)!!
+        assertEquals(0.77, fast.perKwh, 1e-4)
+        // 20 cents a minute without tax from the 30th minute on
+        assertEquals(0.0, fast.byTime(30), 1e-9); assertEquals(10 * 0.238, fast.byTime(40), 1e-6); assertEquals(50 * 0.77 + 2.38, fast.total(50.0, 40), 1e-3)
         assertEquals(0.39, ChargePrices.pick(l, 22)!!.perKwh, 1e-9); assertEquals(1.0, ChargePrices.pick(l, 22)!!.fee, 1e-9)
         assertNull(ChargePrices.pick(l.filter { it.dc }, 11)); assertTrue(ChargePrices.parse("""{"payload":{}}""").isEmpty())
     }
@@ -82,5 +85,12 @@ class PricesTest {
     @Test fun pitchFiltersAndOldBatteryLevel() {
         assertEquals("", Overpass.campNeeds(false, false, false)); assertEquals("[\"fee\"=\"no\"][\"power_supply\"][\"power_supply\"!=\"no\"]", Overpass.campNeeds(true, true, false))
         assertEquals(0.6, EvEstimate.staleKwh(1.0, 60.0), 1e-9); assertEquals(1.5, EvEstimate.staleKwh(10.0, 60.0), 1e-9); assertEquals(3.0, EvEstimate.staleKwh(50.0, 60.0), 1e-9)
+    }
+
+    @Test fun minutePricesThatStopAgain() {
+        val p = ChargePrices.parse(feed(point(150000, "dc", listOf("0" to 0.0, "45" to 0.2, "345" to 0.0).joinToString(",") { (m, v) -> """{"priceType":{"value":"pricePerMinute"},"value":$v,"timeBasedApplicability":{"fromMinute":$m}}""" } +
+            ""","{"priceType":{"value":"pricePerKWh"},"value":0.5}""".replaceFirst(",\"", ",")))).single().price
+        assertEquals(0.0, p.byTime(45), 1e-9); assertEquals(3.0, p.byTime(60), 1e-9); assertEquals(60.0, p.byTime(600), 1e-9)
+        assertEquals(0.0, ChargePrices.Price(0.5).byTime(100), 0.0)
     }
 }

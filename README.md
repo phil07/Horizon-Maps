@@ -21,10 +21,10 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **A finer battery estimate:** the original learns from your drives and counts hills and cold too; here the wind, wet roads, your own style and the charging curve of your car model count as well
 - **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
-- **What charging costs:** published prices for charging without a contract at many chargers in Germany, your own prices for each network, and cheaper stops if you like
+- **What charging costs:** published prices for charging without a contract at many chargers in Germany, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
 - **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP with one tap
-- **Chargers on the map** with their power and, where it's published, how many are free (Germany's official register, MobiData BW and more)
+- **Chargers on the map** with their power and, where it's published, how many are free, in all of Germany without a key (the official register, MobiData BW and more)
 - **Live chargers count when charging stops are planned,** not only in the lists of chargers
 
 ### 🚦 Speed limits and warnings
@@ -81,10 +81,10 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eine genauere Akku-Schätzung:** Aus deinen Fahrten lernen und Steigungen und Kälte einrechnen kann auch das Original. Hier zählen zusätzlich Wind, nasse Straßen, dein Fahrstil und die Ladekurve deines Automodells
 - **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
-- **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
+- **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
 - **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP
-- **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
+- **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen, in ganz Deutschland auch ohne Schlüssel (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
 - **Live gemeldete Ladesäulen zählen auch bei der Planung der Ladestopps,** nicht nur in den Listen
 
 ### 🚦 Tempolimits und Warnungen

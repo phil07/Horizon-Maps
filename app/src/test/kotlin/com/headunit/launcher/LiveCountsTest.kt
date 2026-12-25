@@ -16,11 +16,24 @@ class LiveCountsTest {
         assertEquals("1/2", s.count)
     }
 
-    @Test fun badenWuerttemberg() {
-        fun point(v: String) = """{"aegiRefillPointStatus":{"status":{"value":"$v"}}}"""
-        val c = LiveCounts.parseBw("""{"payload":{"aegiEnergyInfrastructureStatusPublication":{"energyInfrastructureSiteStatus":[{"energyInfrastructureStationStatus":[
-            {"reference":{"idG":"1077306"},"refillPointStatus":[${listOf("available", "charging", "outOfOrder", "unknown").joinToString(",") { point(it) }}]}]}]}}}""")
-        assertEquals(1, c["1077306"]!!.free); assertEquals(3, c["1077306"]!!.known)
+    private fun station(lat: Double, op: String, vararg states: String) = """{"coordinates":{"latitude":$lat,"longitude":9.0},"operator":{"name":"$op"},"evses":[${
+        states.withIndex().joinToString(",") { (i, v) -> """{"evse_id":"$op$lat$i","status":"${v.trimStart('-')}","status_last_updated":"${if (v.startsWith("-")) "2026-02-01" else "2026-12-20"}T10:00:00Z"}""" }}]}"""
+
+    @Test fun germanyByWhereTheyAre() {
+        val now = java.time.Instant.parse("2026-12-25T10:00:00Z").toEpochMilli()
+        // (states not known, taken away or untouched for months don't count, nor does the same point twice)
+        val enbw = station(48.0, "ENBW", "AVAILABLE", "CHARGING", "OUTOFORDER", "UNKNOWN", "REMOVED", "-AVAILABLE")
+        val l = GermanLive.parse("""{"items":[$enbw,$enbw,${station(48.0003, "Tesla, Inc.", "AVAILABLE", "AVAILABLE")},${station(48.01, "X", "UNKNOWN")}]}""", now)
+        assertEquals(listOf(1 to 3, 2 to 2), l.map { it.free to it.known })
+        val sites = listOf(ChargerSite(here, 300, 8, op = "EnBW mobility+ AG und Co.KG", ids = listOf("1")), ChargerSite(here, 150, 4, op = "EnBW mobility+ AG und Co.KG"),
+            ChargerSite(LL(48.0003, 9.0), 250, 12, op = "Tesla Germany GmbH"), ChargerSite(LL(48.0001, 9.0), 22, 2, op = "Shell Deutschland"), ChargerSite(LL(48.02, 9.0), 22, 2, op = "ENBW"))
+        assertEquals(listOf("1/3", "2/2", "2", "2"), ChargerSite.merge(LiveCounts.german(sites, GermanLive.networksOf(l))).map { it.count })
+        assertSame(sites, LiveCounts.german(sites, emptyList<LiveChargers.Network>()))
+    }
+
+    @Test fun networksByTheirNames() {
+        assertEquals(listOf("tesla", "stadtwerke stuttgart", "swm", "ewe", "mer germany", "e.on drive", "aral", ""),
+            listOf("Tesla, Inc.", "Stadtwerke Stuttgart GmbH", "SWM Versorgungs GmbH", "DE*EWE", "Mer Germany", "E.ON Drive", "Aral pulse", "").map { GermanLive.brand(it) })
     }
 
     @Test fun franceKnowsFreeTakenAndNothing() {

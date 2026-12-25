@@ -41,6 +41,8 @@ class NavService : Service() {
             running = false
             stopSelf()
         }
+        // (stopped again before it was up: Android closes the app if a service it was asked to start ends without showing its notification)
+        if (starting.decrementAndGet() <= 0) { starting.set(0); if (stopWanted) { running = false; stopSelf() } }
         return START_NOT_STICKY
     }
 
@@ -57,6 +59,9 @@ class NavService : Service() {
         private const val GREEN = 0xFF1F6F43.toInt()
 
         @Volatile private var running = false
+        /** Starts asked for that haven't reached the service yet, and whether it is to stop as soon as they have. */
+        private val starting = java.util.concurrent.atomic.AtomicInteger(0)
+        @Volatile private var stopWanted = false
         @Volatile private var plainText = L.t("Navigating")
         private var lastSig = ""
         private var lastPost = 0L
@@ -97,13 +102,18 @@ class NavService : Service() {
         }
 
         fun start(ctx: Context, text: String) {
+            // (without the location permission it may not run, and asking for it all the same closes the app)
+            if (listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION).none { ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }) return
+            stopWanted = false
+            starting.incrementAndGet()
             try {
                 val i = Intent(ctx, NavService::class.java).putExtra(EXTRA_TEXT, text)
                 ctx.startForegroundService(i)
-            } catch (e: Exception) { /* background start not allowed: guidance still works while the app is open */ }
+            } catch (e: Exception) { starting.decrementAndGet() /* background start not allowed: guidance still works while the app is open */ }
         }
 
         fun stop(ctx: Context) {
+            if (starting.get() > 0) { stopWanted = true; return }
             try { ctx.stopService(Intent(ctx, NavService::class.java)) } catch (e: Exception) { }
         }
 

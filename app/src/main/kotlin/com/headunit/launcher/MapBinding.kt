@@ -3327,9 +3327,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, CircleLayer("dl-track-ends", "dl-track").inSlot(MID).filter(Expression.eq(Expression.geometryType(), Expression.literal("Point")))
             .circleRadius(7.0).circleStrokeWidth(2.0).circleStrokeColor("#FFFFFF").circleEmissiveStrength(1.0)
             .circleColor(Expression.fromRaw("[\"case\",[\"==\",[\"get\",\"end\"],1],\"#E24B4A\",\"#1D9E75\"]")))
-        addL(st, ln("dl-alts-line", "dl-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(if (im) 8.0 else 7.0).lineOpacity(0.92), labelBelow)
+        addL(st, ln("dl-alts-line", "dl-alts").lineColor(altCol()).lineWidth(if (im) 8.0 else 7.0).lineOpacity(0.92), labelBelow)
         // other ways to go while driving: grey, under the route
-        addL(st, ln("dl-live-alts-line", "dl-live-alts").lineColor(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")).lineWidth(routeW(0.75f)).lineOpacity(0.92), labelBelow)
+        addL(st, ln("dl-live-alts-edge", "dl-live-alts").lineColor("#FFFFFF").lineWidth(routeW(1.05f)).lineOpacity(if (altEdge()) 1.0 else 0.0), labelBelow)
+        addL(st, ln("dl-live-alts-line", "dl-live-alts").lineColor(altCol()).lineWidth(routeW(0.75f)).lineOpacity(0.92), labelBelow)
         // route ribbon: a soft shadow just below the line, so it looks lifted off the road (Full 3D, Settings > Route ribbon)
         if (ribbonOn && !lite) addL(st, ln("dl-route-shadow", "dl-route").lineColor("#000000").lineOpacity(if (dayLook) 0.22 else 0.35)
             .lineWidth(routeW(if (im) 1.2f else 1.1f)).lineBlur(5.0).lineTranslate(listOf(0.0, 5.0))
@@ -5090,7 +5091,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     private fun stylePicked() {
         val ly = layer("dl-live-alts-line") as? LineLayer ?: return
-        val base = prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, "#C4D9E6")
+        val base = altCol()
         try {
             val i = pickedLive
             if (i < 0) { ly.lineColor(base); ly.lineSortKey(0.0) }
@@ -5129,7 +5130,6 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var radarUrl: String? = null
 
     /** Shows the live rain radar tiles under the route ([url] with {z}/{x}/{y}), or hides it with null. */
-    private var altColourNow: String? = null
     fun setRadar(url: String?) {
         radarUrl = url
         main0.post { try { mirror?.radar(url) } catch (e: Throwable) { } }
@@ -6321,13 +6321,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         }
     }
 
+    /** The other routes' colour: the one picked in Settings, or left alone, dark grey by day (the pale one vanished among the roads) and pale at night. */
+    private fun altCol(): String = AltRoutes.colour(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, ""), !nightStyle)
+    private fun altEdge(): Boolean = AltRoutes.edged(prefs.s(PreferenceKeys.ALT_ROUTE_COLOUR, ""), !nightStyle)
+    private fun mirrorAlts() { try { mirror?.altColour(altCol(), altEdge()) } catch (e: Throwable) { } }
+
     /** Recolours the other-route lines straight away when the colour is changed in Settings (the style itself is only built once). */
     fun setAltColour(hex: String) {
-        val c = try { android.graphics.Color.parseColor(hex); hex } catch (e: Exception) { return }
-        altColourNow = c
-        main0.post { try { mirror?.altColour(c) } catch (e: Throwable) { } }
+        try { android.graphics.Color.parseColor(hex) } catch (e: Exception) { return }
+        main0.post { mirrorAlts() }
         main0.post {
             val st = style ?: return@post
+            val c = altCol()
+            try { if (st.styleLayerExists("dl-live-alts-edge")) st.setStyleLayerProperty("dl-live-alts-edge", "line-opacity", Value.valueOf(if (altEdge()) 1.0 else 0.0)) } catch (e: Throwable) { }
             for (id in listOf("dl-alts-line", "dl-live-alts-line")) try {
                 if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "line-color", Value.valueOf(c))
             } catch (e: Throwable) { }
@@ -7346,6 +7352,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
                 doneCasing = if (im) "#B4B9CE" else "#C3C8D8", doneLine = if (im) "#7E849F" else "#8C92AC")
             m.look(arrow, (if (im) 0.25 else 0.625) * arrowScale, route, case, look)
+            mirrorAlts()
         } catch (e: Throwable) { }
     }
 
@@ -7380,7 +7387,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             mirrorLook()
             m.flags(if (flagsOn) dest else null, if (flagsOn && dest != null) stopPts.take(10) else emptyList())
             mirrorFlat?.let { m.arrowShown(it) }
-            altColourNow?.let { m.altColour(it) }; m.radar(radarUrl)
+            m.radar(radarUrl)
             // (with the stretch moved into your lane: a map shown again, or changing between day and night, drew it back on the road's middle)
             m.route(drawn(main).first, alts); mirTrafficSent?.let { m.routeTraffic(it) }; m.done(mirrorDone); m.track(trackPts, trackFaint); m.dest(dest)
             m.laneSign(signAt, signBmp); m.me(me, meHeading)

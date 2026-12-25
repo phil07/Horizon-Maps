@@ -34,8 +34,11 @@ internal class EvEstimate(private val n: NavEngine) {
     internal fun evParkedSinceRead(ageMin: Long): Boolean {
         if (ageMin > 7 * 24 * 60L) return false
         evEnsureLoaded()
-        return evSinceRead / evBatteryKwh() * 100.0 < 0.5
+        return evUsedSinceReadPct() < 0.5
     }
+
+    /** What has been driven since the last reading, in % of the battery. */
+    internal fun evUsedSinceReadPct(): Double = evSinceRead / evBatteryKwh() * 100.0
 
     /** Minutes since the battery level was last read, or null. */
     fun evNowAgeMin(): Long? = EvWidget.readAt(n.prefs).takeIf { it > 0 }?.let { (System.currentTimeMillis() - it) / 60_000L }?.takeIf { it >= 0 }  // a clock set back: not fresh
@@ -151,8 +154,11 @@ internal class EvEstimate(private val n: NavEngine) {
     /** True when the last real reading is so old that the battery figure on screen is an estimate. */
     fun evEstimateOld(): Boolean = (evNowAgeMin() ?: Long.MAX_VALUE) > 10
 
-    /** The car's level is older than [STALE_MIN] minutes and it has been driven since: what is on screen is worked out. */
-    fun evStale(): Boolean = isEv && (evNowAgeMin() ?: 0L).let { it > STALE_MIN && !evParkedSinceRead(it) } && EvWidget.readAt(n.prefs) >= evChargeRefAt
+    /**
+     * The car's level is older than [STALE_MIN] minutes and it has been driven since: what is on screen is worked out. (Under 1 % the
+     * figure is still right, and a widget showing the same one again may well be up to date.)
+     */
+    fun evStale(): Boolean = isEv && (evNowAgeMin() ?: 0L).let { it > STALE_MIN && !evParkedSinceRead(it) } && evUsedSinceReadPct() >= 1.0 && EvWidget.readAt(n.prefs) >= evChargeRefAt
 
     /** What a charging plan keeps in hand on top of the reserve (kWh) while the level is old: a seventh of what has been used since, 1 to 5 % of the battery. */
     internal fun evStaleKwh(): Double = if (evStale()) staleKwh(evSinceRead, evBatteryKwh()) else 0.0

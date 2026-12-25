@@ -44,8 +44,11 @@ internal class ChargerMap(private val n: NavEngine) {
         job = n.scope.launch {
             val known = register
             val got = withContext(Dispatchers.IO) { find(area, fast, known) }
+            // (which of them are free takes a little longer: a new part of the map shows its chargers first)
+            if (known == null && !got.register.isNullOrEmpty()) { units = got.register + got.more; show() }
+            val german = withContext(Dispatchers.IO) { LiveCounts.german(got.register.orEmpty(), LL((view.south + view.north) / 2, (view.west + view.east) / 2)) }
             register = got.register
-            box = area; boxFast = fast; units = got.all
+            box = area; boxFast = fast; units = german + got.more
             askAgainAt = SystemClock.elapsedRealtime() + if (got.register == null) RETRY_MS else REFRESH_MS
             job = null
             show()
@@ -71,11 +74,11 @@ internal class ChargerMap(private val n: NavEngine) {
     }
 
     /** [register] is null when it couldn't be asked. */
-    private class Found(val register: List<ChargerSite>?, val all: List<ChargerSite>)
+    private class Found(val register: List<ChargerSite>?, val more: List<ChargerSite>)
 
     private fun find(area: MapBox, fast: Boolean, known: List<ChargerSite>?): Found {
         val reg = known ?: try { if (n.online()) ChargerInfo.inBox(n.prefs, area, fast) else null } catch (e: Exception) { softFail(e); null }
-        val out = ArrayList(LiveCounts.german(reg.orEmpty()))
+        val out = ArrayList<ChargerSite>()
         if (abroad) {
             val more = NdwChargers.inBox(n.ctx, area) + BruChargers.inBox(n.ctx, area) + LiveCounts.french(n.ctx, FrChargers.inBox(n.ctx, area))
             out += if (fast) more.filter { it.kw == null || it.kw >= FAST_KW } else more

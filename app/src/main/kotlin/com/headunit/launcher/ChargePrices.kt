@@ -17,8 +17,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  * (MobiData BW's open charge point database, all of Germany, no key), else your own usual price. Asked for a few chargers at a time.
  */
 internal object ChargePrices {
-    /** [perKwh] with tax; [fee]: once for each charge; [own]: from your settings, not published. */
-    class Price(val perKwh: Double, val fee: Double = 0.0, val own: Boolean = false)
+    /** [perKwh] with tax; [fee]: once for each charge; [own]: from your settings, not published; [minutes]: what each minute costs from which one on, in order. */
+    class Price(val perKwh: Double, val fee: Double = 0.0, val own: Boolean = false, val minutes: List<Pair<Int, Double>> = emptyList()) {
+        /** What standing there for [min] minutes adds. */
+        fun byTime(min: Int): Double = minutes.withIndex().sumOf { (i, m) -> (minOf(min, minutes.getOrNull(i + 1)?.first ?: Int.MAX_VALUE) - m.first).coerceAtLeast(0) * m.second }
+        /** The whole charge: [kwh] in [min] minutes. */
+        fun total(kwh: Double, min: Int): Double = perKwh * kwh + fee + byTime(min)
+    }
 
     private const val URL = "https://api.mobidata-bw.de/ocpdb/api/public/datex/v3.5/json/static"
     /** The feed covers Germany. */
@@ -78,15 +83,16 @@ internal object ChargePrices {
     private fun priceOf(rate: JSONObject): Price? {
         if (rate.optJSONObject("ratePolicy")?.optString("value") != "adHoc" || rate.optJSONArray("applicableCurrency")?.optString(0).let { !it.isNullOrEmpty() && it != "EUR" }) return null
         val a = rate.optJSONArray("energyPrice") ?: return null
-        var kwh = 0.0; var fee = 0.0
+        var kwh = 0.0; var fee = 0.0; val steps = java.util.TreeMap<Int, Double>()
         for (i in 0 until a.length()) {
             val o = a.optJSONObject(i) ?: continue
             // (left open whether tax is in it: taken as the price to pay. Without a rate it's Germany's 19 %)
             val tax = if (o.has("taxIncluded") && !o.isNull("taxIncluded") && !o.optBoolean("taxIncluded")) 1.0 + o.optDouble("taxRate", 19.0).let { if (it.isNaN()) 19.0 else it } / 100.0 else 1.0
             val v = o.optDouble("value", 0.0) * tax
-            when (o.optJSONObject("priceType")?.optString("value")) { "pricePerKWh" -> kwh = maxOf(kwh, v); "flatRate" -> fee = maxOf(fee, v) }
+            when (o.optJSONObject("priceType")?.optString("value")) { "pricePerKWh" -> kwh = maxOf(kwh, v); "flatRate" -> fee = maxOf(fee, v)
+                "pricePerMinute" -> (o.optJSONObject("timeBasedApplicability")?.optInt("fromMinute", 0) ?: 0).let { from -> steps[from] = maxOf(steps[from] ?: 0.0, v) } }
         }
-        return if (kwh in 0.05..3.0) Price(kwh, fee.takeIf { it <= 20.0 } ?: 0.0) else null
+        return if (kwh in 0.05..3.0) Price(kwh, fee.takeIf { it <= 20.0 } ?: 0.0, minutes = if (steps.values.any { it in 0.001..5.0 }) steps.map { (m, v) -> m to (v.takeIf { it <= 5.0 } ?: 0.0) } else emptyList()) else null
     }
 
     /** The price at the points a car would use: the fast ones when the charger is known as fast; of several networks at one place the middle one. */
@@ -110,6 +116,12 @@ internal object ChargePrices {
         if (name.length < 2 || v == null) null else name to v
     }
 
-    fun perKwh(p: Price): String = money(p.perKwh) + "/kWh"
+    fun perKwh(p: Price): String = money(p.perKwh) + "/kWh" + minuteText(p)
+    /** " + 0,24 €/Min. ab 30 Min.", for the first minutes that cost anything. */
+    private fun minuteText(p: Price): String {
+        val (from, v) = p.minutes.firstOrNull { it.second > 0.0 } ?: return ""
+        val after = if (from == 0) "" else if (from % 60 == 0) Lang.t(" ab ${from / 60} Std.", " after ${from / 60} h") else Lang.t(" ab $from Min.", " after $from min")
+        return " + " + money(v) + Lang.t("/Min.", "/min") + after
+    }
     fun money(v: Double): String = String.format(L.locale, "%.2f €", v)
 }

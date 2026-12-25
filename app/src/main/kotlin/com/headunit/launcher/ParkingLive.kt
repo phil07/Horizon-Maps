@@ -115,6 +115,9 @@ internal object ParkingLive {
         return parseMobidata(Http.text(url, connectMs = 6000, readMs = 10_000, what = "MobiData BW"), System.currentTimeMillis())
     }
 
+    private fun forLorriesOnly(a: org.json.JSONArray?): Boolean =
+        a != null && a.length() > 0 && (0 until a.length()).all { a.optJSONObject(it).let { r -> r?.optString("type") == "TRUCK" && r.isNull("capacity") } }
+
     /** ParkAPI v3: live counts only when they're under 2 hours old (some feeds stopped long ago). */
     internal fun parseMobidata(body: String, now: Long): List<Garage> {
         val arr = JSONObject(body).optJSONArray("items") ?: return emptyList()
@@ -123,6 +126,8 @@ internal object ParkingLive {
             val x = arr.optJSONObject(i) ?: continue
             val type = x.optString("type")
             if (type !in PARK_TYPES) continue
+            // (the rest areas' lorry bays are listed as parking for cars, with this the only sign of it)
+            if (forLorriesOnly(x.optJSONArray("restrictions"))) continue
             val total = x.optInt("capacity", 0)
             // the small car parks only clutter the map (a dozen spaces behind a shop)
             if (total in 1..19) continue

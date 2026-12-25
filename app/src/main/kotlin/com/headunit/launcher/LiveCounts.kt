@@ -1,32 +1,33 @@
 package com.headunit.launcher
 
 import android.content.Context
-import org.json.JSONObject
 
 /**
- * How many charge points are free now, from the public feeds that need no key: Baden-Württemberg (MobiData BW, by the station's number in
- * Germany's register) and France (transport.data.gouv.fr, by the charge point's number). The Dutch counts are in their file already.
+ * How many charge points are free now, for the chargers on the map, from the public feeds that need no key: Germany ([GermanLive], by where
+ * they are) and France (transport.data.gouv.fr, by the charge point's number). The Dutch counts are in their file already.
  */
 internal object LiveCounts {
-    private const val BW_URL = "https://api.mobidata-bw.de/ocpdb/api/public/datex/v3.5/json/realtime"
-    private const val BW_TTL_MS = 3 * 60_000L
-    private val BW = MapBox(47.5, 7.4, 49.8, 10.5)
-
     // (10 MB each time and not compressed, so not more often)
     private val frFile = FileFetch("fr_live.csv", "https://transport.data.gouv.fr/resources/84098/download", 10 * 60_000L) { input, w -> input.bufferedReader().copyTo(w) }
 
     /** A station's free points and the points whose state is known. */
     class Count(val free: Int, val known: Int)
 
-    @Volatile private var bw: Map<String, Count> = emptyMap()
-    private var bwAt = 0L
-    private var bwTried = 0L
+    /** Germany's register stations in [sites] with their free points, where their network says, those nearest [mid] first. Never throws. Blocking. */
+    fun german(sites: List<ChargerSite>, mid: LL): List<ChargerSite> = try {
+        val live = GermanLive.networks(sites.map { it.pos }.sortedBy { Geo.dist(it, mid) })
+        german(sites, live)
+    } catch (e: Exception) { softFail(e); sites }
 
-    /** Germany's register stations in [sites] with their free points, where the feed has them. Never throws. Blocking. */
-    fun german(sites: List<ChargerSite>): List<ChargerSite> {
-        if (sites.none { it.pos in BW }) return sites
-        val live = bwCounts()
-        return if (live.isEmpty()) sites else sites.map { s -> s.with(s.ids.mapNotNull { live[it] }) }
+    fun german(sites: List<ChargerSite>, live: List<LiveChargers.Network>): List<ChargerSite> {
+        if (live.isEmpty()) return sites
+        // (the register lists each unit of a place separately: the place is matched, not one of its units)
+        val places = sites.indices.groupBy { sites[it].pos }.values.toList()
+        val got = LiveChargers.match(places.map { l -> sites[l[0]].pos to l.mapNotNull { sites[it].op }.distinct().joinToString(" ") }, live)
+        val out = sites.toMutableList()
+        // (its strongest unit gets the figures: [ChargerSite.merge] counts the units that have some)
+        for ((i, v) in got) { val best = places[i].maxBy { sites[it].kw ?: -1 }; out[best] = sites[best].copy(free = v.first, total = v.second) }
+        return out
     }
 
     /** France's stations in [sites] with their free points. Never throws. Blocking. */
@@ -43,33 +44,6 @@ internal object LiveCounts {
     private fun ChargerSite.with(c: List<Count>): ChargerSite {
         val known = c.sumOf { it.known }
         return if (known == 0) this else copy(free = c.sumOf { it.free }, total = known)
-    }
-
-    @Synchronized
-    private fun bwCounts(): Map<String, Count> {
-        val now = System.currentTimeMillis()
-        if (now - bwTried !in 0..BW_TTL_MS) {
-            bwTried = now
-            try { bw = parseBw(Http.text(BW_URL, what = "MobiData BW")); bwAt = now } catch (e: Exception) { softFail(e) }
-        }
-        return if (now - bwAt < ChargerFile.LIVE_FOR_MS) bw else emptyMap()
-    }
-
-    fun parseBw(text: String): Map<String, Count> {
-        val out = HashMap<String, Count>()
-        val sites = JSONObject(text).getJSONObject("payload").getJSONObject("aegiEnergyInfrastructureStatusPublication").optJSONArray("energyInfrastructureSiteStatus") ?: return out
-        for (i in 0 until sites.length()) {
-            val stations = sites.optJSONObject(i)?.optJSONArray("energyInfrastructureStationStatus") ?: continue
-            for (k in 0 until stations.length()) {
-                val st = stations.optJSONObject(k) ?: continue
-                val id = st.optJSONObject("reference")?.optString("idG").orEmpty()
-                val points = st.optJSONArray("refillPointStatus") ?: continue
-                val states = (0 until points.length()).map { points.optJSONObject(it)?.optJSONObject("aegiRefillPointStatus")?.optJSONObject("status")?.optString("value").orEmpty() }
-                    .filter { it.isNotEmpty() && it != "unknown" }
-                if (id.isNotEmpty()) out[id] = Count(states.count { it == "available" }, states.size)
-            }
-        }
-        return out
     }
 
     /** Charge point -> free now, for the [wanted] ones whose state is known. */

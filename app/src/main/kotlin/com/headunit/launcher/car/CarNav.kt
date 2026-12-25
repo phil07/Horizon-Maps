@@ -452,7 +452,10 @@ class CarNavSession : Session() {
         engine.isCar = true
         engine.carHidden = !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         ClusterLink.engine = engine
-        // (the app's own short messages don't show on the car screen: a tapped number-plate camera says what it is with Android Auto's)
+        // the app's own short messages ("Route failed…", "No signal…"), shown by Android Auto
+        val toasts = CarToasts(carContext) { engine.carHidden }
+        engine.onToast = { msg, ms -> toasts.show(msg, ms) }
+        // (a tapped number-plate camera says what it is with Android Auto's)
         map.onAlprTap = { who -> try { androidx.car.app.CarToast.makeText(carContext, L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (e: Exception) { } }
         // one of your own reports tapped: what it is, with Remove / Keep
         map.onReportTap = { p ->
@@ -1430,7 +1433,7 @@ class RemoveReportScreen(carContext: CarContext, private val engine: NavEngine, 
     override fun onGetTemplate(): Template {
         val remove = Action.Builder().setTitle(L.t("Remove"))
             .setBackgroundColor(androidx.car.app.model.CarColor.RED)
-            .setOnClickListener { try { engine.removeReport(r) } catch (e: Exception) { }; try { androidx.car.app.CarToast.makeText(carContext, L.t("Report removed"), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (e: Exception) { }; screenManager.pop() }
+            .setOnClickListener { try { engine.removeReport(r) } catch (e: Exception) { }; screenManager.pop() }
             .build()
         val keep = Action.Builder().setTitle(L.t("Keep")).setOnClickListener { screenManager.pop() }.build()
         return androidx.car.app.model.MessageTemplate.Builder(engine.reportAge(r))
@@ -1459,8 +1462,9 @@ class LimitReportScreen(carContext: CarContext, private val holder: CarHolder) :
 
     private fun send(v: Int?) {
         val e = holder.engine
-        val msg = if (e == null) L.t("The map is still starting") else if (e.fix == null) L.t("Waiting for GPS") else { e.reportLimit(v); com.headunit.launcher.Lang.t("Danke für die Meldung", "Thanks for the report") }
-        try { androidx.car.app.CarToast.makeText(carContext, msg, androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
+        val msg = if (e == null) L.t("The map is still starting") else if (e.fix == null) L.t("Waiting for GPS") else { e.reportLimit(v); null }
+        // (what came of the report is said by the engine)
+        if (msg != null) try { androidx.car.app.CarToast.makeText(carContext, msg, androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
         screenManager.popToRoot()
     }
 }
@@ -1515,7 +1519,6 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
             return
         }
         try { e.report(kind) } catch (x: Exception) { }
-        try { androidx.car.app.CarToast.makeText(carContext, L.t("{0} report saved here", e.reportName(kind)), androidx.car.app.CarToast.LENGTH_SHORT).show() } catch (x: Exception) { }
         screenManager.pop()
     }
 }

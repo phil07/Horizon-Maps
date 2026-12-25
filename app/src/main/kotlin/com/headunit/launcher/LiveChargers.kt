@@ -36,9 +36,11 @@ internal object LiveChargers {
 
     /** Free and total for each of [spots] (where it is, and its name on the map) that a network says something recent about. Not for the main thread. */
     fun at(spots: List<Pair<LL, String>>): Map<Int, Pair<Int, Int>> {
-        if (!offered || spots.isEmpty()) return emptyMap()
-        fetch(spots.map { it.first }, 1.0)
-        return match(spots, recent())
+        if (spots.isEmpty()) return emptyMap()
+        val points = spots.map { it.first }; val german = GermanLive.networks(points)
+        if (!offered) return if (german.isEmpty()) emptyMap() else match(spots, german)
+        fetch(points, 1.0)
+        return match(spots, recent() + german)
     }
 
     /** Fetches what there is within [km] of [points], if it is time to. Not for the main thread. */

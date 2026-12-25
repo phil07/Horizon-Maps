@@ -121,10 +121,10 @@ class MainActivity : ComponentActivity() {
         // while a route runs, a foreground service keeps GPS and voice going in the background; it stops when the route ends
         lifecycleScope.launch {
             // (Settings › Alerts › Speed alert in the background: with no route, "" keeps the service and GPS going just for the alert)
-            snapshotFlow { if (guiding()) (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination") else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) "" else null }
+            snapshotFlow { if (guiding()) (engine.walk?.let { if (it.car) Lang.t("deinem Auto", "your car") else it.name } ?: engine.dest?.name ?: L.t("your destination")) else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) "" else null }
                 .distinctUntilChanged()
                 .collect { to ->
-                    if (to != null && hasLocation()) NavService.start(applicationContext, if (to.isEmpty()) "Speed alert on" else "Navigating to $to")
+                    if (to != null && hasLocation()) NavService.start(applicationContext, if (to.isEmpty()) Lang.t("Tempowarnung ist an", "Speed alert on") else L.t("Navigating to {0}", to))
                     else if (to == null && !RouteSync.carConnected()) {
                         // (not while Android Auto is showing the map: its location service is the same one, and stays on)
                         NavService.stop(applicationContext)
@@ -367,8 +367,8 @@ class MainActivity : ComponentActivity() {
         if (idleStopped) {
             idleStopped = false
             if (hasLocation()) {
-                if (guiding()) NavService.start(applicationContext, "Navigating to " + (engine.walk?.let { if (it.car) "your car" else it.name } ?: engine.dest?.name ?: "your destination"))
-                else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) NavService.start(applicationContext, "Speed alert on")
+                if (guiding()) NavService.start(applicationContext, L.t("Navigating to {0}", engine.walk?.let { if (it.car) Lang.t("deinem Auto", "your car") else it.name } ?: engine.dest?.name ?: L.t("your destination")))
+                else if (engine.prefs.b(PreferenceKeys.BG_SPEED_ALERT, false)) NavService.start(applicationContext, Lang.t("Tempowarnung ist an", "Speed alert on"))
             }
         }
         // the phone's location switch is off: ask once per start whether to turn it on (GitHub #520)

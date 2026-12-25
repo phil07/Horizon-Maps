@@ -52,7 +52,9 @@ class ParkingLiveTest {
             site(1, live + "12,\"realtime_data_updated_at\":\"2026-12-23T09:58:00Z\""),
             site(2, live + "12,\"realtime_data_updated_at\":\"2026-12-20T09:58:00Z\""),
             site(3, live + "0,\"realtime_data_updated_at\":\"2026-12-23T09:58:00Z\",\"realtime_opening_status\":\"CLOSED\""),
-            site(4, "")).joinToString(",") + "]}", now)
+            site(4, ",\"restrictions\":[{\"type\":\"WOMEN\",\"capacity\":10},{\"type\":\"TRUCK\"}]"),
+            // a rest area's lorry bays
+            site(5, ",\"restrictions\":[{\"type\":\"TRUCK\"}]")).joinToString(",") + "]}", now)
         assertEquals(listOf(12, null, 0, null), l.map { it.free })
         assertEquals(listOf(true, true, false, true), l.map { it.open })
         assertEquals("Mitte", l[0].name)
