@@ -1108,41 +1108,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** A blue round badge with a white car, for where you parked. */
-    private fun parkedBitmap(): Bitmap {
-        val n = 112
-        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        p.color = android.graphics.Color.argb(70, 0, 0, 0); c.drawCircle(n / 2f, n / 2f + 3f, n / 2f - 4f, p)
-        p.color = android.graphics.Color.WHITE; c.drawCircle(n / 2f, n / 2f, n / 2f - 6f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF"); c.drawCircle(n / 2f, n / 2f, n / 2f - 13f, p)
-        // a simple side-on car: body, cabin and two wheels
-        p.color = android.graphics.Color.WHITE
-        c.drawRoundRect(android.graphics.RectF(28f, 52f, 84f, 70f), 7f, 7f, p)
-        c.drawRoundRect(android.graphics.RectF(38f, 39f, 72f, 58f), 8f, 8f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF")
-        c.drawRoundRect(android.graphics.RectF(43f, 44f, 54f, 53f), 3f, 3f, p); c.drawRoundRect(android.graphics.RectF(57f, 44f, 67f, 53f), 3f, 3f, p)
-        p.color = android.graphics.Color.WHITE
-        c.drawCircle(40f, 72f, 7f, p); c.drawCircle(72f, 72f, 7f, p)
-        p.color = android.graphics.Color.parseColor("#2F6BDF")
-        c.drawCircle(40f, 72f, 3f, p); c.drawCircle(72f, 72f, 3f, p)
-        return bmp
-    }
+    /** Where you parked: a pin like the report ones, with a car. */
+    private fun parkedBitmap(): Bitmap = ReportArt.pin(ReportArt.PARKED, 128)
 
-    private fun pinBitmap(): Bitmap {
-        val bmp = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val path = Path().apply {
-            addCircle(48f, 44f, 34f, Path.Direction.CW)
-            moveTo(22f, 66f); lineTo(48f, 120f); lineTo(74f, 66f); close()
-        }
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); setShadowLayer(8f, 0f, 4f, 0x66000000) })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEA4335.toInt(); style = Paint.Style.FILL })
-        c.drawCircle(48f, 44f, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8C1D18.toInt() })
-        c.drawCircle(48f, 44f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        return bmp
-    }
+    /** The destination's pin, with a chequered flag; [plain]: the spot you tapped or held on the map, with a dot. */
+    private fun pinBitmap(plain: Boolean = false): Bitmap = ReportArt.pin(if (plain) ReportArt.SPOT else ReportArt.FINISH, 116)
 
     private var locatorCache: Pair<String, Bitmap>? = null
 
@@ -1413,6 +1383,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var lightScale = 1.0
     // on the car screen the traffic lights and the faster-route cards are drawn about 30% larger: they were too small to read (GitHub #517)
     private val carBoost: Double get() = if (onCar) 1.3 else 1.0
+    /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
+    private val lightK: Double get() = 1.15 * lightScale * carBoost
     fun setLightSize(pct: Int) {
         val v = pct.coerceIn(40, 150) / 100.0
         if (v == lightScale) return
@@ -1422,7 +1394,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sizeFurniture()
         refreshSigns()
     }
-    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 }) * lightScale * carBoost
+    private fun sigSize() = Furniture.sizeAt(Furniture.SIGNAL_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 }) * lightK
     private fun lampSize() = Furniture.sizeAt(Furniture.LAMP_SIZE, try { camState().zoom } catch (e: Throwable) { 16.0 })
     private var furnZoom = -1.0
 
@@ -1439,7 +1411,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val furnLampIds = arrayOf("dl-lamp-post", "dl-lamp-light")
         val ts = Furniture.sizeAt(treeSize, z)
         val s0 = Furniture.sizeAt(Furniture.SIGNAL_SIZE, z); val cv = Value(listOf(Value(s0), Value(s0), Value(s0)))
-        val s = s0 * lightScale * carBoost; val sv = Value(listOf(Value(s), Value(s), Value(s)))
+        val s = s0 * lightK; val sv = Value(listOf(Value(s), Value(s), Value(s)))
         val l = Furniture.sizeAt(Furniture.LAMP_SIZE, z); val lv = Value(listOf(Value(l), Value(l), Value(l)))
         try {
             for (id in furnSigIds) if (st.styleLayerExists(id)) st.setStyleLayerProperty(id, "model-scale", sv)
@@ -1475,7 +1447,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var crossings: List<Triple<LL, Double, Boolean>> = emptyList()
     /** Speed bumps and raised tables on the active route, from the same OpenStreetMap lookup as route warnings. */
     private var speedBumps: List<LL> = emptyList()
-    private fun speedBumpFeats(): List<Feature> = speedBumps.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    /** The country puts its warning signs on yellow diamonds (the Americas, Ireland, Australia...) rather than red triangles. */
+    private var bumpDiamond = false
+    private fun speedBumpFeats(): List<Feature> = speedBumps.map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).also { f -> f.addStringProperty("img", if (bumpDiamond) "dl-bump-d" else "dl-bump") } }
 
     private fun zebraFeats(): List<Feature> = crossings.map { (p, b, _) ->
         Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("r", b) }
@@ -1636,8 +1610,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Speed-bump markers on the route. This reuses the route's existing hazard lookup; it makes no extra network request. */
-    fun setSpeedBumps(list: List<LL>) {
+    fun setSpeedBumps(list: List<LL>, diamond: Boolean = false) {
         main0.post {
+            bumpDiamond = diamond
             speedBumps = list
             try { srcM("dl-bumps")?.featureCollection(FeatureCollection.fromFeatures(speedBumpFeats())) } catch (e: Throwable) { }
         }
@@ -1675,9 +1650,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** Yellow warning diamond with a black raised-hump symbol, kept small so it does not clutter the route. */
-    private fun speedBumpBitmap(): Bitmap {
+    /** The country's warning sign for a speed bump, a red triangle or a yellow [diamond], kept small so it does not clutter the route. */
+    private fun speedBumpBitmap(diamond: Boolean): Bitmap {
         val s = 72
+        if (!diamond) return Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888).also { b ->
+            // the red triangle, drawn like the Give Way sign beside it
+            val c = Canvas(b)
+            fun triangle(inset: Float) = Path().apply { moveTo(s / 2f, 4f + inset); lineTo(s - 4f - inset * 0.9f, s - 7f - inset * 0.55f); lineTo(4f + inset * 0.9f, s - 7f - inset * 0.55f); close() }
+            fun p(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+            c.drawPath(triangle(0f), p(0xFFFFFFFF.toInt()).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
+            c.drawPath(triangle(0f), p(0xFFD71920.toInt()))
+            c.drawPath(triangle(11.5f), p(0xFFFFFFFF.toInt()))
+            // the hump, solid
+            c.drawPath(Path().apply { moveTo(20f, 55f); cubicTo(28f, 55f, 28f, 39f, 36f, 39f); cubicTo(44f, 39f, 44f, 55f, 52f, 55f); close() }, p(0xFF202124.toInt()))
+        }
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         fun diamond(inset: Float) = Path().apply {
@@ -3027,6 +3013,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         sigRoute = route
         val token = ++signalToken
         signalBusy = true; signalErr = ""; signalStage = "finding lights along the route…"
+        // the cameras are known already with the world list: shown now, not when the first stretch has been searched
+        if (SpeedCams.ready) { val c = synchronized(sigLock) { ArrayList(camAll.values) }; main0.post { try { onRouteCameras?.invoke(c) } catch (e: Throwable) { } } }
         Thread {
             try {
                 // points every ~50 m along the route
@@ -3083,7 +3071,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         }
                     }
                     val packLights = fromPack("signals.tsv")
-                    val packCams = fromPack("cameras.tsv")
+                    // (the world list has the route's cameras already, newer than a downloaded area's)
+                    val packCams = if (SpeedCams.ready) emptyList() else fromPack("cameras.tsv")
                     if (whole != null && (packLights != null || packCams != null)) usedPack = true
                     if (whole != null && packLights != null && packCams != null) { found = packLights; foundCams = packCams }
                     else for (attempt in 0 until 5) {
@@ -3326,9 +3315,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Throwable) { beacon3dOn = false; android.util.Log.w("MapBinding", "3D beacons: ${e.message}") }
         mirrorBeacons()
         // speed bumps and raised tables on the active route, from the same OpenStreetMap data as the warnings
-        addImg(st, "dl-bump", speedBumpBitmap())
+        addImg(st, "dl-bump", speedBumpBitmap(false)); addImg(st, "dl-bump-d", speedBumpBitmap(true))
         addS(st, GeoJsonSource.Builder("dl-bumps").featureCollection(keep("dl-bumps", FeatureCollection.fromFeatures(speedBumpFeats()))).build())
-        addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage("dl-bump").iconAllowOverlap(true).iconIgnorePlacement(true)
+        addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-bump") { signSize("dl-bump", SIGN_SMALL) }).minZoom(14.0))
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
@@ -3433,7 +3422,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage("dl-signal").iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             // (a tall, narrow picture: a bit narrower than the round signs, so it isn't taller than them by much)
-            .iconSize(sized("dl-signals") { signSize("dl-signal", 16.0 * lightScale * carBoost, routeMin = lightScale >= 1.0) })
+            .iconSize(sized("dl-signals") { signSize("dl-signal", 19.5 * lightScale * carBoost, routeMin = lightScale >= 1.0) })
             .iconAnchor(IconAnchor.BOTTOM))
         // speed cameras, roadworks and closures on the route
         for ((kind, nm) in hazardNames.withIndex()) addImg(st, nm, hazardBitmap(kind))
@@ -3473,6 +3462,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-cams") { camsSize() }).minZoom(12.0))
+        // zoomed further out, and on the route overview: only the cameras on your route, a little smaller the further out it is
+        addL(st, SymbolLayer("dl-cams-far", "dl-cams").filter(Expression.has("way"))
+            .iconImage(Expression.switchCase(Expression.eq(Expression.get("rl"), lit(1)), Expression.literal("dl-hz-camrl"), Expression.literal("dl-hz-cam")))
+            .iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-cams-far") { camsFarSize() }).maxZoom(12.0))
         // (the report pins stand on their tail's tip; the fixed camera's round sign sits on its middle as before)
         addL(st, SymbolLayer("dl-hazards", "dl-hazards")
             .iconAnchor(Expression.switchCase(Expression.eq(Expression.get("img"), Expression.literal("dl-hz-cam")), Expression.literal("center"), Expression.literal("bottom")))
@@ -3494,7 +3489,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-lanesign-l", "dl-lanesign").iconImage("dl-lanesign").iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(false).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(zoomed(1.0, 13 to 0.45, 16 to 0.7, 18 to 0.9)))
-        addL(st, SymbolLayer("dl-parked-l", "dl-parked").iconImage("dl-car-pin").iconAllowOverlap(true).iconIgnorePlacement(true)
+        addL(st, SymbolLayer("dl-parked-l", "dl-parked").iconImage("dl-car-pin").iconAnchor(IconAnchor.BOTTOM).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0).iconSize(zoomed(1.0, 10 to 0.4, 15 to 0.55, 18 to 0.7)))
         // your favourites as stars, with their names from zoom 10
         favImgs.clear()
@@ -3572,9 +3567,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconImage(Expression.get("img")).iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(false).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT)
-            // (sized with the screen like the other signs: 46 of the app's own units tall at close zoom, about 30% smaller than it was,
-            // and the picture is 130 units tall at full size; joel941703-hash, #444)
-            .iconSize(sized("dl-live-bub") { zoomed(1.0, 9 to 46.0 * 0.9 * kEff * carBoost / 130.0, 14 to 46.0 * kEff * carBoost / 130.0, 18 to 46.0 * 1.12 * kEff * carBoost / 130.0) }))
+            // (sized with the screen like the other signs, joel941703-hash, #444; the picture is drawn at twice its size)
+            .iconSize(sized("dl-live-bub") { (AltCard.K * kEff * carBoost / 2.0).let { k -> zoomed(1.0, 9 to k * 0.9, 14 to k, 18 to k * 1.12) } }))
         // "See all locations": a dotted line from you to the one picked, and every branch as its logo with the drive time
         addL(st, LineLayer("dl-chain-line", "dl-chain-line").lineColor("#4C8DFF").lineWidth(5.0).lineOpacity(0.9)
             .lineCap(LineCap.ROUND).lineDasharray(listOf(0.1, 2.2)).lineEmissiveStrength(1.0))
@@ -3591,7 +3585,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconSize(zoomed(1.0, 9 to 0.75, 13 to 0.9, 16 to 1.0)))
         pushJams()
         // the spot you tapped or held on the map (while its card is open): the destination's red pin, a little smaller
-        addImg(st, "dl-tap-pin", pinBitmap())
+        addImg(st, "dl-tap-pin", pinBitmap(plain = true))
         addL(st, SymbolLayer("dl-tap-l", "dl-tap").iconImage("dl-tap-pin").iconAnchor(IconAnchor.BOTTOM)
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             .iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconSize(0.48))
@@ -4623,13 +4617,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    fun setCameras(list: List<LL>) {
-        main0.post { if (list != cams) { cams = list; pushCams() } }
+    /** The cameras to show; the first [far] are on your route, and show however far out the map is. */
+    fun setCameras(list: List<LL>, far: Int = 0) {
+        main0.post { if (list != cams || far != camsFar) { cams = list; camsFar = far; pushCams() } }
     }
+    private var camsFar = 0
 
     private fun pushCams() {
         val s = srcM("dl-cams") ?: return
-        try { s.featureCollection(FeatureCollection.fromFeatures(cams.map { c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f -> if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1) } })) } catch (e: Exception) { }
+        try { s.featureCollection(FeatureCollection.fromFeatures(cams.mapIndexed { i, c -> Feature.fromGeometry(Point.fromLngLat(c.lon, c.lat)).also { f ->
+            if (Overpass.isRedLight(c)) f.addNumberProperty("rl", 1); if (i < camsFar) f.addNumberProperty("way", 1) } })) } catch (e: Exception) { }
         // the 3D cameras face you (turned towards where you are now), standing at your own side's kerb
         val m = srcM("dl-cams-m") ?: return
         try {
@@ -4740,6 +4737,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val st = style ?: return
         if (camDetail() != before) { addImg(st, "dl-hz-cam", cameraBitmap()); addImg(st, "dl-hz-camrl", cameraBitmap(true)) }
         try { if (st.styleLayerExists("dl-cams")) (layer("dl-cams") as? SymbolLayer)?.iconSize(camsSize()) } catch (e: Throwable) { }
+        try { if (st.styleLayerExists("dl-cams-far")) (layer("dl-cams-far") as? SymbolLayer)?.iconSize(camsFarSize()) } catch (e: Throwable) { }
         pushHazards()
     }
     /** How many times over the camera badge is drawn: twice over (for sharpness) once it's set above 150%. */
@@ -4747,6 +4745,11 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Every camera around you: the badge's size by zoom, times the setting. */
     // (the camera badge a little bigger than the other signs, as it always was, times its size setting)
     private fun camsSize(): Expression = signSize("dl-hz-cam", SIGN_CAM * camScale)
+    /** The same size where that layer takes over, down to two thirds of it. */
+    private fun camsFarSize(): Expression {
+        val full = signWidth(SIGN_CAM * camScale, 12.0, 1.0) / (imgW["dl-hz-cam"] ?: 48f).coerceAtLeast(4f)
+        return Expression.interpolate(Expression.linear(), Expression.zoom(), lit(7.0), lit(full * 0.66), lit(12.0), lit(full))
+    }
 
     // ---- the other signs on the route (roadworks, closures, hazards and reports): Settings > On the map > Hazard sign size ----
     // (sized with the screen at 100%, see signSize)
@@ -4978,59 +4981,22 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var liveTraffic: List<Int> = emptyList()
     private val bubImgs = HashSet<String>()
 
-    /** A rounded time bubble with a little tail: green when it is quicker, dark when it is slower. Drawn at 2x and shown at half size. */
-    /**
-     * The card on another route, like Google Maps: "4 min slower" or "3 min faster" in bold, and under it how its traffic compares
-     * with yours. Faster ones are green, the rest dark. A small point underneath sits on the route.
-     */
-    private fun bubbleBitmap(diff: Int, traffic: Int = 0): Bitmap {
-        val d = mapView.resources.displayMetrics.density * 2f
-        // (in the app's language: these were always English, so on a Polish unit the card said "1 min slower, Similar traffic", desko1973, #297)
-        val top = if (diff < 0) L.t("{0} min faster", -diff) else if (diff > 0) L.t("{0} min slower", diff) else L.t("Same time")
-        val sub = when (traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
-        // day: a light card with dark writing, like the rest of the day look; night: the dark card. A faster way is green in both
-        val day = !nightStyle
-        val green = diff < 0
-        val lightCard = day && !green
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0xFF14171C.toInt() else android.graphics.Color.WHITE; textSize = 16f * d; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0xFF59616D.toInt() else 0xE6FFFFFF.toInt(); textSize = 12.5f * d }
-        val tw = maxOf(tp.measureText(top), sp.measureText(sub))
-        val w = (tw + 26f * d).toInt(); val bh = 50f * d; val tail = 9f * d
-        val b = Bitmap.createBitmap(w + (6 * d).toInt(), (bh + tail + 6 * d).toInt(), Bitmap.Config.ARGB_8888)
-        // marked with the map's own screen density: left unmarked it took the phone's, so on the car screen (a lower density) the
-        // card came out about a third of its size and couldn't be read (desko1973, #240)
-        b.density = mapView.resources.displayMetrics.densityDpi
-        val c = Canvas(b)
-        val ox = 3f * d; val oy = 3f * d
-        // (the Horizon theme: as Mapbox's demo, a flat card with no edge, the quicker way blue, the others near-black, or white by day)
-        val hz = richRoute
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (green) (if (hz) 0xFF2F6BF6.toInt() else 0xFF1E9E5A.toInt()) else if (day) (if (hz) 0xFFFFFFFF.toInt() else 0xFFF7F8FB.toInt()) else if (hz) 0xFF1D1E23.toInt() else 0xFF2B3142.toInt() }
-        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (lightCard) 0x40141A24 else 0xE6FFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = (if (lightCard) 1.4f else 2.2f) * d }
-        val path = Path().apply {
-            addRoundRect(RectF(ox, oy, ox + w, oy + bh), 14f * d, 14f * d, Path.Direction.CW)
-            moveTo(ox + w / 2f - tail, oy + bh - 1); lineTo(ox + w / 2f, oy + bh + tail); lineTo(ox + w / 2f + tail, oy + bh - 1); close()
+    /** The card on another route ([AltCard]). */
+    private fun bubbleBitmap(diff: Int, traffic: Int, picked: Boolean): Bitmap =
+        AltCard.draw(mapView.resources.displayMetrics.density * 2f, !nightStyle, diff, traffic, picked).also {
+            // marked with the map's own screen density: left unmarked it took the phone's, so on the car screen (a lower density) the
+            // card came out about a third of its size and couldn't be read (desko1973, #240)
+            it.density = mapView.resources.displayMetrics.densityDpi
         }
-        // a soft shadow just under it
-        c.save(); c.translate(0f, 1.5f * d)
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) 0x30000000 else 0x40000000 })
-        c.restore()
-        c.drawPath(path, fill); if (!hz || lightCard) c.drawPath(path, edge)
-        c.drawText(top, ox + (w - tp.measureText(top)) / 2f, oy + 22f * d, tp)
-        // the traffic line, with a little coloured dot: green less, amber similar, red more
-        val dotCol = if (lightCard) when (traffic) { -1 -> 0xFF1E9E5A.toInt(); 1 -> 0xFFE0453A.toInt(); else -> 0xFFE09A00.toInt() }
-            else when (traffic) { -1 -> 0xFF5BE38F.toInt(); 1 -> 0xFFFF6B5E.toInt(); else -> 0xFFFFC94D.toInt() }
-        val sw = sp.measureText(sub); val dotR = 3.6f * d
-        val sx = ox + (w - (sw + dotR * 2 + 5f * d)) / 2f
-        c.drawCircle(sx + dotR, oy + 38f * d, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotCol })
-        c.drawText(sub, sx + dotR * 2 + 5f * d, oy + 42.5f * d, sp)
-        return b
-    }
+
+    /** How many screen pixels one unit of the card on another route is, as its layer draws it at close zoom. */
+    private val cardPx: Float get() = (AltCard.K * kEff * carBoost * pixelRatioUsed.coerceAtLeast(0.5f)).toFloat()
 
 
     /** The other ways to go, in grey, with a bubble on each saying how it compares. Empty lists clear them. */
     fun setLiveAlts(lines: List<List<LL>>, bubbles: List<LL>, diffs: List<Int>, traffic: List<Int> = emptyList()) {
         liveLines = lines; liveBubs = bubbles; liveDiffs = diffs; liveTraffic = traffic; cardSpots = emptyList()
-        main0.post { pushLive(); placeAltCards(true) }
+        cardRouteFor = null; main0.post { pushLive(); placeAltCards(true) }
     }
 
     // where each alternative's card is shown: moved along its line so it's always on screen (null when its line is off screen)
@@ -5044,10 +5010,23 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             else mbMap.pixelsForCoordinates(pts.map { Point.fromLngLat(it.lon, it.lat) })
         } catch (e: Throwable) { emptyList() }
 
+    /** The first part of a line, with a point at least every [step] metres. */
+    private fun fine(l: List<LL>, from: Int, step: Double, most: Int): List<LL> {
+        val out = ArrayList<LL>(most)
+        var i = from
+        while (i < l.size && out.size < most) {
+            if (i > from) {
+                val a = l[i - 1]; val b = l[i]; val n = (Geo.dist(a, b) / step).toInt().coerceAtMost(most)
+                for (k in 1..n) { if (out.size >= most) break; val f = k / (n + 1.0); out += LL(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f) }
+            }
+            out += l[i]; i++
+        }
+        return out
+    }
+
     /**
-     * Keeps every alternative's card on screen: the card goes on the first stretch of its line that's in the clear part of the map
-     * (not under the cards down the side, the buttons or the edges), as near the turn-off as possible. Checked a few times a second
-     * while the map moves and once when it stops.
+     * Puts each other route's card a little way along its own line (see [AltCard.places]). Checked a few times a second while the map
+     * moves and once when it stops.
      */
     private fun placeAltCards(now: Boolean) {
         if (liveLines.isEmpty()) return
@@ -5057,50 +5036,37 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
         if (w < 50 || h < 50) return
         val dp = mapView.resources.displayMetrics.density
-        // the card sits above its point, about 190 x 65 dp: keep the whole card on screen, clear of the round buttons down the side
-        val halfW = 100f * dp; val cardH = 68f * dp; val btn = 84f * dp
-        // first choice: the clear part of the map (not under the cards down the side or the top bar); else anywhere on screen
-        val side = w * 0.40f
-        val strict = floatArrayOf(
-            if (cardsMirrored) btn + halfW else side + halfW, h * 0.14f + cardH,
-            if (cardsMirrored) w - side - halfW else w - btn - halfW, h * 0.84f)
-        val loose = floatArrayOf(halfW + 12f * dp, cardH + 12f * dp, w - halfW - 12f * dp, h - 24f * dp)
-        // Each card sits a little way along its own line, not right at the branch point, so cards of other routes that leave the
-        // same junction in different directions don't pile on top of each other (as Google Maps does). It goes on the first spot 56 dp
-        // along that doesn't overlap a card already placed, moving further along its line when it would; none when the branch is off
-        // the screen.
-        val placed = ArrayList<FloatArray>()
-        val cw = 80f * dp; val ch = 52f * dp; val gap = 4f * dp
-        val spots = liveLines.map { line ->
-            if (line.isEmpty()) return@map null
-            val pts = line.take(220)
-            val px = pixels(pts)
-            if (px.size != pts.size) return@map null
-            fun ok(i: Int) = px[i].x.toFloat() >= loose[0] && px[i].x.toFloat() <= loose[2] && px[i].y.toFloat() >= loose[1] && px[i].y.toFloat() <= loose[3]
-            fun far(i: Int) = Math.hypot(px[i].x - px[0].x, px[i].y - px[0].y).toFloat()
-            if (!ok(0)) return@map null
-            fun rect(i: Int) = floatArrayOf(px[i].x.toFloat() - cw - gap, px[i].y.toFloat() - ch - gap, px[i].x.toFloat() + cw + gap, px[i].y.toFloat() + gap)
-            fun free(i: Int): Boolean { val r = rect(i); return placed.none { o -> r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1] } }
-            var first = -1; var clear = -1
-            for (i in 1 until pts.size) {
-                val d = far(i)
-                if (!ok(i)) { if (d >= 56f * dp) break else continue }
-                if (d < 56f * dp) continue
-                if (first < 0) first = i
-                if (free(i)) { clear = i; break }
-                if (d > 420f * dp) break
-            }
-            val pick = if (clear >= 0) clear else if (first >= 0) first else 0
-            placed += rect(pick)
-            pts[pick]
-        }
         val zoom = try { camState().zoom } catch (e: Throwable) { 15.0 }
+        val at0 = liveLines.firstOrNull { it.isNotEmpty() }?.first() ?: return
+        // (points about 12 dp apart on the screen: a straight road has none of its own for hundreds of metres)
+        val step = (156543.0 / 2 * Math.cos(Math.toRadians(at0.lat)) / Math.pow(2.0, zoom) * 12).coerceIn(1.0, 5000.0)
+        val lines = liveLines.map { fine(it, 0, step, 120) }
+        val m = main
+        if (cardRouteFor !== liveLines) { cardRouteFor = liveLines; cardRouteAt = m.indices.minByOrNull { Geo.dist(m[it], at0) } ?: -1 }
+        val route = if (cardRouteAt < 0) emptyList() else fine(m, (cardRouteAt - 6).coerceIn(0, m.size), step, 120)
+        val px = pixels(lines.flatten() + route)
+        if (px.size != lines.sumOf { it.size } + route.size) return
+        val all = px.map { AltCard.Px(it.x.toFloat(), it.y.toFloat()) }
+        var from = 0
+        val shape = lines.map { l -> all.subList(from, from + l.size).also { from += l.size } }
+        // (the card grows a little when zoomed right in)
+        val grown = cardPx * 1.06f; val btn = 72f * dp; val tallScreen = h > w
+        val area = AltCard.Area(w, h, dp) { x, y, half, tall ->
+            if (tallScreen) y - tall > h * 0.18f && y < h * 0.84f && (y < h * 0.42f || (if (cardsMirrored) x - half > btn else x + half < w - btn))
+            else y - tall > h * 0.06f && y < h * 0.84f && (if (cardsMirrored) x - half > btn && x + half < w * 0.6f else x - half > w * 0.4f && x + half < w - btn)
+        }
+        val before = lines.mapIndexed { k, l -> cardSpots.getOrNull(k)?.let { c -> l.indices.minByOrNull { Geo.dist(l[it], c) } } ?: -1 }
+        val half = lines.indices.map { AltCard.width(liveDiffs.getOrElse(it) { 0 }, liveTraffic.getOrElse(it) { 0 }) / 2f * grown }
+        val spots = AltCard.places(shape, all.subList(from, all.size), half, AltCard.H * grown, area, before).mapIndexed { k, i -> if (i < 0) null else lines[k][i] }
         val moved = spots.size != cardSpots.size || spots.indices.any { k ->
             val a = spots[k]; val b = cardSpots.getOrNull(k)
-            if (a == null || b == null) a != b else Geo.dist(a, b) > (if (zoom > 14) 25.0 else 150.0)
+            if (a == null || b == null) a != b else Geo.dist(a, b) > step
         }
         if (moved) { cardSpots = spots; pushCards() }
     }
+    // where on the route being driven the others leave it, worked out once for each set of them
+    private var cardRouteFor: List<List<LL>>? = null
+    private var cardRouteAt = -1
 
     /** Set by the screen: the cards are on the right (left-hand drive), so the clear part of the map is on the left. */
     var cardsMirrored = false
@@ -5120,7 +5086,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var pickedLive = -1
 
     /** Shows which other route has been tapped once ([i] its number; -1 for none). */
-    fun setPickedAlt(i: Int) { main0.post { if (pickedLive != i) { pickedLive = i; stylePicked() } } }
+    fun setPickedAlt(i: Int) { main0.post { if (pickedLive != i) { pickedLive = i; stylePicked(); pushCards() } } }
 
     private fun stylePicked() {
         val ly = layer("dl-live-alts-line") as? LineLayer ?: return
@@ -5144,13 +5110,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try {
             val fb = ArrayList<Feature>()
             val shown = ArrayList<Pair<Int, LL>>()
-            liveBubs.forEachIndexed { i, p0 ->
-                // the on-screen spot if it's been worked out, else the starting one; nothing when the whole line is off screen
-                val p = if (i < cardSpots.size) (cardSpots[i] ?: return@forEachIndexed) else p0
+            liveBubs.indices.forEach { i ->
+                // (nothing until its place is worked out, or when there's none on the screen)
+                val p = cardSpots.getOrNull(i) ?: return@forEach
                 val diff = liveDiffs.getOrElse(i) { 0 }
                 val tr = liveTraffic.getOrElse(i) { 0 }
-                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (richRoute) "-h" else ""}"
-                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr))
+                val nm = "dl-bub-$diff-$tr-${if (nightStyle) "n" else "d"}${if (i == pickedLive) "-p" else ""}"
+                if (bubImgs.add(nm)) addImg(st, nm, bubbleBitmap(diff, tr, i == pickedLive))
                 fb += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also { it.addNumberProperty("i", i); it.addStringProperty("img", nm) }
                 shown += i to p
             }
@@ -6321,7 +6287,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (a quick test first: a route can have hundreds of lights, and this runs as the arrow moves)
             if (abs(at.lat - me.lat) > 0.001 || abs(at.lon - me.lon) > 0.002 || Geo.dist(me, at) > 90.0) return false
             val q = try { pxFor(Point.fromLngLat(at.lon, at.lat)) } catch (e: Throwable) { return false }
-            val half = 18f * dens; val tall = 56f * dens * lightScale.toFloat()
+            val half = 21f * dens; val tall = 66f * dens * lightScale.toFloat()
             return q.x + half >= x && q.x - half <= x + w && q.y + 6f * dens >= y && q.y - tall <= y + h
         }
         if (over(signAt)) return true
@@ -7261,12 +7227,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (liveLines.isEmpty()) return false
         return try {
             val dp = mapView.resources.displayMetrics.density
-            // the cards first (about 190 x 65 dp, standing on their point): easy to hit while driving
+            // the cards first (standing on their point), with a little room round them: easy to hit while driving
             val cards = shownCards
             val cpx = pixels(cards.map { it.second })
+            val hw = AltCard.W / 2f * cardPx + 10 * dp; val hh = AltCard.H * cardPx + 10 * dp
             if (cpx.size == cards.size) for (k in cards.indices) {
                 val p = cpx[k]
-                if (sp.x >= p.x - 105 * dp && sp.x <= p.x + 105 * dp && sp.y >= p.y - 80 * dp && sp.y <= p.y + 12 * dp) { onAltTap?.invoke(cards[k].first); return true }
+                if (sp.x >= p.x - hw && sp.x <= p.x + hw && sp.y >= p.y - hh && sp.y <= p.y + 12 * dp) { onAltTap?.invoke(cards[k].first); return true }
             }
             // then the lines: the nearest one within about 30 dp of the tap
             val r = 30.0 * dp
@@ -7472,7 +7439,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         "dl-cams-m" to "camera", "dl-avg-cams" to "camera-avg")
     private val mirFurn = HashMap<String, DoubleArray>()
     /** A kind's extra size factor: the traffic lights and cameras follow the size set in Settings (and are larger on the car screen). */
-    private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else lightScale * carBoost
+    private fun furnK(kind: String) = if (kind == "lamp" || kind == "beacon") 1.0 else if (kind.startsWith("camera")) lightScale * carBoost else lightK
     /** Whether a kind of street model is switched on (Settings > 3D street furniture). */
     private fun furnShown(kind: String) = when (kind) {
         "lamp" -> lampsOn

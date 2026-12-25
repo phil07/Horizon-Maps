@@ -220,6 +220,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var tripFrom: LL? = null
     /** A short, quiet piece of advice for the conditions ("Heavy rain · take it steady"), or null. */
     var advice by mutableStateOf<String?>(null)
+    /** What it is about ("fog", "rain", "storm", "ice", "snow"), for its picture. */
+    var adviceKind by mutableStateOf("rain")
     private var adviceAt = 0L
 
     /** Flying over the chosen route in 3D (Fly over route): the start countdown waits while it plays. */
@@ -377,7 +379,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var avgOverWarned = false
     private val avgAlerted = HashSet<Long>()
     private val hzAlerted = HashSet<String>()
-    private var lastBumpAt = 0L
+    /** The route's speed bumps in runs ([BumpWarn]), worked out once for each time the route's warnings are placed. */
+    private var bumpRuns: List<BumpWarn.Run> = emptyList()
+    private var bumpRunsFor: Any? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
     private var crossShownSig = 0
@@ -817,6 +821,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 planned = PlannedTrip(Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo"))), o.getLong("a"), o.getLong("l"))
         } catch (e: Exception) { }
         if (planned != null) watchPlanned()
+        // the world's speed cameras: read straight away, downloaded once and refreshed every two weeks (tried again while there's no signal)
+        scope.launch {
+            withContext(Dispatchers.IO) { SpeedCams.load(ctx) }
+            delay(5_000)
+            while (true) {
+                val got = SpeedCams.version
+                if (online()) withContext(Dispatchers.IO) { try { SpeedCams.fetch(ctx) } catch (e: Exception) { } }
+                if (SpeedCams.version != got) { camAt = 0L; camPos = null }
+                if (!SpeedCams.needsRefresh(ctx)) break
+                delay(600_000)
+            }
+        }
         // clean air zones are downloaded once and refreshed monthly
         scope.launch {
             delay(15_000)
@@ -939,7 +955,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** Puts an alert on screen as a prominent banner. */
     /**
      * Shows a pop-up, one at a time. Only speed cameras, sharp bends and traffic jams pop up unless Settings › Alerts › Other
-     * warnings as pop-ups is on (the rest are still said or chimed as set): with everything popping up there was too much to take
+     * warnings as pop-ups is on (speed bumps and stop signs do too: they only chime, and a chime alone doesn't say what for; the rest are still said or chimed as set): with everything popping up there was too much to take
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
@@ -960,7 +976,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
     private fun popupAllowed(kind: String): Boolean =
-        kind == "camera" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
+        kind == "camera" || kind == "bump" || kind == "stop" || kind.startsWith("bend") || kind == "jam" || kind == "limit" || kind == "wrongway" || prefs.b(PreferenceKeys.ALL_POPUPS, false)
     /** Pop-ups waiting for the one on screen to go, with when they came. */
     private val alertQueue = ArrayDeque<Pair<AlertInfo, Long>>()
     private fun showAlert(a: AlertInfo) {
@@ -983,7 +999,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             while (alertQueue.isNotEmpty()) {
                 val (a, at) = alertQueue.removeFirst()
                 // (a bend's "take it at" stays true until you're through it, which takes it off the list; the rest go stale)
-                if (a.kind.startsWith("bend") || now - at < 12_000L) { showAlert(a); return@launch }
+                if (a.kind.startsWith("bend") || now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)) { showAlert(a); return@launch }
             }
         }
     }
@@ -1003,6 +1019,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // engine each time the phone is plugged in, and the old one must not keep going in the background
         try { scope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
         try { toneGen?.release() } catch (e: Exception) { }; toneGen = null
+        // (Android holds on to it, and with it this whole engine and its map, for as long as the app runs)
+        netCallback?.let { try { (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(it) } catch (e: Exception) { } }; netCallback = null
     }
 
     fun toast(msg: String, ms: Long = 4000) {
@@ -1288,16 +1306,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     private var netWatching = false
+    private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
     /** Switches between the online and downloaded map by itself when the connection comes or goes. */
     fun watchNetwork() {
         if (netWatching) return
         netWatching = true
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            val c = object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) { mapGaps = false; scope.launch { delay(2000); applyStyle(lastDark); checkForUpdate(); checkDataUpdates(); completeShortRoute() } }
                 override fun onLost(network: android.net.Network) { scope.launch { delay(800); applyStyle(lastDark) } }
-            })
+            }
+            cm.registerDefaultNetworkCallback(c); netCallback = c
         } catch (e: Exception) { }
     }
 
@@ -3406,6 +3426,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (prefs.b(PreferenceKeys.AVOID_TRAIN, false)) "carTrains" else null,
             if (prefs.b(PreferenceKeys.AVOID_UNPAVED, true)) "unpavedRoads" else null,
         )
+        Vehicle.avoid = TomTomRest.avoid
         TomTomRest.routeType = if (Vehicle.curvy) "thrilling" else if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
         // electric: TomTom's eco route for an electric car uses the least battery, from how much the car uses at different speeds
         TomTomRest.evParams = if (isEv && prefs.b(PreferenceKeys.ROUTE_ECO, false)) {
@@ -4849,13 +4870,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
-        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty()) { cameras = emptyList(); map.setCameras(emptyList()) }; camPos = null; return }
+        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
             camAt = now; camPos = p.pos
             // the cameras within 6 km: warned about as you approach, and drawn on the map (route or not)
             scope.launch {
-                val found = withContext(Dispatchers.IO) { localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
+                val found = withContext(Dispatchers.IO) { SpeedCams.near(p.pos, 6000.0) ?: localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
                 // a failed lookup (weak signal, busy server) keeps the ones already shown and tries again in about half a minute
                 if (found == null) { camAt = System.currentTimeMillis() - 90_000L; camPos = null }
                 else { aroundCams = found; mergeCams() }
@@ -6725,12 +6746,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             route != null && camsRoute === route -> (routeCams.map { it.first } + out).distinct()
             else -> out
         }
-        if (shown != camsShown) { camsShown = shown; map.setCameras(shown) }
+        // (the route's own come first: those show however far you zoom out)
+        val far = when { navigatingNow() || (previewing && route != null) -> shown.size; route != null && camsRoute === route -> routeCams.distinctBy { it.first }.size; else -> 0 }
+        if (shown != camsShown || far != camsShownFar) { camsShown = shown; camsShownFar = far; map.setCameras(shown, far) }
     }
     private fun ownCams(): List<LL> = OwnCameras.all(prefs).map { it.pos }
     /** Changes when any of the lists of cameras is replaced. */
-    private fun camsSig(): Int = (System.identityHashCode(knownCams) * 31 + System.identityHashCode(aroundCams)) * 31 + System.identityHashCode(OwnCameras.all(prefs))
+    private fun camsSig(): Int = ((System.identityHashCode(knownCams) * 31 + System.identityHashCode(aroundCams)) * 31 + System.identityHashCode(OwnCameras.all(prefs))) * 31 + SpeedCams.version
     private var camsShown: List<LL>? = null
+    private var camsShownFar = 0
     private var camsMergedAt = 0L
     /** How far along the route you are (updated with every GPS fix while on it). */
     @Volatile private var curProg = 0.0
@@ -6742,7 +6766,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** Every speed camera found along routes so far (by the map's search along the route, together with the traffic lights). */
     @Volatile private var knownCams: List<LL> = emptyList()
     private var camsCount = -1
-    init { map.onRouteCameras = { c -> knownCams = c; if (camerasOn()) mergeCams() } }
+    init { map.onRouteCameras = { c -> if (c != knownCams) knownCams = c; if (camerasOn()) mergeCams() } }
 
     /** How far along the route each traffic light on it is (metres, in order), for zooming in as you come up to one. */
     @Volatile private var lightOffs = DoubleArray(0)
@@ -6817,7 +6841,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val sig = camsSig()
         if (camsRoute === r && camsCount == sig) return
         camsRoute = r; camsCount = sig
-        if (cams.isEmpty()) { routeCams = emptyList(); return }
+        if (cams.isEmpty() && !SpeedCams.ready) { routeCams = emptyList(); return }
         scope.launch {
             val found = withContext(Dispatchers.Default) {
                 // points every ~50 m along the route, in a coarse grid so each camera only checks the route nearby
@@ -6829,9 +6853,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     grid.getOrPut(key(r.pts[n].lat, r.pts[n].lon)) { ArrayList() }.add(pts.size)
                     pts += r.pts[n]; offs += r.cum[n]; last = r.cum[n]
                 }
+                // the world list's cameras near the route, from one end of it to the other
+                val listed = if (pts.isEmpty()) emptyList() else SpeedCams.box(pts.minOf { it.lat } - 0.002, pts.minOf { it.lon } - 0.003, pts.maxOf { it.lat } + 0.002, pts.maxOf { it.lon } + 0.003) { y, x ->
+                    val k = key(y, x); (-1..1).any { dy -> (-1..1).any { dx -> grid.containsKey(k + dy * 1000003L + dx) } }
+                }.orEmpty()
                 val out = ArrayList<Pair<LL, Double>>()
                 val kx = 111_320.0 * cos(Math.toRadians(c0Lat(r))); val ky = 110_540.0
-                for (c in cams) {
+                for (c in listed + cams) {
                     // the distance from the camera to the route's line itself (not just its nearest point, which could be 25 m
                     // away along the road): within 30 m it's on the route. It used to be 45 m from a point, which took in
                     // cameras on a road alongside and gave alerts with no camera coming up
@@ -9601,18 +9629,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val code = weather?.code
             val lim = speedLimit
             val what = when (code) {
-                45, 48 -> "Fog"
-                63, 65, 81, 82 -> "Heavy rain"
-                in 95..99 -> "Thunderstorms"
-                56, 57, 66, 67 -> "Freezing rain"
-                in 71..77, 85, 86 -> "Snow"
+                45, 48 -> "fog" to "Fog"
+                63, 65, 81, 82 -> "rain" to "Heavy rain"
+                in 95..99 -> "storm" to "Thunderstorms"
+                56, 57, 66, 67 -> "ice" to "Freezing rain"
+                in 71..77, 85, 86 -> "snow" to "Snow"
                 else -> null
             }
             val nowMs = System.currentTimeMillis()
             if (prefs.b(PreferenceKeys.WXADVICE, true) && what != null && lim != null && sp > lim * 0.85 && nowMs - adviceAt > 600_000L) {
                 adviceAt = nowMs
                 val k = if (imperial) 2.23694 else 3.6
-                advice = "$what · take it steady, ${Math.round(lim * k / 5.0) * 5} limit"
+                adviceKind = what.first
+                advice = L.t("{0} · take it steady, limit {1}", L.t(what.second), Math.round(lim * k / 5.0) * 5)
                 scope.launch { delay(9000); advice = null }
             }
         }
@@ -9650,7 +9679,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (ahead >= -15.0 && ahead <= reach) (near ?: ArrayList<LL>().also { near = it }).add(h.poi.pos)
             }
             val sig = near?.hashCode() ?: 0
-            if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList()) }
+            if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList(), BumpWarn.diamond(countryCode())) }
         }
         // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
         // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes
@@ -9670,20 +9699,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }.map { h -> Triple(h.poi.pos, pointAt(r, h.off).second, h.poi.name == "zebra" && RouteExtras.beaconsAt(h.poi.pos)) })
             }
         }
-        // speed bumps and schools just ahead
+        // speed bumps: one warning for a run of them, before the first
+        if (bumpRunsFor !== pl) { bumpRunsFor = pl; bumpRuns = BumpWarn.runs(pl.hz.filter { it.poi.kind == "bump" }.map { it.off }) }
+        if (sp > 6.7 && bumpRuns.isNotEmpty() && prefs.b(PreferenceKeys.BUMPS, true)) {
+            // (from where your arrow is on the road, not where the last position was measured, which is up to a second behind)
+            val at = max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0)
+            BumpWarn.due(bumpRuns, at, sp)?.let { run ->
+                if (hzAlerted.add("bumps${Math.round(run.from)}")) {
+                    chime(android.media.ToneGenerator.TONE_PROP_ACK)
+                    raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
+                }
+            }
+        }
+        // schools just ahead
         for (h in pl.hz) {
             val ahead = h.off - progress
             if (ahead < 0.0 || ahead > 320.0 || h.poi.kind == "crossing" || h.poi.kind == "rail" || h.poi.kind == "ford" || h.poi.kind == "stop") continue
             val key = "${h.poi.kind}${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
-            if (h.poi.kind == "bump") {
-                if (prefs.b(PreferenceKeys.BUMPS, true) && sp > 6.7 && ahead < max(100.0, sp * 6.0) && now - lastBumpAt > 25_000L && hzAlerted.add(key)) {
-                    lastBumpAt = now
-                    chime(android.media.ToneGenerator.TONE_PROP_ACK)
-                    raiseAlert("bump", L.t("Speed bump ahead"), 5000)
-                }
             // (only a school close to the road: one found within 90 m, measured to the middle of its grounds, was warned about too, with
             // the school well away from the street, joel941703-hash #462)
-            } else if (h.poi.kind == "school" && prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
+            if (h.poi.kind == "school" && prefs.b(PreferenceKeys.SCHOOLS, true) && ahead < 300.0 && h.side < 60.0 && RouteExtras.schoolTime(now) && hzAlerted.add(key)) {
                 raiseAlert("school", L.t("School ahead: {0}", h.poi.name), 5000)
                 speak(L.spoken { L.t("School ahead") }, true)
             }
@@ -9933,7 +9968,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val mp = android.media.MediaPlayer()
             viaPlayer = mp
             mp.setAudioAttributes(speechAttrs)
-            phoneSpeaker()?.let { d -> try { mp.setPreferredDevice(d) } catch (e: Exception) { } }
+            phoneSpeaker()?.let { d -> try { mp.setPreferredDevice(d) } catch (e: Throwable) { } } // (Android 8 has no such call: an Error, not an Exception)
             mp.setDataSource(item.file.absolutePath)
             mp.setOnCompletionListener { finishVia(it, item.file) }
             mp.setOnErrorListener { m, _, _ -> finishVia(m, item.file); true }

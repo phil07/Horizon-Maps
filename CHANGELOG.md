@@ -1,24 +1,28 @@
 ## Unreleased
 
 ### New
-- Mehr 3D-Gebäude: Wo in OpenStreetMap Häuser fehlen, vor allem auf dem Land, zeigt die Karte zusätzliche Gebäude aus Luftbildern.
-  EN: More 3D buildings: where OpenStreetMap has no houses, mostly in the countryside, the map shows extra ones traced from aerial photos.
-- Jahreszeiten auf der Karte: Schnee, Lichter und Geschenke zu Weihnachten, Eier zu Ostern, Kürbisse an Halloween, buntes Laub und Blüten. Im Dezember fliegt nachts manchmal der Weihnachtsmann vorbei. Ausschalten unter Einstellungen > 3D und Licht.
-  EN: Seasons on the map: snow, lights and presents at Christmas, eggs at Easter, pumpkins at Halloween, autumn leaves and blossom. In December Santa sometimes flies past at night. Switch it off in Settings > 3D & light.
-- Sperrungen und Baustellen ohne TomTom-Schlüssel jetzt auch in Luxemburg, Neuseeland, Westaustralien, Teilen Kanadas und vielen US-Bundesstaaten.
-  EN: Closures and roadworks with no TomTom key now also in Luxembourg, New Zealand, Western Australia, parts of Canada and many US states.
+- Routen ohne Schlüssel und ohne Kartendownload gibt es jetzt auch in Deutschland, weiten Teilen Westeuropas und Asien. Die App lädt nur die Straßen, die eine Fahrt braucht.
+  EN: Routes with no key and nothing downloaded now work in Germany, most of western Europe and Asia too. The app gets just the roads a trip needs.
+- Blitzer aus einer weltweiten Liste: Sie sind sofort da, auch ohne Empfang, und auf deiner Route bei jeder Zoomstufe zu sehen.
+  EN: Speed cameras from a worldwide list: they are there at once, with no signal too, and on your route they show at every zoom.
 
 ### Improved
-- Schnellere Tempolimits: Sie kommen jetzt aus kleinen Dateien für die Straßen um dich herum, auch ohne heruntergeladene Karte. Das Schild wechselt früher. Limits, die nur zu bestimmten Zeiten gelten, bleiben erhalten.
-  EN: Quicker speed limits: they now come from small files for the roads around you, also with no downloaded map. The sign changes sooner. Limits that only apply at certain times are kept.
-- Glattere Fahrspuren: Spuren laufen sauber weiter, wo sich Straßen teilen, verbinden oder breiter werden. Routenlinie und grüne Spur liegen genau darauf.
-  EN: Smoother lanes: lanes run on cleanly where roads part, join or widen, and the route line and green lane sit right on them.
+- Offline-Routen meiden jetzt Maut, Fähren, Autozüge und unbefestigte Straßen, wenn du das eingestellt hast.
+  EN: Offline routes now avoid tolls, ferries, car trains and unpaved roads when you've chosen that.
+- Bremsschwellen: eine Warnung mit Schild rechtzeitig davor, bei mehreren hintereinander nur eine.
+  EN: Speed bumps: one warning with a sign in good time, and only one for several in a row.
+- Größere Knöpfe bei „Schnellere Route gefunden“, klarere Karten für andere Routen und besser lesbarer Abschnittsblitzer.
+  EN: Bigger buttons on "Faster route found", clearer cards on other routes, and average speed checks that are easier to read.
+- Warnungen sehen mit und ohne Route gleich aus, bei Blitzern mit Entfernung.
+  EN: Warnings look the same with and without a route, with the distance for speed cameras.
 
 ### Fixed
-- Spurhinweis: Eine Spur, die gleich endet, wird nicht mehr für eine Ausfahrt auf der anderen Seite angezeigt.
-  EN: Lane advice: a lane about to end is no longer shown for an exit on the other side.
-- Offline-Routen aus neu gebauten Karten schlagen nicht mehr mit einer unverständlichen Meldung fehl.
-  EN: Offline routes from newly made maps no longer fail with a message nobody understands.
+- Offline-Routen zu autofreien Plätzen enden an der nächsten befahrbaren Straße, statt zu scheitern.
+  EN: Offline routes to car-free squares end at the nearest street you can drive to instead of failing.
+- Android Auto: Nach vielem An- und Abstecken bleibt kein Speicher mehr belegt, und Wahrzeichen und Schatten lassen sich weiter umschalten.
+  EN: Android Auto: plugging in and out many times no longer keeps memory in use, and landmarks and shadows can still be switched.
+- Android 8: Die App stürzt nicht mehr ab, wenn die Stimme über den Handylautsprecher kommt.
+  EN: Android 8: the app no longer closes when the voice comes from the phone's speaker.
 
 ## 1.0.246 — 2026-10-28
 

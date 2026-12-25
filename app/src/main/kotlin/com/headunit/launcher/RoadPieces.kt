@@ -48,6 +48,8 @@ object RoadPieces {
 
     private val SIDE = doubleArrayOf(4.0, 1.0, 0.25)
     private const val WEEK = 7 * 24 * 3600_000L
+    /** (The list of areas is short, and new countries come with it.) */
+    private const val DAY = 24 * 3600_000L
     private const val MAX_BYTES = 600_000_000L
     /** Local roads round each end, in km (the same as LOCAL in pieces.py, which checks real trips with it). */
     private const val LOCAL_KM = 2.0
@@ -73,8 +75,8 @@ object RoadPieces {
     /** The list of areas; null when it isn't here and [net] is false. Throws when it can't be fetched. */
     private fun areas(ctx: Context, net: Boolean): PieceAreas? {
         val f = File(root(ctx), "areas.json")
-        areas?.let { if (!net || System.currentTimeMillis() - f.lastModified() in 0..WEEK) return it }
-        return PieceAreas.load(f, WEEK, net, { it is Gone }) { bytes("areas.json.gz") }?.also { areas = it }
+        areas?.let { if (!net || System.currentTimeMillis() - f.lastModified() in 0..DAY) return it }
+        return PieceAreas.load(f, DAY, net, { it is Gone }) { bytes("areas.json.gz") }?.also { areas = it }
     }
     /** (A test's own areas.) */
     internal fun useAreas(a: PieceAreas?) { areas = a }

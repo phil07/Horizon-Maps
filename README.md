@@ -123,7 +123,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - Junction close-ups at exits and slip roads
 
 ### 🧭 Navigation
-- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Great Britain, the Americas, Africa, Russia, Australia and Oceania now, Europe and Asia as their files are added)
+- Routes with live traffic when you add a TomTom key. Without a key you still get offline routes and OpenStreetMap search, and routes with nothing downloaded first (Germany and most of western Europe, the Americas, Africa, Asia, Russia, Australia and Oceania now, the rest of Europe as its files are added)
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card, plus a lane sign over the road at junctions
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
@@ -211,7 +211,7 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 | Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
-| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the list of low emission zones is the same file for everyone | Closures and roadworks in England, France, Finland, the Netherlands and more, low emission zones, extra 3D buildings (squares of up to 50 km) |
+| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the lists of low emission zones and speed cameras are the same files for everyone | Closures and roadworks in England, France, Finland, the Netherlands and more, low emission zones, speed cameras, extra 3D buildings (squares of up to 50 km) |
 | HERE, Mapillary (only with your key) | Your last few positions, or the area around you | Speed limits |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
