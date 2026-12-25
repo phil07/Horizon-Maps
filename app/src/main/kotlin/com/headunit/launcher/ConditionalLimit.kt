@@ -96,7 +96,8 @@ internal object ConditionalLimit {
         var p = p0.trim()
         // "SH" / "PH" alone: no holiday calendar, so not applied
         if (p == "sh" || p == "ph") return false
-        p = p.replace(Regex("\\b(ph|sh)\\b,?"), "").trim().trimStart(',').trim()
+        // ("sa,su,ph 08:00-20:00": without the comma it leaves behind)
+        p = p.replace(Regex("\\b(ph|sh)\\b,?"), "").replace(Regex(",(?=\\s|$)"), "").trim().trimStart(',').trim()
         val tokens = p.split(Regex("\\s+")).filter { it.isNotEmpty() }
         var dayOk = true
         var timeOk = true

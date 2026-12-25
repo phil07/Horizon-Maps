@@ -836,6 +836,7 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
             SToggle(prefs, Lang.t("Nur Stellplätze mit Strom", "Only pitches with power"), PreferenceKeys.CAMP_POWER, false)
             SToggle(prefs, Lang.t("Nur Stellplätze mit Entsorgung", "Only pitches with waste disposal"), PreferenceKeys.CAMP_DUMP, false)
         }
+        if (lorry || camper || trailer || bike) SToggle(prefs, Lang.t("Vor Seitenwind warnen", "Warn about side wind"), PreferenceKeys.WIND_WARN, true, Lang.t("Ab Böen von 50 km/h quer zur Fahrtrichtung, laut Vorhersage", "From gusts of 50 km/h across your way, by the forecast"))
         if (lorry || camper) SToggle(prefs, Lang.t("Lkw-Überholverbote ansagen", "Announce no overtaking for lorries"), PreferenceKeys.OVERTAKE_WARN, true, Lang.t("Über 3,5 t, wo es in OpenStreetMap eingetragen ist", "Over 3.5 t, where OpenStreetMap has it"))
         if (lorry) {
             SStep(L.t("Height"), L.t("Including the load. Low bridges are checked against this"), prefs, PreferenceKeys.LORRY_HEIGHT, 400, 200, 500, 5) { Vehicle.heightText(it, imperial) }
@@ -843,6 +844,11 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
             SStep(L.t("Length"), L.t("Tractor and trailer"), prefs, PreferenceKeys.LORRY_LENGTH, 1650, 500, 2500, 50) { String.format(java.util.Locale.US, "%.1f m", it / 100.0) }
             SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.LORRY_WEIGHT, 440, 35, 600, 5) { tonnes(it) }
             SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.LORRY_AXLE, 115, 10, 200, 5) { tonnes(it) }
+            val linkCtx = LocalContext.current
+            SToggle(prefs, Lang.t("Lenkzeit mitzählen", "Count the driving time"), PreferenceKeys.DRIVE_CLOCK, true, Lang.t("Erinnert vor 4,5 Stunden an die Pause. Nur eine Hilfe, der Fahrtenschreiber zählt", "Reminds you of the break before 4.5 hours. Only a help: the tachograph is what counts"))
+            SToggle(prefs, Lang.t("Sonntags- und Ferienfahrverbot", "Sunday and summer driving bans"), PreferenceKeys.LORRY_BANS, true, Lang.t("Über 7,5 t in Deutschland. Ausnahmen, etwa für frische Lebensmittel, kennt die App nicht", "Over 7.5 t in Germany. The app doesn't know the exceptions, such as for fresh food"))
+            SToggle(prefs, Lang.t("Freie Lkw-Stellplätze", "Free lorry bays"), PreferenceKeys.LORRY_LIVE, false, Lang.t("Geschätzt aus Mautdaten, Quelle: Toll Collect GmbH. Die Zahlen können ungenau, unvollständig oder veraltet sein und garantieren keinen Platz. Mit dem Einschalten stimmst du den Nutzungsbedingungen zu", "Estimated from toll data, source: Toll Collect GmbH. The figures can be inexact, incomplete or out of date and are no guarantee of a bay. By switching this on you agree to the terms of use"))
+            SItem(Lang.t("Nutzungsbedingungen von Toll Collect", "Toll Collect's terms of use"), "company.toll-collect.de", onClick = { openLink(linkCtx, com.headunit.launcher.LorryParking.TERMS) })
             SToggle(prefs, L.t("Hazardous goods"), PreferenceKeys.LORRY_HAZMAT, false, L.t("Avoids tunnels and roads closed to hazardous loads"))
             SChoice(Lang.t("ADR-Tunnelcode", "ADR tunnel code"), listOf("" to L.t("Off")) + Vehicle.ADR_CODES.map { it to it }, prefs.s(PreferenceKeys.LORRY_ADR, ""),
                 Lang.t("Aus den Beförderungspapieren. Mit C meidet die Route Tunnel der Kategorien C, D und E. Offline werden alle für Gefahrgut gesperrten Straßen gemieden",

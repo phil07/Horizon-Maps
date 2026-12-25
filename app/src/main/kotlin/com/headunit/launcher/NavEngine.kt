@@ -40,6 +40,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     internal val chargerMap = ChargerMap(this)
     internal val garageMap = GarageMap(this)
     internal val borders = BorderWatch(this)
+    internal val heavy = HeavyWatch(this)
     internal val pace = TripPace(this)
     private val holidays = HolidayNote(this)
     internal val tripShare = TripShare(this)
@@ -1778,7 +1779,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val pos = pointAt(r, total * fr).first
                 val f = withContext(Dispatchers.IO) { Weather.forecast(pos) } ?: continue
                 val h = f.hours.getOrNull(Math.round(secs / 3600.0).toInt().coerceIn(0, f.hours.size - 1)) ?: continue
-                out += RouteWx(Math.round(secs / 60.0).toInt(), h.code, h.temp, h.rain, total * fr, h.windKmh, h.windFrom)
+                out += RouteWx(Math.round(secs / 60.0).toInt(), h.code, h.temp, h.rain, total * fr, h.windKmh, h.windFrom, h.gustKmh)
             }
             routeWx = out
         }
@@ -4875,7 +4876,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
         try { fuelRange.check(p) } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
-        try { borders.check(p) } catch (e: Exception) { softFail(e) }
+        try { borders.check(p); heavy.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         try { ev.staleCheck() } catch (e: Exception) { softFail(e) }
@@ -4974,7 +4975,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // a very long trip: every other point goes and they're kept twice as far apart, so the whole road still fits
                 if (tripPts.size >= 4000) { tripPts = ArrayList(tripPts.filterIndexed { i, _ -> i % 2 == 0 }); tripGap *= 2.0 }
             }
-            if (tripMoveSec >= breakNext && prefs.b(PreferenceKeys.BREAKREMIND, true)) {
+            if (tripMoveSec >= breakNext && prefs.b(PreferenceKeys.BREAKREMIND, true) && !heavy.clockOn) {
                 val hrs = breakNext / 3600
                 breakNext += 7200
                 raiseAlert("break", L.t("You have been driving for {0} hours. Time for a break?", hrs), 8000)
@@ -5143,6 +5144,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // the motorway's own rest areas in Germany, with their room and what they have (RestAreas.kt)
                 val rests = if ((kind == "services" || kind == "lorrypark") && alongRoute && rt != null && !pickBest && online())
                     searchScope.async { motorways.roads(rt, progress, 120_000.0).flatMap { RestAreas.of(it) } } else null
+                // the free lorry bays at Germany's motorways (LorryParking.kt), where that is switched on
+                val bays = if ((kind == "lorrypark" || (kind == "services" && Vehicle.lorry)) && !pickBest && online() && prefs.b(PreferenceKeys.LORRY_LIVE, false)) searchScope.async {
+                    if (alongRoute && rt != null) LorryParking.around(rt.at(minOf(rt.len, progress + 60_000.0)), 70_000) else LorryParking.around(centre, 40_000) } else null
                 val live = if (kind == "parking" && !alongRoute && !pickBest && online()) garagesNear(centre, radius) else null
                 val work = searchScope.async {
                     // motorway services only, along the route: the ones already found for it (the services card's), at once
@@ -5270,7 +5274,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }
-                val list = if (kind == "charging") withLiveSites(found, warm, !(alongRoute && rt != null), { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
+                val list0 = if (kind == "charging") withLiveSites(found, warm, !(alongRoute && rt != null), { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
                         // (picking the best stop on its own: only a quick charger will do)
                         if (pickBest && (kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null else
                         if (alongRoute && rt != null) RouteExtras.project(rt, n.place.pos, maxOf(2500.0, evOffM + 500.0), progress)?.takeIf { it.first >= progress - 100 }
@@ -5281,6 +5285,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                         rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { RestAreas.merge(l, it, rt!!, progress, 120_000.0, full = true, lorry = false) } ?: l }
                     else rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }
                         ?.let { RestAreas.merge(found.orEmpty(), it, rt!!, progress, 120_000.0, full = false, lorry = kind == "lorrypark") } ?: found
+                val list = bays?.let { kotlinx.coroutines.withTimeoutOrNull(10_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { b -> LorryParking.enrich(list0.orEmpty(), b) { p ->
+                    if (alongRoute && rt != null) RouteExtras.project(rt, p, 450.0, progress)?.takeIf { (at, off) -> at in progress..progress + 120_000.0 && RestAreas.onOurSide(rt, p, at, off) }?.let { (at, _) -> Nearby(Place("", "", p), at - progress, "", detourMin = 0, ahead = true) }
+                    else Nearby(Place("", "", p), Geo.dist(origin, p), "").takeIf { it.dist < 25_000.0 }
+                }.sortedBy { it.dist } } ?: list0
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
                 if (pickBest) {
                     val ahead = list.filter { it.ahead || route == null }
@@ -7262,7 +7270,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun checkLorry() {
         Vehicle.load(prefs)
         val rt = route
-        if (!Vehicle.sized || rt == null || previewing) {
+        if ((!Vehicle.sized && !Vehicle.motorbike) || rt == null || previewing) {
             if (lorryShown) { lorryShown = false; map.setLimits(emptyList()) }
             lorryWarn = null; lorryLims = emptyList(); lorryRoute = null
             return
@@ -7278,7 +7286,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val found = withContext(Dispatchers.IO) { LorryLimits.along(rt, from, 15_000.0) }
                     if (found != null && route === rt) {
                         lorryLims = found; lorryRoute = rt; lorryUpTo = from + 15_000.0
-                        map.setLimits(found.filter { it.kind != "steep" && it.kind != "overtake" }.map { Triple(it.pos, LorryLimits.signText(it, imperial), it.over) })
+                        map.setLimits(found.filter { it.kind != "steep" && it.kind != "overtake" && it.kind != "bikeban" }.map { Triple(it.pos, LorryLimits.signText(it, imperial), it.over) })
                         lorryShown = true
                     }
                 } finally { lorryBusy = false }
@@ -7304,6 +7312,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         val limTxt = LorryLimits.signText(l, false).replace("m", " m").replace("t", " t")
         lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), LorryLimits.signText(l, imperial), d, if (l.kind == "steep") Lang.t("Niedriger Gang, Bremsen schonen", "Low gear, spare the brakes") else if (Vehicle.bigCar) Lang.t("$limTxt. Dein ${Vehicle.word}: $mine", "$limTxt. Your ${Vehicle.word} is $mine") else "$limTxt. Your lorry is $mine")
+        if (l.kind == "bikeban") {
+            lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), "!", d, Lang.t("Zurzeit, laut OpenStreetMap. Achte auf die Schilder", "At the moment, by OpenStreetMap. Mind the signs"))
+            if (d <= 1100.0 && lorrySpoken.add("bikeban@${Math.round(l.off)}")) speak(L.spoken { Lang.t("Achtung, die Straße voraus ist zurzeit für Motorräder gesperrt.", "Mind: the road ahead is closed to motorcycles at the moment.") }, true)
+            return
+        }
         val key = "${l.kind}@${Math.round(l.off)}"
         val unit = if (l.kind == "weight" || l.kind == "axle") "tonnes" else "metres"
         val said = LorryLimits.signText(l, false).dropLast(1)
@@ -7368,6 +7381,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** What the limits are looked up for besides sizes: steep stretches for a motorhome or trailer, no overtaking over 3.5 t. */
     private fun limitExtras() {
+        LorryLimits.bike = Vehicle.motorbike
         LorryLimits.steep = Vehicle.bigCar && prefs.b(PreferenceKeys.STEEP_WARN, true)
         LorryLimits.overtake = Vehicle.heavy && prefs.b(PreferenceKeys.OVERTAKE_WARN, true)
     }

@@ -50,6 +50,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | MobiData BW, freie Ladepunkte in Deutschland | Freie Ladepunkte auf der Karte, in den Listen und kurz vor einem geplanten Ladestopp, nur bei Elektroautos | Die etwa 5 km großen Gebiete, in denen die angezeigten Ladesäulen liegen |
 | Nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
 | MobiData BW (Nahverkehrsgesellschaft Baden-Württemberg), ParkenDD (abschaltbar, nur in Deutschland und Umgebung) | Parkhäuser mit freien Plätzen auf der Karte, bei der Parkplatzsuche und am Ziel | MobiData BW: Mitte der Karte bzw. dein Ziel oder die gesuchte Stelle, auf etwa 100 m gerundet; ParkenDD: nur der Name der Stadt |
+| MobiData BW mit Daten der Toll Collect GmbH, nur wenn eingeschaltet | Freie Lkw-Stellplätze an deutschen Autobahnen | Auf etwa 1 km gerundete Position: dein Standort oder ein Punkt auf der Route voraus |
 | Nager.Date (abschaltbar) | Hinweis auf Feiertage beim Start einer Route | Nur Land und Jahr; keine Position |
 | Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.), nur wenn du deine Ankunft teilst | Live-Link zu deiner Fahrt | Siehe Abschnitt „Ankunft teilen“ |
 | Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.) (abschaltbar) | Von Fahrern gemeldete Tempolimits | Siehe Abschnitt „Gemeldete Tempolimits“ |

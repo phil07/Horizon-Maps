@@ -1,22 +1,26 @@
 ## Unreleased
 
 ### New
-- Warnungen ohne Route: Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße. Auf deutschen Autobahnen ohne Schlüssel, sonst mit TomTom-Schlüssel (Einstellungen > Warnungen).
-  EN: Warnings without a route: jams, accidents, closures and wrong-way drivers ahead on your road. On German motorways without a key, elsewhere with a TomTom key (Settings > Alerts).
-- Sprachbefehle gehen jetzt auch in Android Auto, zum Beispiel „Maut vermeiden“ oder „Unfall melden“.
-  EN: Voice commands now work in Android Auto too, such as "avoid tolls" or "report an accident".
-- Gemini und Google Assistant können die App bedienen, soweit sie das in deiner Sprache anbieten.
-  EN: Gemini and Google Assistant can control the app, as far as they offer it in your language.
-- Notfallkarte im Meldemenü, auch im Auto: Straße, Richtung und Koordinaten, Notruf, Standort senden und nächstes Krankenhaus.
-  EN: Emergency card in the report menu, in the car too: road, direction and coordinates, the call, sending where you are, and the nearest hospital.
-- Beste Abfahrtszeit: Balken zeigen, wie lange die Fahrt in den nächsten Stunden dauert (Losfahren > Beste Zeit, mit TomTom-Schlüssel).
-  EN: Best time to leave: bars show how long the trip takes over the next hours (Leave > Best time, with a TomTom key).
-- Mehrere Zwischenstopps lassen sich mit einem Tipp in die kürzeste Reihenfolge bringen.
-  EN: Several stops can be put in the shortest order with one tap.
-- Fahrt vormerken: Android Auto zeigt sie beim nächsten Verbinden.
-  EN: Keep a trip for the drive: Android Auto shows it when it's connected next.
-- Neue Einstellung „Stau meiden“: Die Route mit dem wenigsten Stau kommt zuerst, auch wenn sie etwas länger dauert.
-  EN: New setting "Avoid jams": the route with the least jams comes first, even when it takes a little longer.
+- Wohnmobil über 3,5 t: Die Route zeigt, womit du im Ausland Maut zahlst, zum Beispiel GO-Box in Österreich oder Schwerverkehrsabgabe in der Schweiz. Vor der Grenze kommt ein Hinweis.
+  EN: Motorhomes over 3.5 t: the route shows how you pay tolls abroad, such as the GO-Box in Austria or the heavy vehicle charge in Switzerland, with a note before the border.
+- Warnung vor starkem Seitenwind für Wohnmobil, Gespann, Lkw und Motorrad.
+  EN: Warning of strong side wind for motorhomes, trailers, lorries and motorcycles.
+- Lkw: Hinweis auf Sonntags-, Feiertags- und Ferienfahrverbote in Deutschland und eine Lenkzeit-Uhr, die rechtzeitig an die Pause erinnert.
+  EN: Lorries: a note about Sunday, holiday and summer driving bans in Germany, and a driving time clock that reminds you of the break in time.
+- Lkw: ungefähre Zahl freier Stellplätze an deutschen Autobahnen, wenn du das einschaltest (Einstellungen > Routen und Fahrzeug).
+  EN: Lorries: about how many bays are free at German motorways, when you switch it on (Settings > Routes & vehicle).
+- Motorrad: Warnung vor Straßen, die gerade für Motorräder gesperrt sind.
+  EN: Motorcycles: a warning about roads closed to motorcycles at the moment.
+- Parkhäuser zeigen ihre Höhe, wo sie bekannt ist. Zu niedrige stehen für Wohnmobil, Gespann und Lkw hinten in der Liste.
+  EN: Car parks show their height, where it's known. For motorhomes, trailers and lorries, those that are too low come last.
+
+### Improved
+- Stellplätze: mehr Angaben wie Platzzahl, Wasser, Dusche, WC, Hunde und Höchstdauer.
+  EN: Pitches: more details, such as the number of pitches, water, showers, toilets, dogs and the longest stay.
+
+### Fixed
+- Tempolimits mit Wochentagen, Feiertagen und Uhrzeiten zusammen werden jetzt richtig gelesen.
+  EN: Speed limits that combine weekdays, holidays and times are now read correctly.
 
 ## 1.0.246 — 2026-10-28
 

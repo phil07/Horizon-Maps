@@ -755,6 +755,17 @@ object Overpass {
 
     /** The places a motorhome looks for: pitches and camp sites, waste and fresh water, LPG. */
     val CAMPER_KINDS = setOf("camp", "dump", "lpg")
+    /** What else is known about a pitch: how many, water, showers, toilets, dogs, how long. */
+    internal fun pitchExtras(tags: JSONObject): List<String> {
+        fun has(vararg k: String) = k.any { tags.optString(it).let { v -> v.isNotBlank() && v != "no" } }
+        return listOfNotNull(
+            listOf("capacity:caravans", "capacity:motorhome", "capacity").firstNotNullOfOrNull { tags.optString(it).toIntOrNull() }?.let { Lang.t("$it Plätze", "$it pitches") },
+            if (has("drinking_water", "water_point")) Lang.t("Wasser", "Water") else null, if (has("shower")) Lang.t("Dusche", "Shower") else null, if (has("toilets")) "WC" else null,
+            when (tags.optString("dog").ifBlank { tags.optString("pets") }) { "yes", "leashed" -> Lang.t("Hunde erlaubt", "Dogs allowed"); "no" -> Lang.t("keine Hunde", "no dogs"); else -> null },
+            tags.optString("maxstay").takeIf { it.isNotBlank() && it.length <= 14 }?.let { Lang.t("höchstens ", "at most ") + it.replace("nights", Lang.t("Nächte", "nights")).replace("night", Lang.t("Nacht", "night")).replace("days", Lang.t("Tage", "days")).replace("day", Lang.t("Tag", "day")).replace("hours", Lang.t("Std.", "h")) },
+            if (has("internet_access")) Lang.t("WLAN", "Wi-Fi") else null)
+    }
+
     /** What a pitch must have (Settings › Routes & vehicle), as more filters: free of charge, power, waste disposal. */
     @Volatile var campNeeds = ""
     fun campNeeds(free: Boolean, power: Boolean, dump: Boolean): String = (if (free) "[\"fee\"=\"no\"]" else "") +
@@ -869,6 +880,7 @@ object Overpass {
                     if (charge != null) extra += charge else when (tags.optString("fee")) { "yes" -> extra += "Paid"; "no" -> extra += "Free" }
                     hoursText(tags.optString("opening_hours"))?.let { extra += it }
                     tags.optString("capacity").takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
+                    LorryLimits.parseLen(tags.optString("maxheight"))?.takeIf { it < 4.0 }?.let { extra += (if (Vehicle.sized && it < Vehicle.heightCm / 100.0) Lang.t("Zu niedrig: ", "Too low: ") else "") + "max. " + String.format(L.locale, "%.2f m", it) }
                     when (tags.optString("parking")) { "multi-storey" -> extra += "Multi-storey"; "underground" -> extra += "Underground" }
                 }
                 "lorrypark" -> {
@@ -882,6 +894,7 @@ object Overpass {
                     hoursText(tags.optString("opening_hours"))?.let { extra += it }
                     if (kind == "camp" && tags.optString("power_supply").let { it.isNotBlank() && it != "no" }) extra += Lang.t("Strom", "Power")
                     if (kind == "camp" && tags.optString("sanitary_dump_station").let { it.isNotBlank() && it != "no" }) extra += Lang.t("Entsorgung", "Waste disposal")
+                    if (kind == "camp") extra += pitchExtras(tags)
                     if (tags.optString("fee") == "no") extra += Lang.t("kostenlos", "free") else priceText(tags.optString("charge"))?.let { extra += it }
                 }
                 "food", "coffee" -> {

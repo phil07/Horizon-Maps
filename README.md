@@ -50,6 +50,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
 - **Lorries:** ADR tunnel codes B to E for dangerous goods, and no-overtaking stretches over 3.5 t announced
+- **Rules for big vehicles:** how a motorhome over 3.5 t pays tolls abroad, driving bans and a driving time clock for lorries, free lorry bays at German motorways, side wind, car parks that are too low, and roads closed to motorcycles
 - **Motorway rest areas in Germany** with their room for cars and lorries, toilets, showers and food
 - **Sights** nearby or along the way, from Wikipedia, and the water level of big rivers in Germany on a place's card
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
@@ -117,6 +118,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
 - **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut, dazu die Ansage von Überholverboten über 3,5 t
+- **Regeln für große Fahrzeuge:** womit ein Wohnmobil über 3,5 t im Ausland Maut zahlt, Fahrverbote und Lenkzeit-Uhr für Lkw, freie Lkw-Stellplätze an deutschen Autobahnen, Seitenwind, zu niedrige Parkhäuser und für Motorräder gesperrte Straßen
 - **Rastplätze an deutschen Autobahnen** mit Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie
 - **Sehenswertes** in der Nähe oder entlang der Route aus Wikipedia, dazu der Pegelstand großer Flüsse in Deutschland auf der Ortskarte
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind

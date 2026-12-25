@@ -13,7 +13,7 @@ internal class BorderWatch(private val n: NavEngine) {
     var countries by mutableStateOf<List<Countries.Part>>(emptyList()); private set
     private var needed by mutableStateOf(Vignettes())
     /** The vignettes and section tolls (none when the note is off, or for a lorry: it pays by the kilometre instead). */
-    val vignettes: Vignettes get() = if (n.prefs.b(PreferenceKeys.VIGNETTE_WARN, true) && !Vehicle.heavy) needed else Vignettes()
+    val vignettes: Vignettes get() = if (n.prefs.b(PreferenceKeys.VIGNETTE_WARN, true) && !Vehicle.heavy) needed else Vignettes()   // (a motorhome over 3.5 t: HeavyWatch)
 
     /** What vignettes and section tolls cost (a car's; null for others), and the tolls on the chosen route by HERE in euros. */
     var prices by mutableStateOf<TollPrices.Prices?>(null); private set
@@ -36,7 +36,7 @@ internal class BorderWatch(private val n: NavEngine) {
         if (r == null) { countries = emptyList(); needed = Vignettes(); return }
         n.scope.launch {
             val (cs, v) = withContext(Dispatchers.Default) { try { Countries.along(r) to Vignette.along(r) } catch (e: Exception) { softFail(e); emptyList<Countries.Part>() to Vignettes() } }
-            if (lookedAt === r) { countries = cs; needed = v; knownFor = r }
+            if (lookedAt === r) { countries = cs; needed = v; knownFor = r; n.heavy.looked(r, cs, v) }
             if (!v.none) { val p = withContext(Dispatchers.IO) { TollPrices.load(n.ctx) }; prices = if (Vehicle.motorbike || Vehicle.heavy) null else p }
             // (asked for on the route choice only: not again for every new way found on the road)
             if (lookedAt === r && n.previewing && n.online()) { val sum = withContext(Dispatchers.IO) { TollPrices.hereTotal(n.prefs, r) }; if (lookedAt === r) hereToll = sum }

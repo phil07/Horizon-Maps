@@ -70,7 +70,7 @@ private fun readCreditFiles(ctx: android.content.Context): List<CreditFile> = tr
     }
 } catch (e: Exception) { emptyList() }
 
-private fun openLink(ctx: android.content.Context, url: String) {
+internal fun openLink(ctx: android.content.Context, url: String) {
     if (!url.startsWith("https://")) return
     try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
 }
@@ -121,7 +121,7 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                     SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
                         onClick = { openLink(ctx, "https://meteoalarm.org") })
                     SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date")
-                    SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD")
+                    SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD. " + com.headunit.launcher.Lang.t("Lkw-Stellplätze: Toll Collect GmbH", "Lorry bays: Toll Collect GmbH"))
                     SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain)")
                     SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
                 }

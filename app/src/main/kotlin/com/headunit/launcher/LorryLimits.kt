@@ -39,6 +39,8 @@ object LorryLimits {
     /** A warning before steep stretches is wanted, and a note where lorries mustn't overtake (from the settings, see NavEngine.checkLorry). */
     @Volatile var steep = false
     @Volatile var overtake = false
+    /** A motorcycle: only roads closed to it are looked for. */
+    @Volatile var bike = false
     const val STEEP_FROM = 10.0
 
     /** A road's gradient in percent, up or down: "12%", "-14 %", "1:8". Null for "up", "down" and what can't be one. */
@@ -53,14 +55,15 @@ object LorryLimits {
     fun signText(l: Lim, imperial: Boolean): String = when (l.kind) {
         "weight", "axle" -> fmt(l.value) + "t"
         "steep" -> fmt(l.value) + "%"
+        "bikeban" -> ""
         "height" -> if (imperial) { val inch = Math.round(l.value / 0.0254).toInt(); "${inch / 12}′${inch % 12}″" } else fmt(l.value) + "m"
         else -> fmt(l.value) + "m"
     }
 
-    fun title(kind: String): String = if (kind == "axle") Lang.t("Achslast-Limit", "Axle weight limit") else if (kind == "steep") Lang.t("Steile Strecke", "Steep road") else L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
+    fun title(kind: String): String = if (kind == "bikeban") Lang.t("Für Motorräder gesperrt", "Closed to motorcycles") else if (kind == "axle") Lang.t("Achslast-Limit", "Axle weight limit") else if (kind == "steep") Lang.t("Steile Strecke", "Steep road") else L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
 
     /** Closer than this (metres), two of a kind are one: a mountain road or a ban goes on over many short pieces. */
-    private fun apart(kind: String) = when (kind) { "steep" -> 1000.0; "overtake" -> 3000.0; else -> 80.0 }
+    private fun apart(kind: String) = when (kind) { "steep" -> 1000.0; "overtake" -> 3000.0; "bikeban" -> 1000.0; else -> 80.0 }
 
     private fun fmt(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
 
@@ -95,8 +98,9 @@ object LorryLimits {
         val q = buildString {
             val ln = line.joinToString(",") { String.format(Locale.US, "%.5f,%.5f", it.lat, it.lon) }
             append("[out:json][timeout:20];(")
-            for (k in listOf("maxheight", "maxheight:physical", "maxweight", "maxaxleload", "maxwidth", "maxlength")) append("way(around:25,$ln)[\"highway\"][\"$k\"];")
-            append("node(around:25,$ln)[\"maxheight\"];")
+            if (bike) append("way(around:25,$ln)[\"highway\"][~\"^motorcycle(:conditional)?$\"~\"no\"];")
+            else for (k in listOf("maxheight", "maxheight:physical", "maxweight", "maxaxleload", "maxwidth", "maxlength")) append("way(around:25,$ln)[\"highway\"][\"$k\"];")
+            if (!bike) append("node(around:25,$ln)[\"maxheight\"];")
             if (steep) append("way(around:25,$ln)[\"highway\"][\"incline\"~\"[0-9]\"];")
             if (overtake) append("way(around:25,$ln)[\"highway\"][\"overtaking:hgv\"=\"no\"];")
             append(");out tags geom ${if (steep || overtake) 700 else 400};")
@@ -149,6 +153,10 @@ object LorryLimits {
                 with = tags.optString("oneway") != "yes" || lastHit >= firstHit
             }
             if (off == null || at == null) continue
+            if (bike) {
+                if (with && BikeBans.closed(tags.optString("motorcycle"), tags.optString("motorcycle:conditional"), java.util.Calendar.getInstance(), LorryBans.holiday(java.time.LocalDate.now())?.second == "")) out += Lim(off, at, "bikeban", 0.0, true)
+                continue
+            }
             val h = parseLen(tags.optString("maxheight:physical").ifBlank { tags.optString("maxheight") })
             if (h != null) out += Lim(off, at, "height", h, over("height", h))
             parseWeight(tags.optString("maxweight"))?.let { out += Lim(off, at, "weight", it, over("weight", it)) }

@@ -6,7 +6,15 @@ import org.json.JSONObject
  * A car park or garage with how many spaces it has and, where the operator publishes it, how many are free right now.
  * [free] null: no live count (only [total] is known). [open] false: closed now.
  */
-data class Garage(val id: String, val name: String, val pos: LL, val total: Int, val free: Int?, val open: Boolean = true, val kind: String = "") {
+data class Garage(val id: String, val name: String, val pos: LL, val total: Int, val free: Int?, val open: Boolean = true, val kind: String = "",
+                  /** The headroom in centimetres, where known. */
+                  val maxCm: Int? = null) {
+    /** Too low for the vehicle set in Settings (only one with a height of its own). */
+    val tooLow: Boolean get() = maxCm != null && Vehicle.sized && maxCm < Vehicle.heightCm
+    /** "max. 2,00 m" for a car park with a low roof. */
+    fun heightText(): String = maxCm?.takeIf { it <= 400 || tooLow }?.let { (if (tooLow) Lang.t("Zu niedrig: ", "Too low: ") else "max. ") + String.format(L.locale, "%.2f m", it / 100.0) }.orEmpty()
+    companion object { /** Bays for lorries ([LorryParking]): the count is an estimate. */ const val LORRY = "TRUCK" }
+
     val live: Boolean get() = free != null
     val full: Boolean get() = !open || (free != null && free <= 0)
 
@@ -14,7 +22,7 @@ data class Garage(val id: String, val name: String, val pos: LL, val total: Int,
     fun label(): String = when {
         !open -> Lang.t("Geschlossen", "Closed")
         full -> Lang.t("Voll", "Full")
-        free != null -> Lang.t("$free frei", "$free free")
+        free != null -> if (kind == LORRY) Lang.t("ca. $free frei", "about $free free") else Lang.t("$free frei", "$free free")
         total > 0 -> Lang.t("$total Plätze", "$total spaces")
         else -> ""
     }
@@ -39,7 +47,7 @@ data class Garage(val id: String, val name: String, val pos: LL, val total: Int,
     /** [level] as a colour that white text can be read on. */
     fun colour(): Long = when (level()) { 1 -> 0xFF188038; 2 -> 0xFFB45309; 3 -> 0xFFDC2626; else -> 0xFF6B7280 }
 
-    fun toNearby(from: LL): Nearby = Nearby(Place(name, Lang.t("Parkhaus", "Car park"), pos), Geo.dist(from, pos), "", garage = this)
+    fun toNearby(from: LL): Nearby = Nearby(Place(name, Lang.t("Parkhaus", "Car park"), pos), Geo.dist(from, pos), heightText(), garage = this)
 }
 
 /**
@@ -83,7 +91,7 @@ internal object ParkingLive {
     }
 
     /** The full and closed ones last, otherwise in the order they came. */
-    fun fullLast(list: List<Nearby>): List<Nearby> = list.sortedBy { it.garage?.full == true }
+    fun fullLast(list: List<Nearby>): List<Nearby> = list.sortedBy { if (it.garage?.tooLow == true) 2 else if (it.garage?.full == true) 1 else 0 }
 
     /** Adds live counts to car parks found elsewhere (TomTom, OpenStreetMap) and the car parks only these sources know, with their distance from [from]. */
     fun enrich(found: List<Nearby>, garages: List<Garage>, from: LL): List<Nearby> {
@@ -91,7 +99,7 @@ internal object ParkingLive {
         val out = ArrayList<Nearby>()
         for (n in found) {
             val g = garages.filter { it.id !in used && Geo.dist(it.pos, n.place.pos) < 90.0 }.minByOrNull { Geo.dist(it.pos, n.place.pos) }
-            if (g != null) { used += g.id; out += n.copy(garage = g) }
+            if (g != null) { used += g.id; out += n.copy(garage = g, extra = listOf(n.extra, g.heightText().takeIf { "max." !in n.extra }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")) }
             else out += n
         }
         for (g in garages) if (g.id !in used) out += g.toNearby(from)
@@ -138,7 +146,7 @@ internal object ParkingLive {
             val free = if (fresh) x.optInt("realtime_free_capacity") else null
             val open = !(fresh && x.optString("realtime_opening_status") == "CLOSED")
             val name = x.optString("name").removePrefix("Parkhaus ").trim().ifBlank { Lang.t("Parkhaus", "Car park") }
-            out += Garage("m" + x.optString("id"), name, LL(lat, lon), total, free, open, type)
+            out += Garage("m" + x.optString("id"), name, LL(lat, lon), total, free, open, type, x.optInt("max_height", 0).takeIf { it in 120..600 })
         }
         return out
     }

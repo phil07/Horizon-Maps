@@ -500,6 +500,11 @@ internal object PreferenceKeys {
     const val TRAILER_KMH = "trailerkmh"
     /** A warning before steep stretches with a motorhome or trailer, and which pitches are looked for. */
     const val STEEP_WARN = "steepwarn"
+    const val WIND_WARN = "windwarn"
+    const val LORRY_BANS = "lorrybans"
+    const val LORRY_LIVE = "lorrylive"
+    const val DRIVE_CLOCK = "driveclock"
+    const val DRIVE_CLOCK_STATE = "driveclockstate"
     const val CAMP_FREE = "campfree"
     const val CAMP_POWER = "camppower"
     const val CAMP_DUMP = "campdump"
