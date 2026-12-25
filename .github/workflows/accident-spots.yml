@@ -19,9 +19,11 @@ jobs:
       - run: |
           base=https://www.opengeodata.nrw.de/produkte/transport_verkehr/unfallatlas
           files=""
+          # (the state's server doesn't answer GitHub's machines: then the Internet Archive's copy of the same file)
+          curl -sSI --connect-timeout 20 -o /dev/null "$base/" || base="https://web.archive.org/web/$(date +%Y)1231id_/$base"
           for y in $(seq $(($(date +%Y) - 1)) -1 2020); do
             [ "$(echo $files | wc -w)" -lt 3 ] || break
-            if curl -fL -sS -w "%{http_code} %{size_download} bytes in %{time_total} s\n" --connect-timeout 20 --max-time 240 --retry 1 -o "$y.zip" "$base/Unfallorte${y}_EPSG25832_CSV.zip"; then files="$files $y.zip"; else rm -f "$y.zip"; fi
+            if curl -fL -sS -w "$y: %{http_code} %{size_download} bytes in %{time_total} s from %{url_effective}\n" --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 10 -o "$y.zip" "$base/Unfallorte${y}_EPSG25832_CSV.zip" && python3 -m zipfile -t "$y.zip"; then files="$files $y.zip"; else rm -f "$y.zip"; fi
           done
           echo "years:$files"
           [ "$(echo $files | wc -w)" -eq 3 ]
