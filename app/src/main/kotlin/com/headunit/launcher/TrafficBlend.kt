@@ -22,7 +22,9 @@ internal object TrafficBlend {
     /** One joint: a line whose colour runs from [from] to [to] ([from] the lower of the two). */
     class Joint(val pts: List<LL>, val from: Int, val to: Int, val side: Int)
 
-    fun colourOf(level: Double, closed: Boolean): Int = if (closed || level < 0.15) 0 else if (level < 0.4) 1 else if (level < 0.75) 2 else 3
+    /** [heavy]: only heavier traffic is shown, with the same steps as [MapExtras.trafficColour]. */
+    fun colourOf(level: Double, closed: Boolean, heavy: Boolean = false): Int =
+        if (closed || level < (if (heavy) 0.1 else 0.15)) 0 else if (level < (if (heavy) 0.25 else 0.4)) 1 else if (level < (if (heavy) 0.5 else 0.75)) 2 else 3
 
     private fun key(p: LL) = Math.round(p.lat * 1e5) * 100_000_000L + Math.round(p.lon * 1e5)
 

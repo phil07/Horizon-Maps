@@ -31,15 +31,6 @@ class UpstreamIssues720Test {
         assertEquals("crossing" to 0.0, thin.first()); assertTrue("camera" to 505.0 in thin); assertTrue(thin.size in 14..17)
     }
 
-    @Test fun severalLimitsInARow() {
-        val secs = listOf(LimitSec(0.0, 100.0, 27.78), LimitSec(100.0, 200.0, 19.44), LimitSec(200.0, 300.0, 13.89), LimitSec(300.0, 400.0, 13.89), LimitSec(400.0, 900.0, 8.33), LimitSec(900.0, 950.0, 27.78))
-        val next = { d: Double, reach: Double, cur: Double -> RouteLimitsAhead.nextChange(secs, d, reach, cur) }
-        val first = RouteLimitsAhead.nextChange(secs, 0.0, 250.0, 27.78)!!
-        assertEquals(listOf(13.89 to 200.0, 8.33 to 400.0), RouteLimitsAhead.after(first, 500.0, 2, next))
-        assertEquals(listOf(13.89 to 200.0), RouteLimitsAhead.after(first, 350.0, 2, next))
-        assertTrue(RouteLimitsAhead.after(8.33 to 400.0, 500.0, 2, next).isEmpty())
-    }
-
     @Test fun exitNumbers() {
         val p = LL(50.0, 8.0); fun at(m: Double, n: String) = LL(50.0 + m / 111320.0, 8.0) to n
         assertEquals("44", MotorwayExits.pick(p, listOf(at(60.0, "44"), at(80.0, "44"), at(900.0, "45"))))

@@ -25,7 +25,6 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **At the charger:** a note when it's charged enough, and shortly before a blocking fee starts. What is to be left on arrival can be set in percent for each trip
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
 - **What charging costs:** published prices for charging without a contract at many chargers in Germany and the Netherlands, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
-- **Finer hills for the estimate,** kept on the device, so they count offline too on roads you have had a route on before
 - **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP or your car's own app with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free, in all of Germany without a key (the official register, MobiData BW and more)
@@ -41,8 +40,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
 - **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
-- **Up to three speed limits ahead** with their distances, where they change every few hundred metres (the original shows the next one)
-- **A hazard strip that follows your speed:** the next 1 km in town, up to 3 km on the motorway (the original always shows 3 km)
+- **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. With your own HERE key also the tolls by distance, such as in France and Italy
@@ -110,7 +108,6 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Am Ladestopp:** eine Meldung, wenn genug geladen ist, und kurz bevor eine Blockiergebühr beginnt. Wie viel am Ziel übrig sein soll, stellst du je Fahrt in Prozent ein
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
 - **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland und den Niederlanden, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
-- **Genauere Höhen für die Schätzung,** die auf dem Gerät bleiben und auf schon einmal geplanten Strecken auch offline zählen
 - **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP oder die App deines Autos
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen, in ganz Deutschland auch ohne Schlüssel (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
@@ -126,8 +123,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
 - **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
-- **Bis zu drei kommende Tempolimits** mit Entfernung, wo sie alle paar hundert Meter wechseln (das Original zeigt nur das nächste)
-- **Eine Gefahrenleiste nach Tempo:** in der Stadt der nächste Kilometer, auf der Autobahn bis zu 3 km (im Original immer 3 km)
+- **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien

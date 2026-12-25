@@ -574,6 +574,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
+        SToggle(prefs, L.t("Only show heavier traffic"), PreferenceKeys.TRAFFIC_HEAVY, false, L.t("Leaves out light slowing on the map, such as waiting at traffic lights. Your route line stays the same"))
         SToggle(prefs, L.t("Blend traffic colours"), PreferenceKeys.BLEND_TRAFFIC, true, Lang.t("Auf der Route, dem Routenbalken und den Straßen um dich gehen die Verkehrsfarben ineinander über, statt hart zu wechseln", "On your route line, the trip card's route bar and the roads round you, the traffic colours run into each other instead of changing in steps"))
     }
     SGroup(L.t("On your route")) {
@@ -1948,7 +1949,7 @@ private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
         if (langReq) LanguageRequestDialog(engine) { langReq = false }
     }
     SGroup(L.t("Units")) {
-        SChoice(L.t("Distance and speed"), listOf("mi" to L.t("Miles"), "km" to L.t("Kilometres")), if (engine.imperial) "mi" else "km") { prefs.put(PreferenceKeys.DISTANCE_UNIT, it) }
+        SChoice(L.t("Distance and speed"), listOf("mi" to L.t("Miles"), "yd" to L.t("Miles and yards"), "km" to L.t("Kilometres")), if (!engine.imperial) "km" else if (Geo.yards) "yd" else "mi") { prefs.put(PreferenceKeys.DISTANCE_UNIT, it) }
         SChoice(L.t("Clock"), listOf("auto" to L.t("Automatic"), "24" to "24-hour", "12" to "12-hour"), prefs.s(PreferenceKeys.CLOCK, "auto"),
             L.t("Automatic follows the phone's or head unit's own 12 / 24-hour setting")) { prefs.put(PreferenceKeys.CLOCK, it) }
         SChoice(L.t("Temperature"), listOf("C" to "°C", "F" to "°F"), if (isImperial(prefs)) "F" else "C") { prefs.put(PreferenceKeys.TEMPERATURE_UNIT, it) }

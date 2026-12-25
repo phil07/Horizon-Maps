@@ -231,11 +231,11 @@ object MapLibreEngine {
     private var blendBusy = false
 
     /** The joints between the traffic colours on the roads loaded now ([TrafficBlend]): looked up as the map moves on, or [again] for newer traffic. */
-    private fun blendTraffic(map: MapLibreMap, on: Boolean, green: Boolean, again: Boolean = false) {
+    private fun blendTraffic(map: MapLibreMap, on: Boolean, green: Boolean, heavy: Boolean, again: Boolean = false) {
         val cp = map.cameraPosition; val t = cp.target ?: return
         val now = android.os.SystemClock.elapsedRealtime()
         val st = map.style ?: return
-        val key = Triple(st, on, green)
+        val key = listOf(st, on, green, heavy)
         val moved = LandmarkIndex.metres(t.latitude, t.longitude, blendAt[0], blendAt[1])
         val due = blendFor != key || moved > 250.0 || Math.abs(cp.zoom - blendAt[2]) > 0.8 || now - blendWhen > (if (again) 3_000L else 60_000L)
         if (!due || blendBusy || (now - blendWhen < 2_500L && blendFor == key)) return
@@ -244,7 +244,7 @@ object MapLibreEngine {
         if (!on || cp.zoom < 12.5) { out.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[]}"); return }
         val src = st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(MapExtras.TRAFFIC) ?: return
         val feats = src.querySourceFeatures(arrayOf("Traffic flow"), if (green) null else
-            Expression.raw("[\"any\",[\"==\",[\"get\",\"road_closure\"],true],[\"<\",[\"coalesce\",[\"get\",\"traffic_level\"],1],0.75]]"))
+            Expression.raw(MapExtras.trafficShown(heavy)))
         blendBusy = true
         bg.execute {
             try {
@@ -252,7 +252,7 @@ object MapLibreEngine {
                 for (f in feats.take(6000)) {
                     val pr = f.properties() ?: continue
                     fun flag(k: String) = pr.get(k)?.takeIf { it.isJsonPrimitive }?.asString == "true"
-                    val col = TrafficBlend.colourOf(pr.get("traffic_level")?.takeIf { it.isJsonPrimitive }?.asDouble ?: 1.0, flag("road_closure"))
+                    val col = TrafficBlend.colourOf(pr.get("traffic_level")?.takeIf { it.isJsonPrimitive }?.asDouble ?: 1.0, flag("road_closure"), heavy)
                     val side = if (pr.get("traffic_road_coverage")?.takeIf { it.isJsonPrimitive }?.asString != "one_side") 0 else if (flag("left_hand_traffic")) -1 else 1
                     val lines = when (val g = f.geometry()) {
                         is org.maplibre.geojson.LineString -> listOf(g.coordinates())
@@ -267,13 +267,15 @@ object MapLibreEngine {
         }
     }
 
-    private fun applyLayerOpts(st: Style, o: Triple<Boolean, Boolean, Boolean>, night: Boolean) {
-        val (paths, green, hills) = o
+    private class LayerOpts(val paths: Boolean, val green: Boolean, val hills: Boolean, val heavy: Boolean)
+    private fun applyLayerOpts(st: Style, o: LayerOpts, night: Boolean) {
+        val paths = o.paths; val green = o.green; val hills = o.hills
         try { st.getLayer("road-path")?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
         try {
-            (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.setFilter(
-                if (green) Expression.literal(true)
-                else Expression.raw("[\"any\",[\"==\",[\"get\",\"road_closure\"],true],[\"<\",[\"coalesce\",[\"get\",\"traffic_level\"],1],0.75]]"))
+            (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.let { l ->
+                l.setFilter(if (green) Expression.literal(true) else Expression.raw(MapExtras.trafficShown(o.heavy)))
+                l.setProperties(PropertyFactory.lineColor(Expression.raw(MapExtras.trafficColour(o.heavy).toString())))
+            }
         } catch (e: Throwable) { }
         try {
             val has = st.getLayer("hills") != null
@@ -920,9 +922,9 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, trafficBlend: Boolean = true, hills: Boolean = false, greyRoads: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, trafficBlend: Boolean = true, hills: Boolean = false, greyRoads: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
-        val layerOpts = androidx.compose.runtime.rememberUpdatedState(Triple(paths, trafficGreen, hills))
+        val layerOpts = androidx.compose.runtime.rememberUpdatedState(LayerOpts(paths, trafficGreen, hills, trafficHeavy))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
         val trafficHidden = androidx.compose.runtime.rememberUpdatedState(hideTraffic)
         val blendNow = androidx.compose.runtime.rememberUpdatedState(trafficBlend)
@@ -1222,7 +1224,7 @@ object MapLibreEngine {
                 map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
                     try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
-                    try { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.second) } catch (e: Throwable) { }
+                    try { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.green, layerOpts.value.heavy) } catch (e: Throwable) { }
                     // (while driving the map never stops: the roads go across as it moves on, every 100 m at most)
                     try { nav?.let { sendRoads(map, it, overlay) } } catch (e: Throwable) { } }
                 // the map's slow look-ups are done once it has stopped, one at a time a few frames apart (all at once they made a stall
@@ -1237,8 +1239,8 @@ object MapLibreEngine {
                     later(200L) { if (overlay.drawing && !overlay.ownBuildings) updateOccluders(map, view, overlay, true) }
                     later(450L) { if (overlay.drawing && !overlay.ownBuildings) updateAreaOccluders(map, view, overlay) }
                     later(300L) { updateGreens(map, overlay) }
-                    later(600L) { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.second) }
-                    later(4000L) { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.second, again = true) }
+                    later(600L) { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.green, layerOpts.value.heavy) }
+                    later(4000L) { blendTraffic(map, blendNow.value && !trafficHidden.value, layerOpts.value.green, layerOpts.value.heavy, again = true) }
                     // (again a little later, for tiles that were still being fetched)
                     later(5600L) { updateGreens(map, overlay); nav?.let { sendRoads(map, it, overlay) } }
                     later(700L) { nav?.let { sendRoads(map, it, overlay) } }
@@ -1310,8 +1312,8 @@ object MapLibreEngine {
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
         }
         LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
-        LaunchedEffect(paths, trafficGreen, hills) {
-            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, Triple(paths, trafficGreen, hills), dark || dusk) } }
+        LaunchedEffect(paths, trafficGreen, hills, trafficHeavy) {
+            view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, LayerOpts(paths, trafficGreen, hills, trafficHeavy), dark || dusk) } }
         }
         LaunchedEffect(hideTraffic) {
             view.getMapAsync { map -> map.getStyle { st -> showTraffic(st, !hideTraffic) } }

@@ -1,22 +1,28 @@
 ## Unreleased
 
 ### New
-- Pfeile in Einbahnstraßen auf der Karte, sobald du nah genug heranzoomst.
-  EN: Arrows along one-way streets on the map, once you're zoomed in far enough.
-- Wechselt das Tempolimit kurz hintereinander, siehst du bis zu drei kommende Limits mit ihrer Entfernung.
-  EN: Where the speed limit changes several times in a row, you see up to three limits ahead with their distances.
-- Die Nummer der Autobahnausfahrt kommt aus OpenStreetMap, wenn die Route sie nicht mitbringt.
-  EN: The number of a motorway exit comes from OpenStreetMap when the route doesn't have it.
+- Android Auto: Die nächste Abbiegung bleibt unten in der Leiste stehen, wenn du zur Musik oder einer anderen App wechselst. Tippe darauf, um zurückzukommen.
+  EN: Android Auto: the next turn stays in the car's bar when you switch to your music or another app. Tap it to come back.
+- Ruhigere Verkehrsfarben: „Nur stärkeren Verkehr zeigen“ lässt leichtes Stocken weg, etwa an Ampeln.
+  EN: Calmer traffic colours: "Only show heavier traffic" leaves out light slowing, such as at traffic lights.
+- Meilen und Yards als Einheit, auf dem Bildschirm und in den Ansagen.
+  EN: Miles and yards as a unit, on screen and spoken.
 
 ### Improved
-- Die Gefahrenleiste richtet sich nach deinem Tempo: 1 km in der Stadt, 2 km auf der Landstraße, 3 km auf der Autobahn. Dicht stehende gleiche Symbole werden zusammengefasst.
-  EN: The hazard strip follows your speed: 1 km in town, 2 km on country roads, 3 km on the motorway. The same symbols close together are shown as one.
-- Elektroautos: Die Akkuschätzung kennt Berge genauer, und auf schon einmal geplanten Strecken auch offline.
-  EN: Electric cars: the battery estimate knows hills in more detail, and offline too on roads you have had a route on before.
+- Kommende Tempolimits: Jedes hat jetzt sein eigenes Schild auf der Karte, und sie bleiben stehen, bis du daran vorbei bist.
+  EN: Speed limits ahead: each now has its own sign on the map, and they stay until you have passed them.
+- Zuhause und Arbeit: Tippe auf den leeren Knopf und nimm deinen Standort oder suche die Adresse.
+  EN: Home and Work: tap the empty button to use where you are now, or search for the address.
+- Kennen die Online-Routen deine Straße nicht, rechnet die App mit der geladenen Karte weiter, statt immer wieder neu zu planen.
+  EN: Where the online routes don't know the road you're on, the app carries on with the downloaded map instead of planning again and again.
+- 3D-Gebäude und Straßenlaternen sind nachts besser zu erkennen, und fehlende Gebäude erscheinen, sobald neuere Daten da sind.
+  EN: 3D buildings and street lamps are easier to see at night, and missing buildings appear as soon as newer data has arrived.
 
 ### Fixed
-- „Suche als Knopf“: Zuhause, Arbeit und deine Orte bleiben jetzt stehen. Die Tastatur kommt erst, wenn du ins Suchfeld tippst.
-  EN: "Search as a button": Home, Work and your places now stay in view. The keyboard only comes up when you tap the search bar.
+- Die Tastatur klappt nicht mehr von selbst über Zuhause und Arbeit auf, sondern nur, wenn du ins Suchfeld tippst.
+  EN: The keyboard no longer opens by itself over Home and Work, only when you tap the search bar.
+- Ein früher an die App geschickter Ort startet keine alte Route mehr, wenn du die App über die Liste der letzten Apps öffnest.
+  EN: A place sent to the app earlier no longer brings back an old route when you open the app from the list of recent apps.
 
 ## 1.0.246 — 2026-10-28
 

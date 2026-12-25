@@ -182,8 +182,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var speedLimit by mutableStateOf<Double?>(null)     // m/s
     /** The next speed limit on the route ahead (m/s) and how far to it (m), when it changes within about half a mile. */
     var nextLimit by mutableStateOf<Pair<Double, Double>?>(null)
-    /** The limits after [nextLimit], at most two, when they follow soon: only to be shown along with it. */
+    /** The changes that come less than half a mile after [nextLimit], and after each other (at most two), the same way (#719). */
     var laterLimits by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
+    /** How far along the route the last of those is: shown once, they stay until they're passed. */
+    private var laterUpTo = -1.0
+    private var laterRoute: Route? = null
     var limitEstimated by mutableStateOf(false)
     private var limitOkAt = 0L
     private var limitOkPos: LL? = null
@@ -427,7 +430,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var tripGap = 25.0
 
     val route: Route? get() = routes.getOrNull(active)
-    val imperial: Boolean get() = prefs.s(PreferenceKeys.DISTANCE_UNIT, if (defaultUnits() == "imperial") "mi" else "km") == "mi"
+    val imperial: Boolean get() {
+        val u = prefs.s(PreferenceKeys.DISTANCE_UNIT, if (defaultUnits() == "imperial") "mi" else "km")
+        val yd = u == "yd"
+        if (Geo.yards != yd) Geo.yards = yd
+        return yd || u == "mi"
+    }
     /** 0 = all sound, 1 = alerts only, 2 = off. Falls back to the old on/off voice setting. */
     val soundMode: Int get() = prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 2)
     val voiceOn: Boolean get() = soundMode != 2
@@ -4233,6 +4241,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         reroute()
     }
 
+    /** How far from [from] the first of [rs] begins, in metres (null: no route). */
+    private fun startGap(from: LL, rs: List<Route>): Double? = rs.firstOrNull()?.pts?.firstOrNull()?.let { Geo.dist(from, it) }
+
     /**
      * A new route from [from] for rerouting. Returns the routes, and whether they came from the downloaded map.
      */
@@ -4243,8 +4254,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         roadReroute(from, to, viaPts, hd)?.let { return@withContext it to true }
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
-        try { mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
-        catch (e: Exception) {
+        try {
+            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1)
+            // (on a road the online routes don't know, each new route began on some other road they do know, hundreds of metres from
+            // the car, and it re-planned over and over: the downloaded map's route is used while it has the road you're on)
+            val off = startGap(from, online)
+            if (haveOffline && NavigationPolicy.startsElsewhere(off, fix?.speed ?: 0.0)) {
+                val own = try { offlineRoutes(from, to, viaPts, hd) } catch (e: Exception) { emptyList() }
+                if (NavigationPolicy.knowsTheRoad(off, startGap(from, own))) return@withContext own to true
+            }
+            online to false
+        } catch (e: Exception) {
             if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) offlineRoutes(from, to, viaPts, hd) to true else throw e
         }
     }
@@ -4418,7 +4438,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         turnArrowKey = -1; map.setTurnArrow(emptyList())
         clearLiveAlts(); liveSaid.clear(); radar = emptyList(); radarSig = 0; bendsFor = null; bends = emptyList()
         flushRoads()
-        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.setSpeedChange(null, null); osmLim = emptyList(); osmLimRoute = null; osmLimFrom = -1.0; osmLimTo = -1.0; routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
+        sessionAvoid.clear(); closuresAvoided.clear(); altListOpen = false; nextLimit = null; map.clearSpeedChanges(); osmLim = emptyList(); osmLimRoute = null; osmLimFrom = -1.0; osmLimTo = -1.0; routeZones = emptyList(); avgInfo = null; avgIn = null; avgInId = 0L; avgInRoute = null; servicesAhead = emptyList(); barEvents = emptyList()
         rawServices = emptyList(); servicesFor = null; rawHz = emptyList(); rawAvg = emptyList(); hzWinRoute = null; hzWinEnd = -1.0; avgWinRoute = null; avgWinEnd = -1.0; avgCacheFor = null
         placed = null; placedSig = 0; avgAlerted.clear(); hzAlerted.clear(); zoneAlerted.clear(); stopsEditor = false
         jamSig = 0; map.showJams(emptyList())
@@ -4577,7 +4597,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun hideLimits() {
         if (speedLimit != null || limitEstimated) { speedLimit = null; limitEstimated = false }
         if (nextLimit != null) nextLimit = null
-        if (limitSignOnMap) { limitSignOnMap = false; map.setSpeedChange(null, null) }
+        if (limitSignOnMap) { limitSignOnMap = false; map.clearSpeedChanges() }
         routeLimitShown = false
     }
     private var limitSignOnMap = true
@@ -4660,33 +4680,28 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val curMs = hit?.ms ?: speedLimit
         // about 15 seconds ahead at the speed you're doing (at least 250 m, at most 800 m): it came up to 45 s early in town
         // (desko1973 #319). A little more once showing, so it doesn't come and go as you slow down
-        val ahead = (max(p.speed, 0.0) * 15.0).coerceIn(250.0, 800.0) * (if (nextLimit != null) 1.3 else 1.0)
-        fun changeAfter(from: Double, reach: Double, cur: Double?): Pair<Double, Double>? {
-            var nx: Pair<Double, Double>? = null
-            for (sc in secs) {
-                if (sc.off <= from || sc.off - from > reach) continue
-                // (a stretch with no known limit is 0: it isn't a limit, and showed as "0 in 700 m")
-                if (sc.ms < 2.0) continue
-                if (cur == null || kotlin.math.abs(sc.ms - cur) > 0.5) { nx = sc.ms to (sc.off - from); break }
-            }
-            // a change the downloaded area or OpenStreetMap knows of, in a stretch the route has no limits for, if it comes sooner
-            if (osm.isNotEmpty()) {
-                val o = RouteLimitsAhead.nextChange(osm, from, reach, cur) { RouteLimitsAhead.inside(secs, it) }
-                if (o != null && (nx == null || o.second < nx.second)) nx = o
-            }
-            return nx
+        // (those already shown together stay up: passing the first one mustn't hide the others until they're near enough again)
+        val ahead = max((max(p.speed, 0.0) * 15.0).coerceIn(250.0, 800.0) * (if (nextLimit != null) 1.3 else 1.0),
+            if (laterRoute === r && nextLimit != null) min(laterUpTo - at + 20.0, RouteLimitsAhead.TOGETHER * 3) else 0.0)
+        var nx: Pair<Double, Double>? = null
+        for (sc in secs) {
+            if (sc.off <= at || sc.off - at > ahead) continue
+            // (a stretch with no known limit is 0: it isn't a limit, and showed as "0 in 700 m")
+            if (sc.ms < 2.0) continue
+            if (curMs == null || kotlin.math.abs(sc.ms - curMs) > 0.5) { nx = sc.ms to (sc.off - at); break }
         }
-        val nx = changeAfter(at, ahead, curMs)
-        // the ones right after it, where the limit changes every few hundred metres (original #719)
-        val later = if (nx == null) emptyList() else RouteLimitsAhead.after(nx, ahead * 2.0, 2) { d, reach, cur -> changeAfter(at + d, reach, cur) }
-        if (later.size != laterLimits.size || later.indices.any { abs(later[it].first - laterLimits[it].first) > 0.1 || abs(later[it].second - laterLimits[it].second) > 15.0 }) laterLimits = later
+        // a change the downloaded area or OpenStreetMap knows of, in a stretch the route has no limits for, if it comes sooner
+        if (osm.isNotEmpty()) {
+            val o = RouteLimitsAhead.nextChange(osm, at, ahead, curMs) { RouteLimitsAhead.inside(secs, it) }
+            if (o != null && (nx == null || o.second < nx.second)) nx = o
+        }
         if (hit == null) {
             // #283: a gap in the route's speed-limit sections must not leave the last section's limit showing as if it still applied.
             clearRouteLimitIfNeeded()
-            showNextLimit(r, at, nx)
+            showNextLimit(r, at, nx, secs, osm)
             return
         }
-        showNextLimit(r, at, nx)
+        showNextLimit(r, at, nx, secs, osm)
         routeLimitAt = System.currentTimeMillis(); routeLimitShown = true
         routeLimitNow = hit.ms
         // the other sources were against this very value (roadworks, say): theirs stays until the route's changes
@@ -4775,20 +4790,28 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return osmLim
     }
 
-    /** Shows (or clears) the next speed limit change [nx] (m/s to metres ahead of [at]) by the limit sign and on the map. */
-    private fun showNextLimit(r: Route, at: Double, nx: Pair<Double, Double>?) {
+    /** Shows (or clears) the next speed limit change [nx] (m/s to metres ahead of [at]), and any close behind it, by the limit sign and on the map. */
+    private fun showNextLimit(r: Route, at: Double, nx: Pair<Double, Double>?, secs: List<LimitSec>, osm: List<LimitSec>) {
         val shown = nextLimit
-        if (nx == null) {
-            if (shown != null) nextLimit = null
-            map.setSpeedChange(null, null)
-        } else {
-            if (shown == null || kotlin.math.abs(shown.first - nx.first) > 0.1 || kotlin.math.abs(shown.second - nx.second) > 15.0) nextLimit = nx
-            val targetOff = (at + nx.second).coerceIn(0.0, r.len)
-            val point = routePointAt(r, targetOff)
-            val value = kotlin.math.round(nx.first * (if (imperial) 2.23694 else 3.6)).toInt().toString()
+        if (nx == null || !prefs.b(PreferenceKeys.NEXT_LIMIT, true)) {
             // (Settings › Alerts › Upcoming speed limits switches the sign on the map off along with the one by the speedometer)
-            if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) map.setSpeedChange(point, value, limitSignStyle, routePointAt(r, (targetOff - RouteLimitsAhead.LIGHT_GAP).coerceAtLeast(0.0))) else map.setSpeedChange(null, null)
+            if (nx == null) { if (shown != null) nextLimit = null } else if (shown == null || abs(shown.first - nx.first) > 0.1 || abs(shown.second - nx.second) > 15.0) nextLimit = nx
+            if (laterLimits.isNotEmpty()) laterLimits = emptyList()
+            laterUpTo = -1.0
+            map.clearSpeedChanges()
+            return
         }
+        val later = RouteLimitsAhead.following(secs, osm, at, nx)
+        laterRoute = r; laterUpTo = if (later.isNotEmpty()) at + later.last().second else if (laterUpTo > at) laterUpTo else -1.0
+        val was = laterLimits
+        if (shown == null || abs(shown.first - nx.first) > 0.1 || abs(shown.second - nx.second) > 15.0 ||
+            was.size != later.size || later.indices.any { abs(was[it].first - later[it].first) > 0.1 }) { nextLimit = nx; laterLimits = later }
+        val k = if (imperial) 2.23694 else 3.6
+        fun sign(n: Pair<Double, Double>): MapBinding.LimitAt? {
+            val off = (at + n.second).coerceIn(0.0, r.len)
+            return MapBinding.LimitAt(routePointAt(r, off) ?: return null, Math.round(n.first * k).toString(), routePointAt(r, (off - RouteLimitsAhead.LIGHT_GAP).coerceAtLeast(0.0)))
+        }
+        map.setSpeedChanges(listOfNotNull(sign(nx)) + later.mapNotNull { sign(it) }, limitSignStyle)
     }
 
     /** Finds the exact map coordinate at a distance along the route. */
@@ -6376,7 +6399,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         if (onR) curProg = guideProg
         if (onR && newFix) try { applyRouteLimit(r, guideProg, p) } catch (e: Exception) { }
-        else if (!onR && nextLimit != null) { nextLimit = null; map.setSpeedChange(null, null) }
+        else if (!onR && nextLimit != null) { nextLimit = null; map.clearSpeedChanges() }
         updateGuidance(guideProg, onR && android.os.SystemClock.elapsedRealtime() - gFullAt < 1500L)
         syncPulse()
     }
@@ -8083,6 +8106,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
+                // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
+                if (NavigationPolicy.startsElsewhere(startGap(f.pos, rs), f.speed)) return@launch
                 // how much of each candidate runs along the road we are already following
                 fun overlap(r: Route): Double {
                     val s = r.pts.filterIndexed { i, _ -> i % 10 == 0 }

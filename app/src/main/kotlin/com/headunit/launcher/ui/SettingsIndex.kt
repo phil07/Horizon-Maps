@@ -13,7 +13,7 @@ private val playHidden = setOf("Not showing in Android Auto?", "Check for update
 private val allSettingsIndex = listOf(
     SettingRef("Language", "Spoken directions in English, Dutch, German, French or Spanish (taal, Sprache, langue, idioma)", "Language", 18),
     SettingRef("Missing your language?", "Request a language on GitHub, translation", "Language", 18),
-    SettingRef("Distance and speed", "Miles or kilometres, mph, km/h, mi, km", "Units", 18),
+    SettingRef("Distance and speed", "Miles or kilometres, feet or yards, mph, km/h, mi, km", "Units", 18),
     SettingRef("Clock", "12 or 24-hour times", "Units", 18),
     SettingRef("Temperature", "Celsius or Fahrenheit, °C, °F", "Units", 18),
     SettingRef("Driving side", "Right- or left-hand drive: mirrors the map screen for driving on the right", "Units", 18),
@@ -95,6 +95,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Live traffic", "", "Traffic", 3),
     SettingRef("Only show traffic on your route while navigating", "Off shows traffic on the roads around you too, as Google Maps does", "Traffic", 3),
     SettingRef("Light traffic in green", "Free-flowing roads shown green", "Traffic", 3),
+    SettingRef("Only show heavier traffic", "Leaves out light slowing on the map: less red and orange", "Traffic", 3),
     SettingRef("Blend traffic colours", "The traffic colours on your route run into each other", "Traffic", 3),
     SettingRef("Traffic lights", "", "On your route", 3),
     SettingRef("Traffic light size", "Smaller or bigger traffic light icons on the map", "On your route", 3),
