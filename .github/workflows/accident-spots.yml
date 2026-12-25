@@ -13,6 +13,7 @@ permissions:
 jobs:
   germany:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: |
@@ -20,7 +21,7 @@ jobs:
           files=""
           for y in $(seq $(($(date +%Y) - 1)) -1 2020); do
             [ "$(echo $files | wc -w)" -lt 3 ] || break
-            if curl -fsSL --retry 3 -o "$y.zip" "$base/Unfallorte${y}_EPSG25832_CSV.zip"; then files="$files $y.zip"; else rm -f "$y.zip"; fi
+            if curl -fL -sS -w "%{http_code} %{size_download} bytes in %{time_total} s\n" --connect-timeout 20 --max-time 240 --retry 1 -o "$y.zip" "$base/Unfallorte${y}_EPSG25832_CSV.zip"; then files="$files $y.zip"; else rm -f "$y.zip"; fi
           done
           echo "years:$files"
           [ "$(echo $files | wc -w)" -eq 3 ]
