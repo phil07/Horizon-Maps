@@ -24,7 +24,7 @@ internal class LimitLookup(private val n: NavEngine) {
         // the country you're in (from where you are), not the head unit's language setting, which is often US English anywhere
         val cc = if (Overpass.countryAt(p) == "GB") "GB" else n.detectedCountry.ifBlank { Overpass.countryAt(p) }.uppercase()
         val osm = Overpass.speedLimit(p, heading, cc)
-        val osmName = if (Overpass.lastLocal) "the downloaded area" else "OpenStreetMap"
+        val osmName = if (Overpass.lastLocal) "the downloaded area" else if (Overpass.lastFile) "the speed limit files" else "OpenStreetMap"
         // your last few positions, for HERE to match to its roads
         val way0 = synchronized(trail) {
             if (trail.isEmpty() || Geo.dist(trail.last(), p) > 15.0) { trail.add(p); while (trail.size > 5) trail.removeAt(0) }

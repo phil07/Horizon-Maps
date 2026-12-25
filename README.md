@@ -211,7 +211,7 @@ No account, no ads and no tracking. The only Horizon Nav servers are the one for
 | Fuel price services (UK, France, Austria, Germany) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
-| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the list of low emission zones is the same file for everyone | Closures and roadworks in England, Finland and France, low emission zones |
+| The original project's storage (files.hrznmaps.com) | Which squares of the map are fetched (about 28 km), only with no TomTom key; the list of low emission zones is the same file for everyone | Closures and roadworks in England, France, Finland, the Netherlands and more, low emission zones, extra 3D buildings (squares of up to 50 km) |
 | HERE, Mapillary (only with your key) | Your last few positions, or the area around you | Speed limits |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |

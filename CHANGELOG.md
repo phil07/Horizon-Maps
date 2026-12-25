@@ -1,16 +1,24 @@
 ## Unreleased
 
 ### New
-- Umweltzonen in vielen weiteren Ländern: Die Routenauswahl und die Warnung vor der Einfahrt kennen jetzt gut 160 Zonen, auch in Frankreich, Spanien, Italien, Belgien und den Niederlanden. „Umweltzonen meiden“ gilt dort ebenfalls. Die deutschen Zonen kommen aus derselben Liste und laden zuverlässiger.
-  EN: Low emission zones in many more countries: the route choice and the warning before you drive in now know about 160 zones, in France, Spain, Italy, Belgium and the Netherlands too. Avoiding zones works there as well. The German ones come from the same list and load more reliably.
-- Finnland und Frankreich: Sperrungen, Baustellen, Unfälle und Pannen ohne TomTom-Schlüssel, in Frankreich nur auf Autobahnen und Hauptstraßen.
-  EN: Finland and France: closures, roadworks, crashes and broken-down vehicles with no TomTom key, in France on motorways and main roads only.
+- Mehr 3D-Gebäude: Wo in OpenStreetMap Häuser fehlen, vor allem auf dem Land, zeigt die Karte zusätzliche Gebäude aus Luftbildern.
+  EN: More 3D buildings: where OpenStreetMap has no houses, mostly in the countryside, the map shows extra ones traced from aerial photos.
+- Jahreszeiten auf der Karte: Schnee, Lichter und Geschenke zu Weihnachten, Eier zu Ostern, Kürbisse an Halloween, buntes Laub und Blüten. Im Dezember fliegt nachts manchmal der Weihnachtsmann vorbei. Ausschalten unter Einstellungen > 3D und Licht.
+  EN: Seasons on the map: snow, lights and presents at Christmas, eggs at Easter, pumpkins at Halloween, autumn leaves and blossom. In December Santa sometimes flies past at night. Switch it off in Settings > 3D & light.
+- Sperrungen und Baustellen ohne TomTom-Schlüssel jetzt auch in Luxemburg, Neuseeland, Westaustralien, Teilen Kanadas und vielen US-Bundesstaaten.
+  EN: Closures and roadworks with no TomTom key now also in Luxembourg, New Zealand, Western Australia, parts of Canada and many US states.
+
+### Improved
+- Schnellere Tempolimits: Sie kommen jetzt aus kleinen Dateien für die Straßen um dich herum, auch ohne heruntergeladene Karte. Das Schild wechselt früher. Limits, die nur zu bestimmten Zeiten gelten, bleiben erhalten.
+  EN: Quicker speed limits: they now come from small files for the roads around you, also with no downloaded map. The sign changes sooner. Limits that only apply at certain times are kept.
+- Glattere Fahrspuren: Spuren laufen sauber weiter, wo sich Straßen teilen, verbinden oder breiter werden. Routenlinie und grüne Spur liegen genau darauf.
+  EN: Smoother lanes: lanes run on cleanly where roads part, join or widen, and the route line and green lane sit right on them.
 
 ### Fixed
-- Fehlende Straßen bei schwachem Empfang: Kommt ein Kartenteil nicht an, nimmt die App ihn jetzt aus deiner heruntergeladenen Karte.
-  EN: Roads missing with a weak signal: when a piece of the map does not arrive, the app now takes it from your downloaded area.
-- Falscher Spurhinweis: Liegen die richtigen Spuren nicht nebeneinander, steht unter dem Bild nicht mehr „Die linken 3 Spuren benutzen“.
-  EN: Wrong lane advice: when the right lanes aren't next to each other, the text under the picture no longer says "Use the left three lanes".
+- Spurhinweis: Eine Spur, die gleich endet, wird nicht mehr für eine Ausfahrt auf der anderen Seite angezeigt.
+  EN: Lane advice: a lane about to end is no longer shown for an exit on the other side.
+- Offline-Routen aus neu gebauten Karten schlagen nicht mehr mit einer unverständlichen Meldung fehl.
+  EN: Offline routes from newly made maps no longer fail with a message nobody understands.
 
 ## 1.0.246 — 2026-10-28
 

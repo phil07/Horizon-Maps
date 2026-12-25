@@ -97,6 +97,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                 SGroup(L.t("Map")) {
                     SItem("OpenStreetMap", "© OpenStreetMap contributors. Map tiles by OpenFreeMap © OpenMapTiles.\nOpen Database License (ODbL) 1.0",
                         onClick = { openLink(ctx, "https://www.openstreetmap.org/copyright") })
+                    if (com.headunit.launcher.ExtraBuildings.base.isNotBlank()) SItem(L.t("3D buildings"), "Extra buildings: Overture Maps Foundation, from Microsoft, Google and Esri building outlines.\nOpen Database License (ODbL) 1.0",
+                        onClick = { openLink(ctx, "https://docs.overturemaps.org/attribution") })
                     SItem(L.t("Satellite photos"), com.headunit.launcher.SatProvider.EOX.credit + ", CC BY 4.0" + (if (tomTom) "\n" + com.headunit.launcher.SatProvider.TOMTOM.credit else "") +
                         "\nWith your own key: " + com.headunit.launcher.SatProvider.ESRI.credit + "; " + com.headunit.launcher.SatProvider.MAPTILER.credit +
                         "\nGermany: " + com.headunit.launcher.SatelliteSources.states.joinToString(", ") { it.credit },

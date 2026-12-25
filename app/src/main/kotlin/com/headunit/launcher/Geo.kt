@@ -228,9 +228,10 @@ object Geo {
         val anyFollow = sec.lanes.any { it.follow != null }
         val act = sec.lanes.indices.filter { i -> if (anyFollow) sec.lanes[i].follow != null else sec.lanes[i].dirs.any { laneFits(it, maneuver) } }
         if (act.isEmpty() || act.size == n) return null
+        // (the lanes to use aren't side by side: "the left three lanes" was said for the 1st, 4th and 5th of five, so the picture says it
+        // alone, GitHub #714)
+        if (act.last() - act.first() != act.size - 1) return null
         val cnt = act.size
-        // (lanes with others between them have no short name: the picture shows them, original #714)
-        if (act.last() - act.first() != cnt - 1) return null
         // "Use the left two lanes", or for the early call on fast roads "move into the left two lanes"
         val v = if (move) "move into" else "Use"
         val side = when {

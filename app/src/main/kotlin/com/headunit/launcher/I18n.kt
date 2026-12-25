@@ -872,6 +872,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nLooks.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLiveChargers.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoads.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nSeason.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadEvents.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoadNameAt.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPoiIcons.rows(code))
