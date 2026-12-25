@@ -531,7 +531,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 var seen = false
                 androidx.compose.runtime.snapshotFlow { imeNow.getBottom(imeDens) > 0 }.collectLatest { up ->
                     // (a moment's grace: swapping one keyboard for another takes it away and brings it back)
-                    if (up) { seen = true; searchIn = true; searchLeft = false } else if (seen) { delay(120); seen = false; leaveSearch() }
+                    if (up) { seen = true; searchIn = true; searchLeft = false } else if (seen) { delay(120); seen = false; val stay = searchOpen; leaveSearch(); searchOpen = stay }
                 }
             }
         }
@@ -557,7 +557,10 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         }
         LaunchedEffect(searchOpen, searchBusy) { if (searchOpen && !searchBusy) { delay(20_000); searchOpen = false } }
         LaunchedEffect(routing) { if (routing) { searchOpen = false; engine.homeTucked = false } }
-        LaunchedEffect(searchOpen) { if (searchOpen && !typingLocked) { delay(350); try { focus.requestFocus() } catch (_: Exception) {} } }
+        // (Search as a button: opened, the keyboard waits for a tap in the search bar. It came up by itself and hid Home, Work and the saved
+        // places after a moment, original #717. Back, or a touch on the map, puts the bar away again)
+        BackHandler(enabled = searchOpen && !searchIn && !searchBusy) { searchOpen = false }
+        if (searchOpen) LaunchedEffect(Unit) { val was = engine.mapTouches; androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) searchOpen = false } }
         // a phone held upright, on a route: the turn card takes the whole width and the map buttons go under it, instead of being
         // squeezed in beside it (the cards that come and go under the turn card still leave room for the buttons)
         var turnBottomPx by remember { mutableStateOf(0f) }
@@ -580,7 +583,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             .zIndex(if (engine.itineraryOpen || (previewing && engine.nearbyKind != null)) 2f else 0f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // every block slides and fades in and out instead of popping, so the screen changes feel like one piece
             if (compact) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density * mainButtonScale, LocalDensity.current.fontScale)) {
-                ImmIcon(Icons.Rounded.Search, { searchOpen = true }, desc = L.t("Search"))
+                ImmIcon(Icons.Rounded.Search, { searchOpen = true; engine.homeTucked = false; if (!narrow) landOpen = true }, desc = L.t("Search"))
             }
             AnimatedVisibility(!routing && !previewing && !compact && !walking, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
               if (c.dock) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2069,6 +2072,11 @@ private fun SpeedWithNext(engine: NavEngine) {
             // (drawn exactly like the main sign, just smaller)
             LimitSignFace(num.toInt(), engine.limitSignStyle, if (engine.limitSignStyle != "round") 40.dp else 36.dp)
             Text(L.t("in {0}", Geo.fmtDist(nx.second, engine.imperial)), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // the ones right after it, smaller, with their distance underneath
+            if (LocalSpeedDemo.current == null) for (l in engine.laterLimits) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                LimitSignFace((Math.round(l.first * k / 5.0) * 5).toInt(), engine.limitSignStyle, if (engine.limitSignStyle != "round") 28.dp else 26.dp)
+                Text(Geo.fmtDist(l.second, engine.imperial), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         } }
         if (!atTop) SpeedBlock(engine)
     }

@@ -12,7 +12,7 @@ class PassengerMapTest {
 
     @Test fun nothingStandsUpAndTrafficIsUnderTheNames() {
         for (dark in listOf(true, false)) {
-            val j = JSONObject(flatStyle(OsmStyle.json(dark), "abc"))
+            val j = JSONObject(flatStyle(OsmStyle.json(dark), "abc", dark))
             val l = layers(j)
             assertTrue(l.none { it.getString("type") == "fill-extrusion" }); assertTrue(l.any { it.getString("id") == "building" })
             val at = l.indexOfFirst { it.getString("id") == "traffic" }
@@ -22,7 +22,7 @@ class PassengerMapTest {
     }
 
     @Test fun noKeyNoTraffic() {
-        val j = JSONObject(flatStyle(OsmStyle.json(false), null))
+        val j = JSONObject(flatStyle(OsmStyle.json(false), null, false))
         assertTrue(layers(j).none { it.getString("id") == "traffic" }); assertFalse(j.getJSONObject("sources").has(MapExtras.TRAFFIC))
     }
 }

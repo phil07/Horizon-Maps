@@ -25,6 +25,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **At the charger:** a note when it's charged enough, and shortly before a blocking fee starts. What is to be left on arrival can be set in percent for each trip
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
 - **What charging costs:** published prices for charging without a contract at many chargers in Germany and the Netherlands, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
+- **Finer hills for the estimate,** kept on the device, so they count offline too on roads you have had a route on before
 - **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP or your car's own app with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free, in all of Germany without a key (the official register, MobiData BW and more)
@@ -40,6 +41,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
 - **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
+- **Up to three speed limits ahead** with their distances, where they change every few hundred metres (the original shows the next one)
+- **A hazard strip that follows your speed:** the next 1 km in town, up to 3 km on the motorway (the original always shows 3 km)
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. With your own HERE key also the tolls by distance, such as in France and Italy
@@ -61,6 +64,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Roads you shut off yourself:** hold on a road and your routes keep off it, for a day, some months or for good
 - **Plus codes** in the search, also short ones with a town, worked out on the device
 - **Report map mistakes** to OpenStreetMap straight from the map, with no account
+- **Arrows along one-way streets** on the map, and the number of a motorway exit also where the route comes without it
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -106,6 +110,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Am Ladestopp:** eine Meldung, wenn genug geladen ist, und kurz bevor eine Blockiergebühr beginnt. Wie viel am Ziel übrig sein soll, stellst du je Fahrt in Prozent ein
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
 - **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland und den Niederlanden, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
+- **Genauere Höhen für die Schätzung,** die auf dem Gerät bleiben und auf schon einmal geplanten Strecken auch offline zählen
 - **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP oder die App deines Autos
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen, in ganz Deutschland auch ohne Schlüssel (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
@@ -121,6 +126,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
 - **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
+- **Bis zu drei kommende Tempolimits** mit Entfernung, wo sie alle paar hundert Meter wechseln (das Original zeigt nur das nächste)
+- **Eine Gefahrenleiste nach Tempo:** in der Stadt der nächste Kilometer, auf der Autobahn bis zu 3 km (im Original immer 3 km)
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
@@ -142,6 +149,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Straßen selbst sperren:** Halte auf eine Straße, und deine Routen meiden sie, für einen Tag, ein paar Monate oder dauerhaft
 - **Plus Codes** in der Suche, auch kurze mit Ortsnamen, direkt auf dem Gerät ausgerechnet
 - **Kartenfehler melden:** direkt von der Karte an OpenStreetMap, ohne Konto
+- **Pfeile in Einbahnstraßen** auf der Karte, und die Nummer der Ausfahrt auch dann, wenn die Route sie nicht mitbringt
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
@@ -277,8 +285,9 @@ No account, no ads and no tracking. The original project runs a small server for
 | German state surveying offices | The same, inside Germany | Sharp official aerial photos (when no other source has a key, or chosen) |
 | Esri, MapTiler (with your key) | The area of satellite photo you're looking at | Satellite photos |
 | TomTom (with your key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
-| OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
-| Open-Meteo, RainViewer | Your rough position (for electric cars also about 100 points along your route) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
+| OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, the numbers of motorway exits on your route, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
+| Open-Meteo, RainViewer | Your rough position (for electric cars also points along your route when the elevation tiles don't answer) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
+| Terrain Tiles (Amazon Web Services) | Squares about 12 km across: along your route for electric cars, or the area of the map you're looking at with Hill shading on | Hills for the battery estimate, hill shading |
 | Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |
 | Fuel price services (each country has its own) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |

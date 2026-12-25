@@ -26,14 +26,15 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
 /** The base map without anything standing up from it, with live traffic over the roads when there is a [trafficKey]. */
-internal fun flatStyle(json: String, trafficKey: String?): String {
+internal fun flatStyle(json: String, trafficKey: String?, dark: Boolean): String {
     val j = JSONObject(json)
     val layers = j.getJSONArray("layers"); val out = JSONArray()
-    var traffic = trafficKey == null
+    var traffic = trafficKey == null; var arrows = false
     for (i in 0 until layers.length()) {
         val l = layers.getJSONObject(i)
         if (l.optString("type") == "fill-extrusion") continue
         if (!traffic && l.optString("type") == "symbol") { out.put(MapExtras.trafficLayer()); traffic = true }
+        if (!arrows && l.optString("type") == "symbol") { out.put(MapExtras.onewayLayer(dark)); arrows = true }
         out.put(l)
     }
     if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey))
@@ -53,7 +54,7 @@ internal fun PassengerMap(engine: NavEngine, modifier: Modifier) {
     val dark = MapLight.darkMap(mode); val lighter = mode == MapLight.DUSK || mode == MapLight.DAWN
     val key = prefs.s(PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") && prefs.b(PreferenceKeys.TRAFFIC, true) &&
         engine.walk == null && !(engine.previewing && engine.tripMode != "drive") && !(prefs.b(PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing) }
-    val style = remember(dark, lighter, key) { flatStyle(OsmStyle.json(dark, lighter), key) }
+    val style = remember(dark, lighter, key) { flatStyle(OsmStyle.json(dark, lighter), key, dark) }
     val held = remember { PlainMap(ctx, engine.map) }
     LaunchedEffect(style) { held.setStyle(style) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -122,6 +123,7 @@ private class PlainMap(ctx: android.content.Context, private val nav: MapBinding
             if (closed || json != wanted) return@setStyle
             // (live traffic: not kept, and fetched again at most every 2 minutes, as on the full map)
             try { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(MapExtras.TRAFFIC)?.let { it.setVolatile(true); it.setMinimumTileUpdateInterval(120_000L) } } catch (e: Throwable) { softFail(e) }
+            for (id in listOf(MapExtras.ONEWAY_DAY, MapExtras.ONEWAY_NIGHT)) st.addImage(id, MapExtras.onewayIcon(view.resources.displayMetrics.density, id))
             layers?.install(st)
         }
     }

@@ -180,7 +180,7 @@ The things most people look for first.
 **Trip card**
 - **Route bar on the trip card**: traffic, cameras, services and stops, with your progress.
 - **Next services card**. Along a German motorway the list of services also has the rest areas, with room for cars and lorries and what they offer.
-- **Hazard radar**: bends, crossings, schools, bumps, cameras and checks ahead.
+- **Hazard radar**: bends, crossings, schools, bumps, cameras and checks ahead: the next 1 km in town, 2 km on country roads and 3 km on the motorway.
 
 **On an upright screen** (a phone held upright, a tablet, a foldable opened out)
 - The trip sheet along the bottom is slim: the thin route bar, the figures, Add stop and End. Pull it up for the next stop, services and weather, fuel cost and the trip actions.
@@ -211,7 +211,7 @@ The things most people look for first.
 - **Top speed alert**: a beep when you reach a speed you choose, whatever the limit. **Say "Slow down" at top speed** speaks only then.
 - **Say when the limit changes** and **How** (chime, voice or both; voice only to start with); a new limit is said only when it's lower than the one before, unless **Also when it goes up** is on).
 - **Pop-up when the limit changes**: the banner with the new limit (off to start with). Off leaves just the sign by your speedometer.
-- **Upcoming speed limits**: the next limit on your route, on the map and as a small sign with its distance, from about half a mile away.
+- **Upcoming speed limits**: the next limit on your route, on the map and as a small sign with its distance, from about half a mile away, and up to two more when they follow soon after.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Cameras**

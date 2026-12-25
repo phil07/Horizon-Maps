@@ -854,6 +854,7 @@ object MapLibreEngine {
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
                 if (trafficKey != null) { val tl = MapExtras.trafficLayer(); out.put(tl); for (x in TrafficBlend.layers(tl)) out.put(x) }
+                if (sat == null) out.put(MapExtras.onewayLayer(dark))
             }
             if (l.optString("id") == "building-3d") {
                 // 3D buildings from zoom 14.1, full height by 15.1 (a bit earlier than the Mapbox-engine map; earlier than that was too slow, as a tilted view then holds thousands of buildings)
@@ -1069,7 +1070,7 @@ object MapLibreEngine {
                 try {
                     if (!LandmarkLayer.available) { lastStatus += "; landmark layer missing"; overlay.layerState = "missing (native part not loaded)" }
                     else {
-                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer && it.id != MapExtras.ONEWAY_LAYER }?.id
                         val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
                         if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
                         lastStatus += "; landmarks in the map"; overlay.layerState = "added"
@@ -1253,6 +1254,7 @@ object MapLibreEngine {
                 }
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
+                    if (id == MapExtras.ONEWAY_DAY || id == MapExtras.ONEWAY_NIGHT) map.style?.let { st -> try { st.addImage(id, MapExtras.onewayIcon(ctx.resources.displayMetrics.density, id)) } catch (e: Throwable) { softFail(e) } }
                     if (id.startsWith("hzp|")) map.style?.let { st ->
                         try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }
                     }

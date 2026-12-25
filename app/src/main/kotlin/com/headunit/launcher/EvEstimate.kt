@@ -441,10 +441,11 @@ internal class EvEstimate(private val n: NavEngine) {
             evDragExtra(), EvModel.massFor(evBatteryKwh()), r.delays)
     }
 
-    /** Fetches the heights along [r], [len] metres on its own scale, when they aren't there yet and there's a connection. */
+    /** Fetches the heights along [r], [len] metres on its own scale, when they aren't there yet (without a connection, from what is kept on the device). */
     internal suspend fun evLoadElev(r: Route, len: Double) {
-        if (r.elev != null || len < 3000.0 || !n.online()) return
-        r.elev = withContext(Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(15_000L) { try { Elevation.along(len) { n.pointAt(r, it).first } } catch (e: Exception) { null } } }
+        if (r.elev != null || len < 3000.0) return
+        val online = n.online()
+        r.elev = withContext(Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(25_000L) { try { Elevation.along(len, online) { n.pointAt(r, it).first } } catch (e: Exception) { null } } }
     }
 
     /** What [evCurve] is worked out from, as text: when it changes, so does the route's use. */

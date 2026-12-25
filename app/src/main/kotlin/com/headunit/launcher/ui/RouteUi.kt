@@ -802,7 +802,7 @@ private fun radarIcon(kind: String): ImageVector = when (kind) {
 }
 
 /**
- * Hazard radar: the next two miles as a strip, you on the left, with bends, crossings, schools, bumps, cameras and checks
+ * Hazard radar: the next 1 to 3 km (by your speed, [com.headunit.launcher.HazardReach]) as a strip, you on the left, with bends, crossings, schools, bumps, cameras and checks
  * placed where they are, and the nearest one spelled out.
  */
 @Composable
@@ -810,7 +810,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
     val items = engine.radar
     if (items.isEmpty()) return
     val c = LocalVw.current
-    val reach = 3219.0
+    val reach = com.headunit.launcher.HazardReach.metres(engine.radarStep, engine.imperial)
     val near = items.first()
     val shape = Look.CardShape
     Column(modifier.widthIn(max = 540.dp).fillMaxWidth().panel(8.dp, shape, c.surface).padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 10.dp)) {
@@ -823,7 +823,7 @@ fun HazardRadar(engine: NavEngine, modifier: Modifier = Modifier) {
                 Text(L.t(near.label), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(" · " + (if (near.dist < 20) L.t("now") else L.t("in {0}", Geo.fmtDist(near.dist, engine.imperial))), color = c.sub, fontSize = 14.sp, maxLines = 1, softWrap = false)
             }
-            Text(if (engine.imperial) L.t("next 2 mi") else L.t("next 3 km"), color = c.sub, fontSize = 13.sp, maxLines = 1, softWrap = false)
+            Text(com.headunit.launcher.HazardReach.label(engine.radarStep, engine.imperial), color = c.sub, fontSize = 13.sp, maxLines = 1, softWrap = false)
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp)) {
             val w = maxWidth

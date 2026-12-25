@@ -959,7 +959,7 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, Lang.t("Symbole statt Wörter", "Pictures instead of words"), PreferenceKeys.TRIP_ICONS, false,
             Lang.t("Restzeit, Ankunft und Strecke mit einem Symbol davor statt einem Wort darunter. Auch in Android Auto", "Time left, arrival and distance with a picture before each instead of a word under it. On Android Auto too"))
         SToggle(prefs, L.t("Next services card"), "servicescard", true)
-        SToggle(prefs, L.t("Hazard radar"), "hazardradar", false, (if (mi) L.t("The next 2 miles") else L.t("The next 3 km")) + L.t(": bends, crossings, schools, bumps, cameras and checks"))
+        SToggle(prefs, L.t("Hazard radar"), "hazardradar", false, (if (mi) Lang.t("Je nach Tempo die nächsten 0,5 bis 2 Meilen", "The next 0.5 to 2 miles, depending on your speed") else Lang.t("Je nach Tempo die nächsten 1 bis 3 km", "The next 1 to 3 km, depending on your speed")) + L.t(": bends, crossings, schools, bumps, cameras and checks"))
     }
     SGroup(L.t("On an upright screen"), footer = L.t("The trip sheet is kept slim to leave the map clear: pull it up for the rest. These keep parts of it showing all the time.")) {
         SToggle(prefs, L.t("Full-size route bar"), PreferenceKeys.SHEET_BAR_FULL, false)

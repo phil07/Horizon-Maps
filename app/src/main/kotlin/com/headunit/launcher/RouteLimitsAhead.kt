@@ -92,6 +92,21 @@ object RouteLimitsAhead {
         return c
     }
 
+    /**
+     * The changes after [first] (limit in m/s, metres ahead), at most [count], none further than [reach] metres. [next] finds the next change
+     * from a distance ahead, within so many metres, measured against a limit; its own distance is from there.
+     */
+    fun after(first: Pair<Double, Double>, reach: Double, count: Int, next: (Double, Double, Double) -> Pair<Double, Double>?): List<Pair<Double, Double>> {
+        val out = ArrayList<Pair<Double, Double>>()
+        var last = first
+        while (out.size < count && last.second < reach) {
+            val n = next(last.second, reach - last.second, last.first) ?: break
+            last = n.first to last.second + n.second
+            out += last
+        }
+        return out
+    }
+
     /** True when [off] lies inside one of [secs]. */
     fun inside(secs: List<LimitSec>, off: Double): Boolean = secs.any { off >= it.off && off < it.end }
 

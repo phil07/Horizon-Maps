@@ -10,6 +10,36 @@ import androidx.compose.material.icons.rounded.*
  * user's own TomTom key, entered in Settings). Plain style rules, no Android here, so they can be checked away from a phone.
  */
 object MapExtras {
+    /** Small arrows along one-way streets, close in (not on motorways, where every carriageway is one). Their pictures: [onewayIcon]. */
+    const val ONEWAY_LAYER = "oneway-arrows"
+    const val ONEWAY_NIGHT = "hz-oneway-night"
+    const val ONEWAY_DAY = "hz-oneway-day"
+    fun onewayLayer(dark: Boolean): JSONObject {
+        fun a(vararg x: Any) = JSONArray().apply { for (v in x) put(v) }
+        val way = a("to-number", a("get", "oneway"), 0)
+        return JSONObject().put("id", ONEWAY_LAYER).put("type", "symbol").put("source", "omt").put("source-layer", "transportation").put("minzoom", 15.5)
+            .put("filter", a("all", a("match", a("get", "class"), a("primary", "secondary", "tertiary", "minor", "service"), true, false),
+                a("!=", way, 0), a("!=", a("get", "brunnel"), "tunnel")))
+            .put("layout", JSONObject().put("symbol-placement", "line").put("symbol-spacing", 120).put("icon-image", if (dark) ONEWAY_NIGHT else ONEWAY_DAY)
+                .put("icon-rotate", a("case", a("<", way, 0), 180, 0)).put("icon-rotation-alignment", "map").put("icon-pitch-alignment", "map")
+                .put("icon-size", a("interpolate", a("linear"), a("zoom"), 15.5, 0.7, 18, 1.2, 20, 1.8))
+                .put("icon-allow-overlap", true).put("icon-ignore-placement", true))
+            .put("paint", JSONObject().put("icon-opacity", a("interpolate", a("linear"), a("zoom"), 15.5, 0, 16, 0.8)))
+    }
+
+    /** The arrow of [onewayLayer], pointing right, which is along the line. */
+    fun onewayIcon(density: Float, id: String): android.graphics.Bitmap {
+        val w = (18 * density).toInt().coerceAtLeast(18); val h = w / 2
+        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        b.density = (160 * density).toInt()
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = if (id == ONEWAY_NIGHT) 0xFFB9C0D4.toInt() else 0xFF4F5866.toInt() }
+        val m = h / 2f; val t = h * 0.1f
+        android.graphics.Canvas(b).drawPath(android.graphics.Path().apply {
+            moveTo(0f, m - t); lineTo(w * 0.62f, m - t); lineTo(w * 0.62f, h * 0.1f); lineTo(w.toFloat(), m); lineTo(w * 0.62f, h * 0.9f); lineTo(w * 0.62f, m + t); lineTo(0f, m + t); close()
+        }, p)
+        return b
+    }
+
     const val TRAFFIC = "traffic"
     /** The badge pictures the map is given ([MapLibreEngine] draws them): blue for motorways, green for main roads, white for the rest. */
     const val SHIELD_BLUE = "hn-shield-blue"; const val SHIELD_GREEN = "hn-shield-green"; const val SHIELD_WHITE = "hn-shield-white"

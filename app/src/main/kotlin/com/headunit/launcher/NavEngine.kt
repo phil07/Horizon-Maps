@@ -182,6 +182,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var speedLimit by mutableStateOf<Double?>(null)     // m/s
     /** The next speed limit on the route ahead (m/s) and how far to it (m), when it changes within about half a mile. */
     var nextLimit by mutableStateOf<Pair<Double, Double>?>(null)
+    /** The limits after [nextLimit], at most two, when they follow soon: only to be shown along with it. */
+    var laterLimits by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
     var limitEstimated by mutableStateOf(false)
     private var limitOkAt = 0L
     private var limitOkPos: LL? = null
@@ -276,6 +278,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var faster by mutableStateOf<FasterRoute?>(null)
     var liveAlts by mutableStateOf<List<LiveAlt>>(emptyList())
     var radar by mutableStateOf<List<RadarItem>>(emptyList())
+    /** How far [radar] looks ahead ([HazardReach]). */
+    var radarStep by mutableStateOf(0)
+        private set
     private var radarSig = 0
     private var bendsFor: Route? = null
     private var bends: List<Pair<Double, Int>> = emptyList()
@@ -626,6 +631,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
+        ElevationTiles.dir = java.io.File(ctx.cacheDir, "heights")
         CarTrains.filesDir = ctx.filesDir   // (the car-train lines, for Avoid car trains)   // (Italy's fuel price list is kept on the device)
         // the language for directions (Settings > Sound & voice > Language): before the voice starts, so it starts in it
         try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")); L.setVoice(prefs.s(PreferenceKeys.VOICE_LANG, "")) } catch (e: Exception) { }
@@ -4655,18 +4661,25 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // about 15 seconds ahead at the speed you're doing (at least 250 m, at most 800 m): it came up to 45 s early in town
         // (desko1973 #319). A little more once showing, so it doesn't come and go as you slow down
         val ahead = (max(p.speed, 0.0) * 15.0).coerceIn(250.0, 800.0) * (if (nextLimit != null) 1.3 else 1.0)
-        var nx: Pair<Double, Double>? = null
-        for (sc in secs) {
-            if (sc.off <= at || sc.off - at > ahead) continue
-            // (a stretch with no known limit is 0: it isn't a limit, and showed as "0 in 700 m")
-            if (sc.ms < 2.0) continue
-            if (curMs == null || kotlin.math.abs(sc.ms - curMs) > 0.5) { nx = sc.ms to (sc.off - at); break }
+        fun changeAfter(from: Double, reach: Double, cur: Double?): Pair<Double, Double>? {
+            var nx: Pair<Double, Double>? = null
+            for (sc in secs) {
+                if (sc.off <= from || sc.off - from > reach) continue
+                // (a stretch with no known limit is 0: it isn't a limit, and showed as "0 in 700 m")
+                if (sc.ms < 2.0) continue
+                if (cur == null || kotlin.math.abs(sc.ms - cur) > 0.5) { nx = sc.ms to (sc.off - from); break }
+            }
+            // a change the downloaded area or OpenStreetMap knows of, in a stretch the route has no limits for, if it comes sooner
+            if (osm.isNotEmpty()) {
+                val o = RouteLimitsAhead.nextChange(osm, from, reach, cur) { RouteLimitsAhead.inside(secs, it) }
+                if (o != null && (nx == null || o.second < nx.second)) nx = o
+            }
+            return nx
         }
-        // a change the downloaded area or OpenStreetMap knows of, in a stretch the route has no limits for, if it comes sooner
-        if (osm.isNotEmpty()) {
-            val o = RouteLimitsAhead.nextChange(osm, at, ahead, curMs) { RouteLimitsAhead.inside(secs, it) }
-            if (o != null && (nx == null || o.second < nx.second)) nx = o
-        }
+        val nx = changeAfter(at, ahead, curMs)
+        // the ones right after it, where the limit changes every few hundred metres (original #719)
+        val later = if (nx == null) emptyList() else RouteLimitsAhead.after(nx, ahead * 2.0, 2) { d, reach, cur -> changeAfter(at + d, reach, cur) }
+        if (later.size != laterLimits.size || later.indices.any { abs(later[it].first - laterLimits[it].first) > 0.1 || abs(later[it].second - laterLimits[it].second) > 15.0 }) laterLimits = later
         if (hit == null) {
             // #283: a gap in the route's speed-limit sections must not leave the last section's limit showing as if it still applied.
             clearRouteLimitIfNeeded()
@@ -8156,6 +8169,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     internal var curProgress = 0.0
     private var ringsAskedFor: Route? = null
+    private var exitsAskedFor: Route? = null
+    private var exitsAskedAt = 0L
+    @Volatile private var exitsFailed = false
     private var lastTrafficAt = 0L
     private var trafficBusy = false
 
@@ -8536,7 +8552,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         var k = ins.indexOfFirst { it.off > progress + 4 }
         if (k < 0) k = ins.size - 1
         if (k >= 0) {
-            val realCur = ins[k]
+            val realCur = MotorwayExits.numbered(r, ins[k])
             // a turn at the end of a slip road (the route data puts it where the slip road meets the next road): until you're on
             // the slip road, the card, the voice and the lanes are for leaving the main road where the slip road splits off, so the
             // countdown runs to there (the start of the slip road), not to the far end of it. The turn itself comes after.
@@ -8622,6 +8638,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // going round a roundabout: the roundabout symbol stays until you leave it (and no longer, original #674), instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
             val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && progress < ringLeft(r, it, cur.off) + 5.0 }
+            if (exitsAskedFor !== r || (exitsFailed && System.currentTimeMillis() - exitsAskedAt > 120_000L)) {
+                exitsAskedFor = r; exitsFailed = false; exitsAskedAt = System.currentTimeMillis()
+                searchScope.launch { try { exitsFailed = !MotorwayExits.fetchFor(r) } catch (e: Exception) { softFail(e) } }
+            }
             if (ringsAskedFor !== r) { ringsAskedFor = r; searchScope.launch { try { Roundabouts.fetchFor(ctx, r) } catch (e: Exception) { softFail(e) } } }
             val rb = Roundabouts.withArms(ctx, r, inRb ?: cur, roundaboutClockwise)
             val newTurn = TurnInfo(
@@ -8978,13 +8998,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         map.setTurnArrow(pts)
     }
 
-    /** The hazard radar: everything in the next two miles, nearest first. Only republished when what you would see changes. */
+    /** The hazard radar: everything in the next 1 to 3 km ([HazardReach]), nearest first. Only republished when what you would see changes. */
     private fun updateRadar(r: Route, progress: Double, pl: Placed) {
         if (bendsFor !== r) {
             bendsFor = r; bends = emptyList()
             scope.launch { val b = withContext(Dispatchers.Default) { try { routeBends(r) } catch (e: Exception) { emptyList() } }; if (bendsFor === r) bends = b }
         }
-        val reach = 3219.0
+        val step = HazardReach.step((fix?.speed ?: 0.0) * 3.6, radarStep)
+        val reach = HazardReach.metres(step, imperial)
         val out = ArrayList<RadarItem>()
         fun add(kind: String, off: Double, label: String) { val d = off - progress; if (d in -5.0..reach) out += RadarItem(kind, max(0.0, d), label) }
         if (camerasOn()) for ((_, off) in routeCams) add("camera", off, "Speed camera")
@@ -9001,10 +9022,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         for ((o, dir) in bends) add("bend", o, if (dir < 0) "Bend left" else "Bend right")
         out.sortBy { it.dist }
-        val shown = out.take(14)
-        var sig = shown.size
+        val shown = HazardReach.thin(out, reach, { it.kind }) { it.dist + progress }.take(14)
+        var sig = shown.size * 31 + step
         for (e in shown) sig = sig * 31 + e.kind.hashCode() + (e.dist / 40.0).toInt()
-        if (sig != radarSig) { radarSig = sig; radar = shown }
+        if (sig != radarSig) { radarSig = sig; radarStep = step; radar = shown }
     }
 
     private val refRx = Regex("\\b([MAB][0-9]{1,4}(?:\\(M\\))?)\\b")

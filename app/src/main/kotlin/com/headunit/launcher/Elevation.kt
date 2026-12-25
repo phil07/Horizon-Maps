@@ -4,25 +4,30 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * The heights along a route, for the battery estimate (climbing costs, going down gives some back). From Open-Meteo's elevation
- * service (free, no key, about 90 m grid).
+ * The heights along a route, for the battery estimate (climbing costs, going down gives some back). From free elevation tiles, which are
+ * kept on the device ([ElevationTiles]), else from Open-Meteo's elevation service (free, no key, about 90 m grid).
  */
 object Elevation {
     class Profile(val off: DoubleArray, val h: DoubleArray)
 
-    /** Where along [len] metres to look: about every 500 m, at most [max] points (spread further apart on a long route). */
-    fun sampleOffsets(len: Double, max: Int): DoubleArray {
+    /** Where along [len] metres to look: about every [gap] m, at most [max] points (spread further apart on a long route). */
+    fun sampleOffsets(len: Double, max: Int, gap: Double = 500.0): DoubleArray {
         if (len <= 0.0) return DoubleArray(0)
-        val step = maxOf(500.0, len / (max - 1))
+        val step = maxOf(gap, len / (max - 1))
         val n = (len / step).toInt() + 1
         return DoubleArray(n + 1) { i -> if (i == n) len else i * step }.distinct().toDoubleArray()
     }
 
     /**
      * The height profile of a route of [len] metres ([at]: a point and its direction at a distance along it), or null when no service answered. The
-     * heights are smoothed over about 1.5 km, so the grid's bumps (a bridge, a cutting) are not taken for hills.
+     * heights are smoothed over about 1.5 km, so the grid's bumps (a bridge, a cutting) are not taken for hills. With [online] false only
+     * what is kept on the device is used.
      */
-    fun along(len: Double, at: (Double) -> LL): Profile? {
+    fun along(len: Double, online: Boolean = true, at: (Double) -> LL): Profile? {
+        val fine = sampleOffsets(len, 1500, 200.0)
+        if (fine.size < 2) return null
+        try { ElevationTiles.heights(fine.map(at), online)?.let { return Profile(fine, smooth(it, fine)) } } catch (e: Exception) { softFail(e) }
+        if (!online) return null
         val offs = sampleOffsets(len, 400)
         if (offs.size < 2) return null
         val pts = offs.map(at)
