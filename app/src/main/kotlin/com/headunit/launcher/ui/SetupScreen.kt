@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Shield
@@ -69,6 +70,7 @@ private class SetupStep(val title: String, val sub: String, val icon: ImageVecto
 
 private val setupSteps = listOf(
     SetupStep(L.t("Welcome to Horizon Nav"), L.t("A few quick steps and you're ready to drive"), Icons.Rounded.Navigation),
+    SetupStep(com.headunit.launcher.Lang.t("Dein Auto", "Your car"), com.headunit.launcher.Lang.t("Für Tankstellen oder Ladestopps", "For petrol stations or charging stops"), Icons.Rounded.DirectionsCar),
     SetupStep("TomTom " + L.t("API key"), L.t("For routes, search, live traffic and satellite"), Icons.Rounded.VpnKey),
     SetupStep(L.t("Home and work"), L.t("One tap to either from the map"), Icons.Rounded.Home),
     SetupStep(L.t("Offline pack"), L.t("Routes and search with no signal"), Icons.Rounded.CloudDownload),
@@ -125,9 +127,10 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                     }
                     when (s) {
                         0 -> WelcomeStep()
-                        1 -> KeyStep(prefs, engine)
-                        2 -> HomeWorkStep(engine)
-                        3 -> PackStep(prefs, engine)
+                        1 -> CarStep(prefs)
+                        2 -> KeyStep(prefs, engine)
+                        3 -> HomeWorkStep(engine)
+                        4 -> PackStep(prefs, engine)
                         else -> PermissionStep()
                     }
                 }
@@ -161,6 +164,19 @@ private fun WelcomeStep() {
     Text(L.t("Everything here can be changed later in Settings."), color = c.sub, fontSize = 13.sp)
 }
 
+/** What it drives on, and for an electric car its battery: the level from the maker's widget is what the charging stops are planned with. */
+@Composable
+private fun CarStep(prefs: Prefs) {
+    val c = LocalVw.current
+    SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")),
+        prefs.s(PreferenceKeys.FUEL_TYPE, "E10")) { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
+    if (prefs.s(PreferenceKeys.FUEL_TYPE, "E10") != "EV") return
+    Text(com.headunit.launcher.Lang.t("Die App liest den Akkustand aus dem Widget deiner Auto-App und plant damit die Ladestopps. Beides kannst du auch später einstellen.",
+        "The app reads the battery level from your car app's widget and plans the charging stops with it. You can set both up later too."), color = c.text, fontSize = 15.sp)
+    EvWidgetItem(prefs)
+    EvCarItem(prefs)
+}
+
 @Composable
 private fun KeyStep(prefs: Prefs, engine: NavEngine) {
     val c = LocalVw.current
@@ -169,7 +185,7 @@ private fun KeyStep(prefs: Prefs, engine: NavEngine) {
     Text(L.t("1. Go to developer.tomtom.com and sign up or log in\n2. Open your Dashboard (Keys) and copy your API key\n3. Paste it here"), color = c.sub, fontSize = 14.sp)
     var tk by remember { mutableStateOf(prefs.s(PreferenceKeys.API_KEY, "")) }
     SField(tk, { tk = it; prefs.setApiKey(it) }, placeholder = "TomTom " + L.t("API key"), width = 560.dp, fill = true)
-    if (tk.isBlank()) Text(L.t("Without it, routes come only from your downloaded offline pack, and search uses OpenStreetMap. You can add it later in Settings › Keys & accounts."), color = c.sub, fontSize = 13.sp)
+    if (tk.isBlank()) Text(com.headunit.launcher.Lang.t("Ohne Schlüssel plant die App deine Routen auf dem Gerät, ohne Live-Verkehr, und sucht mit OpenStreetMap. Du kannst ihn später unter Einstellungen › Schlüssel & Konten eintragen.", "Without it, the app plans your routes on the device, with no live traffic, and searches with OpenStreetMap. You can add it later in Settings › Keys & accounts."), color = c.sub, fontSize = 13.sp)
     else SetupPoint("TomTom: " + L.t("API key added"))
 }
 

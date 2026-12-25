@@ -1,0 +1,25 @@
+# Once a day: what charging costs in the Netherlands, from NDW's open files (CC0), cut down to one small table
+# (tools/nl_prices.py) in the "app" release, where the app gets it from.
+name: Charging prices
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  netherlands:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsS --retry 3 -O https://opendata.ndw.nu/charging_point_tariffs_ocpi.json.gz
+          curl -fsS --retry 3 -O https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz
+          python3 tools/nl_prices.py charging_point_locations_ocpi.json.gz charging_point_tariffs_ocpi.json.gz nl_prices.tsv
+          gh release upload app nl_prices.tsv --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

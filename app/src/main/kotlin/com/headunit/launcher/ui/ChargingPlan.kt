@@ -94,17 +94,26 @@ internal fun ChargingPlanRow(engine: NavEngine) {
                     charge.cost(s)?.let { e -> "≈ " + ChargePrices.money(e) + (ChargePrices.known(engine.prefs, s.n)?.let { p -> " (" + ChargePrices.perKwh(p) + ")" } ?: "") }).joinToString(" · "),
                     color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable(onClickLabel = Lang.t("Andere Ladesäule wählen", "Choose another charger")) { open = if (open === s) null else s }.padding(vertical = 4.dp))
+                com.headunit.launcher.AroundCharger.text(s.n.place.pos).takeIf { it.isNotEmpty() }?.let { Text(it, color = c.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp)) }
                 if (open === s) {
+                    SButton(Lang.t("An die Auto-App senden", "Send to the car's app")) { com.headunit.launcher.CarApp.send(engine.ctx, s.n.place) }
                     val l = others
                     if (l == null) Text(Lang.t("Suche andere Ladesäulen …", "Looking for other chargers …"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp))
                     else if (l.isEmpty()) Text(Lang.t("Keine andere passende Ladesäule gefunden", "No other charger fits here"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp))
                     else for (o in l) Column(Modifier.fillMaxWidth().clickable { open = null; charge.choose(o) }.padding(start = 14.dp, top = 6.dp, bottom = 6.dp)) {
                         Text(o.stop.n.place.name, color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(otherText(engine, o), color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        com.headunit.launcher.AroundCharger.text(o.stop.n.place.pos).takeIf { it.isNotEmpty() }?.let { Text(it, color = c.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }
             if (open == null) Text(Lang.t("Tippe auf einen Ladestopp, um ihn zu tauschen", "Tap a charging stop to change it"), color = c.sub, fontSize = 12.sp)
+        }
+        charge.slowerTip(r)?.let { t ->
+            val speed = if (engine.imperial) "${Math.round(t.kmh / 1.609344)} mph" else "${t.kmh} km/h"
+            val time = if (t.moreMin > 0) Lang.t("${t.moreMin} Min. länger", "${t.moreMin} min longer") else if (t.moreMin < 0) Lang.t("sogar ${-t.moreMin} Min. schneller", "even ${-t.moreMin} min quicker") else Lang.t("gleich schnell", "just as quick")
+            Text(if (t.stops == 1) Lang.t("Mit höchstens $speed sparst du einen Ladestopp ($time)", "At $speed at most you save a charging stop ($time)")
+                else Lang.t("Mit höchstens $speed sparst du ${t.stops} Ladestopps ($time)", "At $speed at most you save ${t.stops} charging stops ($time)"), color = Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         if (short != null) Text(charge.warning(short), color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
@@ -152,7 +161,7 @@ internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
 @Composable
 internal fun ChargePriceItems(prefs: Prefs) {
     SToggle(prefs, Lang.t("Ladepreise anzeigen", "Show charging prices"), PreferenceKeys.EV_PRICES_ONLINE, true,
-        Lang.t("Preise fürs Laden ohne Vertrag in Deutschland, kostenlos von MobiData BW. Nicht jede Säule meldet einen", "Prices for charging without a contract in Germany, free from MobiData BW. Not every charger publishes one"))
+        Lang.t("Preise fürs Laden ohne Vertrag in Deutschland (MobiData BW) und den Niederlanden (NDW). Nicht jede Säule meldet einen", "Prices for charging without a contract in Germany (MobiData BW) and the Netherlands (NDW). Not every charger publishes one"))
     val ph = Lang.t("z. B. 0,59", "e.g. 0.59")
     SFieldItem(Lang.t("Mein Preis am Schnelllader (€ je kWh)", "My price at fast chargers (€ per kWh)"), prefs.s(PreferenceKeys.EV_PRICE_DC, ""),
         Lang.t("Ab 50 kW, wenn die Säule keinen Preis meldet", "From 50 kW, when the charger publishes no price"), placeholder = ph, number = true) { prefs.put(PreferenceKeys.EV_PRICE_DC, it.trim().take(6)) }

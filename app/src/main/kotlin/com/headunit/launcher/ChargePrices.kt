@@ -14,7 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What a kWh costs at a charger, in euros: your own price for its network, else the one it publishes for charging without a contract
- * (MobiData BW's open charge point database, all of Germany, no key), else your own usual price. Asked for a few chargers at a time.
+ * (MobiData BW's open charge point database, all of Germany, no key, and NDW's for the Netherlands), else your own usual price. Asked for a few chargers at a time.
  */
 internal object ChargePrices {
     /** [perKwh] with tax; [fee]: once for each charge; [own]: from your settings, not published; [minutes]: what each minute costs from which one on, in order. */
@@ -28,6 +28,9 @@ internal object ChargePrices {
     private const val URL = "https://api.mobidata-bw.de/ocpdb/api/public/datex/v3.5/json/static"
     /** The feed covers Germany. */
     private val AREA = MapBox(47.2, 5.8, 55.1, 15.1)
+    /** The Netherlands: a small table made once a day from NDW's open data (tools/nl_prices.py). */
+    private val DUTCH = MapBox(50.7, 3.3, 53.6, 7.3)
+    private val dutchFile = FileFetch("nl_prices.tsv", "https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/app/nl_prices.tsv", 24 * 3600_000L) { input, w -> input.bufferedReader().copyTo(w) }
     private const val KEEP_MS = 6 * 3600_000L
     private const val RETRY_MS = 5 * 60_000L
     private const val FAST_KW = 50
@@ -49,13 +52,19 @@ internal object ChargePrices {
         ?: (if (prefs.b(PreferenceKeys.EV_PRICES_ONLINE, true)) published(n) else null) ?: usual(prefs, n.kw)
 
     /** Asks for the prices at [list] that aren't known yet, for [maxMs] at most. Never throws. */
-    suspend fun fetch(prefs: Prefs, list: List<Nearby>, maxMs: Long) {
+    suspend fun fetch(ctx: android.content.Context, prefs: Prefs, list: List<Nearby>, maxMs: Long) {
         if (!prefs.b(PreferenceKeys.EV_PRICES_ONLINE, true)) return
         val now = System.currentTimeMillis()
-        val ask = list.map { it.place.pos }.filter { p -> p in AREA && kept[key(p)].let { k -> k == null || now - k.at !in 0..(if (k.points == null) RETRY_MS else KEEP_MS) } }.distinctBy { key(it) }
+        val ask = list.map { it.place.pos }.filter { p -> (p in AREA || p in DUTCH) && kept[key(p)].let { k -> k == null || now - k.at !in 0..(if (k.points == null) RETRY_MS else KEEP_MS) } }.distinctBy { key(it) }
         if (ask.isEmpty()) return
         withTimeoutOrNull(maxMs) {
-            coroutineScope { ask.map { p -> async(Dispatchers.IO) { gate.withPermit { kept[key(p)] = Kept(one(p), System.currentTimeMillis()) } } }.awaitAll() }
+            val dutch = ask.filter { it in DUTCH }
+            if (dutch.isNotEmpty()) withContext(Dispatchers.IO) {
+                val found = try { dutchFile.get(ctx)?.useLines { dutch(it, dutch) } } catch (e: Exception) { softFail(e); null }.orEmpty()
+                // (near the border the German ones are asked for below)
+                for (p in dutch) if (p in found || p !in AREA) kept[key(p)] = Kept(found[p].orEmpty(), System.currentTimeMillis())
+            }
+            coroutineScope { ask.filter { p -> p in AREA && !(p in DUTCH && !kept[key(p)]?.points.isNullOrEmpty()) }.map { p -> async(Dispatchers.IO) { gate.withPermit { kept[key(p)] = Kept(one(p), System.currentTimeMillis()) } } }.awaitAll() }
         }
         if (kept.size > 600) kept.entries.sortedBy { it.value.at }.take(300).forEach { kept.remove(it.key) }
     }
@@ -63,6 +72,20 @@ internal object ChargePrices {
     private fun one(p: LL): List<Point>? = try {
         parse(Http.text("$URL?lat=${String.format(Locale.US, "%.5f", p.lat)}&lon=${String.format(Locale.US, "%.5f", p.lon)}&radius=120&limit=20&exclude_source_uid=bnetza_api", what = "MobiData BW"))
     } catch (e: Exception) { softFail(e); null }
+
+    /** The Dutch table's prices within 120 m of each of [at]: "lat, lon, kW, 1 for DC, € a kWh, € a charge, minute prices as from:€", separated by tabs. */
+    fun dutch(lines: Sequence<String>, at: List<LL>): Map<LL, List<Point>> {
+        val out = HashMap<LL, ArrayList<Point>>()
+        for (line in lines) {
+            val t = line.split('\t'); if (t.size < 6) continue
+            val pos = LL(t[0].toDoubleOrNull() ?: continue, t[1].toDoubleOrNull() ?: continue)
+            for (p in at) if (Math.abs(p.lat - pos.lat) < 0.002 && Geo.dist(p, pos) < 120.0) {
+                val steps = t.getOrNull(6).orEmpty().split(' ').mapNotNull { s -> s.split(':').takeIf { it.size == 2 }?.let { (m, v) -> (m.toIntOrNull() ?: return@mapNotNull null) to (v.toDoubleOrNull() ?: return@mapNotNull null) } }
+                out.getOrPut(p) { ArrayList() } += Point(t[2].toDoubleOrNull() ?: 0.0, t[3] == "1", Price(t[4].toDoubleOrNull() ?: continue, t[5].toDoubleOrNull() ?: 0.0, minutes = steps))
+            }
+        }
+        return out
+    }
 
     /** The charge points with a price per kWh in the service's answer. */
     fun parse(text: String): List<Point> {

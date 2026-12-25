@@ -208,6 +208,18 @@ object EvModel {
     private fun part(m: Double, kmh: Double, base: Double, learned: DoubleArray): Double =
         m / 1000.0 * base * speedFactor(kmh) * (learned.getOrNull(bucket(kmh)) ?: 1.0)
 
+    // ---- driving no faster than a certain speed ----
+
+    /** [limits] for somebody who drives at [style] times the limit, but never faster than [capKmh]. */
+    fun capped(limits: List<LimitSec>, capKmh: Double, style: Double): List<LimitSec> =
+        limits.map { if (it.ms > 0.0 && it.ms * 3.6 <= 250.0 && it.ms * 3.6 * style > capKmh) LimitSec(it.off, it.end, capKmh / 3.6 / style) else it }
+
+    /** The seconds that takes longer on the stretches where the limit is known. */
+    fun capSecs(limits: List<LimitSec>, capKmh: Double, style: Double, unlimitedKmh: Double): Double = limits.sumOf { s ->
+        val kmh = if (s.ms <= 0.0 || s.ms * 3.6 > 250.0) unlimitedKmh else s.ms * 3.6 * style
+        if (kmh > capKmh) (s.end - s.off) * 3.6 * (1.0 / capKmh - 1.0 / kmh) else 0.0
+    }
+
     // ---- along a whole route ----
     /** A route is cut in this many stretches. */
     const val STEPS = 99

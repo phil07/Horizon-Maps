@@ -40,7 +40,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Landesvermessungsämter der deutschen Bundesländer | Amtliche Luftbilder in Deutschland, wenn Satellit an ist und kein Schlüssel für eine andere Quelle eingetragen ist oder die Landesämter gewählt sind | Kartenausschnitt, beim Vorabladen auch das Gebiet entlang der Route |
 | Esri, MapTiler (nur mit eigenem Schlüssel) | Satellitenbilder | Kartenausschnitt |
 | TomTom (nur mit eigenem Schlüssel) | Routen, Suche, Verkehr, Satellitenbilder | Start, Ziel, Zwischenziele, Route, Position, Suchbegriffe, Kartenausschnitt; bei Elektroautos auch Verbrauch und Ladestand für die Routenberechnung |
-| OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems und overpass.private.coffee), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Kreisverkehre auf der Route, Tankstellen bei wenig Sprit, Orte in der Nähe, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
+| OpenStreetMap-Dienste: Overpass-Server (overpass-api.de, overpass.kumi.systems und overpass.private.coffee), Nominatim, Photon (komoot), routing.openstreetmap.de | Tempolimits, Kreisverkehre auf der Route, Tankstellen bei wenig Sprit, Orte in der Nähe, Angebote rund um deine Ladestopps, Adresssuche, Fuß- und Radwege | Position oder Kartenausschnitt, Suchbegriffe, Start und Ziel |
 | Met Office (nur mit eigenem Schlüssel) | Wetter in Großbritannien | Position auf etwa 10 m genau, dein Schlüssel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung | Kartenausschnitt |
@@ -65,6 +65,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Pegelonline der Wasserstraßen- und Schifffahrtsverwaltung (abschaltbar) | Pegelstände auf der Ortskarte | Welcher Pegel abgefragt wird, wenn ein geöffneter Ort höchstens 4 km entfernt ist |
 | HERE (nur mit eigenem Schlüssel) | Tempolimits; Maut der gewählten Route (abschaltbar) | Tempolimits: deine letzten bis zu fünf Positionen; Maut: Start, Ziel und bis zu 20 Punkte der Route; jeweils dein Schlüssel |
 | MobiData BW, Ladepreise in Deutschland (abschaltbar) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Position der angezeigten Ladesäulen und der geplanten Ladestopps |
+| GitHub (GitHub Inc., USA), Ladepreise in den Niederlanden (abschaltbar; Daten: NDW) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |

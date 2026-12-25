@@ -1,22 +1,30 @@
 ## Unreleased
 
 ### New
-- Ladestopp tauschen: Tippe auf einen geplanten Ladestopp und wähle eine andere Säule, mit Zeit, Preis und freien Plätzen. Das geht auch in Android Auto.
-  EN: Change a charging stop: tap a planned one and pick another charger, with its time, price and free points. In Android Auto too.
-- Ein Ladestopp, den du selbst aussuchst, bleibt auf der Route und zählt beim Akku mit.
-  EN: A charger you choose yourself stays on the route and counts for the battery.
-- Kurz vor einem Ladestopp prüft die App, ob etwas frei ist, und plant sonst neu.
-  EN: Shortly before a charging stop the app checks whether anything is free, and plans again if not.
-- Meldung am Ladestopp, wenn genug geladen ist, und kurz bevor eine Blockiergebühr beginnt.
-  EN: A note at the charging stop when it's charged enough, and shortly before a blocking fee starts.
-- „Am Ziel übrig“ gibt es jetzt auch in Prozent, nur für diese Fahrt.
-  EN: "Left on arrival" can now be set in percent, for this trip only.
+- Ladestopps zeigen, was es in der Nähe gibt: WC, Essen, Einkaufen und Spielplatz. So wählst du leichter die passende Säule.
+  EN: Charging stops show what is nearby: toilets, food, shops and a playground, so it's easier to pick the right charger.
+- Tipp auf der Routenauswahl, wenn du mit etwas weniger Tempo einen Ladestopp sparst.
+  EN: A tip on the route choice when driving a little slower saves a charging stop.
+- Ladestopp an die App deines Autos senden. Viele Autos wärmen den Akku dann von selbst vor.
+  EN: Send a charging stop to your car's app. Many cars then warm up the battery by themselves.
+- Ladepreise jetzt auch in den Niederlanden.
+  EN: Charging prices in the Netherlands too.
+- Ersteinrichtung: neuer Schritt „Dein Auto“ mit Antrieb, Akku-Widget und Automodell.
+  EN: First setup: a new step, "Your car", with the fuel, the battery widget and the car model.
+- Akku-Widget: Es kann sich auch ohne Android Auto während einer Route aktualisieren (Einstellungen > Tanken und Laden, ab Werk aus).
+  EN: Battery widget: it can refresh during a route without Android Auto too (Settings > Fuel & charging, off by default).
+- Einstellungen: Die am häufigsten gesuchten stehen jetzt gleich oben auf der ersten Seite.
+  EN: Settings: the ones most looked for are now at the top of the first page.
 
 ### Improved
-- Ladestopps werden jetzt für die schnellste Ankunft geplant, oft mit mehreren kurzen statt einem langen Stopp. Wie bisher möglichst wenige Stopps: Einstellungen > Tanken und Laden > Wenige Ladestopps.
-  EN: Charging stops are now planned for the quickest arrival, often several short ones instead of a long one. For as few as possible, as before: Settings > Fuel & charging > Few charging stops.
-- Große Ladeparks werden einzelnen Säulen vorgezogen.
-  EN: Big charging sites are preferred to single pillars.
+- Akku-Widget: Kommen keine neuen Werte, fragt die App nur noch alle 5 Minuten nach. Das schont das Herstellerkonto.
+  EN: Battery widget: when nothing new comes, the app only asks every 5 minutes, which is easier on the maker's account.
+- Mautpreise: Vignettenpreise für 2027 ergänzt. Preise aus einem früheren Jahr sind jetzt gekennzeichnet.
+  EN: Tolls: vignette prices for 2027 added. Prices from an earlier year now say so.
+- Einstellungen: Vorleseprogramme sagen jetzt, welche Auswahl aktiv ist.
+  EN: Settings: screen readers now say which choice is on.
+- Fehlerbericht: Er enthält jetzt auch Abstürze, die nur in Android Auto passieren. Er bleibt auf deinem Gerät, bis du ihn sendest.
+  EN: Problem report: it now has crashes that only happen in Android Auto too. It stays on your device until you send it.
 
 ## 1.0.246 — 2026-10-28
 

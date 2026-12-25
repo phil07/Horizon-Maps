@@ -5560,7 +5560,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val list = nearby; val asked = nearbyGen
         if (list.isEmpty()) return
         scope.launch {
-            if (online()) ChargePrices.fetch(prefs, list, 10_000L)
+            if (online()) ChargePrices.fetch(ctx, prefs, list, 10_000L)
             if (nearbyKind != "charging" || nearbyGen != asked) return@launch
             nearby = nearby.map { n -> ChargePrices.known(prefs, n)?.let { p -> n.copy(extra = listOf(n.extra, ChargePrices.perKwh(p)).filter { it.isNotBlank() }.joinToString(" · ")) } ?: n }
         }

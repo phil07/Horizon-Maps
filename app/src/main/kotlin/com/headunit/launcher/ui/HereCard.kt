@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.MyLocation
@@ -197,6 +198,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                     try { ctx.startActivity(android.content.Intent.createChooser(i, L.t("Share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 }
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.EvStation, "ABRP", c.text) { com.headunit.launcher.Abrp.open(engine, h.place) }
+                if (!driving && engine.isEv) RoundAction(Icons.Rounded.DirectionsCar, com.headunit.launcher.Lang.t("Ans Auto", "To the car"), c.text) { com.headunit.launcher.CarApp.send(ctx, h.place) }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
             }
             naming?.let { cur ->

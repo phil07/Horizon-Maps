@@ -453,8 +453,8 @@ internal class EvEstimate(private val n: NavEngine) {
         evTemp()?.let { Math.round(it / 2) }, evLearned().joinToString(",")).joinToString("|")
 
     /** The battery use along [r], [len] metres on its own scale: your speed against the limits, the weather, the hills, the traffic and what's been learned. */
-    internal fun evCurve(r: Route, len: Double): DoubleArray = EvModel.curve(len, r.limits, (r.len / r.time.coerceAtLeast(1.0) * 3.6).coerceIn(20.0, 140.0),
-        evStyle(), evFreeKmh(), evBaseKwhPerKm(), evTemp(), evLearned(), evEnv(r), evAccelF())
+    internal fun evCurve(r: Route, len: Double, capKmh: Double? = null): DoubleArray = EvModel.curve(len, if (capKmh == null) r.limits else EvModel.capped(r.limits, capKmh, evStyle()), (r.len / r.time.coerceAtLeast(1.0) * 3.6).coerceIn(20.0, 140.0),
+        evStyle(), if (capKmh == null) evFreeKmh() else minOf(evFreeKmh(), capKmh), evBaseKwhPerKm(), evTemp(), evLearned(), evEnv(r), evAccelF())
 
     /** What TomTom's eco route is told about the car. */
     internal fun evTomTom(): String = EvModel.tomTom(evBaseKwhPerKm(), evTemp(), evLearned(), evMass(), evBatteryKwh() * evNowEstimatePct().coerceIn(5.0, 100.0) / 100.0, evBatteryKwh())
