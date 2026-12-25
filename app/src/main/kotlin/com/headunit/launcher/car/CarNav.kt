@@ -95,6 +95,8 @@ import java.util.TimeZone
  * (Sideloaded copies only appear in Android Auto with its developer setting "Unknown sources" turned on.)
  */
 class CarNavService : CarAppService() {
+    // (Android Auto can start without the app's screen: a crash then left no report)
+    override fun onCreate() { com.headunit.launcher.CrashLog.install(applicationContext); super.onCreate() }
     // any Android Auto host may connect: the app isn't distributed through Play, where Google would vouch for the host
     override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
     override fun onCreateSession(): Session = CarNavSession()

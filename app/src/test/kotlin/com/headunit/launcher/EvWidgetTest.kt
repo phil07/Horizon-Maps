@@ -51,4 +51,22 @@ class EvWidgetTest {
         assertEquals(2, EvWidget.refreshButton(listOf(b("Entriegeln", area = 50), b(inside = "Klima", area = 40), b(area = 80)), 1000))
         assertNull(EvWidget.refreshButton(listOf(b(area = 0), b(area = 400)), 1000))
     }
+
+    @Test fun whichWidgetFiguresAreNew() {
+        val min = 60_000L; val now = 1000 * min
+        fun news(pct: Int, stored: Int?, shown: Pair<Int, Long>? = null, byWidget: Boolean = true, first: Boolean = false, used: Boolean = false, droveAt: Long = 0L, readAt: Long = 990 * min) =
+            EvWidget.isNews(pct, stored, shown, byWidget, first, used, droveAt, readAt, now)
+        assertTrue(news(63, null)); assertTrue(news(62, 63)); assertTrue(news(62, 63, first = true))
+        // after a restart the widget only shows what it already did
+        assertFalse(news(63, 63, first = true))
+        // the same again: new while parked, old on the road
+        assertTrue(news(63, 63)); assertFalse(news(63, 63, droveAt = 999 * min)); assertFalse(news(63, 63, used = true))
+        // the car says 60 by now: the widget's 63 from before the drive doesn't come back, its next figure does
+        assertFalse(news(63, 60, shown = 63 to 900 * min, byWidget = false, droveAt = 950 * min)); assertFalse(news(63, 60, shown = 63 to 900 * min, byWidget = false, first = true))
+        assertTrue(news(59, 60, shown = 63 to 900 * min, byWidget = false, droveAt = 950 * min))
+    }
+
+    @Test fun tapsAreRarerWithoutNews() {
+        assertEquals(60_000L, EvWidget.tapEvery(0)); assertEquals(60_000L, EvWidget.tapEvery(5)); assertEquals(300_000L, EvWidget.tapEvery(6))
+    }
 }

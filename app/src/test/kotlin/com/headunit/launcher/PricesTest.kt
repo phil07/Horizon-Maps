@@ -56,6 +56,8 @@ class PricesTest {
         val p = TollPrices.Prices(java.io.File("src/main/assets/tolls.json").readText())
         assertEquals(12.80, p.vignette("AT", LocalDate.of(2026, 12, 31))!!.value, 1e-9); assertEquals(13.0, p.vignette("AT", LocalDate.of(2027, 1, 1))!!.value, 1e-9)
         assertEquals(15.5, p.section("A 10 Tauern", LocalDate.of(2027, 7, 1))!!.value, 1e-9); assertNull(p.vignette("RO", LocalDate.of(2027, 1, 1)))
+        // a year the list has no price for yet: the last one, and which year it is from
+        assertEquals(null, p.vignette("SI", LocalDate.of(2027, 5, 1))!!.old); assertTrue(TollPrices.text(p.vignette("SI", LocalDate.of(2028, 5, 1))!!).endsWith("2027"))
         val t = Vignette.summary(Vignettes(listOf(Vignette.Need("AT", 0.0)), listOf("A 13 Brenner")), p, LocalDate.of(2027, 1, 1))
         assertTrue(t, Regex("13[.,]00 €").findAll(t).count() == 2)
         assertFalse(Vignette.summary(Vignettes(listOf(Vignette.Need("AT", 0.0)))).contains("€"))

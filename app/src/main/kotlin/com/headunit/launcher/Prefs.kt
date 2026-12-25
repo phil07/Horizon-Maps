@@ -659,6 +659,7 @@ internal object PreferenceKeys {
     const val EV_NOW_KM = "evnowkm"
     /** On Android Auto: tap the widget's own refresh button now and then. */
     const val EV_AUTOREFRESH = "evautorefresh"
+    const val EV_AUTOREFRESH_ROUTE = "evautorefreshroute"
     /** Charging stops: the km to have left at the destination and on arrival at each charger. */
     const val EV_DEST_KM = "evdestkm"
     const val EV_CHARGER_KM = "evchargerkm"

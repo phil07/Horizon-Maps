@@ -19,6 +19,11 @@ class SettingsIndexTest {
         assertTrue("groups that are gone: $groups", groups.isEmpty())
     }
 
+    @Test fun theMostWantedOnesAreThere() {
+        val gone = com.headunit.launcher.ui.mostWanted.filter { (title, page) -> refs.none { it[0] == title && it[3].toInt() == page } }
+        assertTrue("not on that page: $gone", gone.isEmpty())
+    }
+
     @Test fun pagesExistAndNothingIsListedTwice() {
         assertTrue(refs.all { it[3].toInt() in 0..20 })
         val twice = refs.groupBy { it[0] + "|" + it[2] + "|" + it[3] }.filter { it.value.size > 1 }.keys

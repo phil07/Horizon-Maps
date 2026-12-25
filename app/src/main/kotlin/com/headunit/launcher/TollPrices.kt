@@ -14,8 +14,8 @@ internal object TollPrices {
     private val file = FileFetch("tolls_online.json", "https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/main/app/src/main/assets/$NAME", 24 * 3600_000L) { input, w ->
         val t = input.bufferedReader().readText(); Prices(t); w.write(t)
     }
-    /** One price: [days] it is valid (0: one drive). */
-    class Price(val value: Double, val currency: String, val days: Int)
+    /** One price: [days] it is valid (0: one drive); [old]: from an earlier year, as the list has none for this one yet. */
+    class Price(val value: Double, val currency: String, val days: Int, val old: Int? = null)
 
     class Prices(text: String) {
         private val o = JSONObject(text)
@@ -23,7 +23,7 @@ internal object TollPrices {
         private fun of(group: String, name: String, day: LocalDate): Price? {
             val a = o.getJSONObject(group).optJSONArray(name) ?: return null
             return (0 until a.length()).map { a.getJSONObject(it) }.filter { LocalDate.parse(it.getString("from")) <= day }.maxByOrNull { it.getString("from") }
-                ?.let { Price(it.getDouble("price"), it.optString("cur", "EUR"), it.optInt("days")) }
+                ?.let { Price(it.getDouble("price"), it.optString("cur", "EUR"), it.optInt("days"), LocalDate.parse(it.getString("from")).year.takeIf { y -> y < day.year }) }
         }
         fun vignette(cc: String, day: LocalDate): Price? = of("vignettes", cc, day)
         fun section(name: String, day: LocalDate): Price? = of("sections", name, day)
@@ -44,7 +44,7 @@ internal object TollPrices {
         else -> String.format(L.locale, if (v % 1.0 == 0.0) "%.0f %s" else "%.2f %s", v, cur)
     }
 
-    fun text(p: Price): String = (when (p.days) { 0 -> ""; 1 -> Lang.t("1 Tag ", "1 day "); 365 -> Lang.t("1 Jahr ", "1 year "); else -> Lang.t("${p.days} Tage ", "${p.days} days ") }) + money(p.value, p.currency)
+    fun text(p: Price): String = (when (p.days) { 0 -> ""; 1 -> Lang.t("1 Tag ", "1 day "); 365 -> Lang.t("1 Jahr ", "1 year "); else -> Lang.t("${p.days} Tage ", "${p.days} days ") }) + money(p.value, p.currency) + (p.old?.let { Lang.t(", Stand $it", ", as of $it") } ?: "")
 
     // ---- by distance, from HERE ----
 

@@ -9243,22 +9243,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var evPlanKey = ""
     private var evPlanAt = 0L
     private var evHeightsTriedAt = 0L
+    private var evHeightsFailed = 0
     /** The route's use when the charging was last looked at. */
     private var evAskedKwh = 0.0
     private var evJob: kotlinx.coroutines.Deferred<DoubleArray?>? = null
+
+    /** How long a free service is left alone after [failed] tries without an answer: 1, 2, 5, then 15 minutes. */
+    private fun retryAfter(failed: Int): Long = (when { failed <= 1 -> 1; failed == 2 -> 2; failed == 3 -> 5; else -> 15 }) * 60_000L
 
     /** Works out [r]'s battery use: once, and again (at most every 10 seconds) when the weather, the traffic, the limits, the heights or your driving change it. */
     private fun evPlanStart(r: Route): kotlinx.coroutines.Deferred<DoubleArray?> {
         val now = System.currentTimeMillis()
         val same = evPlanFor === r
-        evJob?.takeIf { same && (it.isActive || now - evPlanAt < 10_000L || (ev.evCurveKey(r) == evPlanKey && (r.elev != null || now - evHeightsTriedAt < 60_000L))) }?.let { return it }
+        evJob?.takeIf { same && (it.isActive || now - evPlanAt < 10_000L || (ev.evCurveKey(r) == evPlanKey && (r.elev != null || now - evHeightsTriedAt < retryAfter(evHeightsFailed)))) }?.let { return it }
         evJob?.cancel()
         if (!same) { evPlanFor = r; evCum = null; evAskedKwh = 0.0 }
         evPlanAt = now
         val job = scope.async {
             try {
                 val len = evLen(r)
-                if (r.elev == null) { evHeightsTriedAt = System.currentTimeMillis(); ev.evLoadElev(r, len) }
+                if (r.elev == null) { evHeightsTriedAt = System.currentTimeMillis(); ev.evLoadElev(r, len); evHeightsFailed = if (r.elev == null) evHeightsFailed + 1 else 0 }
                 val key = ev.evCurveKey(r)
                 val e = withContext(Dispatchers.Default) { ev.evCurve(r, len) }
                 if (evPlanFor === r) {

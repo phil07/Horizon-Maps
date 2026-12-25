@@ -41,23 +41,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // keep the last crash so it can be read in Settings > About & backup
-        val prev = Thread.getDefaultUncaughtExceptionHandler()
-        val crashFile = java.io.File(applicationContext.filesDir, "lastcrash.txt")
+        CrashLog.install(applicationContext)
+        val crashFile = CrashLog.file(applicationContext)
         val boot = getSharedPreferences(CrashGuardPrefs.FILE, android.content.Context.MODE_PRIVATE)
         val prefs = Prefs(applicationContext)
         // Set the chosen language before any recovery or compatibility screen is shown.
         try { L.set(prefs.s(PreferenceKeys.APP_LANG, "auto")); L.setVoice(prefs.s(PreferenceKeys.VOICE_LANG, "")) } catch (e: Exception) { }
-        val startedAt = System.currentTimeMillis()
-        Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            // (with the version and time, so a report left over from an older version can be told apart)
-            try {
-                val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date())
-                crashFile.writeText("Horizon Nav ${BuildConfig.VERSION_NAME} · $stamp\nThread ${t.name}\n" + android.util.Log.getStackTraceString(e).take(3000))
-            } catch (x: Throwable) { }
-            // a crash in the first 25 seconds counts as "crashed while starting"
-            try { if (System.currentTimeMillis() - startedAt < 25_000L) boot.edit().putInt(CrashGuardPrefs.START_FAILURES, boot.getInt(CrashGuardPrefs.START_FAILURES, 0) + 1).commit() } catch (x: Throwable) { }
-            prev?.uncaughtException(t, e)
-        }
+        CrashLog.screenStartedAt = System.currentTimeMillis()
         // freezes ("isn't responding") don't reach the crash handler: watch for them, and pick up Android's record of the last one
         FreezeWatch.start(applicationContext)
         Thread { FreezeWatch.collectLastExit(applicationContext) }.start()
@@ -132,6 +122,12 @@ class MainActivity : ComponentActivity() {
                         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) engine.stopLocation()
                     }
                 }
+        }
+
+        // an electric car, on a route without Android Auto: the battery widget is refreshed from here (Settings > battery widget)
+        lifecycleScope.launch {
+            snapshotFlow { guiding() && engine.isEv && prefs.b(PreferenceKeys.EV_AUTOREFRESH_ROUTE, false) }.distinctUntilChanged()
+                .collect { on -> if (on) EvWidget.autoRefreshStart(applicationContext, prefs, "route") else EvWidget.autoRefreshStop("route") }
         }
 
         // a route (or the background speed alert) left running while you've parked and gone off to something else: after 30 minutes

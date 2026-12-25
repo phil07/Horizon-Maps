@@ -1,32 +1,20 @@
 ## Unreleased
 
 ### New
-- Routen ohne Schlüssel: Ein neues Ziel bietet bis zu zwei weitere Wege an (nicht bei Zwischenstopps oder sehr langen Strecken).
-  EN: Routes without a key: a new destination offers up to two other ways to go (not with stops or on very long trips).
+- Akku-Widget: Es kann sich auch ohne Android Auto während einer Route aktualisieren (Einstellungen > Tanken und Laden, ab Werk aus).
+  EN: Battery widget: it can refresh during a route without Android Auto too (Settings > Fuel & charging, off by default).
+- Einstellungen: Die am häufigsten gesuchten stehen jetzt gleich oben auf der ersten Seite.
+  EN: Settings: the ones most looked for are now at the top of the first page.
 
 ### Improved
-- Ladesäulen: „Frei“ oder „belegt“ gibt es jetzt in ganz Deutschland an viel mehr Säulen, auch ohne TomTom-Schlüssel.
-  EN: Chargers: many more in all of Germany now say how many are free, without a TomTom key too.
-- Ladekosten: Minutenpreise und Blockiergebühren werden angezeigt und mitgerechnet.
-  EN: Charging costs: prices by the minute and blocking fees are shown and counted.
-- Andere Routen sind im hellen Design besser zu sehen: dunkelgrau mit weißem Rand.
-  EN: Other routes are easier to see in light mode: dark grey with a white edge.
-
-### Fixed
-- Akkustand: Ein alter Wert aus dem Widget gilt beim Fahren nicht mehr als neu, und er ersetzt keinen neueren Wert vom Auto.
-  EN: Battery level: an old figure from the widget no longer counts as new while driving, and doesn't replace a newer one from the car.
-- Akku-Widget: Die App tippt keine Knöpfe mehr an, die erkennbar etwas anderes tun als aktualisieren, zum Beispiel Entriegeln oder Klima.
-  EN: Battery widget: the app no longer taps buttons that clearly do something other than refresh, such as unlock or climate.
-- Akku-Widget: Das Ladeziel wird nicht mehr mit dem Akkustand verwechselt.
-  EN: Battery widget: the charging target is no longer taken for the battery level.
-- Android Auto: Kurze Meldungen wie „Route fehlgeschlagen“ oder „Kein Signal“ erscheinen jetzt auch im Auto.
-  EN: Android Auto: short messages such as "Route failed" or "No signal" now show in the car too.
-- Parkplätze: Reine Lkw-Stellplätze an Autobahnen erscheinen nicht mehr als Pkw-Parkplätze.
-  EN: Parking: lorry bays at motorway rest areas no longer show as car parks.
-- Die Benachrichtigung während der Fahrt ist jetzt in deiner Sprache.
-  EN: The notification while driving is now in your language.
-- Möglicher Absturz behoben, wenn die Navigation direkt nach dem Start wieder endete.
-  EN: Fixed a possible crash when navigation ended right after it started.
+- Akku-Widget: Kommen keine neuen Werte, fragt die App nur noch alle 5 Minuten nach. Das schont das Herstellerkonto.
+  EN: Battery widget: when nothing new comes, the app only asks every 5 minutes, which is easier on the maker's account.
+- Mautpreise: Vignettenpreise für 2027 ergänzt. Preise aus einem früheren Jahr sind jetzt gekennzeichnet.
+  EN: Tolls: vignette prices for 2027 added. Prices from an earlier year now say so.
+- Einstellungen: Vorleseprogramme sagen jetzt, welche Auswahl aktiv ist.
+  EN: Settings: screen readers now say which choice is on.
+- Fehlerbericht: Er enthält jetzt auch Abstürze, die nur in Android Auto passieren. Er bleibt auf deinem Gerät, bis du ihn sendest.
+  EN: Problem report: it now has crashes that only happen in Android Auto too. It stays on your device until you send it.
 
 ## 1.0.246 — 2026-10-28
 

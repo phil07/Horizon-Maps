@@ -1913,6 +1913,7 @@ private fun PerformanceSection(prefs: Prefs) {
 /** The things most people look for first: the language and the units, and a way to the other pages they usually want. */
 @Composable
 private fun BasicsSection(prefs: Prefs, engine: NavEngine) {
+    MostWanted(engine)
     SGroup(L.t("Language")) {
         SChoice(L.t("Language"), listOf("auto" to L.t("Phone's language")) + L.supported, prefs.s(PreferenceKeys.APP_LANG, "auto"),
             L.t("The whole app: directions, screens and Android Auto. Phone's language uses English when the phone's isn't one of these")) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -197,7 +198,7 @@ internal fun Segmented(options: List<Pair<String, String>>, value: String, onPic
             val bg by androidx.compose.animation.animateColorAsState(if (sel) c.accent else c.accent.copy(alpha = 0f), androidx.compose.animation.core.tween(180), label = "seg")
             val fg by androidx.compose.animation.animateColorAsState(if (sel) onAccent() else c.text, androidx.compose.animation.core.tween(180), label = "segT")
             Box(
-                Modifier.clip(RoundedCornerShape(13.dp)).background(bg).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                Modifier.clip(RoundedCornerShape(13.dp)).background(bg).selectable(sel, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(k) }.padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, color = fg, fontSize = 14.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
@@ -229,7 +230,7 @@ private fun WrappedChoices(options: List<Pair<String, String>>, value: String, o
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((k, label) in options) {
             val sel = k == value
-            Box(Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent else c.tile).clickable { onPick(k) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.clip(RoundedCornerShape(15.dp)).background(if (sel) c.accent else c.tile).selectable(sel, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(k) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(label, color = if (sel) onAccent() else c.text, fontSize = 14.sp,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }

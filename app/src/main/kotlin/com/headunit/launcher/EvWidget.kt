@@ -160,9 +160,15 @@ object EvWidget {
     // Android has no way for one app to make another app's widget refresh. But Horizon Nav is this widget's host (as a home
     // screen is), so the widget's buttons are real views here: tapping its refresh button sends the maker app the same request a
     // tap on the home screen does, even with the phone locked (as long as the button doesn't open a screen, which Android blocks
-    // from the background). How often is set in Settings, every minute to every 30 (the maker's server wakes the car for each
-    // request, and frequent requests can go against its terms of use: Settings says so).
-    // Every minute while a route is being driven, every 10 minutes otherwise (both set in Settings).
+    // from the background). Every minute, and more rarely once several taps in a row have brought nothing new ([tapEvery]): the maker's
+    // server wakes the car for each request, and frequent requests can go against its terms of use (Settings says so).
+    /** Who wants it refreshed: Android Auto ("car") and a route on this screen ("route"). */
+    private val tapFor = HashSet<String>()
+    /** Taps since the widget last showed another level. */
+    private var tapsInVain = 0
+
+    /** The time between two taps after [inVain] of them without a new level. */
+    internal fun tapEvery(inVain: Int): Long = if (inVain < 6) 60_000L else 5 * 60_000L
     private var tapPrefs: Prefs? = null
     private var lastTapAt = 0L
     /** What the last tap did, with the time, for Settings ("" before the first one). */
@@ -170,21 +176,21 @@ object EvWidget {
     private val tapJob = object : Runnable {
         override fun run() {
             val p = tapPrefs ?: return
-            // the car's own reading is live: no need to wake the car through the maker's server
             // (switched off in Settings meanwhile: no tap, but it keeps checking, so switching it back on works at once)
-            // checked every minute, so starting or ending a route switches between the two intervals straight away
             val now = System.currentTimeMillis()
-            if (widgetId(p) >= 0 && p.b(PreferenceKeys.EV_AUTOREFRESH, true) && now - lastTapAt >= 55_000L) { lastTapAt = now; tapRefresh() }
+            if (widgetId(p) >= 0 && p.b(PreferenceKeys.EV_AUTOREFRESH, true) && now - lastTapAt >= tapEvery(tapsInVain) - 5_000L) { lastTapAt = now; if (tapRefresh()) tapsInVain++ }
             main.postDelayed(this, 60_000L)
             if (view == null) try { appCtx?.let { start(it, p) } } catch (e: Exception) { softFail(e) }
         }
     }
     private var appCtx: Context? = null
 
-    /** Android Auto connected: taps the widget's refresh button now and then (Settings > battery widget). Safe to call more than once. */
-    fun autoRefreshStart(ctx: Context, p: Prefs) {
+    /** Android Auto connected, or a route started ([who]): taps the widget's refresh button now and then (Settings > battery widget). Safe to call more than once. */
+    fun autoRefreshStart(ctx: Context, p: Prefs, who: String = "car") {
         main.post {
             if (!p.b(PreferenceKeys.EV_AUTOREFRESH, true)) return@post
+            if (!tapFor.add(who)) return@post
+            tapsInVain = 0
             appCtx = ctx.applicationContext; tapPrefs = p
             start(ctx, p)
             main.removeCallbacks(tapJob)
@@ -192,9 +198,9 @@ object EvWidget {
         }
     }
 
-    /** Android Auto disconnected. */
-    fun autoRefreshStop() {
-        main.post { main.removeCallbacks(tapJob); tapPrefs = null }
+    /** Android Auto disconnected, or the route is over. */
+    fun autoRefreshStop(who: String = "car") {
+        main.post { tapFor -= who; if (tapFor.isEmpty()) { main.removeCallbacks(tapJob); tapPrefs = null } }
     }
 
     private val refreshWords = listOf("aktualis", "refresh", "reload", "neu laden", "update", "sync", "abrufen",
@@ -323,18 +329,28 @@ object EvWidget {
         if (src == "widget") firstAfterStart = false
         val stored = shownPct(p); val now = System.currentTimeMillis()
         val shown = if (src == "widget") p.s(TAG_SHOWN, "").split('@').let { l -> l[0].toIntOrNull()?.let { it to (l.getOrNull(1)?.toLongOrNull() ?: 0L) } } else null
-        // the car's own reading came after what the widget shows: the widget's old figure doesn't replace it
-        if (shown != null && pct == shown.first && source(p) != "widget" && (first || droveAt > shown.second)) return
-        // the widget's first update after it is started (also after a restart of the app) is the figure it already showed: the same
-        // level as stored is not a new reading, so its time is kept (it used to be stamped as fresh and the estimate jumped back)
-        if (first && pct == stored) {
-            if (nowPct == null) { nowPct = stored; nowKm = p.s(PreferenceKeys.EV_NOW_KM, "").toIntOrNull() }
+        if (src == "widget" && pct != shown?.first) tapsInVain = 0
+        if (!isNews(pct, stored, shown, source(p) == "widget", first, staleCheck?.invoke() == true, droveAt, readAt(p), now)) {
+            // (after a restart: what is stored is shown again, with its own time)
+            if (first && nowPct == null) { nowPct = stored; nowKm = p.s(PreferenceKeys.EV_NOW_KM, "").toIntOrNull() }
             return
         }
-        if (pct == stored && sameIsOld(staleCheck?.invoke() == true, droveAt, readAt(p), now)) return
         if (src == "widget") p.put(TAG_SHOWN, "$pct@$now")
         // no range in this reading: work it out from the level, rather than keep an older one
         publish(p, pct, km ?: fallbackKm(p, pct), src, now)
+    }
+
+    /**
+     * Whether the level [pct] a widget shows is a new reading. [stored]: the level in use, read at [readAt] ([byWidget]: from the widget, not
+     * from the car itself); [shown]: what the widget last showed that was new, and when; [first]: its first update after it was started, which
+     * is the figure it already showed; [used] and [droveAt]: see [sameIsOld].
+     */
+    internal fun isNews(pct: Int, stored: Int?, shown: Pair<Int, Long>?, byWidget: Boolean, first: Boolean, used: Boolean, droveAt: Long, readAt: Long, now: Long): Boolean = when {
+        // the car's own reading came after what the widget shows: the widget's old figure doesn't replace it
+        shown != null && pct == shown.first && !byWidget && (first || droveAt > shown.second) -> false
+        // (its time is kept: it used to be stamped as fresh after every restart, and the estimate jumped back)
+        first && pct == stored -> false
+        else -> pct != stored || !sameIsOld(used, droveAt, readAt, now)
     }
 
     /**

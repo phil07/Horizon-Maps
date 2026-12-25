@@ -87,7 +87,8 @@ internal fun EvWidgetItem(prefs: Prefs) {
     if (id >= 0) {
         SToggle(prefs, Lang.t("Widget automatisch aktualisieren", "Refresh the widget automatically"), PreferenceKeys.EV_AUTOREFRESH, true, Lang.t("Aktualisiert das Widget regelmäßig über Android Auto", "Refreshes the widget regularly via Android Auto"))
         if (prefs.b(PreferenceKeys.EV_AUTOREFRESH, true)) {
-            SNote(Lang.t("Achtung: fragt jede Minute den Herstellerserver ab (bei VW wird das Auto geweckt). Kann gegen die AGB verstoßen und zur Sperrung führen. Nutzung auf eigene Verantwortung.", "Note: asks the maker's server every minute (VW wakes the car). May break the terms of use and lead to a block. Use at your own risk."))
+            SToggle(prefs, Lang.t("Auch ohne Android Auto", "Without Android Auto too"), PreferenceKeys.EV_AUTOREFRESH_ROUTE, false, Lang.t("Während einer Route auf diesem Gerät", "During a route on this device"))
+            SNote(Lang.t("Achtung: fragt jede Minute den Herstellerserver ab, ohne neue Werte alle 5 Minuten (bei VW wird das Auto geweckt). Kann gegen die AGB verstoßen und zur Sperrung führen. Nutzung auf eigene Verantwortung.", "Note: asks the maker's server every minute, or every 5 minutes when nothing new comes (VW wakes the car). May break the terms of use and lead to a block. Use at your own risk."))
         }
         val note = EvWidget.refreshNote
         if (note.isNotBlank()) Text(Lang.t("Zuletzt: ", "Last: ") + note, color = LocalVw.current.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 10.dp))
