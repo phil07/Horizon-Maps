@@ -21,8 +21,13 @@ internal object StreetPhoto {
         val box = String.format(Locale.US, "%.6f,%.6f,%.6f,%.6f", p.lon - dLon, p.lat - dLat, p.lon + dLon, p.lat + dLat)
         var failed: Exception? = null
         fun ask(url: String, what: String, read: (String) -> List<Photo>): List<Photo> =
-            try { read(Http.text(url, headers = Http.CONTACT, connectMs = 8_000, readMs = 15_000, what = what)) } catch (e: Exception) { softFail(e); failed = e; emptyList() }
+            try { read(Http.text(url, headers = Http.CONTACT, connectMs = 6_000, readMs = 9_000, what = what)) } catch (e: Exception) { softFail(e); failed = e; emptyList() }
         best(ask("https://api.panoramax.xyz/api/search?bbox=$box&limit=30", "Panoramax", ::panoramax), p)?.let { return it }
+        // (the joint catalogue doesn't always answer: then its two biggest members on their own)
+        if (failed != null) {
+            val got = listOf("panoramax.openstreetmap.fr", "panoramax.ign.fr").flatMap { ask("https://$it/api/search?bbox=$box&limit=30", "Panoramax", ::panoramax) }
+            best(got, p)?.let { return it }
+        }
         if (token.isNotBlank()) best(ask("https://graph.mapillary.com/images?access_token=${java.net.URLEncoder.encode(token, "UTF-8")}" +
             "&fields=thumb_2048_url,captured_at,compass_angle,computed_compass_angle,geometry,is_pano,creator&limit=50&bbox=$box", "Mapillary", ::mapillary), p)?.let { return it }
         failed?.let { throw it }

@@ -5,11 +5,9 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
@@ -58,13 +56,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The place card's further buttons, only while standing: a photo of the street, park and ride, shutting the road off, a note about the map. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HereMoreActions(engine: NavEngine, h: NavEngine.HereCard, dropped: Boolean) {
     if ((engine.fix?.speed ?: 0.0) > 1.5) return
     val c = LocalVw.current
     var open by remember(h.place) { mutableStateOf("") }
     val online = engine.online()
-    if (online || dropped) Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (online || dropped) FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (online) RoundAction(Icons.Rounded.PhotoCamera, Lang.t("Straßenfoto", "Street photo"), c.text) { open = "photo" }
         if (online && engine.route == null && h.distM > 5_000) RoundAction(Icons.Rounded.Train, "Park+Ride", c.text) { open = "ride" }
         if (dropped) RoundAction(Icons.Rounded.Block, Lang.t("Straße sperren", "Shut the road off"), c.text) { open = "block" }
@@ -73,7 +72,7 @@ internal fun HereMoreActions(engine: NavEngine, h: NavEngine.HereCard, dropped: 
     val close = { open = "" }
     when (open) {
         "photo" -> PhotoDialog(engine, h.place, close)
-        "ride" -> RideDialog(engine, h.place, close)
+        "ride" -> RideDialog(engine, h.place, if (dropped) h.road else h.place.name, close)
         "block" -> BlockDialog(engine, h, close)
         "note" -> NoteDialog(engine, h.place, close)
     }
@@ -109,11 +108,11 @@ private fun PhotoDialog(engine: NavEngine, p: Place, onClose: () -> Unit) = Box2
 }
 
 @Composable
-private fun RideDialog(engine: NavEngine, p: Place, onClose: () -> Unit) = Box22(onClose) {
+private fun RideDialog(engine: NavEngine, p: Place, name: String, onClose: () -> Unit) = Box22(onClose) {
     val c = LocalVw.current; val ctx = LocalContext.current
     val from = remember { engine.fix?.pos }
     val got = answer(p.pos) { from?.let { ParkRide.options(it, p.pos, engine::driveSecs) } }
-    LookDialogTitle("Park+Ride", Icons.Rounded.Train, sub = p.name)
+    LookDialogTitle("Park+Ride", Icons.Rounded.Train, sub = name)
     val l = got.value.orEmpty()
     if (l.isEmpty()) Text(if (!got.done) Lang.t("Parkplätze und Verbindungen werden gesucht …", "Looking for car parks and connections …") else if (got.failed) Lang.t("Der Dienst antwortet gerade nicht", "The service isn't answering just now")
         else Lang.t("Kein passender Park+Ride-Platz mit Verbindung gefunden", "No park and ride with a connection found"), color = c.text, fontSize = 15.sp)

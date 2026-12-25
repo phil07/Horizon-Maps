@@ -1,16 +1,14 @@
 ## Unreleased
 
 ### Improved
-- API-Schlüssel kommen jetzt verschlüsselt in die Sicherung. Lege dafür einmal ein Passwort fest: Einstellungen > Info und Sicherung. Ohne Passwort bleiben sie aus der Sicherung heraus.
-  EN: API keys now go into the backup encrypted. Set a password for that once: Settings > About & backup. Without one they stay out of the backup.
-- Neue Fassungen der Bausteine für Android Auto, die Karte, die Offline-Routen und die Oberfläche.
-  EN: New versions of the parts for Android Auto, the map, offline routes and the screens.
-- „Straße sperren“, „Straßenfoto“, „Park+Ride“ und „Kartenfehler“ stehen auf der Ortskarte in einer eigenen Zeile und sind gleich zu sehen.
-  EN: "Shut the road off", "Street photo", "Park+Ride" and "Map mistake" have a row of their own on a place's card, so they're seen straight away.
+- „Straßenfoto“, „Park+Ride“, „Straße sperren“ und „Kartenfehler“ sind auf der Ortskarte jetzt alle auf einen Blick zu sehen.
+  EN: "Street photo", "Park+Ride", "Shut the road off" and "Map mistake" are now all in view on a place's card.
+- Straßenfotos kommen zuverlässiger, auch wenn der gemeinsame Bildkatalog gerade nicht antwortet.
+  EN: Street photos arrive more dependably, also when the joint picture catalogue isn't answering.
 
 ### Fixed
-- Routenauswahl in Android Auto: Die Ankunftszeit steht jetzt auch auf Deutsch da.
-  EN: Route choice in Android Auto: the arrival time is now written in your language.
+- Fällt eine Prüfung unterwegs aus, zum Beispiel der Hinweis vor der Grenze, laufen Brücken-, Unfall- und Fahrverbotshinweise trotzdem weiter.
+  EN: If one check on the way fails, such as the note before the border, the notes on bridges, accident spots and driving bans carry on.
 
 ## 1.0.246 — 2026-10-28
 

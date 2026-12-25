@@ -4897,7 +4897,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
         try { fuelRange.check(p) } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
-        try { borders.check(p); heavy.check(p); bridges.check(); accidentSpots.check(p) } catch (e: Exception) { softFail(e) }
+        // (each on its own: one that fails doesn't take the others with it)
+        for (check in listOf({ borders.check(p) }, { heavy.check(p) }, { bridges.check() }, { accidentSpots.check(p) })) try { check() } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         try { ev.staleCheck() } catch (e: Exception) { softFail(e) }
