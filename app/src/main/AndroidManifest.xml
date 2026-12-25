@@ -153,6 +153,7 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <receiver android:name=".ChargeWatchReceiver" android:exported="false" />
         <receiver android:name=".ParkTimerReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -5534,6 +5534,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         out
     }
 
+    /** How many are free now at each of [list], where it's known. */
+    internal suspend fun chargerFree(list: List<Nearby>): Map<Int, Pair<Int, Int>?> = liveChargers(list.map { Triple(it.place, it.extra + " " + it.op.orEmpty(), it.chargeId) })
+
     /** Starts fetching what the networks say within [km] of [points], to be ready when the map's chargers are. */
     internal fun warmLiveChargers(km: Double, points: () -> List<LL>) =
         if (online() && points().any { LiveChargers.wanted(it) }) scope.launch(Dispatchers.IO) { LiveChargers.fetch(points(), km) } else null
@@ -8425,7 +8428,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val s = (if (base > 0) mine * (1.0 - remainFrom(r, o) / base).coerceIn(0.0, 1.0) else 0.0) + charge.secsAtStops(n)
                     StopEta(v, Clock.hm(now + (s * 1000).toLong()), max(0.0, o - progress), s)
                 }
-                try { charge.preheat() } catch (e: Exception) { softFail(e) }
+                try { charge.preheat(); charge.watchFull() } catch (e: Exception) { softFail(e) }
             }
             // #287: the new route begins at the current position; scale its local progress into the trip still remaining.
             routeFrac = (routeFracBase + (1f - routeFracBase) * (1.0 - frac).toFloat()).coerceIn(0f, 1f)
@@ -9292,6 +9295,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             d > 200.0 && prev != null -> if (!(d < 5000.0 && ev.evGapOnRoute(speed, prev, cur, d))) ev.evGapBad = true
         }
         ev.evWatchCharging(speed)
+        try { ChargeWatch.check(this) } catch (e: Exception) { softFail(e) }
         if (!isEv || !evLive) return
         try { evReview.tick() } catch (e: Exception) { softFail(e) }
         // a reading that differs from the estimate has the charging stops looked at again (not every reading does: it may search online)

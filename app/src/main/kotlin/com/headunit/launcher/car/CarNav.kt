@@ -349,6 +349,7 @@ class CarNavSession : Session() {
             // (the card's search bar: Android Auto's search screen, with the car's keyboard; it starts with what was said, if anything)
             override fun typeSearch() { voice.finish(""); screen.screenManager.push(SearchScreen(carContext, holder, com.headunit.launcher.ui.CarSearch.query.trim(), mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }
             override fun closeSearch() { screen.closeSearch() }
+            override fun chargeStop(p: com.headunit.launcher.Place) { screen.closeSearch(); screen.screenManager.push(ChargeStopsScreen(carContext, holder, p)) }
             override fun places() { screen.screenManager.push(PlacesScreen(carContext, holder)) }
             override fun nearby(kind: String) { screen.screenManager.push(NearbyScreen(carContext, holder, kind)) }
             override fun settings() { screen.openSettings() }
@@ -1349,6 +1350,12 @@ class PlacesScreen(carContext: CarContext, private val holder: CarHolder) : Scre
                 .setImage(rowIcon(carContext, R.drawable.ic_car_search, 0xFF9CA4BF.toInt()))
                 .setOnClickListener { screenManager.push(SearchScreen(carContext, holder)) }.build())
             shownRows = 1
+            // the charging stops of this trip, to change one (on every car: the map's own list needs taps on the map)
+            if (e.charge.planned.isNotEmpty()) {
+                list.addItem(Row.Builder().setTitle(com.headunit.launcher.Lang.t("Ladestopps", "Charging stops")).addText(e.charge.planned.joinToString(", ") { it.n.place.name })
+                    .setImage(rowIcon(carContext, R.drawable.ic_car_charging, 0xFF1D9E75.toInt())).setOnClickListener { screenManager.push(ChargeStopsScreen(carContext, holder)) }.build())
+                shownRows = 2
+            }
         }
         if (e != null) {
             // (label, place, icon, colour) in the app's colours: Home blue, Work amber, saved teal, favourites gold, recent grey

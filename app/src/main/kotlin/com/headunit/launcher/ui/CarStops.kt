@@ -106,7 +106,8 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
             itemsIndexed(stops) { i, p ->
                 // (the times are for the route as it is: once the order is changed here they'd be wrong until it's worked out again)
                 val eta = if (draft == null) etas.firstOrNull { it.place === p } else null
-                val line = if (eta != null) eta.arrive + " · " + Geo.fmtDur(eta.secs) + " · " + Geo.fmtDist(eta.dist, engine.imperial) else p.sub
+                val charging = engine.charge.planned.firstOrNull { it.n.place.pos == p.pos }
+                val line = (if (charging != null && draft == null) com.headunit.launcher.Lang.t("${charging.arrPct} → ${charging.toPct} %, ${charging.minutes} Min. · ", "${charging.arrPct} → ${charging.toPct}%, ${charging.minutes} min · ") else "") + if (eta != null) eta.arrive + " · " + Geo.fmtDur(eta.secs) + " · " + Geo.fmtDist(eta.dist, engine.imperial) else p.sub
                 Row(Modifier.fillMaxWidth().height(rowH).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(34.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
                         Text("${i + 1}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -115,6 +116,7 @@ internal fun CarStopsPanel(engine: NavEngine, actions: CarActions, small: Boolea
                         Text(p.name, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (line.isNotBlank()) Text(line, color = if (eta != null) Good else c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (charging != null && draft == null) StopButton("stp-ev$i", Icons.Rounded.EvStation, com.headunit.launcher.Lang.t("Andere Ladesäule", "Another charger"), btn, Good, true) { actions.chargeStop(p) }
                     StopButton("stp-up$i", Icons.Rounded.KeyboardArrowUp, L.t("Earlier"), btn, c.text, i > 0) {
                         change(stops.toMutableList().also { l -> val t = l[i]; l[i] = l[i - 1]; l[i - 1] = t })
                     }

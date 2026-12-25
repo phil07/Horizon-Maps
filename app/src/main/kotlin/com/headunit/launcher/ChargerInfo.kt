@@ -71,7 +71,7 @@ object ChargerInfo {
     fun enrich(list: List<Nearby>, extra: List<Nearby>): List<Nearby> {
         if (extra.isEmpty()) return list
         return list.map { n ->
-            if (n.kw != null && n.op != null) return@map n
+            if (n.kw != null && n.op != null && n.points != null) return@map n
             var best: Nearby? = null; var bd = SAME_M
             for (e in extra) {
                 if (e.kw == null && e.op == null) continue
@@ -81,7 +81,7 @@ object ChargerInfo {
                 if (d < bd) { bd = d; best = e }
             }
             val b = best ?: return@map n
-            n.copy(kw = n.kw ?: b.kw, op = n.op ?: b.op)
+            n.copy(kw = n.kw ?: b.kw, op = n.op ?: b.op, points = n.points ?: b.points)
         }
     }
 
@@ -212,9 +212,11 @@ object ChargerInfo {
                 val street = listOfNotNull(str(a, "Straße"), str(a, "Ort")).joinToString(", ")
                 val k = Math.round(lat * 1e5) to Math.round(lon * 1e5)
                 val prev = sites[k]
-                if (prev == null || (kw ?: 0) > (prev.kw ?: 0)) sites[k] = Nearby(Place(siteName(op ?: prev?.op, str(a, "Ort"), pos), street, pos), 0.0, "", kw = kw ?: prev?.kw, op = op ?: prev?.op)
+                val points = listOfNotNull(prev?.points, str(a, "Anzahl_Ladepunkte")?.toDoubleOrNull()?.toInt()?.takeIf { it > 0 }).takeIf { it.isNotEmpty() }?.sum()
+                if (prev == null || (kw ?: 0) > (prev.kw ?: 0)) sites[k] = Nearby(Place(siteName(op ?: prev?.op, str(a, "Ort"), pos), street, pos), 0.0, "", kw = kw ?: prev?.kw, op = op ?: prev?.op, points = points)
                 // a slower station of the site may be the only one that names the operator
-                else if (prev.op == null && op != null) sites[k] = prev.copy(place = prev.place.copy(name = siteName(op, str(a, "Ort"), pos)), op = op)
+                else if (prev.op == null && op != null) sites[k] = prev.copy(place = prev.place.copy(name = siteName(op, str(a, "Ort"), pos)), op = op, points = points)
+                else sites[k] = prev.copy(points = points)
             }
             if (!j.optBoolean("exceededTransferLimit", false) || feats.length() == 0) break
             offset += feats.length()

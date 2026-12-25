@@ -285,6 +285,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     ) {
         val pct = engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100)
         val destKm = engine.prefs.i(PreferenceKeys.EV_DEST_KM, com.headunit.launcher.EvTrip.DEST_KM)
+        val left = engine.charge.tripReserve
         Text(L.t("Battery now"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp))
         // (1% a tap, and held down it runs on: it went in tens, so 32% or 35% couldn't be set, Dry-Secretary2456)
         val setPct = { d: Int -> engine.prefs.put(PreferenceKeys.EV_CHARGE_PCT, (engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100) + d).coerceIn(5, 100)) }
@@ -296,7 +297,9 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             StepPill("+", { setPct(1) }, { engine.refreshEvPlan() })
         }
         Text(com.headunit.launcher.Lang.t("Am Ziel übrig", "Left on arrival"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, end = 4.dp))
-        for (km in listOf(30, 50, 100)) Pill(Geo.fmtDist(km * 1000.0, engine.imperial), destKm == km, { engine.prefs.put(PreferenceKeys.EV_DEST_KM, km); engine.refreshEvPlan() })
+        // (the usual reserve from Settings, or a level for this trip only, for a destination without a charger)
+        Pill(Geo.fmtDist(destKm * 1000.0, engine.imperial), left == null, { engine.charge.setTripReserve(null) })
+        for (p in listOf(20, 40, 60, 80)) Pill("$p %", left == p, { engine.charge.setTripReserve(p) })
         val eco = engine.prefs.b(PreferenceKeys.ROUTE_ECO, false)
         Pill(if (eco) L.t("Eco route ✓") else L.t("Eco route"), eco, { engine.prefs.put(PreferenceKeys.ROUTE_ECO, !eco); engine.rerouteForSettings() })
     }

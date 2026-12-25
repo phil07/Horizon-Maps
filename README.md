@@ -19,7 +19,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🔋 Electric cars
 - **Battery level from the car maker's widget:** the app reads the charge from the home-screen widget of your car maker's app, with no login. Or sign in with your own BMW, Volvo or Smartcar account
 - **A finer battery estimate:** the original learns from your drives and counts hills and cold too; here the wind, wet roads, your own style and the charging curve of your car model count as well
-- **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
+- **Charging stops for the quickest arrival,** often several short ones instead of a long one, or as few as possible if you like. They are planned again on the way when the battery or the route turns out different, or when nothing is free at the next one
+- **Your own choice of charger:** tap a planned stop for others with their time, price and free points, on the phone and in Android Auto. It stays on the trip
+- **At the charger:** a note when it's charged enough, and shortly before a blocking fee starts. What is to be left on arrival can be set in percent for each trip
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
 - **What charging costs:** published prices for charging without a contract at many chargers in Germany, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
 - **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
@@ -79,7 +81,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🔋 Elektroautos
 - **Akkustand über das Widget des Herstellers:** Die App liest den Ladestand aus dem Startbildschirm-Widget der Hersteller-App, ganz ohne Anmeldung. Oder du meldest dich mit deinem eigenen Konto bei BMW, Volvo oder Smartcar an
 - **Eine genauere Akku-Schätzung:** Aus deinen Fahrten lernen und Steigungen und Kälte einrechnen kann auch das Original. Hier zählen zusätzlich Wind, nasse Straßen, dein Fahrstil und die Ladekurve deines Automodells
-- **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
+- **Ladestopps für die schnellste Ankunft,** oft mehrere kurze statt eines langen, auf Wunsch auch möglichst wenige. Unterwegs plant die App neu, wenn Akku oder Strecke anders ausfallen oder am nächsten Stopp nichts frei ist
+- **Säule selbst aussuchen:** Tippe auf einen geplanten Stopp und du siehst andere mit Zeit, Preis und freien Plätzen, am Handy und in Android Auto. Deine Wahl bleibt auf der Route
+- **Am Ladestopp:** eine Meldung, wenn genug geladen ist, und kurz bevor eine Blockiergebühr beginnt. Wie viel am Ziel übrig sein soll, stellst du je Fahrt in Prozent ein
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
 - **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
 - **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt

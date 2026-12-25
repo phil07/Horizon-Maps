@@ -1,7 +1,9 @@
 package com.headunit.launcher.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -60,6 +62,12 @@ internal fun ChargingLine(engine: NavEngine, r: Route) {
     Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
+/** Another charger in words: "+4 Min. · 300 kW · 6 von 8 frei · 0,59 €/kWh · laden auf 62 % (14 Min.)". */
+internal fun otherText(engine: NavEngine, o: EvTrip.Other): String = listOfNotNull(
+    when { o.moreMin > 0 -> "+${o.moreMin} min"; o.moreMin < 0 -> "−${-o.moreMin} min"; else -> Lang.t("gleich schnell", "as quick") },
+    o.stop.n.kw?.let { "$it kW" }, o.free?.let { (f, t) -> Lang.t("$f von $t frei", "$f of $t free") } ?: o.stop.n.points?.let { if (it == 1) Lang.t("1 Ladepunkt", "1 charge point") else Lang.t("$it Ladepunkte", "$it charge points") },
+    ChargePrices.known(engine.prefs, o.stop.n)?.let { ChargePrices.perKwh(it) }, Lang.t("laden auf ${o.stop.toPct} % (${o.stop.minutes} Min.)", "charge to ${o.stop.toPct}% (${o.stop.minutes} min)")).joinToString(" · ")
+
 /** Under the route options: the charging stops of the chosen route, with the charge on arrival and how long each takes, and a warning when they don't get you there. */
 @Composable
 internal fun ChargingPlanRow(engine: NavEngine) {
@@ -71,17 +79,32 @@ internal fun ChargingPlanRow(engine: NavEngine) {
     val short = plan?.short
     if (stops.isEmpty() && short == null) return
     val c = LocalVw.current
+    // the stop that was tapped: other chargers for it
+    var open by remember(r, stops) { mutableStateOf<com.headunit.launcher.EvStop?>(null) }
+    var others by remember(r, stops) { mutableStateOf<List<EvTrip.Other>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(open) { others = null; open?.let { others = charge.others(it) } }
     Column(Modifier.floating(24.dp).padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // (a long list scrolls by itself, so the routes and Start stay in view)
-        Column(Modifier.heightIn(max = 96.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = if (open == null) 96.dp else 240.dp).verticalScroll(rememberScrollState())) {
             stops.forEachIndexed { i, s ->
                 // the network first (unless the name already says it), with a star for one of the preferred ones
                 val op = ChargeOperators.label(s.n)?.takeUnless { s.n.place.name.contains(it, ignoreCase = true) }
-                Text(listOfNotNull("${i + 1}. " + (if (s.preferred) "★ " else "") + s.n.place.name, op, Geo.fmtDist(s.n.dist, engine.imperial), s.n.kw?.let { "$it kW" },
+                Text(listOfNotNull("${i + 1}. " + (if (s.fixed) "✓ " else "") + (if (s.preferred) "★ " else "") + s.n.place.name, op, Geo.fmtDist(s.n.dist, engine.imperial), s.n.kw?.let { "$it kW" },
                     Lang.t("Ankunft ${s.arrPct} %, laden auf ${s.toPct} % (${s.minutes} Min.)", "arrive ${s.arrPct}%, charge to ${s.toPct}% (${s.minutes} min)"),
                     charge.cost(s)?.let { e -> "≈ " + ChargePrices.money(e) + (ChargePrices.known(engine.prefs, s.n)?.let { p -> " (" + ChargePrices.perKwh(p) + ")" } ?: "") }).joinToString(" · "),
-                    color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().clickable(onClickLabel = Lang.t("Andere Ladesäule wählen", "Choose another charger")) { open = if (open === s) null else s }.padding(vertical = 4.dp))
+                if (open === s) {
+                    val l = others
+                    if (l == null) Text(Lang.t("Suche andere Ladesäulen …", "Looking for other chargers …"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp))
+                    else if (l.isEmpty()) Text(Lang.t("Keine andere passende Ladesäule gefunden", "No other charger fits here"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp))
+                    else for (o in l) Column(Modifier.fillMaxWidth().clickable { open = null; charge.choose(o) }.padding(start = 14.dp, top = 6.dp, bottom = 6.dp)) {
+                        Text(o.stop.n.place.name, color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(otherText(engine, o), color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
+            if (open == null) Text(Lang.t("Tippe auf einen Ladestopp, um ihn zu tauschen", "Tap a charging stop to change it"), color = c.sub, fontSize = 12.sp)
         }
         if (short != null) Text(charge.warning(short), color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
@@ -106,6 +129,12 @@ internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
         Lang.t("Plant für jede Route die nötigen Ladestopps, rechnet die Ladezeit mit ein und plant unterwegs neu, wenn der Akku anders reicht als gedacht",
             "Plans the charging stops each route needs, counts the charging time, and plans again on the way when the battery lasts differently from what was expected"))
     if (!prefs.b(PreferenceKeys.SMARTFUEL, true)) { OpenChargeMapItem(prefs); return }
+    SToggle(prefs, Lang.t("Wenige Ladestopps", "Few charging stops"), PreferenceKeys.EV_FEWEST, false,
+        Lang.t("Aus: die schnellste Ankunft, oft mit kürzeren Stopps. An: so wenige Stopps wie möglich, dafür längere", "Off: the quickest arrival, often with shorter stops. On: as few stops as possible, but longer ones"))
+    SToggle(prefs, Lang.t("Volle Ladestopps meiden", "Avoid full charging stops"), PreferenceKeys.EV_AVOID_FULL, true,
+        Lang.t("Kurz vor dem Stopp prüfen, ob etwas frei ist, und sonst neu planen. Klappt nur, wo die Säulen es melden", "Checks shortly before a stop whether anything is free, and plans again if not. Only works where the chargers say so"))
+    SToggle(prefs, Lang.t("Melden, wenn genug geladen ist", "Tell me when it's charged enough"), PreferenceKeys.EV_DONE_NOTE, true,
+        Lang.t("Und kurz bevor eine Blockiergebühr beginnt, wenn sie bekannt ist", "And shortly before a blocking fee starts, where it's known"))
     fun distances(vararg km: Int) = km.map { it.toString() to Geo.fmtDist(it * 1000.0, imperial) }
     fun choice(key: String, usual: Int) = prefs.i(key, usual).toString()
     fun pick(key: String): (String) -> Unit = { v -> v.toIntOrNull()?.let { prefs.put(key, it) } }

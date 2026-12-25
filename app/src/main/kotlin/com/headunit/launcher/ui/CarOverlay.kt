@@ -277,6 +277,8 @@ interface CarActions {
     /** The stops card (see CarStops), and the search card opened from it to add one. */
     fun stops() {}
     fun addStopSearch() {}
+    /** Another charger for the charging stop [p]. */
+    fun chargeStop(p: com.headunit.launcher.Place) {}
     /** The settings card (see CarSettingsCard): closing it, the day / night choice changing, and the other routes' screen. */
     fun closeSettings() {}
     fun themeChanged() {}

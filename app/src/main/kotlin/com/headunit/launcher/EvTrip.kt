@@ -41,7 +41,7 @@ class EvTrip(private val n: NavEngine) {
     val planned: List<EvStop> get() = if (put.isEmpty()) emptyList() else n.via.mapNotNull { stopFor(it) }
     fun isCharging(p: Place): Boolean = stopFor(p) != null
     /** The stops you chose yourself: what is saved with a trip (the charging is planned afresh for the battery of the day). */
-    fun ownStops(): List<Place> = n.via.filterNot { isCharging(it) }
+    fun ownStops(): List<Place> = n.via.filter { stopFor(it)?.own != false }
     private fun someTakenOff() = put.any { s -> n.via.none { same(it.pos, s.n.place.pos) } }
 
     /** What charging at [s] costs in euros, where the price is known, and the price itself. */
@@ -56,8 +56,19 @@ class EvTrip(private val n: NavEngine) {
     fun secsAtStops(count: Int = n.via.size): Double =
         if (put.isEmpty()) 0.0 else n.via.take(count).sumOf { p -> stopFor(p)?.let { (it.minutes + EvPlan.PLUG_MIN) * 60.0 } ?: 0.0 }
 
+    // ---- what is to be left on arrival, for this trip only ----
+
+    private fun reserveFor(): Pair<Int, LL>? = prefs.s(PreferenceKeys.EV_TRIP_RESERVE, "").split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 3 }?.let { it[0].toInt() to LL(it[1], it[2]) }
+    /** The battery level (%) wanted at this destination; null: the usual reserve from Settings. */
+    val tripReserve: Int? get() = reserveFor()?.takeIf { (_, at) -> n.dest?.pos?.let { Geo.dist(it, at) < 300.0 } == true }?.first
+    fun setTripReserve(pct: Int?) {
+        val d = n.dest?.pos ?: return
+        prefs.put(PreferenceKeys.EV_TRIP_RESERVE, if (pct == null) "" else String.format(java.util.Locale.US, "%d,%.5f,%.5f", pct, d.lat, d.lon))
+        settingsChanged()
+    }
+
     /** The trip is over, or another one is coming. */
-    fun reset() { warmed.clear(); put = emptyList(); plans = emptyList(); pending = false; startWaiting = false; shortNow = null; asked++; checkedAt = 0L }
+    fun reset() { warmed.clear(); full.clear(); toldFull.clear(); known = emptyList(); picked = emptyList(); put = emptyList(); plans = emptyList(); pending = false; startWaiting = false; shortNow = null; asked++; checkedAt = 0L }
 
     /** Another destination: the charge at the last charging stop becomes the battery now, which can be changed on the route options. */
     fun newTrip() {
@@ -115,14 +126,14 @@ class EvTrip(private val n: NavEngine) {
         val r = n.route ?: return false
         val p = planFor(r) ?: return false
         if (p.stops.isEmpty()) return false
-        val stops = inOrder(r, n.via, p.stops)
+        val stops = inOrder(r, ownStops(), p.stops)
         put = p.stops
         n.startWithStops(stops)
         return true
     }
 
     private fun inOrder(r: Route, own: List<Place>, charging: List<EvStop>): List<Place> =
-        (own + charging.map { it.n.place }).sortedBy { RouteExtras.project(r, it.pos, 5000.0)?.first ?: Double.MAX_VALUE }
+        (own.filter { o -> charging.none { same(it.n.place.pos, o.pos) } } + charging.map { it.n.place }).sortedBy { RouteExtras.project(r, it.pos, 5000.0)?.first ?: Double.MAX_VALUE }
 
     // ---- under way ----
 
@@ -143,6 +154,7 @@ class EvTrip(private val n: NavEngine) {
     fun reached(p: Place) {
         val s = stopFor(p) ?: return
         val ev = n.ev
+        try { ChargeWatch.arrived(n.ctx, prefs, s, ChargePrices.known(prefs, s.n)) } catch (e: Exception) { softFail(e) }
         ev.evChargeRefPct = s.toPct.toDouble(); ev.evChargeRefAt = System.currentTimeMillis(); ev.evSinceCharge = 0.0; ev.evRefPct = -1; ev.evSave()
         put = put - s
     }
@@ -189,7 +201,7 @@ class EvTrip(private val n: NavEngine) {
                 when {
                     have.isEmpty() -> if (pl.reaches() || someTakenOff()) { shortNow = null; return@launch }
                     // (with a little to spare, so a battery right on the edge doesn't take the stop off and put it back)
-                    pl.reaches(spareKwh = 0.08 * n.ev.evBatteryKwh()) -> {
+                    have.none { it.fixed || it.own } && pl.reaches(spareKwh = 0.08 * n.ev.evBatteryKwh()) -> {
                         n.changeStopsLive(ownStops()) { put = emptyList(); n.toast(Lang.t("Der Akku reicht bis zum Ziel: kein Ladestopp mehr nötig", "The battery reaches the destination: no charging stop needed any more"), 6000) }
                         return@launch
                     }
@@ -222,8 +234,94 @@ class EvTrip(private val n: NavEngine) {
         }
     }
 
-    /** While driving: puts the stops of [p] (planned on [r]) on the trip in place of those there now, and says so. */
-    private fun settle(r: Route, p: EvPlan) {
+    // ---- a charger that is full, and choosing another one ----
+
+    /** Chargers found full or out of order, and when: left out of the plans for half an hour. */
+    private val full = HashMap<LL, Long>()
+    private val toldFull = HashSet<LL>()
+    private var fullAt = 0L
+    private fun isFull(p: LL) = full.any { (at, t) -> same(at, p) && System.currentTimeMillis() - t < 30 * 60_000L }
+
+    /** In the last half hour before a charging stop: whether anything is free there, and another charger when nothing is. */
+    fun watchFull() {
+        val now = System.currentTimeMillis()
+        if (!prefs.b(PreferenceKeys.EV_AVOID_FULL, true) || !mayChange() || checking || now - fullAt < 180_000L || !n.online()) return
+        val e = n.stopEtas.firstOrNull() ?: return
+        val s = stopFor(e.place) ?: return
+        if (e.secs > 30 * 60.0 || e.secs < 3 * 60.0) return
+        val r = n.route ?: return
+        fullAt = now
+        n.scope.launch {
+            try {
+                val (free, total) = n.chargerFree(listOf(s.n))[0] ?: return@launch
+                val pos = s.n.place.pos
+                if (free > 0) { full.remove(pos); toldFull -= pos; return@launch }
+                if (n.route !== r || !mayChange() || planned.firstOrNull() != s) return@launch
+                val name = s.n.place.name
+                val all = Lang.t(if (total == 1) "Der Ladepunkt ist gerade belegt oder defekt" else "Alle $total Ladepunkte sind gerade belegt oder defekt", if (total == 1) "The charge point is in use or out of order" else "All $total charge points are in use or out of order")
+                if (!s.fixed && !s.own) {
+                    full[pos] = now
+                    val p = plan(r)
+                    val more = p?.let { (it.extraSecs - planned.sumOf { x -> (x.minutes + EvPlan.PLUG_MIN + maxOf(0, x.n.detourMin)) * 60.0 }) / 60.0 }
+                    if (p != null && p.short == null && more != null && more <= MORE_FOR_FREE && n.route === r) { settle(r, p, "$name: $all"); return@launch }
+                }
+                if (toldFull.add(pos)) {
+                    n.toast("$name: $all", 8000)
+                    n.speak(L.spoken { Lang.t("An deinem nächsten Ladestopp ist gerade nichts frei.", "Nothing is free at your next charging stop right now.") }, true)
+                }
+            } catch (e: Exception) { if (e is CancellationException) throw e; softFail(e) }
+        }
+    }
+
+    /** Another charger in place of a planned one: the stops with it, what it adds to the trip in minutes, and what is free there now. */
+    class Other(val stop: EvStop, val stops: List<EvStop>, val moreMin: Int, val free: Pair<Int, Int>?)
+
+    /** The chargers found along the way, for [others]. */
+    private var known: List<Nearby> = emptyList()
+
+    /** Up to [MOST_OTHERS] chargers that could take the place of [s] on the chosen route, the quickest first. */
+    suspend fun others(s: EvStop): List<Other> = try {
+        val r = n.route
+        if (r == null) emptyList() else {
+            val stops = planned.ifEmpty { planFor(r)?.stops.orEmpty() }.map { x -> x.copy(n = x.n.copy(dist = RouteExtras.project(r, x.n.place.pos, 3000.0)?.first ?: x.n.dist)) }
+            val i = stops.indexOfFirst { same(it.n.place.pos, s.n.place.pos) }
+            if (i < 0) emptyList() else {
+                val pl = planner(r)
+                if (known.isEmpty()) known = chargersAlong(r, if (n.previewing) 0.0 else n.curProgress)
+                fun secs(l: List<EvStop>) = l.sumOf { (it.minutes + EvPlan.PLUG_MIN + maxOf(0, it.n.detourMin)) * 60.0 }
+                val was = secs(pl.follow(stops) ?: stops)
+                val found = withContext(Dispatchers.Default) {
+                    val lo = stops.getOrNull(i - 1)?.n?.dist ?: 0.0; val hi = stops.getOrNull(i + 1)?.n?.dist ?: Double.MAX_VALUE
+                    val liked = ChargeOperators.mine(prefs)
+                    known.asSequence().filter { it.kw != null && !same(it.place.pos, s.n.place.pos) && Math.abs(it.dist - stops[i].n.dist) < 90_000.0 }
+                        .mapNotNull { c -> RouteExtras.project(r, c.place.pos, 3000.0)?.let { c.copy(dist = it.first) } }.filter { it.dist > lo + 500 && it.dist < hi - 500 }
+                        .mapNotNull { c ->
+                            val at = EvStop(c, 0, 0, 0, liked(c.op.orEmpty() + " " + c.place.name), fixed = true)
+                            pl.follow(stops.toMutableList().also { it[i] = at })?.let { l -> Other(l[i], l, Math.round((secs(l) - was) / 60.0).toInt(), null) }
+                        }.sortedBy { it.moreMin + if ((it.stop.n.points ?: 3) < 3) 4 else 0 }.toList()
+                }
+                // (not six pillars of the same rest area: each at least 2 km from the ones before it, or of another network)
+                val pick = ArrayList<Other>()
+                for (o in found) { if (pick.size == MOST_OTHERS) break; if (pick.none { Geo.dist(it.stop.n.place.pos, o.stop.n.place.pos) < 2000.0 && it.stop.n.op == o.stop.n.op }) pick += o }
+                ChargePrices.fetch(prefs, pick.map { it.stop.n }, 3_000L)
+                val free = if (n.online()) kotlinx.coroutines.withTimeoutOrNull(6_000L) { n.chargerFree(pick.map { it.stop.n }) }.orEmpty() else emptyMap()
+                pick.mapIndexed { k, o -> Other(o.stop, o.stops, o.moreMin, free[k]) }
+            }
+        }
+    } catch (e: Exception) { if (e is CancellationException) throw e; softFail(e); emptyList() }
+
+    /** The chargers chosen on the route choice: kept when the trip is planned again there (another reserve, another battery level). */
+    private var picked: List<Nearby> = emptyList()
+
+    /** You chose [o]: it goes on the trip and stays there, also when the stops are planned again. */
+    fun choose(o: Other) {
+        val r = n.route ?: return
+        if (n.previewing) { if (put.isEmpty()) picked = o.stops.filter { it.fixed && !it.own }.map { it.n }; if (put.isEmpty()) plans = plans.map { (x, p) -> x to if (x === r) EvPlan(o.stops) else p } }
+        else if (planned.isNotEmpty()) n.changeStopsLive(inOrder(r, ownStops(), o.stops)) { put = o.stops; n.toast(Lang.t("Neuer Ladestopp: ", "New charging stop: ") + o.stop.n.place.name, 4000) }
+    }
+
+    /** While driving: puts the stops of [p] (planned on [r]) on the trip in place of those there now, and says so ([why] first). */
+    private fun settle(r: Route, p: EvPlan, why: String = "") {
         if (!mayChange()) return
         if (p.short != null && p.short != shortNow) n.toast(warning(p.short), 7000)
         shortNow = p.short
@@ -237,7 +335,7 @@ class EvTrip(private val n: NavEngine) {
                 n.toast(Lang.t("Ladestopp eingeplant: ", "Charging stop added: ") + names, 7000)
                 n.speak(L.spoken { Lang.t("Der Akku reicht nicht bis zum Ziel. Ein Ladestopp ist eingeplant.", "The battery won't reach the destination. A charging stop has been added.") }, true)
             } else {
-                n.toast(Lang.t("Ladestopps neu geplant: ", "Charging stops planned again: ") + names, 7000)
+                n.toast((if (why.isEmpty()) "" else "$why. ") + Lang.t("Ladestopps neu geplant: ", "Charging stops planned again: ") + names, 7000)
                 n.speak(L.spoken { Lang.t("Die Ladestopps sind neu geplant.", "The charging stops have been planned again.") }, true)
             }
         }
@@ -273,7 +371,7 @@ class EvTrip(private val n: NavEngine) {
         // (a level read a while ago may be off: a little more is kept in hand)
         val old = ev.evStaleKwh()
         return EvPlanner(use, len, if (r === n.route && !n.previewing) n.curProgress.coerceIn(0.0, len) else 0.0, ev.evNowEstimatePct() / 100.0 * batt, batt,
-            minOf(reserveKm(PreferenceKeys.EV_DEST_KM, DEST_KM) * perKm + old, batt * 0.8), minOf(reserveKm(PreferenceKeys.EV_CHARGER_KM, CHARGER_KM) * perKm + old, batt * 0.5)) { a, b, kw, warm ->
+            tripReserve?.let { minOf(batt * it / 100.0, batt * 0.9) } ?: minOf(reserveKm(PreferenceKeys.EV_DEST_KM, DEST_KM) * perKm + old, batt * 0.8), minOf(reserveKm(PreferenceKeys.EV_CHARGER_KM, CHARGER_KM) * perKm + old, batt * 0.5)) { a, b, kw, warm ->
             EvCars.chargeMinutes(prefs, a, b, batt, kw, EvModel.chargeTempFactor(temp, warm))
         }
     }
@@ -286,13 +384,21 @@ class EvTrip(private val n: NavEngine) {
             !n.online() -> EvPlan(emptyList(), EvShort.OFFLINE)
             else -> {
                 val liked = ChargeOperators.mine(prefs)
-                val chargers = chargersAlong(r, if (r === n.route && !n.previewing) n.curProgress else 0.0)
+                val found = chargersAlong(r, if (r === n.route && !n.previewing) n.curProgress else 0.0)
+                if (r === n.route || known.isEmpty()) known = found
+                // the chargers you chose: one of the plan, or a stop of your own that is a charger (it keeps its name)
+                val kept = planned.filter { it.fixed || it.own }
+                val own = ownStops().mapNotNull { o -> found.filter { it.kw != null && Geo.dist(it.place.pos, o.pos) < 40.0 }.maxByOrNull { it.kw ?: 0 }?.copy(place = o) }
+                val chosen = (kept.filter { it.fixed && !it.own }.map { it.n } + if (put.isEmpty()) picked else emptyList()).mapNotNull { k -> RouteExtras.project(r, k.place.pos, 3000.0)?.let { k.copy(dist = it.first) } } + own
+                val chargers = found.filter { c -> !isFull(c.place.pos) && chosen.none { Geo.dist(it.place.pos, c.place.pos) < 40.0 } } + chosen
+                val must = { c: Nearby -> chosen.any { it === c } }; val fewest = prefs.b(PreferenceKeys.EV_FEWEST, false)
+                fun marked(p: EvPlan) = if (chosen.isEmpty()) p else EvPlan(p.stops.map { s -> if (must(s.n)) s.copy(fixed = true, own = own.any { it === s.n }) else s }, p.short)
                 val mine = { c: Nearby -> liked(c.op.orEmpty() + " " + c.place.name) }; val extra = prefs.i(PreferenceKeys.EV_PREF_MIN, PREF_MIN).coerceIn(0, 120)
-                val base = withContext(Dispatchers.Default) { pl.plan(chargers, mine, extra) }
+                val base = withContext(Dispatchers.Default) { pl.quickest(chargers, mine, extra, must, fewest) }
                 // (the prices are a bonus: the plan doesn't wait long for them)
-                if (!prefs.b(PreferenceKeys.EV_CHEAP, false)) { ChargePrices.fetch(prefs, base.stops.map { it.n }, 3_000L); base } else {
+                if (!prefs.b(PreferenceKeys.EV_CHEAP, false)) { ChargePrices.fetch(prefs, base.stops.map { it.n }, 3_000L); marked(base) } else {
                     ChargePrices.fetch(prefs, base.stops.flatMap { s -> listOf(s.n) + chargers.filter { it.kw != null && it.dist in s.n.dist - EvPlanner.CHEAP_M..s.n.dist }.sortedByDescending { it.kw }.take(8) }, 8_000L)
-                    withContext(Dispatchers.Default) { pl.cheaper(base, chargers, mine, extra) { ChargePrices.known(prefs, it)?.perKwh } }
+                    marked(withContext(Dispatchers.Default) { pl.quickest(chargers, mine, extra, must, fewest) { ChargePrices.known(prefs, it)?.perKwh } })
                 }
             }
         }
@@ -341,6 +447,9 @@ class EvTrip(private val n: NavEngine) {
         const val MIN_KW = 50
         const val PREF_MIN = 10
         const val PREHEAT_MIN = 30
+        /** The minutes another charger may cost when the planned one is full, and how many others are offered. */
+        private const val MORE_FOR_FREE = 15.0
+        private const val MOST_OTHERS = 4
 
         /** Time for the reminder: within [before] minutes of a fast charger (or one of unknown power), but not when it is too late to help. */
         internal fun preheatNow(secs: Double, before: Int, kw: Int?): Boolean = secs <= before * 60.0 && secs > 5 * 60.0 && (kw == null || kw >= 50)
