@@ -84,6 +84,8 @@ internal fun CarConnectedScreen(engine: NavEngine, onShowMap: () -> Unit, onSett
                 ImmPill(L.t("Show the map here"), onShowMap, icon = Icons.Rounded.Map)
                 ImmPill(L.t("Settings"), onSettings, icon = Icons.Rounded.Settings)
             }
+            Text(com.headunit.launcher.Lang.t("Die Karte hier ist für den Beifahrer: einfacher gezeichnet, braucht aber mehr Akku. Zurück bringt dich wieder hierher.",
+                "The map here is for your passenger: drawn more simply, but it uses more battery. Back brings you here again."), color = c.sub, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
 }

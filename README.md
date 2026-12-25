@@ -58,7 +58,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
-- **Several cars,** each with its own settings, switched by the car's Bluetooth
+- **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth
+- **A map for your passenger:** the phone can show its own map while Android Auto shows one too
 - **Car parks with free spaces** on the map (Germany and nearby cities), and a parking timer that reminds you in time for the walk back
 - **Range on the tank** for petrol and diesel cars that give their fuel level over Android Auto
 - **Trip log as PDF or table,** with business trips marked
@@ -126,7 +127,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
-- **Mehrere Autos,** jedes mit eigenen Einstellungen, erkannt am Bluetooth des Autos
+- **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos
+- **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
 - **Reichweite des Tanks** für Benziner und Diesel, die ihren Tankstand über Android Auto melden
 - **Fahrtenliste als PDF oder Tabelle,** mit markierten Geschäftsfahrten

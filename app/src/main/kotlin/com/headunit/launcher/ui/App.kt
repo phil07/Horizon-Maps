@@ -335,6 +335,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             val carOn = com.headunit.launcher.RouteSync.carOn
             var phoneMap by remember { mutableStateOf(false) }
             LaunchedEffect(carOn) { if (!carOn) phoneMap = false }
+            // (Back on the map shown beside the car's: to the trip in brief again)
+            BackHandler(enabled = carOn && phoneMap && !settings && !MapLibreTest.open) { phoneMap = false }
             // the phone's engine leaves speed limit, camera and traffic lookups to the car while the phone isn't showing its map
             val mapShown = !carOn || phoneMap || settings
             androidx.compose.runtime.SideEffect { engine.showingMap = mapShown }
@@ -345,8 +347,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // The map stays open under the settings, resting (not drawing), so it's there at once when you come back: it used to be
                 // closed and built again each time, a second or two of empty map. Only a settings page with its own live preview closes it
                 // (one map can run at a time); it opens again as you leave that page.
-                // (Android Auto has the MapLibre map: only one can run at a time, and two would cost the phone battery and heat, so the
-                // phone says so in the map's place; the cards and buttons stay)
+                // (Android Auto has the MapLibre map: only one of the full ones can run at a time, so the phone shows a plainer one of its
+                // own in its place when asked to, see PassengerMap; the cards and buttons stay)
                 val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
                 val covered = settings && !PipUi.on
                 val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
@@ -383,7 +385,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
                     if (carHasMap) {
                         MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
-                        CarHasMapNote(Modifier.fillMaxSize().bleedCutout(bleed))
+                        PassengerMap(engine, Modifier.fillMaxSize().bleedCutout(bleed))
                     } else if (MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN) {
                         // (the map itself is above, under everything here)
                         // (the colour wash for the chosen look, over this map too; touches pass through to the map)
@@ -572,21 +574,6 @@ internal fun Modifier.bleedCutout(on: Boolean): Modifier {
         } else {
             val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth + l + rr, c.maxHeight + t + b))
             layout(c.maxWidth, c.maxHeight) { p.place(-l, -t) }
-        }
-    }
-}
-
-/** In the map's place on the phone while Android Auto shows the map (only one MapLibre map can run at a time). */
-@Composable
-private fun CarHasMapNote(modifier: Modifier) {
-    val c = LocalVw.current
-    Box(modifier.background(c.bg), contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Monitor, null, tint = c.accent, modifier = Modifier.size(64.dp))
-            Text(L.t("The map is on the car screen"), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
-            Text(L.t("Your route and guidance carry on here, and the phone saves its battery"), color = c.sub, fontSize = 14.sp,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

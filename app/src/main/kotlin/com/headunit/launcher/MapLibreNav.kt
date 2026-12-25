@@ -192,7 +192,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         val ok = body != null && parts != null && body != "own"
         val sm = street
         street?.car = if (ok) StreetModels.Car(body!!, parts!!, colour, tint, pxPerUnit, glowBody, glowParts, turn) else null
-        carMissing = body == "own" || (own && sm?.ownState != 1)
+        // (a map with no 3D layer, the phone's second one: the flat arrow instead)
+        carMissing = body == "own" || (own && sm?.ownState != 1) || (body != null && sm == null)
         sm?.onOwn = if (own) { st -> ui.post { if (street === sm && sm.car?.body == body) { carMissing = st != 1; arrowShown(arrowOn); try { map.triggerRepaint() } catch (e: Throwable) { } } } } else null
         arrowShown(arrowOn)
         try { map.triggerRepaint() } catch (e: Throwable) { }
@@ -278,6 +279,38 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
                 byCode = true; try { map.moveCamera(CameraUpdateFactory.newCameraPosition(b.build())) } finally { byCode = false }
             }
         } catch (e: Throwable) { }
+    }
+
+    /**
+     * Ties the map to the app: a finger on it (drag, pinch, twist, tilt) stops the follow camera, and taps reach the app's own things.
+     * Once the finger lets go, the Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts
+     * from there. Gives what to call when a gesture of the app's own begins (false) and ends (true).
+     */
+    fun wire(nav: MapBinding, density: Float): (Boolean) -> Unit {
+        var byHand = false
+        fun toApp() { val cp = map.cameraPosition; val t = cp.target ?: return; nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
+        fun handDone() { if (byHand) { byHand = false; toApp() } }
+        map.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !byCode) { byHand = true; nav.onUserGesture?.invoke() }
+        }
+        map.addOnCameraIdleListener { handDone(); nav.cameraIdleOnMirror() }
+        // (this map's camera is the app's camera: what the Mapbox map did when its own camera moved happens from here now)
+        map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
+        // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
+        map.addOnCameraMoveListener {
+            if (byHand && !byCode) keepTiltInBounds()
+            if (byHand && !byCode) toApp()
+        }
+        // a tap: the app's own things on the map first (the route cards and lines, favourites, cameras), then a shop or place
+        map.addOnMapClickListener { p ->
+            if (nav.tapFromMirror(LL(p.latitude, p.longitude))) true
+            else {
+                if (nav.placeTapsOn) placeAt(p.latitude, p.longitude, density)?.let { (n, at) -> nav.onPoiTap?.invoke(n, at, "") }
+                false
+            }
+        }
+        map.addOnMapLongClickListener { p -> nav.onLongPress?.invoke(LL(p.latitude, p.longitude)); true }
+        return { end -> if (end) ui.postDelayed({ handDone() }, 300L) else { byHand = true; nav.onUserGesture?.invoke() } }
     }
 
     // ---- the app's camera is this map's own (the Mapbox map underneath no longer works it out) ----

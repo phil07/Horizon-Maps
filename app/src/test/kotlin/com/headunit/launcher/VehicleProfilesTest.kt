@@ -67,6 +67,21 @@ class VehicleProfilesTest {
         assertTrue(VehicleProfiles.read("broken").isEmpty())
     }
 
+    @Test fun eachCarKeepsItsAndroidAutoSizes() {
+        val small = car("a", PreferenceKeys.CARSCALE to "140", PreferenceKeys.CAR_TRIP_POS to "right")
+        val c = changes(small, emptyList(), PreferenceKeys.CARSCALE to "80", PreferenceKeys.CAR_TEXT_SIZE to "120")
+        assertEquals("140", c[PreferenceKeys.CARSCALE]); assertEquals("right", c[PreferenceKeys.CAR_TRIP_POS]); assertEquals("", c[PreferenceKeys.CAR_TEXT_SIZE])
+        assertEquals(listOf(small), VehicleProfiles.read(VehicleProfiles.write(listOf(small))))
+    }
+
+    @Test fun aCarKeptBeforeTheSizesWereItsOwnDoesNotResetThem() {
+        val c = VehicleProfiles.read("""[{"id":"car1","name":"Golf","bt":[],"data":{"fuel_type":"E10"},"v":2}]""").single()
+        assertTrue(c.full); assertFalse(c.screen)
+        val ch = changes(c, emptyList(), PreferenceKeys.CARSCALE to "80", PreferenceKeys.EV_CAR to "ID.3")
+        assertFalse(PreferenceKeys.CARSCALE in ch); assertEquals("", ch[PreferenceKeys.EV_CAR])
+        assertEquals(c, VehicleProfiles.read(VehicleProfiles.write(listOf(c))).single())
+    }
+
     @Test fun onlyCarsAreAskedAboutAndOnlyFreshPlacesKept() {
         assertTrue(CarBluetooth.isCarClass(0x400, 0x420)); assertTrue(CarBluetooth.isCarClass(0x400, 0x408))
         assertFalse(CarBluetooth.isCarClass(0x400, 0x418))   // headphones

@@ -1284,37 +1284,8 @@ object MapLibreEngine {
                     // (the route you follow: the 3D buildings right beside it are drawn see-through, so it shows through them)
                     nl.onRoute = { pts -> overlay.seeRoute = pts; map.triggerRepaint() }
                     nl.onWeather = { code -> overlay.setWeather(code); main.removeCallbacks(wxTick); if (overlay.weatherOn) main.post(wxTick) }
-                    // a finger on the map (drag, pinch, twist, tilt) stops the follow camera, as on the Mapbox map; once it lets go, the
-                    // Mapbox map is moved to the same place, so the app's next move (the zoom buttons, back to you) starts from there
-                    var byHand = false
-                    fun handDone() {
-                        if (!byHand) return
-                        byHand = false
-                        val cp = map.cameraPosition; val t = cp.target ?: return
-                        nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt)
-                    }
-                    val byFinger: (Boolean) -> Unit = { end -> if (end) main.postDelayed({ handDone() }, 300L) else { byHand = true; nav.onUserGesture?.invoke() } }
+                    val byFinger = nl.wire(nav, c.resources.displayMetrics.density)
                     gestureHook = byFinger; myGesture[0] = byFinger
-                    map.addOnCameraMoveStartedListener { reason ->
-                        if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !nl.byCode) { byHand = true; nav.onUserGesture?.invoke() }
-                    }
-                    map.addOnCameraIdleListener { handDone(); nav.cameraIdleOnMirror() }
-                    // (this map's camera is the app's camera: what the Mapbox map did when its own camera moved happens from here now)
-                    map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
-                    // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)
-                    map.addOnCameraMoveListener {
-                        if (byHand && !nl.byCode) nl.keepTiltInBounds()
-                        if (byHand && !nl.byCode) { val cp = map.cameraPosition; val t = cp.target; if (t != null) nav.cameraFromMirror(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
-                    }
-                    // a tap: the app's own things on the map first (the route cards and lines, favourites, cameras), then a shop or place
-                    map.addOnMapClickListener { p ->
-                        if (nav.tapFromMirror(LL(p.latitude, p.longitude))) true
-                        else {
-                            if (nav.placeTapsOn) nl.placeAt(p.latitude, p.longitude, c.resources.displayMetrics.density)?.let { (n, at) -> nav.onPoiTap?.invoke(n, at, "") }
-                            false
-                        }
-                    }
-                    map.addOnMapLongClickListener { p -> nav.onLongPress?.invoke(LL(p.latitude, p.longitude)); true }
                     loadStyle(map, newest[0] as String, newest[1] as Boolean)
                     nav.mirror = nl
                 } else loadStyle(map, newest[0] as String, newest[1] as Boolean)

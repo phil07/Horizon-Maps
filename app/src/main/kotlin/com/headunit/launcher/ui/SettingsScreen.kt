@@ -1848,6 +1848,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
             }
         }
     }
+    com.headunit.launcher.VehicleProfiles.activeName(prefs)?.let { SNote(Lang.t("Größen, Positionen und Tag/Nacht gelten für „$it“. Jedes deiner Autos behält seine eigenen.", "Sizes, positions and day/night are for \"$it\". Each of your cars keeps its own.")) }
     SGroup(L.t("Card positions on the car screen"), L.t("The turn card stays top left on Android Auto, where its own buttons leave room")) {
         SChoice(L.t("Trip card"), listOf("auto" to L.t("Under the turn card"), "centre" to L.t("Bottom centre"), "right" to L.t("Bottom right")), prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto")) { prefs.put(PreferenceKeys.CAR_TRIP_POS, it) }
         // (Android Auto's split screen, the map in a tile beside another app: a bar along the bottom, or a narrow column, GitHub)

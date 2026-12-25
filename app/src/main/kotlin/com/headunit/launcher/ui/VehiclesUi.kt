@@ -41,8 +41,8 @@ internal fun VehiclesGroup(prefs: Prefs) {
     val ctx = LocalContext.current
     val cars = VehicleProfiles.cars(prefs)
     val active = VehicleProfiles.activeId(prefs)
-    SGroup(Lang.t("Deine Autos", "Your cars"), footer = Lang.t("Jedes Auto behält Kraftstoff, Fahrzeugmaße, Elektroauto-Daten, Akku-Widget und die gelernten Werte für sich.",
-        "Each car keeps its own fuel, vehicle size, electric car data, battery widget and learned values.")) {
+    SGroup(Lang.t("Deine Autos", "Your cars"), footer = Lang.t("Jedes Auto behält Kraftstoff, Fahrzeugmaße, Elektroauto-Daten, Akku-Widget, die gelernten Werte und die Anzeige in Android Auto (Größen, Kartenpositionen, Tag und Nacht) für sich.",
+        "Each car keeps its own fuel, vehicle size, electric car data, battery widget, learned values and Android Auto display (sizes, card positions, day and night).")) {
         var allowed by remember { mutableStateOf(CarBluetooth.allowed(ctx)) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; if (it) prefs.put(PreferenceKeys.PARK_BLUETOOTH, true) }
         val on = allowed && prefs.b(PreferenceKeys.PARK_BLUETOOTH, true)
