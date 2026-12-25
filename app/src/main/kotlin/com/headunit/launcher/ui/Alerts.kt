@@ -93,6 +93,7 @@ private fun alertLabel(kind: String): String = when (kind) {
     "wrongdriver" -> com.headunit.launcher.Lang.t("FALSCHFAHRER", "WRONG-WAY DRIVER")
     "rescuelane" -> com.headunit.launcher.Lang.t("RETTUNGSGASSE", "RESCUE LANE")
     "break" -> L.t("TAKE A BREAK")
+    "civil" -> com.headunit.launcher.Lang.t("AMTLICHE WARNUNG", "OFFICIAL WARNING")
     "overtake" -> com.headunit.launcher.Lang.t("ÜBERHOLVERBOT", "NO OVERTAKING")
     "avg" -> L.t("AVERAGE SPEED CHECK")
     "bump" -> L.t("SPEED BUMP")

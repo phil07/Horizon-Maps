@@ -1,20 +1,18 @@
 ## Unreleased
 
 ### New
-- Auto mit Anhänger als Fahrzeug (Einstellungen > Routen und Fahrzeug): mit den Maßen des Gespanns, 80 oder 100 km/h und ohne Lkw-Fahrverbote.
-  EN: Car with trailer as a vehicle (Settings > Routes & vehicle): with the size of both together, 80 or 100 km/h, and without lorry bans.
-- Ladepreise: Viele Säulen in Deutschland zeigen ihren Preis je kWh, und die Ladestopps einer Route ihre ungefähren Kosten. Eigene Preise je Anbieter und günstigere Ladestopps stellst du unter Tanken und Laden ein.
-  EN: Charging prices: many chargers in Germany show their price per kWh, and the charging stops of a route what they roughly cost. Set your own prices by network and cheaper stops under Fuel & charging.
-- Vignetten und Streckenmaut zeigen ihren Preis. Mit HERE-Schlüssel siehst du auch die ungefähre Maut der gewählten Route.
-  EN: Vignettes and section tolls show their price. With a HERE key you also see roughly what the chosen route costs in tolls.
-- Wohnmobil und Gespann: Warnung vor steilen Strecken ab 10 %, und Stellplätze nur kostenlos, mit Strom oder mit Entsorgung.
-  EN: Motorhome and trailer: a warning about steep roads from 10%, and only pitches that are free, have power or waste disposal.
-- Über 3,5 t sagt die App Lkw-Überholverbote an.
-  EN: Over 3.5 t the app announces stretches with no overtaking for lorries.
+- Amtliche Warnungen auf der Strecke: Hochwasser, Großbrände, Gefahrstoffe und Ähnliches in Deutschland (Einstellungen > Warnungen).
+  EN: Official warnings on the way: floods, big fires, hazardous substances and the like in Germany (Settings > Alerts).
+- Raststätten entlang der Route: in Deutschland mit Rastplätzen der Autobahn GmbH, Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie.
+  EN: Services along the route: in Germany with the motorway company's rest areas, room for cars and lorries, toilets, showers and food.
+- Sehenswertes in der Nähe oder entlang der Route, mit kurzer Beschreibung aus Wikipedia.
+  EN: Sights nearby or along the route, with a short description from Wikipedia.
+- Ortskarte: Pegelstand großer Flüsse in Deutschland, wenn ein Pegel in der Nähe ist.
+  EN: Place card: the water level of big rivers in Germany, when a gauge is close by.
 
-### Improved
-- Elektroauto: Ist der Akkustand unterwegs älter als 15 Minuten, weist die App darauf hin und plant Ladestopps mit etwas mehr Reserve.
-  EN: Electric car: when the battery level is older than 15 minutes on a drive, the app says so and plans charging stops with a little more in hand.
+### Fixed
+- Karte: Bäume bleiben beim Verschieben dieselben, und ihr Schmuck sitzt richtig.
+  EN: Map: trees stay the same as the map moves, and their decorations line up with them.
 
 ## 1.0.246 — 2026-10-28
 

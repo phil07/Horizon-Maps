@@ -116,6 +116,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                     SItem("Rajdhani", com.headunit.launcher.Lang.t("Im Aussehen „Neon“. ", "In the Neon look. ") + "© 2014 Indian Type Foundry, SIL Open Font License 1.1", onClick = { openLink(ctx, "https://openfontlicense.org") })
                 }
                 SGroup(com.headunit.launcher.Lang.t("Warnungen und Tempolimits", "Warnings and speed limits")) {
+                    SItem(com.headunit.launcher.Lang.t("Amtliche Warnungen, Rastplätze, Pegel, Sehenswertes, Ladepreise", "Official warnings, rest areas, water levels, sights, charging prices"),
+                        "Bundesamt für Bevölkerungsschutz und Katastrophenhilfe (warnung.bund.de), Länderübergreifendes Hochwasserportal, Die Autobahn GmbH des Bundes, WSV Pegelonline (DL-DE Zero 2.0), Wikipedia (CC BY-SA 4.0), MobiData BW")
                     SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
                         onClick = { openLink(ctx, "https://meteoalarm.org") })
                     SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date")

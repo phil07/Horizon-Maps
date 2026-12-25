@@ -781,7 +781,7 @@ object Overpass {
     fun kindLabel(kind: String): String = when (kind) {
         "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
         "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"
-        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG station"; else -> "Car park"
+        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG station"; "sights" -> Lang.t("Sehenswertes", "Sights"); else -> "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */

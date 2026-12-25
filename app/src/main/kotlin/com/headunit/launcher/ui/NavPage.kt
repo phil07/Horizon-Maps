@@ -80,6 +80,7 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.RvHookup
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.PropaneTank
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -734,6 +735,7 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "toilets" -> Icons.Rounded.Wc
     "lorrypark" -> Icons.Rounded.LocalShipping
     "camp" -> Icons.Rounded.RvHookup
+    "sights" -> Icons.Rounded.AccountBalance
     "dump" -> Icons.Rounded.WaterDrop
     "lpg" -> Icons.Rounded.PropaneTank
     "places" -> Icons.Rounded.Bookmarks
@@ -745,6 +747,7 @@ private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contai
     "fuel" -> L.t("Fuel stations"); "charging" -> L.t("Charging points"); "food" -> L.t("Food"); "coffee" -> L.t("Coffee")
     "groceries" -> L.t("Groceries"); "toilets" -> L.t("Toilets"); "services" -> L.t("Services"); "lorrypark" -> L.t("Lorry parks")
     "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"
+    "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights")
     "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
 }
 

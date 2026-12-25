@@ -304,6 +304,9 @@ internal object PreferenceKeys {
     const val NEON_ACCENT = "neonaccent"
     /** Official weather warnings on the way (WeatherWarnings.kt), reports of wrong-way drivers and the rescue lane (MotorwayWatch.kt). */
     const val WEATHER_WARN = "dwdwarn"
+    /** Official warnings of fires, floods and the like in Germany (CivilWarnings.kt), and river levels on the place card (WaterLevels.kt). */
+    const val CIVIL_WARN = "civilwarn"
+    const val WATER_LEVELS = "waterlevels"
     const val WRONG_WAY_REPORTS = "wrongwayreports"
     const val RESCUE_LANE = "rescuelane"
     const val LIVECARD = "livecard"

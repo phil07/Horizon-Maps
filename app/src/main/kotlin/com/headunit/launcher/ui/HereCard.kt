@@ -2,6 +2,7 @@ package com.headunit.launcher.ui
 
 import com.headunit.launcher.L
 
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Language
@@ -229,6 +230,12 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 val hrs = d?.hours?.let { com.headunit.launcher.OpeningHours.pretty(it) }.orEmpty()
                 if (hrs.isNotBlank()) DetailLine(Icons.Rounded.Schedule, hrs)
                 // (how far and when you'd arrive are under the name now)
+                // the level of a big river close by (WaterLevels.kt)
+                val water by androidx.compose.runtime.produceState<String?>(null, h.place.pos) {
+                    if (engine.prefs.b(com.headunit.launcher.PreferenceKeys.WATER_LEVELS, true) && engine.online())
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.WaterLevels.at(ctx, h.place.pos) }
+                }
+                water?.let { DetailLine(Icons.Rounded.WaterDrop, it) }
                 if (h.charger.isNotBlank()) HighlightLine(Icons.Rounded.EvStation, Color(0xFF34A853), L.t("Charger"), h.charger)
                 h.garage?.label()?.takeIf { it.isNotBlank() }?.let { HighlightLine(Icons.Rounded.LocalParking, Color(h.garage.colour()), L.t("Car park"), it) }
                 if (h.fuelPrice.isNotBlank()) HighlightLine(Icons.Rounded.LocalGasStation, Color(0xFFEA4335), L.t("Fuel"), h.fuelPrice)

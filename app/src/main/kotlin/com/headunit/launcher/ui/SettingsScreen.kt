@@ -593,6 +593,8 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
+        SToggle(prefs, com.headunit.launcher.Lang.t("Pegelstände", "Water levels"), PreferenceKeys.WATER_LEVELS, true,
+            com.headunit.launcher.Lang.t("Wasserstand großer Flüsse in Deutschland auf der Ortskarte, wenn ein Pegel in der Nähe ist", "The level of big rivers in Germany on a place's card, when a gauge is close by"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), PreferenceKeys.GARAGES_MAP, true,
             com.headunit.launcher.Lang.t("Parkhäuser mit ihren freien Plätzen, sobald die Karte nah genug ist. Live vor allem in Baden-Württemberg und einigen Städten wie Dresden, Hamburg, Nürnberg, Basel und Zürich; grau: nur die Größe ist bekannt",
                 "Car parks with their free spaces once the map is close enough. Live mostly in Baden-Württemberg and some cities such as Dresden, Hamburg, Nuremberg, Basel and Zurich; grey: only the size is known"))
@@ -1058,6 +1060,8 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Alarm bei einer Meldung bis 30 km voraus auf deutschen Autobahnen", "An alarm for a report up to 30 km ahead on German motorways"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Rettungsgasse", "Rescue lane"), PreferenceKeys.RESCUE_LANE, true,
             com.headunit.launcher.Lang.t("Hinweis im Autobahnstau, wo sie Pflicht ist", "A reminder in motorway jams, where it's the law"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Katastrophen- und Hochwasserwarnungen", "Disaster and flood warnings"), PreferenceKeys.CIVIL_WARN, true,
+            com.headunit.launcher.Lang.t("Amtliche Warnungen in Deutschland auf der Strecke der nächsten Stunde, etwa Großbrand, Gefahrstoffe oder Hochwasser", "Official warnings in Germany on the way of the next hour, such as big fires, hazardous substances or floods"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Unwetterwarnungen", "Severe weather warnings"), PreferenceKeys.WEATHER_WARN, true,
             com.headunit.launcher.Lang.t("Amtliche Warnungen für die nächste Stunde der Route: Deutschland, Österreich, Schweiz, Slowenien und Teile Frankreichs", "Official warnings for the next hour of the route: Germany, Austria, Switzerland, Slovenia and parts of France"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"), sign = "wrongway")

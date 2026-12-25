@@ -116,6 +116,8 @@ The things most people look for first.
 
 **Map buttons**: which buttons show on the map (Compass, Report (the orange warning button under zoom), and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
 
+- **Water levels**: the level of big rivers in Germany on a place's card, when a gauge is within 4 km (on by default).
+
 ## Your arrow & route line
 *Arrow or car, colours, route look*
 
@@ -177,7 +179,7 @@ The things most people look for first.
 
 **Trip card**
 - **Route bar on the trip card**: traffic, cameras, services and stops, with your progress.
-- **Next services card**.
+- **Next services card**. Along a German motorway the list of services also has the rest areas, with room for cars and lorries and what they offer.
 - **Hazard radar**: bends, crossings, schools, bumps, cameras and checks ahead.
 
 **On an upright screen** (a phone held upright, a tablet, a foldable opened out)
@@ -218,6 +220,7 @@ The things most people look for first.
 - **Average speed checks**: shows your average against the limit.
 
 **Hazards**
+- **Disaster and flood warnings**: official warnings in Germany on the way of the next hour (on by default).
 - **Other warnings as pop-ups**: off to start with, so only speed cameras, sharp bends, traffic jams and the wrong-way warning pop up, one at a time. On, schools, speed bumps, average speed checks, weather and the rest pop up too (they're still said or chimed either way).
 - **Roadworks and incidents**, and **Roadworks warnings** (off stops the roadworks warning line and voice; accidents and closures still warn).
 - **Wrong-way warning**: if you turn the wrong way into a one-way street.

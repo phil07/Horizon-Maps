@@ -59,6 +59,9 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Autobahn GmbH des Bundes | Baustellen, Sperrungen, Warnungen, Falschfahrer und Baustellen-Tempolimits auf deutschen Autobahnen | Welche Autobahn (z. B. „A3“), ohne deine Position |
 | NDW (Niederlande) | Verkehrsmeldungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
 | Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
+| Warnportal des Bundes, warnung.bund.de (abschaltbar) | Katastrophen- und Hochwasserwarnungen in Deutschland | Nur der Abruf der Dateien, keine Position |
+| Wikipedia (nur bei der Suche nach Sehenswertem) | Sehenswürdigkeiten | Ein Punkt in deiner Nähe oder bis zu vier Punkte der Route |
+| Pegelonline der Wasserstraßen- und Schifffahrtsverwaltung (abschaltbar) | Pegelstände auf der Ortskarte | Welcher Pegel abgefragt wird, wenn ein geöffneter Ort höchstens 4 km entfernt ist |
 | HERE (nur mit eigenem Schlüssel) | Tempolimits; Maut der gewählten Route (abschaltbar) | Tempolimits: deine letzten bis zu fünf Positionen; Maut: Start, Ziel und bis zu 20 Punkte der Route; jeweils dein Schlüssel |
 | MobiData BW, Ladepreise in Deutschland (abschaltbar) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Position der angezeigten Ladesäulen und der geplanten Ladestopps |
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |

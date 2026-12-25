@@ -14,7 +14,9 @@ import org.json.JSONObject
 /** An official weather warning for one area: what, how bad (2 marked, 3 severe, 4 extreme), and when. */
 internal data class WeatherWarning(val id: String, val event: String, val level: Int, val area: String, val onset: Long, val expires: Long,
     /** The area's rough box (south, west, north, east), when known. */
-    val box: DoubleArray? = null) {
+    val box: DoubleArray? = null,
+    /** Not the weather: a fire, a flood and the like ([CivilWarnings]). */
+    val civil: Boolean = false) {
 
     /** Whether it matters within the next [aheadMs]: it starts before then and hasn't ended. */
     fun current(now: Long, aheadMs: Long) = (onset == 0L || onset <= now + aheadMs) && (expires == 0L || expires > now)
@@ -29,7 +31,7 @@ internal data class WeatherWarning(val id: String, val event: String, val level:
             expires in now..now + 20 * 3_600_000L -> Lang.t(", bis ${clock(expires)} Uhr", ", until ${clock(expires)}")
             else -> ""
         }
-        return "$kind: $event" to "$area$time"
+        return if (civil) event to Lang.t("Amtliche Warnung auf der Strecke", "Official warning on the way") + time else "$kind: $event" to "$area$time"
     }
 }
 
@@ -151,9 +153,10 @@ internal class WeatherWatch(private val n: NavEngine) {
     private val said = HashSet<String>()
 
     fun check(p: Fix) {
-        if (busy || !n.prefs.b(PreferenceKeys.WEATHER_WARN, true) || !n.online() || n.simMode != 0) return
+        val weather = n.prefs.b(PreferenceKeys.WEATHER_WARN, true); val civil = n.prefs.b(PreferenceKeys.CIVIL_WARN, true)
+        if (busy || (!weather && !civil) || !n.online() || n.simMode != 0) return
         val cc = n.detectedCountry.uppercase()
-        if (!WeatherSources.covers(cc)) return
+        if (!(weather && WeatherSources.covers(cc)) && !(civil && cc == "DE")) return
         val now = System.currentTimeMillis()
         val r = if (n.previewing) null else n.route
         if (now - askedAt < 600_000L && r === askedFor) return
@@ -161,7 +164,11 @@ internal class WeatherWatch(private val n: NavEngine) {
         val line = r?.let { nextHour(it) }.orEmpty().ifEmpty { listOf(p.pos) }
         n.scope.launch {
             try {
-                val found = withContext(Dispatchers.IO) { WeatherSources.along(line, cc) }
+                val found = withContext(Dispatchers.IO) {
+                    // (one service out of reach doesn't keep the other's warnings back)
+                    (if (civil && cc == "DE") try { CivilWarnings.along(line) } catch (e: java.io.IOException) { emptyList() } catch (e: org.json.JSONException) { softFail(e); emptyList() } else emptyList()) +
+                        (if (weather && WeatherSources.covers(cc)) try { WeatherSources.along(line, cc) } catch (e: java.io.IOException) { emptyList() } else emptyList())
+                }
                 val t = System.currentTimeMillis()
                 // one warning covers many districts: the first along the way is named
                 fun place(w: WeatherWarning) = w.box?.let { b -> line.indexOfFirst { it.lat in b[0]..b[2] && it.lon in b[1]..b[3] } }?.takeIf { it >= 0 } ?: line.size
@@ -170,7 +177,7 @@ internal class WeatherWatch(private val n: NavEngine) {
                 for (w in fresh.take(2)) {
                     said += w.id
                     val (what, where) = w.text(t)
-                    n.raiseAlert("rain", what, 12_000, force = true, sub = where)
+                    n.raiseAlert(if (w.civil) "civil" else "rain", what, 12_000, force = true, sub = where)
                     n.speak(L.spoken { w.text(t).let { (a, b) -> "$a, $b" } }, true)
                 }
             } catch (e: java.io.IOException) { }   // (asked again in 10 minutes)

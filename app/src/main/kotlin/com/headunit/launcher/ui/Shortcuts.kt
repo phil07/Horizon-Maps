@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.PropaneTank
 import androidx.compose.material.icons.rounded.RvHookup
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Wc
@@ -71,6 +72,8 @@ internal fun allShortcuts(engine: NavEngine): List<Shortcut> {
         else Shortcut("parking", "parking", Icons.Rounded.LocalParking, Color(0xFF4C8DFF), "Parking", "Parking nearby"),
         Shortcut("toilets", "toilets", Icons.Rounded.Wc, Color(0xFF4C8DFF), "Toilets", "Toilets nearby"),
         Shortcut("services", "services", Icons.Rounded.LocalConvenienceStore, Color(0xFF00A3A3), "Services", "Services nearby"),
+        // from Wikipedia (Sights.kt)
+        Shortcut("sights", "sights", Icons.Rounded.AccountBalance, Color(0xFF8E6BBF), Lang.t("Sehenswertes", "Sights"), Lang.t("Sehenswertes in der Nähe", "Sights nearby")),
         // your own saved places, and your GPX tracks (GitHub #164): the list opens nearest first, like the others
         Shortcut("places", "places", Icons.Rounded.Bookmarks, Color(0xFF12A4B4), "Your places", "Your places"),
         Shortcut("tracks", "tracks", Icons.Rounded.Route, Color(0xFFD4537E), "Your tracks", "Your tracks"),

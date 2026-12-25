@@ -30,7 +30,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🚦 Speed limits and warnings
 - **Several sources vote on the speed limit:** OpenStreetMap, TomTom, HERE, Mapillary, official feeds and other drivers, including limits that only apply at certain times
 - **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
-- **Official severe weather warnings** along your route
+- **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 
 ### 🧭 Routes
@@ -43,6 +43,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
 - **Lorries:** ADR tunnel codes B to E for dangerous goods, and no-overtaking stretches over 3.5 t announced
+- **Motorway rest areas in Germany** with their room for cars and lorries, toilets, showers and food
+- **Sights** nearby or along the way, from Wikipedia, and the water level of big rivers in Germany on a place's card
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -88,7 +90,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🚦 Tempolimits und Warnungen
 - **Mehrere Quellen stimmen über das Tempolimit ab:** OpenStreetMap, TomTom, HERE, Mapillary, amtliche Dienste und andere Fahrer, auch mit Limits, die nur zu bestimmten Zeiten gelten
 - **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
-- **Amtliche Unwetterwarnungen** entlang deiner Route
+- **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 
 ### 🧭 Routen
@@ -101,6 +103,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
 - **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut, dazu die Ansage von Überholverboten über 3,5 t
+- **Rastplätze an deutschen Autobahnen** mit Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie
+- **Sehenswertes** in der Nähe oder entlang der Route aus Wikipedia, dazu der Pegelstand großer Flüsse in Deutschland auf der Ortskarte
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
@@ -236,7 +240,10 @@ No account, no ads and no tracking. The original project runs a small server for
 | Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |
 | Fuel price services (each country has its own) | The area you're searching | Fuel prices |
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
-| Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
+| Federal warning portal (warnung.bund.de) | Nothing about you | Disaster and flood warnings in Germany (can be switched off) |
+| Wikipedia (only when you look for sights) | A point near you, or up to four along your route | Sights |
+| Pegelonline (WSV) | Which river gauge is asked for, when one is near a place you open | Water levels (can be switched off) |
+| Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, rest areas, wrong-way drivers and speed limits |
 | The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
 | Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers and charging prices, for electric cars |
 | MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |

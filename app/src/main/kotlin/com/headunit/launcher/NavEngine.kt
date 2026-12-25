@@ -5131,6 +5131,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
                 // limit up too (the timeout can't end a read that's waiting on a server), so a busy server left it spinning for minutes
                 val mwOnly = kind == "services" && servicesMotorwayOnly
+                // the motorway's own rest areas in Germany, with their room and what they have (RestAreas.kt)
+                val rests = if ((kind == "services" || kind == "lorrypark") && alongRoute && rt != null && !pickBest && online())
+                    searchScope.async { motorways.roads(rt, progress, 120_000.0).flatMap { RestAreas.of(it) } } else null
                 val live = if (kind == "parking" && !alongRoute && !pickBest && online()) garagesNear(centre, radius) else null
                 val work = searchScope.async {
                     // motorway services only, along the route: the ones already found for it (the services card's), at once
@@ -5200,6 +5203,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                         if (out.isNotEmpty()) return@async out
                     }
                     // lorry parks and services that take lorries: OpenStreetMap only (TomTom's and Mapbox's place searches don't tell them apart)
+                    if (kind == "sights") return@async if (alongRoute && rt != null) Sights.along(rt, progress, 80_000.0, L.lang)
+                        else Sights.near(centre, L.lang, 15).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     if (kind == "lorrypark") {
                         return@async if (alongRoute && rt != null) {
                             osmAlong("lorrypark", RouteExtras.line(rt, progress, progress + 120_000.0, 1500.0, 60), 1500).mapNotNull { n ->
@@ -5263,8 +5268,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             ?.let { n.copy(dist = it.first - progress, detourMin = detour(it.second), ahead = true) }
                         else n.copy(dist = Geo.dist(origin, n.place.pos))
                     }?.let { l -> withContext(Dispatchers.Default) { filterChargers(l) } }
-                    else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }
-                    else found
+                    else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }?.let { l ->
+                        rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { RestAreas.merge(l, it, rt!!, progress, 120_000.0, full = true, lorry = false) } ?: l }
+                    else rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }
+                        ?.let { RestAreas.merge(found.orEmpty(), it, rt!!, progress, 120_000.0, full = false, lorry = kind == "lorrypark") } ?: found
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
                 if (pickBest) {
                     val ahead = list.filter { it.ahead || route == null }
