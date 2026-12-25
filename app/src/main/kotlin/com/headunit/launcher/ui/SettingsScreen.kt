@@ -726,6 +726,8 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, com.headunit.launcher.Lang.t("Vignetten-Hinweis", "Vignette note"), PreferenceKeys.VIGNETTE_WARN, true,
             com.headunit.launcher.Lang.t("Zeigt in der Routenauswahl, wo du eine Vignette oder Streckenmaut brauchst, und sagt es etwa 30 km vorher an",
                 "Shows in the route choice where you need a vignette or pay a section toll, and says so about 30 km before"))
+        if (prefs.s(PreferenceKeys.HERE_KEY, "").isNotBlank()) SToggle(prefs, com.headunit.launcher.Lang.t("Mautkosten auf der Route", "Toll costs of the route"), PreferenceKeys.HERE_TOLLS, true,
+            com.headunit.launcher.Lang.t("Ungefähre Maut für die gewählte Route, mit deinem HERE-Schlüssel. Bis 2.500 Abfragen im Monat sind kostenlos", "Roughly what the chosen route costs in tolls, with your HERE key. Up to 2,500 requests a month are free"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Hinweis vor der Grenze", "Note before the border"), PreferenceKeys.BORDER_NOTE, true,
             com.headunit.launcher.Lang.t("Etwa 20 km vorher: übliche Tempolimits, Notruf, Währung und Sprachen des nächsten Landes", "About 20 km before: the next country's usual speed limits, emergency number, currency and languages"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Feiertagshinweis", "Public holiday note"), PreferenceKeys.HOLIDAY_HINT, true,
@@ -780,15 +782,17 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
     val lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
-    SGroup(L.t("Vehicle"), footer = if (lorry || Vehicle.isCamper(prefs)) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
-        val bike = Vehicle.isMotorbike(prefs); val camper = Vehicle.isCamper(prefs)
-        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "camper" to Lang.t("Wohnmobil", "Motorhome"), "motorbike" to Lang.t("Motorrad", "Motorcycle"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else if (bike) "motorbike" else if (camper) "camper" else "car",
-            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (camper) Lang.t("Routen meiden zu niedrige, zu schmale und zu schwache Brücken und Straßen. Fahrverbote für Lkw gelten nicht", "Routes avoid bridges and roads that are too low, too narrow or too weak. Lorry bans don't apply") else if (bike) Lang.t("Regen und Unwetter meldet die App früher. Umweltzonen gelten für Motorräder nicht", "Rain and severe weather are announced earlier. German Umweltzonen don't apply to motorcycles") else null) { prefs.put(PreferenceKeys.VEHICLE, it); Vehicle.load(prefs) }
+    SGroup(L.t("Vehicle"), footer = if (lorry || Vehicle.camps(prefs)) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
+        val bike = Vehicle.isMotorbike(prefs); val camper = Vehicle.isCamper(prefs); val trailer = Vehicle.isTrailer(prefs)
+        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "towing" to Lang.t("Auto mit Anhänger", "Car with trailer"), "camper" to Lang.t("Wohnmobil", "Motorhome"), "motorbike" to Lang.t("Motorrad", "Motorcycle"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else if (bike) "motorbike" else if (camper) "camper" else if (trailer) "towing" else "car",
+            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (camper || trailer) Lang.t("Routen meiden zu niedrige, zu schmale und zu schwache Brücken und Straßen. Fahrverbote für Lkw gelten nicht", "Routes avoid bridges and roads that are too low, too narrow or too weak. Lorry bans don't apply") else if (bike) Lang.t("Regen und Unwetter meldet die App früher. Umweltzonen gelten für Motorräder nicht", "Rain and severe weather are announced earlier. German Umweltzonen don't apply to motorcycles") else null) { prefs.put(PreferenceKeys.VEHICLE, it); Vehicle.load(prefs) }
         if (bike) SToggle(prefs, Lang.t("Kurvige Strecken", "Winding routes"), PreferenceKeys.CURVY, false,
             Lang.t("Kurvige kleine Straßen statt der schnellsten Route, möglichst ohne Autobahn. Am besten mit TomTom-Schlüssel, offline werden nur Autobahnen gemieden",
                 "Winding small roads instead of the quickest way, with as little motorway as possible. Best with a TomTom key; offline it only keeps off motorways"))
+        if (trailer) SChoice(Lang.t("Höchstgeschwindigkeit mit Anhänger", "Top speed with the trailer"), listOf("80" to "80 km/h", "100" to "100 km/h"), prefs.i(PreferenceKeys.TRAILER_KMH, Vehicle.TRAILER_KMH).toString(),
+            Lang.t("Für die Ankunftszeit. 100 km/h nur mit Tempo-100-Plakette", "For the arrival time. In Germany 100 km/h only with the 100 plate")) { prefs.put(PreferenceKeys.TRAILER_KMH, it.toIntOrNull() ?: Vehicle.TRAILER_KMH); Vehicle.load(prefs) }
         // your top speed for arrival times (vans, lorries, towing), in the units you drive in (GitHub #134)
-        run {
+        else run {
             val c = LocalVw.current
             val mph = imperial
             val steps = if (mph) Vehicle.TOP_MPH else Vehicle.TOP_KMH
@@ -815,6 +819,20 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
             SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.CAMPER_WEIGHT, Vehicle.CAMPER_T, 15, 400, 1) { tonnes(it) }
             SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.CAMPER_AXLE, Vehicle.CAMPER_AXLE, 5, 200, 1) { tonnes(it) }
         }
+        if (trailer) {
+            SStep(L.t("Height"), Lang.t("Das Höhere von Auto und Anhänger", "The higher one of car and trailer"), prefs, PreferenceKeys.TRAILER_HEIGHT, Vehicle.TRAILER_H, 150, 400, 5) { Vehicle.heightText(it, imperial) }
+            SStep(L.t("Width"), L.t("Without mirrors"), prefs, PreferenceKeys.TRAILER_WIDTH, Vehicle.TRAILER_W, 150, 260, 5) { String.format(java.util.Locale.US, "%.2f m", it / 100.0) }
+            SStep(L.t("Length"), Lang.t("Auto und Anhänger zusammen", "Car and trailer together"), prefs, PreferenceKeys.TRAILER_LENGTH, Vehicle.TRAILER_L, 500, 1900, 10) { String.format(java.util.Locale.US, "%.1f m", it / 100.0) }
+            SStep(L.t("Weight"), Lang.t("Auto und Anhänger zusammen, beladen", "Car and trailer together, loaded"), prefs, PreferenceKeys.TRAILER_WEIGHT, Vehicle.TRAILER_T, 10, 75, 1) { tonnes(it) }
+            SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.TRAILER_AXLE, Vehicle.TRAILER_AXLE, 5, 50, 1) { tonnes(it) }
+        }
+        if (camper || trailer) {
+            SToggle(prefs, Lang.t("Vor steilen Strecken warnen", "Warn about steep roads"), PreferenceKeys.STEEP_WARN, true, Lang.t("Ab 10 % Steigung oder Gefälle, wo es in OpenStreetMap eingetragen ist", "From a gradient of 10%, where OpenStreetMap has it"))
+            SToggle(prefs, Lang.t("Nur kostenlose Stellplätze", "Only free pitches"), PreferenceKeys.CAMP_FREE, false, Lang.t("Stellplätze ohne diese Angabe fehlen dann in der Liste. Das gilt auch für Strom und Entsorgung", "Pitches without this detail are then left out of the list. The same goes for power and waste disposal"))
+            SToggle(prefs, Lang.t("Nur Stellplätze mit Strom", "Only pitches with power"), PreferenceKeys.CAMP_POWER, false)
+            SToggle(prefs, Lang.t("Nur Stellplätze mit Entsorgung", "Only pitches with waste disposal"), PreferenceKeys.CAMP_DUMP, false)
+        }
+        if (lorry || camper) SToggle(prefs, Lang.t("Lkw-Überholverbote ansagen", "Announce no overtaking for lorries"), PreferenceKeys.OVERTAKE_WARN, true, Lang.t("Über 3,5 t, wo es in OpenStreetMap eingetragen ist", "Over 3.5 t, where OpenStreetMap has it"))
         if (lorry) {
             SStep(L.t("Height"), L.t("Including the load. Low bridges are checked against this"), prefs, PreferenceKeys.LORRY_HEIGHT, 400, 200, 500, 5) { Vehicle.heightText(it, imperial) }
             SStep(L.t("Width"), L.t("Without mirrors"), prefs, PreferenceKeys.LORRY_WIDTH, 255, 180, 300, 5) { String.format(java.util.Locale.US, "%.2f m", it / 100.0) }
@@ -1493,6 +1511,8 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
             else SFieldItem(L.t("Efficiency (km per kWh)"), prefs.s(PreferenceKeys.EVMPK, "").toDoubleOrNull()?.let { fmt1(it * 1.609344) } ?: "", L.t("Your usual mixed driving in mild weather. The app allows for speed, cold and hills, and on Android Auto it learns your car from its battery level, if the car shares it and car data is allowed"), placeholder = L.t("e.g. 5.6"), number = true) { s ->
                 prefs.put(PreferenceKeys.EVMPK, num(s).toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.3f", it / 1.609344) } ?: "")
             }
+            SToggle(prefs, Lang.t("Hinweis bei altem Akkustand", "Note about an old battery level"), PreferenceKeys.EV_STALE_WARN, true,
+                Lang.t("Während der Fahrt, wenn der Wert älter als 15 Minuten ist. Ladestopps werden dann mit etwas mehr Reserve geplant", "On a drive, when the reading is older than 15 minutes. Charging stops are then planned with a little more in hand"))
             SToggle(prefs, L.t("Learn from your driving"), PreferenceKeys.EV_LEARN, true, com.headunit.launcher.Lang.t("Lernt aus dem Akkustand (Widget oder Auto), wie viel dein Auto in der Stadt, auf Landstraßen und auf der Autobahn wirklich verbraucht", "Learns from the battery level (widget or car) what your car really uses in town, on country roads and on motorways"))
             SToggle(prefs, L.t("Battery estimate on the trip card"), PreferenceKeys.EV_PCT_CARD, true, L.t("Roughly how much battery you'll arrive with, on the phone and Android Auto. It's worked out from your settings, not read from the car"))
         }
@@ -1511,6 +1531,7 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
                 prefs.i(PreferenceKeys.EV_PREHEAT, com.headunit.launcher.EvTrip.PREHEAT_MIN).toString(),
                 Lang.t("So lange vor einem eingeplanten Schnelllader. Das Vorwärmen startest du selbst im Auto", "This long before a planned fast charger. You start the warming in the car yourself")) { prefs.put(PreferenceKeys.EV_PREHEAT, it.toIntOrNull() ?: 0) }
         }
+        SGroup(Lang.t("Ladepreise", "Charging prices")) { ChargePriceItems(prefs) }
         EvReviewGroup(engine)
     }
     // what a trip costs: the price, and the running total
@@ -1955,7 +1976,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Speed limits")) {
         SFieldItem(com.headunit.launcher.Lang.t("HERE API-Schlüssel", "HERE API key"), prefs.s(PreferenceKeys.HERE_KEY, ""),
-            com.headunit.launcher.Lang.t("Freiwillig, für genauere Tempolimits. Von platform.here.com", "Optional, for more accurate speed limits. From platform.here.com"), placeholder = L.t("Paste a key")) { prefs.put(PreferenceKeys.HERE_KEY, it.trim()) }
+            com.headunit.launcher.Lang.t("Freiwillig, für genauere Tempolimits und die Mautkosten einer Route. Von platform.here.com", "Optional, for more accurate speed limits and the toll costs of a route. From platform.here.com"), placeholder = L.t("Paste a key")) { prefs.put(PreferenceKeys.HERE_KEY, it.trim()) }
         com.headunit.launcher.HereLimits.status.text.takeIf { it.isNotBlank() && prefs.s(PreferenceKeys.HERE_KEY, "").isNotBlank() }?.let { SNote("HERE, $it") }
         SFieldItem(com.headunit.launcher.Lang.t("Mapillary Client-Token", "Mapillary client token"), prefs.s(PreferenceKeys.MAPILLARY_KEY, ""),
             com.headunit.launcher.Lang.t("Freiwillig, Tempolimits von Schildern auf Straßenfotos. Von mapillary.com", "Optional, speed limits from signs on street photos. From mapillary.com"), placeholder = L.t("Paste a token")) { prefs.put(PreferenceKeys.MAPILLARY_KEY, it.trim()) }

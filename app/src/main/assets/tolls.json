@@ -1,0 +1,21 @@
+{
+  "about": "Preise fuer Pkw bis 3,5 t. vignettes: die kuerzeste uebliche Vignette. sections: Einzelfahrt, ganze Strecke. Neue Preise mit neuem 'from' ergaenzen, die App laedt diese Datei taeglich.",
+  "sources": ["https://www.asfinag.at/maut-vignette/streckenmaut/", "https://nemzetiutdij.hu/en/e-vignette/tolls/e-vignette-rates", "https://edalnice.gov.cz/en/price-list", "https://eznamka.sk", "https://evinjeta.dars.si", "https://www.via.admin.ch"],
+  "checked": "2026-12-25",
+  "vignettes": {
+    "AT": [{"from": "2026-01-01", "price": 12.80, "cur": "EUR", "days": 10}, {"from": "2027-01-01", "price": 13.00, "cur": "EUR", "days": 10}],
+    "CH": [{"from": "2026-01-01", "price": 40, "cur": "CHF", "days": 365}],
+    "SI": [{"from": "2026-01-01", "price": 16.00, "cur": "EUR", "days": 7}],
+    "CZ": [{"from": "2026-01-01", "price": 300, "cur": "CZK", "days": 10}],
+    "SK": [{"from": "2026-01-01", "price": 10.80, "cur": "EUR", "days": 10}],
+    "HU": [{"from": "2026-01-01", "price": 6900, "cur": "HUF", "days": 10}, {"from": "2027-01-01", "price": 6990, "cur": "HUF", "days": 10}]
+  },
+  "sections": {
+    "A 13 Brenner": [{"from": "2026-01-01", "price": 12.50}, {"from": "2027-01-01", "price": 13.00}],
+    "A 10 Tauern": [{"from": "2026-01-01", "price": 15.00}, {"from": "2027-01-01", "price": 15.50}],
+    "A 9 Bosruck": [{"from": "2026-01-01", "price": 7.00}, {"from": "2027-01-01", "price": 7.50}],
+    "A 9 Gleinalm": [{"from": "2026-01-01", "price": 12.00}, {"from": "2027-01-01", "price": 12.50}],
+    "A 11 Karawanken": [{"from": "2026-01-01", "price": 9.00}, {"from": "2027-01-01", "price": 9.30}],
+    "S 16 Arlberg": [{"from": "2026-01-01", "price": 13.00}, {"from": "2027-01-01", "price": 13.50}]
+  }
+}

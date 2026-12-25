@@ -136,7 +136,7 @@ The things most people look for first.
 *Vehicle, avoid, choosing, starting*
 
 **Vehicle**
-- **Vehicle**: car, motorhome, motorcycle or lorry. For a motorhome, routes avoid bridges and roads that are too low, too narrow or too weak for its height, width, length, weight and axle weight, without the bans for lorries, and pitches, water & waste and LPG can be searched for. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
+- **Vehicle**: car, car with trailer, motorhome, motorcycle or lorry. A car with a trailer has the size and weight of both together and 80 or 100 km/h, without the bans for lorries. For it and a motorhome there are also *Warn about steep roads* (from 10%) and *Only free pitches*, *with power* and *with waste disposal*; for a lorry or motorhome over 3.5 t *Announce no overtaking for lorries*. For a motorhome, routes avoid bridges and roads that are too low, too narrow or too weak for its height, width, length, weight and axle weight, without the bans for lorries, and pitches, water & waste and LPG can be searched for. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
 
 **Avoid**
@@ -313,6 +313,8 @@ The things most people look for first.
 - **Charger speed**: hide chargers slower than 22, 50 or 150 kW (chargers of unknown speed still show).
 - **Charger detour**: how many minutes off the route a charger can be and still be listed.
 - **Only these providers**: names separated by commas; blank shows all.
+- **Show charging prices**, **My price at fast chargers / normal chargers**, **My prices by network** (such as `EnBW 0.39; Ionity 0.49`, before the published price) and **Prefer cheaper charging stops**: what a kWh costs. Published prices are for charging without a contract, in Germany.
+- **Note about an old battery level**: on a drive, when the reading is older than 15 minutes.
 - **Remind me to warm the battery**: 20, 30 or 45 minutes before a planned fast charger.
 - **Battery review**: what each drive was forecast to leave in the battery and what was left, the use per week, and how good the estimate is.
 - **Efficiency**, **Usable battery (kWh)** (60 if left blank), **Electricity price per kWh**.

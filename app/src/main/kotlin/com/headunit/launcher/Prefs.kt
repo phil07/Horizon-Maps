@@ -470,7 +470,7 @@ internal object PreferenceKeys {
     const val EV_SHOW_FUEL = "evshowfuel"
     /** While navigating, the notification shows the next turn (arrow, distance, road) for launchers, watches and other screens. */
     const val TURN_NOTIF = "turnnotif"
-    /** What routes are planned for: "car", "motorbike", "camper" or "lorry" (Settings > Routes > Vehicle), and the lorry's measurements:
+    /** What routes are planned for: "car", "motorbike", "camper", "towing" or "lorry" (Settings > Routes > Vehicle), and the lorry's measurements:
      *  height, width and length in cm, weight and axle weight in tonnes x 10, and whether it carries hazardous goods. */
     const val VEHICLE = "vehicle"
     /** Top speed for arrival times (GitHub #134): the number, and whether it's in "mph" or "kmh"; 0 = off. */
@@ -488,6 +488,30 @@ internal object PreferenceKeys {
     const val CAMPER_LENGTH = "camperl"
     const val CAMPER_WEIGHT = "campert"
     const val CAMPER_AXLE = "camperaxle"
+    /** A car with a trailer or caravan ("towing"): the whole combination's measurements, in the same units, and its top speed in km/h. */
+    const val TRAILER_HEIGHT = "trailerh"
+    const val TRAILER_WIDTH = "trailerw"
+    const val TRAILER_LENGTH = "trailerl"
+    const val TRAILER_WEIGHT = "trailert"
+    const val TRAILER_AXLE = "traileraxle"
+    const val TRAILER_KMH = "trailerkmh"
+    /** A warning before steep stretches with a motorhome or trailer, and which pitches are looked for. */
+    const val STEEP_WARN = "steepwarn"
+    const val CAMP_FREE = "campfree"
+    const val CAMP_POWER = "camppower"
+    const val CAMP_DUMP = "campdump"
+    /** A note where lorries mustn't overtake (over 3.5 t). */
+    const val OVERTAKE_WARN = "overtakewarn"
+    /** A note when the battery level is older than 15 minutes on a drive. */
+    const val EV_STALE_WARN = "evstalewarn"
+    /** What charging costs: your own prices per kWh (normal, fast, by network), the published ones, and whether cheaper chargers are preferred. */
+    const val EV_PRICE_AC = "evpriceac"
+    const val EV_PRICE_DC = "evpricedc"
+    const val EV_PRICE_NETS = "evpricenets"
+    const val EV_PRICES_ONLINE = "evpricesonline"
+    const val EV_CHEAP = "evcheap"
+    /** What the tolls of the route cost, from HERE (own key). */
+    const val HERE_TOLLS = "heretolls"
     /** The load's ADR tunnel code: "B", "C", "D", "E", or "" (original #677). */
     const val LORRY_ADR = "lorryadr"
     /** Keep off the streets closed to studded tyres (StuddedBans.kt, original #673). */

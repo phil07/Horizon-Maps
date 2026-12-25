@@ -4869,6 +4869,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { borders.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
+        try { ev.staleCheck() } catch (e: Exception) { softFail(e) }
         noteCameraBan()
         if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
@@ -5209,6 +5210,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                     // a motorhome's places: only OpenStreetMap knows pitches, dump stations and LPG (a wider strip along the route)
                     if (kind in Overpass.CAMPER_KINDS) {
+                        Overpass.campNeeds = Overpass.campNeeds(prefs.b(PreferenceKeys.CAMP_FREE, false), prefs.b(PreferenceKeys.CAMP_POWER, false), prefs.b(PreferenceKeys.CAMP_DUMP, false))
                         return@async if (alongRoute && rt != null) {
                             osmAlong(kind, RouteExtras.line(rt, progress, progress + 80_000.0, 3000.0, 45), 3000).mapNotNull { n ->
                                 val pr = RouteExtras.project(rt, n.place.pos, 4000.0, progress) ?: return@mapNotNull null
@@ -5277,7 +5279,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val garages = live?.let { kotlinx.coroutines.withTimeoutOrNull(5_000L) { it.await() } }.orEmpty()
                 if (asked != nearbyGen) return@launch
                 nearby = ParkingLive.fullLast(sortNearby(ParkingLive.enrich(list, garages, origin))).take(15)
-                if (kind == "charging") fillChargerAvailability()
+                if (kind == "charging") { fillChargerAvailability(); fillChargerPrices() }
                 if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
             } catch (e: Exception) { if (asked == nearbyGen) toast(searchFailText(e), 4500) }
             finally { if (asked == nearbyGen || nearbyKind == null) nearbyBusy = false }
@@ -5534,6 +5536,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             else (if (l.size <= MOST_LIVE_SITES) l else l.sortedByDescending { n -> kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0 }.take(MOST_LIVE_SITES)).mapNotNull(put)
         } }
         return if (more.isEmpty()) found else found.orEmpty() + more
+    }
+
+    /** The price per kWh in the list of chargers, as it comes in. */
+    private fun fillChargerPrices() {
+        val list = nearby; val asked = nearbyGen
+        if (list.isEmpty()) return
+        scope.launch {
+            if (online()) ChargePrices.fetch(prefs, list, 10_000L)
+            if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+            nearby = nearby.map { n -> ChargePrices.known(prefs, n)?.let { p -> n.copy(extra = listOf(n.extra, ChargePrices.perKwh(p)).filter { it.isNotBlank() }.joinToString(" · ")) } ?: n }
+        }
     }
 
     private fun fillChargerAvailability() {
@@ -7205,6 +7218,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             lorryWarn = null; lorryLims = emptyList(); lorryRoute = null
             return
         }
+        limitExtras()
         val prog = curProgress
         val now = System.currentTimeMillis()
         if ((rt !== lorryRoute || prog > lorryUpTo - 4000.0) && !lorryBusy && now - lorryAt > 15_000L && online()) {
@@ -7215,13 +7229,20 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     val found = withContext(Dispatchers.IO) { LorryLimits.along(rt, from, 15_000.0) }
                     if (found != null && route === rt) {
                         lorryLims = found; lorryRoute = rt; lorryUpTo = from + 15_000.0
-                        map.setLimits(found.map { Triple(it.pos, LorryLimits.signText(it, imperial), it.over) })
+                        map.setLimits(found.filter { it.kind != "steep" && it.kind != "overtake" }.map { Triple(it.pos, LorryLimits.signText(it, imperial), it.over) })
                         lorryShown = true
                     }
                 } finally { lorryBusy = false }
             }
         }
         if (lorryRoute !== rt) { lorryWarn = null; return }
+        // no overtaking for lorries: said once as it begins
+        lorryLims.firstOrNull { it.kind == "overtake" && it.off - prog in -100.0..400.0 }?.let { o ->
+            if (lorrySpoken.add("overtake@${Math.round(o.off / 100.0)}") && !quiet()) {
+                raiseAlert("overtake", Lang.t("Überholverbot", "No overtaking"), 9_000, sub = Lang.t("Für Fahrzeuge über 3,5 t", "For vehicles over 3.5 t"))
+                speak(L.spoken { Lang.t("Überholverbot für Fahrzeuge über dreieinhalb Tonnen", "No overtaking for vehicles over three and a half tonnes") }, true)
+            }
+        }
         // the nearest one ahead (within 1.5 km) that the lorry is over
         val l = lorryLims.firstOrNull { it.over && it.off - prog > -30.0 && it.off - prog < 1500.0 }
         if (l == null) { lorryWarn = null; return }
@@ -7233,15 +7254,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             else -> ((if (l.kind == "axle") Vehicle.axleT10 else Vehicle.weightT10) / 10.0).let { if (it % 1.0 == 0.0) "${it.toInt()} t" else String.format(java.util.Locale.US, "%.1f t", it) }
         }
         val limTxt = LorryLimits.signText(l, false).replace("m", " m").replace("t", " t")
-        lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), LorryLimits.signText(l, imperial), d, if (Vehicle.camper) Lang.t("$limTxt. Dein Wohnmobil: $mine", "$limTxt. Your motorhome is $mine") else "$limTxt. Your lorry is $mine")
+        lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), LorryLimits.signText(l, imperial), d, if (l.kind == "steep") Lang.t("Niedriger Gang, Bremsen schonen", "Low gear, spare the brakes") else if (Vehicle.bigCar) Lang.t("$limTxt. Dein ${Vehicle.word}: $mine", "$limTxt. Your ${Vehicle.word} is $mine") else "$limTxt. Your lorry is $mine")
         val key = "${l.kind}@${Math.round(l.off)}"
         val unit = if (l.kind == "weight" || l.kind == "axle") "tonnes" else "metres"
         val said = LorryLimits.signText(l, false).dropLast(1)
         if (d <= 1100.0 && lorrySpoken.add("$key/1")) {
             if (d <= 320.0) lorrySpoken.add("$key/2")
             chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
-            speak(L.spoken { L.t("{0} ahead, {1} {2}", L.t(LorryLimits.title(l.kind)), said, L.t(unit)) }, true)
-        } else if (d <= 320.0 && lorrySpoken.add("$key/2")) {
+            speak(L.spoken { if (l.kind == "steep") Lang.t("Steile Strecke voraus, $said Prozent", "Steep road ahead, $said percent") else L.t("{0} ahead, {1} {2}", L.t(LorryLimits.title(l.kind)), said, L.t(unit)) }, true)
+        } else if (d <= 320.0 && l.kind != "steep" && lorrySpoken.add("$key/2")) {
             speak(L.spoken { L.t(LorryLimits.title(l.kind)) + ", " + said + " " + L.t(unit) }, true)
         }
         if (lorrySpoken.size > 200) lorrySpoken.clear()
@@ -7259,6 +7280,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     fun lorryRouteCheck(r: Route?) {
         Vehicle.load(prefs)
         if (r == null || !Vehicle.sized) return
+        limitExtras()
         if (lorryCheck?.first === r) return
         val token = ++lorryCheckToken
         lorryCheck = r to ""; lorryCheckOk = null
@@ -7277,7 +7299,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             if (token != lorryCheckToken) return@launch
             lorryCheckOk = if (over.isNotEmpty()) false else if (failed) null else true
-            val text = if (Vehicle.camper) camperCheckText(over, failed, r.len > end, end) else when {
+            val text = if (Vehicle.bigCar) camperCheckText(over, failed, r.len > end, end) else when {
                 over.isEmpty() && failed -> "Lorry check couldn't finish (no signal, or the map server is busy)"
                 over.isEmpty() -> "Lorry check: no limits under your lorry" + (if (r.len > end) " in the first ${Geo.fmtDist(end, imperial)}" else "")
                 else -> {
@@ -7295,12 +7317,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
-    /** The same check's line for a motorhome. */
+    /** What the limits are looked up for besides sizes: steep stretches for a motorhome or trailer, no overtaking over 3.5 t. */
+    private fun limitExtras() {
+        LorryLimits.steep = Vehicle.bigCar && prefs.b(PreferenceKeys.STEEP_WARN, true)
+        LorryLimits.overtake = Vehicle.heavy && prefs.b(PreferenceKeys.OVERTAKE_WARN, true)
+    }
+
+    /** The same check's line for a motorhome or a car with a trailer. */
     private fun camperCheckText(over: List<LorryLimits.Lim>, failed: Boolean, cut: Boolean, end: Double): String = when {
-        over.isEmpty() && failed -> Lang.t("Prüfung für dein Wohnmobil nicht fertig (kein Empfang oder Kartenserver überlastet)", "Motorhome check couldn't finish (no signal, or the map server is busy)")
-        over.isEmpty() -> Lang.t("Keine Engstelle für dein Wohnmobil gefunden", "No limits in the way of your motorhome") + (if (cut) Lang.t(" auf den ersten ", " in the first ") + Geo.fmtDist(end, imperial) else "")
-        else -> Lang.t("Zu eng für dein Wohnmobil: ", "In the way of your motorhome: ") + over.groupBy { it.kind }.map { (k, l) ->
-            "${l.size} × " + LorryLimits.title(k) + " (" + LorryLimits.signText(l.minBy { it.value }, imperial) + ")" }.joinToString(", ")
+        over.isEmpty() && failed -> Lang.t("Prüfung für dein ${Vehicle.word} nicht fertig (kein Empfang oder Kartenserver überlastet)", "The check for your ${Vehicle.word} couldn't finish (no signal, or the map server is busy)")
+        over.isEmpty() -> Lang.t("Keine Engstelle für dein ${Vehicle.word} gefunden", "No limits in the way of your ${Vehicle.word}") + (if (cut) Lang.t(" auf den ersten ", " in the first ") + Geo.fmtDist(end, imperial) else "")
+        else -> Lang.t("Achtung für dein ${Vehicle.word}: ", "Mind with your ${Vehicle.word}: ") + over.groupBy { it.kind }.map { (k, l) ->
+            "${l.size} × " + LorryLimits.title(k) + " (" + LorryLimits.signText(if (k == "steep") l.maxBy { it.value } else l.minBy { it.value }, imperial) + ")" }.joinToString(", ")
     }
 
     fun clearReports() { prefs.put(PreferenceKeys.REPORTS, ""); prefs.put(PreferenceKeys.POLICEREP, ""); pushHazards(hzProgress); toast(L.t("Reports cleared"), 2000) }

@@ -15,8 +15,19 @@ object Vehicle {
     /** A motorhome: planned like a car (lorry bans and lorry speeds aren't for it), but with its size and weight. */
     @Volatile var camper = false
     fun isCamper(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.VEHICLE, "car") == "camper"
-    /** Its size and weight count: a lorry or a motorhome. */
-    val sized: Boolean get() = lorry || camper
+    /** A car with a trailer or caravan: planned like a car with the size and weight of both together, and its own top speed. */
+    @Volatile var trailer = false
+    fun isTrailer(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.VEHICLE, "car") == "towing"
+    /** On holiday with a bed on board: pitches, waste disposal and LPG are looked for. */
+    fun camps(prefs: Prefs): Boolean = isCamper(prefs) || isTrailer(prefs)
+    /** Planned like a car, but with a size and weight of its own. */
+    val bigCar: Boolean get() = camper || trailer
+    /** What it's called in "your …". */
+    val word: String get() = if (trailer) Lang.t("Gespann", "car and trailer") else Lang.t("Wohnmobil", "motorhome")
+    /** Its size and weight count: a lorry, a motorhome or a car with a trailer. */
+    val sized: Boolean get() = lorry || bigCar
+    /** The combination's usual measurements, until they are set. */
+    const val TRAILER_H = 260; const val TRAILER_W = 230; const val TRAILER_L = 1200; const val TRAILER_T = 35; const val TRAILER_AXLE = 15; const val TRAILER_KMH = 80
     /** Over 3.5 t (every lorry, and a motorhome that weighs more): not a car for vignettes and a country's car speed limits. */
     val heavy: Boolean get() = lorry || (camper && weightT10 > 35)
     /** A motorhome's usual measurements, until they are set: height, width and length in cm, weights in tonnes x 10. */
@@ -51,13 +62,19 @@ object Vehicle {
         lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
         motorbike = isMotorbike(prefs)
         curvy = motorbike && prefs.b(PreferenceKeys.CURVY, false)
-        camper = isCamper(prefs)
+        camper = isCamper(prefs); trailer = isTrailer(prefs)
         if (camper) {
             heightCm = prefs.i(PreferenceKeys.CAMPER_HEIGHT, CAMPER_H).coerceIn(150, 600)
             widthCm = prefs.i(PreferenceKeys.CAMPER_WIDTH, CAMPER_W).coerceIn(150, 400)
             lengthCm = prefs.i(PreferenceKeys.CAMPER_LENGTH, CAMPER_L).coerceIn(300, 3000)
             weightT10 = prefs.i(PreferenceKeys.CAMPER_WEIGHT, CAMPER_T).coerceIn(10, 1000)
             axleT10 = prefs.i(PreferenceKeys.CAMPER_AXLE, CAMPER_AXLE).coerceIn(5, 300)
+        } else if (trailer) {
+            heightCm = prefs.i(PreferenceKeys.TRAILER_HEIGHT, TRAILER_H).coerceIn(150, 600)
+            widthCm = prefs.i(PreferenceKeys.TRAILER_WIDTH, TRAILER_W).coerceIn(150, 400)
+            lengthCm = prefs.i(PreferenceKeys.TRAILER_LENGTH, TRAILER_L).coerceIn(300, 3000)
+            weightT10 = prefs.i(PreferenceKeys.TRAILER_WEIGHT, TRAILER_T).coerceIn(10, 1000)
+            axleT10 = prefs.i(PreferenceKeys.TRAILER_AXLE, TRAILER_AXLE).coerceIn(5, 300)
         } else {
             heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)
             widthCm = prefs.i(PreferenceKeys.LORRY_WIDTH, 255).coerceIn(150, 400)
@@ -69,7 +86,7 @@ object Vehicle {
         adrTunnel = prefs.s(PreferenceKeys.LORRY_ADR, "").takeIf { it in ADR_CODES }.orEmpty()
         preferMainRoads = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
         val top = prefs.i(PreferenceKeys.TOP_SPEED, 0)
-        topSpeedMs = if (top <= 0) 0.0 else if (prefs.s(PreferenceKeys.TOP_SPEED_UNIT, "mph") == "mph") top * 0.44704 else top / 3.6
+        topSpeedMs = if (trailer) prefs.i(PreferenceKeys.TRAILER_KMH, TRAILER_KMH).coerceIn(60, 130) / 3.6 else if (top <= 0) 0.0 else if (prefs.s(PreferenceKeys.TOP_SPEED_UNIT, "mph") == "mph") top * 0.44704 else top / 3.6
     }
 
     /** The top speed as TomTom takes it (km/h), or "" when off. */
@@ -83,7 +100,7 @@ object Vehicle {
 
     /** TomTom's lorry mode (empty for a car). Weights in kilograms, sizes in metres. */
     fun tomtom(): String {
-        if (!lorry) return (if (motorbike) "&travelMode=motorcycle" else if (camper) tomtomSize() else "") + tomtomTop()
+        if (!lorry) return (if (motorbike) "&travelMode=motorcycle" else if (bigCar) tomtomSize() else "") + tomtomTop()
         val sb = StringBuilder("&travelMode=truck&vehicleCommercial=true")
         sb.append(tomtomSize())
         if (hazmat) sb.append("&vehicleLoadType=otherHazmatGeneral")
@@ -102,7 +119,7 @@ object Vehicle {
             // (avoiding motorways: Valhalla's strongest "keep off highways"; it still takes one where there's no other way)
             if (avoidMotorways || curvy) options.put("use_highways", 0.0)
             else OfflineRoadPreference.useHighways(preferMainRoads)?.let { options.put("use_highways", it) }
-            if (camper) options.put("height", heightCm / 100.0).put("width", widthCm / 100.0).put("length", lengthCm / 100.0).put("weight", weightT10 / 10.0)
+            if (bigCar) options.put("height", heightCm / 100.0).put("width", widthCm / 100.0).put("length", lengthCm / 100.0).put("weight", weightT10 / 10.0)
             avoiding(options)
             if (options.length() > 0) req.put("costing_options", JSONObject().put(mode, options))
             return

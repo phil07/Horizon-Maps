@@ -74,7 +74,7 @@ internal fun allShortcuts(engine: NavEngine): List<Shortcut> {
         // your own saved places, and your GPX tracks (GitHub #164): the list opens nearest first, like the others
         Shortcut("places", "places", Icons.Rounded.Bookmarks, Color(0xFF12A4B4), "Your places", "Your places"),
         Shortcut("tracks", "tracks", Icons.Rounded.Route, Color(0xFFD4537E), "Your tracks", "Your tracks"),
-    ) + (if (!Vehicle.isCamper(engine.prefs)) emptyList() else listOf(
+    ) + (if (!Vehicle.camps(engine.prefs)) emptyList() else listOf(
         // only a motorhome looks for these
         Shortcut("camp", "camp", Icons.Rounded.RvHookup, Color(0xFF2E9E5B), Lang.t("Stellplätze", "Pitches"), Lang.t("Stellplätze in der Nähe", "Motorhome pitches nearby")),
         Shortcut("dump", "dump", Icons.Rounded.WaterDrop, Color(0xFF0288D1), Lang.t("Entsorgung", "Water & waste"), Lang.t("Ver- und Entsorgung in der Nähe", "Water and waste disposal nearby")),

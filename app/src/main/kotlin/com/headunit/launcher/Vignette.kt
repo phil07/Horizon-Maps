@@ -100,9 +100,9 @@ internal object Vignette {
     }
 
     /** One line for the route overview: "Vignette nötig: Österreich, Schweiz · Streckenmaut: A 13 Brenner". */
-    fun summary(v: Vignettes): String = listOfNotNull(
-        v.needs.takeIf { it.isNotEmpty() }?.joinToString(", ", Lang.t("Vignette nötig: ", "Vignette needed: ")) { Countries.name(it.cc) },
-        v.sections.takeIf { it.isNotEmpty() }?.joinToString(", ", Lang.t("Streckenmaut: ", "Section toll: ")),
+    fun summary(v: Vignettes, prices: TollPrices.Prices? = null, day: java.time.LocalDate = java.time.LocalDate.now()): String = listOfNotNull(
+        v.needs.takeIf { it.isNotEmpty() }?.joinToString(", ", Lang.t("Vignette nötig: ", "Vignette needed: ")) { Countries.name(it.cc) + (prices?.vignette(it.cc, day)?.let { p -> " (${TollPrices.text(p)})" } ?: "") },
+        v.sections.takeIf { it.isNotEmpty() }?.joinToString(", ", Lang.t("Streckenmaut: ", "Section toll: ")) { it + (prices?.section(it, day)?.let { p -> Lang.t(" (bis ", " (up to ") + TollPrices.text(p) + ")" } ?: "") },
     ).joinToString(" · ")
 
     /** What's said before the border. */

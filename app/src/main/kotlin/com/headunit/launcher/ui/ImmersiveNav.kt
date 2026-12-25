@@ -1627,7 +1627,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.Wc, L.t("Toilets"), Color(0xFF4C8DFF), find("toilets")),
                     TileSpec(Icons.Rounded.LocalParking, L.t("Parking"), Color(0xFF4C8DFF), find("parking")),
                     if (engine.route != null) TileSpec(Icons.Rounded.Apartment, L.t("Services"), Color(0xFF12A4B4), find("services")) else null,
-                    *(if (com.headunit.launcher.Vehicle.isCamper(p)) allShortcuts(engine).filter { it.kind in com.headunit.launcher.Overpass.CAMPER_KINDS }.map { TileSpec(it.icon, it.name, it.color, find(it.kind)) } else emptyList()).toTypedArray(),
+                    *(if (com.headunit.launcher.Vehicle.camps(p)) allShortcuts(engine).filter { it.kind in com.headunit.launcher.Overpass.CAMPER_KINDS }.map { TileSpec(it.icon, it.name, it.color, find(it.kind)) } else emptyList()).toTypedArray(),
                     if (engine.route == null) TileSpec(Icons.Rounded.Route, com.headunit.launcher.Lang.t("Rundtour", "Round trip"), Color(0xFFD4537E), { engine.tourOpen = true; close() }) else null,
                     if (engine.dest != null) TileSpec(Icons.Rounded.Place, L.t("Park at end"), Color(0xFFEA4335), { engine.loadNearby("parking", true); close() }) else null,
                 )

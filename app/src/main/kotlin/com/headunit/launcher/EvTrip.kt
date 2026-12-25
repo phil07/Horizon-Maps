@@ -44,6 +44,11 @@ class EvTrip(private val n: NavEngine) {
     fun ownStops(): List<Place> = n.via.filterNot { isCharging(it) }
     private fun someTakenOff() = put.any { s -> n.via.none { same(it.pos, s.n.place.pos) } }
 
+    /** What charging at [s] costs in euros, where the price is known, and the price itself. */
+    internal fun cost(s: EvStop): Double? = ChargePrices.known(prefs, s.n)?.let { it.perKwh * (s.toPct - s.arrPct).coerceAtLeast(0) / 100.0 * n.ev.evBatteryKwh() + it.fee }
+    /** What all of [stops] cost together, null unless every price is known. */
+    internal fun cost(stops: List<EvStop>): Double? { var sum = 0.0; for (s in stops) sum += cost(s) ?: return null; return sum.takeIf { stops.isNotEmpty() } }
+
     fun planFor(r: Route): EvPlan? = plans.firstOrNull { it.first === r }?.second
     /** What charging adds to route [r] on offer, in seconds: its plan, or the stops already on the trip. */
     fun extraSecs(r: Route): Double = if (put.isNotEmpty() && planned.isNotEmpty()) secsAtStops() else planFor(r)?.extraSecs ?: 0.0
@@ -265,8 +270,10 @@ class EvTrip(private val n: NavEngine) {
         // the reserve is a distance: what this route takes for it, with its speeds, hills and weather
         val perKm = (use.last() / (len / 1000.0)).takeIf { len > 1000.0 && it > 0.05 } ?: ev.evBaseKwhPerKm()
         val batt = ev.evBatteryKwh(); val temp = ev.evTemp()
+        // (a level read a while ago may be off: a little more is kept in hand)
+        val old = ev.evStaleKwh()
         return EvPlanner(use, len, if (r === n.route && !n.previewing) n.curProgress.coerceIn(0.0, len) else 0.0, ev.evNowEstimatePct() / 100.0 * batt, batt,
-            minOf(reserveKm(PreferenceKeys.EV_DEST_KM, DEST_KM) * perKm, batt * 0.8), minOf(reserveKm(PreferenceKeys.EV_CHARGER_KM, CHARGER_KM) * perKm, batt * 0.5)) { a, b, kw, warm ->
+            minOf(reserveKm(PreferenceKeys.EV_DEST_KM, DEST_KM) * perKm + old, batt * 0.8), minOf(reserveKm(PreferenceKeys.EV_CHARGER_KM, CHARGER_KM) * perKm + old, batt * 0.5)) { a, b, kw, warm ->
             EvCars.chargeMinutes(prefs, a, b, batt, kw, EvModel.chargeTempFactor(temp, warm))
         }
     }
@@ -280,8 +287,12 @@ class EvTrip(private val n: NavEngine) {
             else -> {
                 val liked = ChargeOperators.mine(prefs)
                 val chargers = chargersAlong(r, if (r === n.route && !n.previewing) n.curProgress else 0.0)
-                withContext(Dispatchers.Default) {
-                    pl.plan(chargers, { liked(it.op.orEmpty() + " " + it.place.name) }, prefs.i(PreferenceKeys.EV_PREF_MIN, PREF_MIN).coerceIn(0, 120))
+                val mine = { c: Nearby -> liked(c.op.orEmpty() + " " + c.place.name) }; val extra = prefs.i(PreferenceKeys.EV_PREF_MIN, PREF_MIN).coerceIn(0, 120)
+                val base = withContext(Dispatchers.Default) { pl.plan(chargers, mine, extra) }
+                // (the prices are a bonus: the plan doesn't wait long for them)
+                if (!prefs.b(PreferenceKeys.EV_CHEAP, false)) { ChargePrices.fetch(prefs, base.stops.map { it.n }, 3_000L); base } else {
+                    ChargePrices.fetch(prefs, base.stops.flatMap { s -> listOf(s.n) + chargers.filter { it.kw != null && it.dist in s.n.dist - EvPlanner.CHEAP_M..s.n.dist }.sortedByDescending { it.kw }.take(8) }, 8_000L)
+                    withContext(Dispatchers.Default) { pl.cheaper(base, chargers, mine, extra) { ChargePrices.known(prefs, it)?.perKwh } }
                 }
             }
         }

@@ -753,9 +753,13 @@ object Overpass {
 
     /** The places a motorhome looks for: pitches and camp sites, waste and fresh water, LPG. */
     val CAMPER_KINDS = setOf("camp", "dump", "lpg")
+    /** What a pitch must have (Settings › Routes & vehicle), as more filters: free of charge, power, waste disposal. */
+    @Volatile var campNeeds = ""
+    fun campNeeds(free: Boolean, power: Boolean, dump: Boolean): String = (if (free) "[\"fee\"=\"no\"]" else "") +
+        (if (power) "[\"power_supply\"][\"power_supply\"!=\"no\"]" else "") + (if (dump) "[\"sanitary_dump_station\"][\"sanitary_dump_station\"!=\"no\"]" else "")
 
     private fun oneFilter(kind: String): String = when (kind) {
-        "camp" -> "[\"tourism\"~\"^(caravan_site|camp_site)$\"]"
+        "camp" -> "[\"tourism\"~\"^(caravan_site|camp_site)$\"]" + campNeeds
         "dump" -> "[\"amenity\"~\"^(sanitary_dump_station|water_point)$\"]"
         "fuel" -> "[\"amenity\"=\"fuel\"]"
         // stations mapped as selling bioethanol (E85)

@@ -10,7 +10,8 @@ import kotlin.math.sqrt
  * gets a red warning card and is spoken (the map data being newer than the route's, or the driver having left the route).
  */
 object LorryLimits {
-    /** One limit: [off] metres along the route, [kind] "height" / "weight" / "axle" / "width" / "length", [value] in metres or tonnes. */
+    /** One limit: [off] metres along the route, [kind] "height" / "weight" / "axle" / "width" / "length", [value] in metres or tonnes;
+     *  "steep" with [value] in percent, or "overtake" (no overtaking for lorries). */
     class Lim(val off: Double, val pos: LL, val kind: String, val value: Double, val over: Boolean)
 
     /** A length in metres from an OSM value: "4.1", "4.1 m", "13'6\"", "13 ft 6 in". Null for "none", "default" and the like. */
@@ -35,14 +36,31 @@ object LorryLimits {
         return t.takeIf { it in 0.5..200.0 }
     }
 
+    /** A warning before steep stretches is wanted, and a note where lorries mustn't overtake (from the settings, see NavEngine.checkLorry). */
+    @Volatile var steep = false
+    @Volatile var overtake = false
+    const val STEEP_FROM = 10.0
+
+    /** A road's gradient in percent, up or down: "12%", "-14 %", "1:8". Null for "up", "down" and what can't be one. */
+    fun parseIncline(raw: String?): Double? {
+        val v = raw?.trim()?.replace(',', '.') ?: return null
+        val pct = Regex("^([+-]?\\d+(?:\\.\\d+)?)\\s*%$").find(v)?.groupValues?.get(1)?.toDoubleOrNull()
+            ?: Regex("^[+-]?1\\s*:\\s*(\\d+(?:\\.\\d+)?)$").find(v)?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it > 0 }?.let { 100.0 / it } ?: return null
+        return Math.round(kotlin.math.abs(pct)).toDouble().takeIf { it <= 35.0 }
+    }
+
     /** The sign's text: "4.1m" (or 13′6″ when [imperial]) for a height, "7.5t" for a weight. */
     fun signText(l: Lim, imperial: Boolean): String = when (l.kind) {
         "weight", "axle" -> fmt(l.value) + "t"
+        "steep" -> fmt(l.value) + "%"
         "height" -> if (imperial) { val inch = Math.round(l.value / 0.0254).toInt(); "${inch / 12}′${inch % 12}″" } else fmt(l.value) + "m"
         else -> fmt(l.value) + "m"
     }
 
-    fun title(kind: String): String = if (kind == "axle") Lang.t("Achslast-Limit", "Axle weight limit") else L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
+    fun title(kind: String): String = if (kind == "axle") Lang.t("Achslast-Limit", "Axle weight limit") else if (kind == "steep") Lang.t("Steile Strecke", "Steep road") else L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
+
+    /** Closer than this (metres), two of a kind are one: a mountain road or a ban goes on over many short pieces. */
+    private fun apart(kind: String) = when (kind) { "steep" -> 1000.0; "overtake" -> 3000.0; else -> 80.0 }
 
     private fun fmt(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
 
@@ -52,6 +70,8 @@ object LorryLimits {
         "width" -> value + 0.005 < Vehicle.widthCm / 100.0
         "length" -> value + 0.05 < Vehicle.lengthCm / 100.0
         "axle" -> value + 0.05 < Vehicle.axleT10 / 10.0
+        "steep" -> true
+        "overtake" -> false
         else -> value + 0.05 < Vehicle.weightT10 / 10.0
     }
 
@@ -77,7 +97,9 @@ object LorryLimits {
             append("[out:json][timeout:20];(")
             for (k in listOf("maxheight", "maxheight:physical", "maxweight", "maxaxleload", "maxwidth", "maxlength")) append("way(around:25,$ln)[\"highway\"][\"$k\"];")
             append("node(around:25,$ln)[\"maxheight\"];")
-            append(");out tags geom 400;")
+            if (steep) append("way(around:25,$ln)[\"highway\"][\"incline\"~\"[0-9]\"];")
+            if (overtake) append("way(around:25,$ln)[\"highway\"][\"overtaking:hgv\"=\"no\"];")
+            append(");out tags geom ${if (steep || overtake) 700 else 400};")
         }
         val els = try { Overpass.query(q, 10000, 25000, 2) } catch (e: Exception) { return null }
         // the route's points in the window, in a flat local frame (metres), for quick distance checks
@@ -106,22 +128,25 @@ object LorryLimits {
             val e = els.optJSONObject(n) ?: continue
             val tags = e.optJSONObject("tags") ?: continue
             // where along the route: a barrier's own point, or the first point of a limited road that runs along the route
-            var off: Double? = null; var at: LL? = null
+            var off: Double? = null; var at: LL? = null; var with = true
             if (e.optString("type") == "node") {
                 if (!e.has("lat")) continue
                 val p = LL(e.getDouble("lat"), e.getDouble("lon"))
                 off = near(p, 15.0); at = p
             } else {
                 val g = e.optJSONArray("geometry") ?: continue
-                var hits = 0
+                var hits = 0; var firstHit = 0.0; var lastHit = 0.0
                 for (k in 0 until g.length()) {
                     val o = g.optJSONObject(k) ?: continue
                     val p = LL(o.optDouble("lat"), o.optDouble("lon"))
                     val f = near(p, 15.0) ?: continue
-                    hits++
+                    if (hits++ == 0) firstHit = f
+                    lastHit = f
                     if (off == null || f < off) { off = f; at = p }
                 }
                 if (hits < 2) continue
+                // (a one-way road mapped against the route is the other side of the motorway)
+                with = tags.optString("oneway") != "yes" || lastHit >= firstHit
             }
             if (off == null || at == null) continue
             val h = parseLen(tags.optString("maxheight:physical").ifBlank { tags.optString("maxheight") })
@@ -129,11 +154,13 @@ object LorryLimits {
             parseWeight(tags.optString("maxweight"))?.let { out += Lim(off, at, "weight", it, over("weight", it)) }
             parseWeight(tags.optString("maxaxleload"))?.let { out += Lim(off, at, "axle", it, over("axle", it)) }
             parseLen(tags.optString("maxwidth"))?.let { out += Lim(off, at, "width", it, over("width", it)) }
+            if (steep) parseIncline(tags.optString("incline"))?.takeIf { it >= STEEP_FROM }?.let { out += Lim(off, at, "steep", it, over("steep", it)) }
+            if (overtake && with && tags.optString("overtaking:hgv") == "no") out += Lim(off, at, "overtake", 0.0, false)
             parseLen(tags.optString("maxlength"))?.let { out += Lim(off, at, "length", it, over("length", it)) }
         }
         // one of each kind per place (a bridge is often split into several short roads with the same limit)
         return out.sortedBy { it.off }.fold(ArrayList<Lim>()) { acc, l ->
-            if (acc.none { it.kind == l.kind && kotlin.math.abs(it.off - l.off) < 80.0 }) acc += l
+            if (acc.none { it.kind == l.kind && kotlin.math.abs(it.off - l.off) < apart(l.kind) }) acc += l
             acc
         }
     }

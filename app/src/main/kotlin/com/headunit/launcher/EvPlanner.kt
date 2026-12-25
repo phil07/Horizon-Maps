@@ -79,6 +79,23 @@ class EvPlanner(
         return if (better) liked else quick
     }
 
+    /**
+     * [base] with cheaper chargers ([price] in euros a kWh, null when not known), or [base] itself: as many stops, at most [extraMin] minutes
+     * more, and only when every price is known, so it's surely cheaper. At each stop the cheapest within [CHEAP_M] of the furthest is taken.
+     */
+    fun cheaper(base: EvPlan, chargers: List<Nearby>, preferred: (Nearby) -> Boolean, extraMin: Int, price: (Nearby) -> Double?): EvPlan {
+        if (base.stops.isEmpty() || base.short != null) return base
+        fun cost(p: EvPlan): Double? { var sum = 0.0; for (s in p.stops) sum += (price(s.n) ?: return null) * (s.toPct - s.arrPct) / 100.0 * fullKwh; return sum }
+        val now = cost(base) ?: return base
+        val from = if (base.stops.all { it.preferred }) chargers.filter(preferred) else chargers
+        val cheap = greedy(from.filter { it.kw != null }, preferred) { l ->
+            val far = l.maxOfOrNull { it.dist } ?: return@greedy null
+            l.filter { it.dist >= far - CHEAP_M && price(it) != null }.minWithOrNull(compareBy({ price(it) }, { -it.dist })) ?: l.maxByOrNull { it.dist }
+        }
+        val then = cost(cheap) ?: return base
+        return if (cheap.short == null && cheap.stops.size == base.stops.size && then < now - 0.5 && cheap.extraSecs - base.extraSecs <= extraMin * 60.0) cheap else base
+    }
+
     /** The same [stops] (in route order) with the levels and minutes they have now, or null when they no longer get you there. */
     fun follow(stops: List<EvStop>): List<EvStop>? {
         val out = ArrayList<EvStop>()
@@ -93,5 +110,5 @@ class EvPlanner(
         return out.takeIf { kwh - EvModel.between(use, len, at, len) >= destKwh * 0.5 }
     }
 
-    companion object { const val MAX_STOPS = 6 }
+    companion object { const val MAX_STOPS = 6; const val CHEAP_M = 60_000.0 }
 }

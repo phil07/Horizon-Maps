@@ -151,6 +151,24 @@ internal class EvEstimate(private val n: NavEngine) {
     /** True when the last real reading is so old that the battery figure on screen is an estimate. */
     fun evEstimateOld(): Boolean = (evNowAgeMin() ?: Long.MAX_VALUE) > 10
 
+    /** The car's level is older than [STALE_MIN] minutes and it has been driven since: what is on screen is worked out. */
+    fun evStale(): Boolean = isEv && (evNowAgeMin() ?: 0L).let { it > STALE_MIN && !evParkedSinceRead(it) } && EvWidget.readAt(n.prefs) >= evChargeRefAt
+
+    /** What a charging plan keeps in hand on top of the reserve (kWh) while the level is old: a seventh of what has been used since, 1 to 5 % of the battery. */
+    internal fun evStaleKwh(): Double = if (evStale()) staleKwh(evSinceRead, evBatteryKwh()) else 0.0
+
+    private var staleToldFor = -1L
+    private var staleToldAt = 0L
+    /** On a drive: says once for each reading (once an hour at most) that the level is old. */
+    internal fun staleCheck() {
+        if (!n.prefs.b(PreferenceKeys.EV_STALE_WARN, true) || n.route == null || n.previewing || n.simMode != 0 || n.quiet() || !evStale()) return
+        val at = EvWidget.readAt(n.prefs); val now = System.currentTimeMillis()
+        if (at == staleToldFor || now - staleToldAt in 0..3_600_000L) return
+        staleToldFor = at; staleToldAt = now
+        val min = evNowAgeMin() ?: return; val pct = Math.round(evNowEstimatePct()).toInt()
+        n.toast(Lang.t("Akkustand ist $min Min. alt. Geschätzt sind es jetzt etwa $pct %", "The battery level is $min min old. It should be about $pct% now"), 8000)
+    }
+
     /**
      * The battery now, in %: the car's reading (60 minutes at most) less the modelled kWh driven since it; or, when a charging stop
      * was reached after that reading, the charge planned there less what has been driven since; or the charge set before the
@@ -407,7 +425,7 @@ internal class EvEstimate(private val n: NavEngine) {
     }
 
     /** Extra air drag: 70 % for a motorhome, 60 % for a lorry or a car with a trailer, none for a car. */
-    internal fun evDragExtra(): Double = if (Vehicle.camper) 0.7 else if (Vehicle.lorry) 0.6 else 0.0
+    internal fun evDragExtra(): Double = if (Vehicle.camper) 0.7 else if (Vehicle.lorry || Vehicle.trailer) 0.6 else 0.0
 
     /** The hills and the weather along [r], for the estimate. */
     internal fun evEnv(r: Route): EvModel.Env {
@@ -496,5 +514,11 @@ internal class EvEstimate(private val n: NavEngine) {
             out += Lang.t("Verbrauch Stadt / Land / Autobahn", "Use town / country / motorway") to l.joinToString(" / ") { String.format(Locale.getDefault(), "%+.0f %%", (it - 1.0) * 100) }
         }
         return out
+    }
+
+    companion object {
+        /** Minutes after which a level counts as old on a drive. */
+        const val STALE_MIN = 15L
+        internal fun staleKwh(used: Double, batt: Double): Double = (used * 0.15).coerceIn(batt * 0.01, batt * 0.05)
     }
 }

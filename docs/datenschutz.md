@@ -59,13 +59,14 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Autobahn GmbH des Bundes | Baustellen, Sperrungen, Warnungen, Falschfahrer und Baustellen-Tempolimits auf deutschen Autobahnen | Welche Autobahn (z. B. „A3“), ohne deine Position |
 | NDW (Niederlande) | Verkehrsmeldungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
 | Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
-| HERE (nur mit eigenem Schlüssel) | Tempolimits | Deine letzten bis zu fünf Positionen, dein Schlüssel |
+| HERE (nur mit eigenem Schlüssel) | Tempolimits; Maut der gewählten Route (abschaltbar) | Tempolimits: deine letzten bis zu fünf Positionen; Maut: Start, Ziel und bis zu 20 Punkte der Route; jeweils dein Schlüssel |
+| MobiData BW, Ladepreise in Deutschland (abschaltbar) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Position der angezeigten Ladesäulen und der geplanten Ladestopps |
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren, 3D-Wahrzeichen und Suchdateien für die Offline-Suche; ohne TomTom-Schlüssel auch kleine Such- und Straßendateien sowie Sperrungen und Baustellen in mehreren Ländern (etwa England, Frankreich und die Niederlande); zusätzliche 3D-Gebäude in Quadraten bis etwa 50 km; freie Ladesäulen; ab und zu die Listen der Umweltzonen und der Blitzer (für alle dieselben Dateien) | Welche Kartenteile, Wahrzeichen bzw. Gebiete geladen werden: Fahrspuren etwa 11 km, Ladesäulen und Sperrungen etwa 28 km groß, Straßendateien rund um Start und Ziel und entlang der Strecke. Damit ist ungefähr erkennbar, in welcher Gegend du bist oder planst; keine Suchbegriffe, Adressen oder Routen |
 | ntfy.sh (nur wenn du Handy und Radio koppelst) | Ziele vom Handy ans Radio senden | Das Ziel, verschlüsselt mit deinem Kopplungscode |
-| GitHub (GitHub Inc., USA) | Offline-Pakete (aus dem Originalprojekt), 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Updates | Nur der Abruf der Dateien |
+| GitHub (GitHub Inc., USA) | Offline-Pakete (aus dem Originalprojekt), 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Preisliste für Vignetten und Streckenmaut, Updates | Nur der Abruf der Dateien |
 | GeoNames | Ortsnamen für die Offline-Suche | Nur der Abruf der Dateien |
 
 Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. Einige sitzen in den USA; dorthin werden Daten dann auf Grundlage der jeweiligen Garantien des Anbieters (z. B. Standardvertragsklauseln, EU-US Data Privacy Framework) übermittelt.

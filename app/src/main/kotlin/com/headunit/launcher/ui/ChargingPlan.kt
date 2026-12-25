@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.headunit.launcher.ChargeOperators
+import com.headunit.launcher.ChargePrices
 import com.headunit.launcher.ChargerInfo
 import com.headunit.launcher.EvTrip
 import com.headunit.launcher.Geo
@@ -40,6 +41,8 @@ private fun stopsText(count: Int, minutes: Int) =
     if (count == 1) Lang.t("1 Ladestopp · $minutes Min. laden", "1 charging stop · $minutes min charging")
     else Lang.t("$count Ladestopps · $minutes Min. laden", "$count charging stops · $minutes min charging")
 
+private fun costText(euros: Double?) = euros?.let { " · ≈ " + ChargePrices.money(it) }.orEmpty()
+
 /** On a route's card: the charging it needs (its time and arrival count it), or that it's still being planned. */
 @Composable
 internal fun ChargingLine(engine: NavEngine, r: Route) {
@@ -48,11 +51,11 @@ internal fun ChargingLine(engine: NavEngine, r: Route) {
     val planned = charge.planned
     val plan = if (planned.isEmpty()) charge.planFor(r) else null
     val (text, color) = when {
-        planned.isNotEmpty() -> stopsText(planned.size, planned.sumOf { it.minutes }) to Good
+        planned.isNotEmpty() -> stopsText(planned.size, planned.sumOf { it.minutes }) + costText(charge.cost(planned)) to Good
         plan?.short != null -> Lang.t("Akku reicht nicht", "Battery falls short") to Bad
         plan == null -> if (charge.pending) Lang.t("Ladestopps werden geplant …", "Planning the charging …") to LocalVw.current.sub else return
         plan.stops.isEmpty() -> return
-        else -> stopsText(plan.stops.size, plan.minutes) to Good
+        else -> stopsText(plan.stops.size, plan.minutes) + costText(charge.cost(plan.stops)) to Good
     }
     Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
@@ -75,7 +78,8 @@ internal fun ChargingPlanRow(engine: NavEngine) {
                 // the network first (unless the name already says it), with a star for one of the preferred ones
                 val op = ChargeOperators.label(s.n)?.takeUnless { s.n.place.name.contains(it, ignoreCase = true) }
                 Text(listOfNotNull("${i + 1}. " + (if (s.preferred) "★ " else "") + s.n.place.name, op, Geo.fmtDist(s.n.dist, engine.imperial), s.n.kw?.let { "$it kW" },
-                    Lang.t("Ankunft ${s.arrPct} %, laden auf ${s.toPct} % (${s.minutes} Min.)", "arrive ${s.arrPct}%, charge to ${s.toPct}% (${s.minutes} min)")).joinToString(" · "),
+                    Lang.t("Ankunft ${s.arrPct} %, laden auf ${s.toPct} % (${s.minutes} Min.)", "arrive ${s.arrPct}%, charge to ${s.toPct}% (${s.minutes} min)"),
+                    charge.cost(s)?.let { e -> "≈ " + ChargePrices.money(e) + (ChargePrices.known(engine.prefs, s.n)?.let { p -> " (" + ChargePrices.perKwh(p) + ")" } ?: "") }).joinToString(" · "),
                     color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -113,6 +117,23 @@ internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
         SChoice(Lang.t("Mehrzeit für meine Anbieter", "Extra time for my networks"), listOf(0, 5, 10, 20, 30).map { it.toString() to "$it min" }, choice(PreferenceKeys.EV_PREF_MIN, EvTrip.PREF_MIN),
             Lang.t("So viel länger darf die Fahrt dafür höchstens dauern", "How much longer the trip may take for them at most"), onPick = pick(PreferenceKeys.EV_PREF_MIN))
     OpenChargeMapItem(prefs)
+}
+
+/** Settings › Fuel & charging: what a kWh costs at the chargers. */
+@Composable
+internal fun ChargePriceItems(prefs: Prefs) {
+    SToggle(prefs, Lang.t("Ladepreise anzeigen", "Show charging prices"), PreferenceKeys.EV_PRICES_ONLINE, true,
+        Lang.t("Preise fürs Laden ohne Vertrag in Deutschland, kostenlos von MobiData BW. Nicht jede Säule meldet einen", "Prices for charging without a contract in Germany, free from MobiData BW. Not every charger publishes one"))
+    val ph = Lang.t("z. B. 0,59", "e.g. 0.59")
+    SFieldItem(Lang.t("Mein Preis am Schnelllader (€ je kWh)", "My price at fast chargers (€ per kWh)"), prefs.s(PreferenceKeys.EV_PRICE_DC, ""),
+        Lang.t("Ab 50 kW, wenn die Säule keinen Preis meldet", "From 50 kW, when the charger publishes no price"), placeholder = ph, number = true) { prefs.put(PreferenceKeys.EV_PRICE_DC, it.trim().take(6)) }
+    SFieldItem(Lang.t("Mein Preis an normalen Säulen (€ je kWh)", "My price at normal chargers (€ per kWh)"), prefs.s(PreferenceKeys.EV_PRICE_AC, ""),
+        placeholder = ph, number = true) { prefs.put(PreferenceKeys.EV_PRICE_AC, it.trim().take(6)) }
+    SFieldItem(Lang.t("Meine Preise je Anbieter", "My prices by network"), prefs.s(PreferenceKeys.EV_PRICE_NETS, ""),
+        Lang.t("Für Ladekarten und Abos, mit Strichpunkt getrennt. Sie gelten vor dem gemeldeten Preis", "For charging cards and subscriptions, separated by semicolons. They count before the published price"),
+        placeholder = Lang.t("EnBW 0,39; Ionity 0,49", "EnBW 0.39; Ionity 0.49")) { prefs.put(PreferenceKeys.EV_PRICE_NETS, it.take(300)) }
+    if (prefs.b(PreferenceKeys.SMARTFUEL, true)) SToggle(prefs, Lang.t("Günstige Ladestopps bevorzugen", "Prefer cheaper charging stops"), PreferenceKeys.EV_CHEAP, false,
+        Lang.t("Nur wenn es kaum länger dauert und kein Stopp dazukommt", "Only when it hardly takes longer and adds no stop"))
 }
 
 /** The driver's charging networks: the one list for the planner, the lists and the map, and whether others are shown at all. */

@@ -217,7 +217,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                     Triple("fuel", L.t("Fuel"), Icons.Rounded.LocalGasStation to Color(0xFFEA4335)), Triple("charging", L.t("Charging"), Icons.Rounded.EvStation to Color(0xFF34A853)),
                     Triple("food", L.t("Food"), Icons.Rounded.Restaurant to Color(0xFFF29900)), Triple("coffee", L.t("Coffee"), Icons.Rounded.LocalCafe to Color(0xFFA56BFF)),
                     Triple("parking", L.t("Parking"), Icons.Rounded.LocalParking to Color(0xFF4C8DFF)), Triple("toilets", L.t("Toilets"), Icons.Rounded.Wc to Color(0xFF4C8DFF)),
-                ) + (if (com.headunit.launcher.Vehicle.isCamper(engine.prefs)) allShortcuts(engine).filter { it.kind in com.headunit.launcher.Overpass.CAMPER_KINDS }.map { Triple(it.kind, it.name, it.icon to it.color) } else emptyList())
+                ) + (if (com.headunit.launcher.Vehicle.camps(engine.prefs)) allShortcuts(engine).filter { it.kind in com.headunit.launcher.Overpass.CAMPER_KINDS }.map { Triple(it.kind, it.name, it.icon to it.color) } else emptyList())
                 LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = listState) {
                     itemsIndexed(kinds) { i, k ->
                         CarSearchLine(k.second, "", "", k.third.first, k.third.second, rowH, Modifier.carTap("sp-k$i") { actions.closeSearch(); actions.nearby(k.first) })

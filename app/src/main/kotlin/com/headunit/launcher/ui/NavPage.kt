@@ -248,7 +248,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         Pill(L.t("+ Fuel"), engine.stopMode && engine.nearbyKind == "fuel", { engine.stopMode = true; engine.loadNearby("fuel", false) })
         Pill(L.t("+ Charger"), engine.stopMode && engine.nearbyKind == "charging", { engine.stopMode = true; engine.loadNearby("charging", false) })
         if (engine.prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry") Pill(L.t("+ Lorry park"), engine.stopMode && engine.nearbyKind == "lorrypark", { engine.stopMode = true; engine.loadNearby("lorrypark", false) })
-        if (com.headunit.launcher.Vehicle.isCamper(engine.prefs)) Pill(com.headunit.launcher.Lang.t("+ Stellplatz", "+ Pitch"), engine.stopMode && engine.nearbyKind == "camp", { engine.stopMode = true; engine.loadNearby("camp", false) })
+        if (com.headunit.launcher.Vehicle.camps(engine.prefs)) Pill(com.headunit.launcher.Lang.t("+ Stellplatz", "+ Pitch"), engine.stopMode && engine.nearbyKind == "camp", { engine.stopMode = true; engine.loadNearby("camp", false) })
         if (com.headunit.launcher.Vehicle.isMotorbike(engine.prefs)) Pill(com.headunit.launcher.Lang.t("Kurvig", "Winding"), engine.prefs.b(PreferenceKeys.CURVY, false), {
             engine.prefs.put(PreferenceKeys.CURVY, !engine.prefs.b(PreferenceKeys.CURVY, false)); engine.dest?.let { engine.startRoute(it, engine.departMin, true) } })
         Pill(if (engine.via.isEmpty()) L.t("+ Stop") else L.t("Edit stops"), false, { engine.stopsEditor = true })
@@ -540,12 +540,12 @@ internal fun LorryBadge(r: com.headunit.launcher.Route) {
     val full = kind == "full"
     val fg = if (full) Color(0xFFAECBFA) else Color(0xFFFBD38D)
     val bg = if (full) Color(0xFF1E3A5C) else Color(0xFF3A3020)
-    val text = if (full) (if (com.headunit.launcher.Vehicle.camper) com.headunit.launcher.Lang.t("Wohnmobil · ", "Motorhome · ") else L.t("Lorry · ")) + String.format(java.util.Locale.US, "%.1f m", com.headunit.launcher.Vehicle.heightCm / 100.0) + " · " +
+    val text = if (full) (if (com.headunit.launcher.Vehicle.trailer) com.headunit.launcher.Lang.t("Gespann · ", "Trailer · ") else if (com.headunit.launcher.Vehicle.camper) com.headunit.launcher.Lang.t("Wohnmobil · ", "Motorhome · ") else L.t("Lorry · ")) + String.format(java.util.Locale.US, "%.1f m", com.headunit.launcher.Vehicle.heightCm / 100.0) + " · " +
         (com.headunit.launcher.Vehicle.weightT10 / 10.0).let { if (it % 1.0 == 0.0) "${it.toInt()} t" else String.format(java.util.Locale.US, "%.1f t", it) }
         else L.t("Height & weight only")
     Row(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (com.headunit.launcher.Vehicle.camper) Icons.Rounded.RvHookup else Icons.Rounded.LocalShipping, null, tint = fg, modifier = Modifier.size(14.dp))
+        Icon(if (com.headunit.launcher.Vehicle.bigCar) Icons.Rounded.RvHookup else Icons.Rounded.LocalShipping, null, tint = fg, modifier = Modifier.size(14.dp))
         Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
     }
 }
@@ -556,7 +556,7 @@ internal fun LorryCheck(engine: NavEngine, r: com.headunit.launcher.Route) {
     if (r.lorry.isEmpty()) return
     androidx.compose.runtime.LaunchedEffect(r) { engine.lorryRouteCheck(r) }
     val res = engine.lorryCheck?.takeIf { it.first === r }?.second ?: ""
-    val text = res.ifBlank { if (com.headunit.launcher.Vehicle.camper) com.headunit.launcher.Lang.t("Strecke wird für dein Wohnmobil geprüft …", "Checking the way for your motorhome…") else L.t("Lorry check…") }
+    val text = res.ifBlank { if (com.headunit.launcher.Vehicle.bigCar) com.headunit.launcher.Lang.t("Strecke wird für dein ${com.headunit.launcher.Vehicle.word} geprüft …", "Checking the way for your ${com.headunit.launcher.Vehicle.word}…") else L.t("Lorry check…") }
     val ok = res.isNotBlank() && engine.lorryCheckOk == true; val bad = res.isNotBlank() && engine.lorryCheckOk == false
     val fg = if (ok) Color(0xFF9BE3B0) else if (bad) Color(0xFFF2C2BF) else Color(0xFFBDC1C6)
     val bg = if (ok) Color(0xFF1E3A28) else if (bad) Color(0xFF3A2224) else Color(0xFF2C313A)

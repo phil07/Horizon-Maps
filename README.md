@@ -21,6 +21,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **A finer battery estimate:** the original learns from your drives and counts hills and cold too; here the wind, wet roads, your own style and the charging curve of your car model count as well
 - **Charging stops planned again on the way** when the battery or the route turns out different, with the charging networks you prefer
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
+- **What charging costs:** published prices for charging without a contract at many chargers in Germany, your own prices for each network, and cheaper stops if you like
+- **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free (Germany's official register, MobiData BW and more)
 - **Live chargers count when charging stops are planned,** not only in the lists of chargers
@@ -32,14 +34,15 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, routes without a vignette, and public holidays
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
-- **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, and pitches, waste disposal and LPG along the way
+- **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
+- **Cars with a trailer or caravan** as a vehicle of their own, with the size of both together and 80 or 100 km/h
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
-- **Lorries:** ADR tunnel codes B to E for dangerous goods
+- **Lorries:** ADR tunnel codes B to E for dangerous goods, and no-overtaking stretches over 3.5 t announced
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -76,6 +79,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eine genauere Akku-Schätzung:** Aus deinen Fahrten lernen und Steigungen und Kälte einrechnen kann auch das Original. Hier zählen zusätzlich Wind, nasse Straßen, dein Fahrstil und die Ladekurve deines Automodells
 - **Ladestopps, die unterwegs neu geplant werden,** wenn Akku oder Strecke anders ausfallen, mit deinen bevorzugten Ladenetzen
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
+- **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
+- **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
 - **Live gemeldete Ladesäulen zählen auch bei der Planung der Ladestopps,** nicht nur in den Listen
@@ -87,14 +92,15 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, Routen ohne Vignette und Feiertage
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
-- **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze, Entsorgung und Autogas unterwegs
+- **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
+- **Auto mit Anhänger oder Wohnwagen** als eigener Fahrzeugtyp, mit den Maßen des Gespanns und 80 oder 100 km/h
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
-- **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut
+- **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut, dazu die Ansage von Überholverboten über 3,5 t
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
@@ -232,10 +238,10 @@ No account, no ads and no tracking. The original project runs a small server for
 | Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, wrong-way drivers and speed limits |
 | The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
-| Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers, for electric cars |
+| Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers and charging prices, for electric cars |
 | MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |
 | BMW, Volvo or Smartcar (only when you sign in) | Your sign-in with them | The car's battery level |
-| HERE, Mapillary (only with your key) | Your last few positions, or the area around you | Speed limits |
+| HERE, Mapillary (only with your key) | Your last few positions, or the area around you; HERE also the start, end and points of a route you choose | Speed limits, the tolls of a route |
 | GitHub | Nothing about you | Checking for and downloading updates |
 | ntfy.sh | The place you send, under your pairing code | "Send to car" from your phone (only if you pair a phone) |
 | Horizon report server (Cloudflare) | The map area you're looking at; your reports and Still there / Gone taps with a random ID, if you share | Reports from other drivers (can be switched off) |

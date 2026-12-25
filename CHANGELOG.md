@@ -1,10 +1,20 @@
 ## Unreleased
 
-### Fixed
-- Mehrere Fahrzeuge: Ein Lkw aus einer früheren App-Version behält beim Wechsel die eingestellten Maße.
-  EN: Several vehicles: a lorry from an earlier version of the app keeps the sizes you set when you switch to it.
-- Wohnmobil: Es wird keine Online-Route mehr angezeigt, bei der die Maße nicht berücksichtigt werden konnten.
-  EN: Motorhome: an online route that couldn't take its size into account is no longer shown.
+### New
+- Auto mit Anhänger als Fahrzeug (Einstellungen > Routen und Fahrzeug): mit den Maßen des Gespanns, 80 oder 100 km/h und ohne Lkw-Fahrverbote.
+  EN: Car with trailer as a vehicle (Settings > Routes & vehicle): with the size of both together, 80 or 100 km/h, and without lorry bans.
+- Ladepreise: Viele Säulen in Deutschland zeigen ihren Preis je kWh, und die Ladestopps einer Route ihre ungefähren Kosten. Eigene Preise je Anbieter und günstigere Ladestopps stellst du unter Tanken und Laden ein.
+  EN: Charging prices: many chargers in Germany show their price per kWh, and the charging stops of a route what they roughly cost. Set your own prices by network and cheaper stops under Fuel & charging.
+- Vignetten und Streckenmaut zeigen ihren Preis. Mit HERE-Schlüssel siehst du auch die ungefähre Maut der gewählten Route.
+  EN: Vignettes and section tolls show their price. With a HERE key you also see roughly what the chosen route costs in tolls.
+- Wohnmobil und Gespann: Warnung vor steilen Strecken ab 10 %, und Stellplätze nur kostenlos, mit Strom oder mit Entsorgung.
+  EN: Motorhome and trailer: a warning about steep roads from 10%, and only pitches that are free, have power or waste disposal.
+- Über 3,5 t sagt die App Lkw-Überholverbote an.
+  EN: Over 3.5 t the app announces stretches with no overtaking for lorries.
+
+### Improved
+- Elektroauto: Ist der Akkustand unterwegs älter als 15 Minuten, weist die App darauf hin und plant Ladestopps mit etwas mehr Reserve.
+  EN: Electric car: when the battery level is older than 15 minutes on a drive, the app says so and plans charging stops with a little more in hand.
 
 ## 1.0.246 — 2026-10-28
 
