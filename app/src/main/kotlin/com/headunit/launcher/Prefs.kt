@@ -662,6 +662,9 @@ internal object PreferenceKeys {
     const val EV_AUTOREFRESH_ROUTE = "evautorefreshroute"
     /** Charging stops: the km to have left at the destination and on arrival at each charger. */
     const val EV_DEST_KM = "evdestkm"
+    const val PLANNED_TRIP = "plannedtrip"
+    const val AVOID_JAMS = "avoidjams"
+    const val FREE_ALERTS = "freealerts"
     const val EV_TRIP_RESERVE = "evtripreserve"
     const val EV_FEWEST = "evfewest"
     const val EV_AVOID_FULL = "evavoidfull"

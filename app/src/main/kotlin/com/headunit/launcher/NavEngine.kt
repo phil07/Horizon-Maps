@@ -499,6 +499,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // quicker one may well be the one with the toll)
         val rs = if (TomTomRest.avoid.isEmpty() && TomTomRest.avoidRects.isEmpty() && !TomTomRest.avoidVignette && TomTomRest.tollCountries.isEmpty()) got.sortedBy { it.time } else got
         val out = if (prefs.b(PreferenceKeys.PREFER_SIMPLE, true)) simplerFirst(rs) else rs
+        // Settings > Routes > Avoid jams: the one that stands least goes first, also when it takes longer
+        if (prefs.b(PreferenceKeys.AVOID_JAMS, false)) TripHelpers.leastJam(out.map { it.time }, out.map { it.delay }).let { i -> if (i > 0) return listOf(out[i]) + out.filterIndexed { k, _ -> k != i } }
         return mainRoadsFirst(out)
     }
 
@@ -5443,6 +5445,35 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         writeRoutes(savedRoutes().filterNot { sameRoute(it, r.dest, r.stops, r.via) })
     }
 
+    /** The route on offer is put aside for the car: Android Auto opens it when it's connected next. */
+    fun planForCar() {
+        val d = dest ?: return
+        prefs.put(PreferenceKeys.PLANNED_TRIP, KeptTrip.text(KeptTrip.Trip(d, charge.ownStops(), route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty(), System.currentTimeMillis())))
+        toast(Lang.t("Vorgemerkt: Android Auto zeigt die Route beim nächsten Verbinden", "Kept: Android Auto shows the route when it's connected next"), 5000)
+    }
+    internal fun startPlanned(t: KeptTrip.Trip) { charge.reset(); via = t.stops; startRoute(t.dest, keepVia = true, preferVia = t.via) }
+
+    /** The stops in the order that makes the trip shortest; null when there's nothing to gain (under a kilometre). */
+    internal fun shortestOrder(stops: List<Place>): List<Place>? {
+        val from = fix?.pos ?: return null; val to = dest?.pos ?: return null
+        val at = stops.map { it.pos }; val best = TripHelpers.order(from, at, to)
+        return if (TripHelpers.length(from, at, to) - TripHelpers.length(from, best.map { at[it] }, to) < 1000.0) null else best.map { stops[it] }
+    }
+
+    /** How long the trip takes (seconds) when you leave in so many minutes: now and every half hour for three and a half hours, with TomTom's usual traffic. */
+    suspend fun departTimes(): List<Pair<Int, Double>> {
+        val from = fix?.pos ?: map.center() ?: return emptyList(); val to = dest?.pos ?: return emptyList()
+        if (!hasKey || !online()) return emptyList()
+        val stops = routeVia(); val now = System.currentTimeMillis()
+        // (three at a time, as the key allows only so many a second)
+        return (0..210 step 30).chunked(3).flatMap { part -> withContext(Dispatchers.IO) {
+            part.map { m -> async { try { netRoutes(from, to, false, if (m == 0) 0L else now + m * 60_000L, stops, quick = true).firstOrNull()?.let { m to it.time } } catch (e: Exception) { softFail(e); null } } }.map { it.await() }
+        } }.filterNotNull()
+    }
+
+    /** The direction last driven in, while it can still be true. */
+    internal fun lastHeading(): Double? = fix?.takeIf { it.speed > 2.5 }?.heading ?: goodHead
+
     /** Head unit: the place sent from the phone has been started or turned down. */
     fun takePhoneDest(go: Boolean) {
         val p = phoneDest ?: return
@@ -6161,6 +6192,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             try { updateRoadInfo(p); trackParking(p) } catch (e: Exception) { android.util.Log.w("NavEngine", "road info failed", e) }
             try { checkArea(p.pos) } catch (e: Exception) { }
             try { areaIncidents(p.pos) } catch (e: Exception) { }
+            if (simMode == 0 && (route == null || previewing) && !quiet()) try { motorways.checkFree(p, roadNow, nearReported) } catch (e: Exception) { softFail(e) }
             if (shortRoute) try { completeShortRoute() } catch (e: Exception) { }
         }
         // the first position of this session: the zoom you left the map at last time comes back (not on a route)
@@ -7645,6 +7677,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Roadworks and closures round about (from TomTom, with a key), shown on the map whether or not they're on your route. */
     @Volatile private var nearIncidents: List<Incident> = emptyList()
+    /** Everything reported round about, jams and accidents too, for the warnings without a route. */
+    @Volatile private var nearReported: List<Incident> = emptyList()
     private var nearIncAt = 0L
     private var nearIncPos: LL? = null
 
@@ -7670,6 +7704,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val own = if (hz) RoadEvents.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat, route = false).sortedBy { i -> i.pts.minOf { Geo.dist(it, pos) } } else emptyList()
                 if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg + RoadFeed.withoutDuplicates(own, dg)   // (the Netherlands are in both)
             } ?: return@launch
+            nearReported = got.first + got.second
             val tt = got.first.filter { it.cat.lowercase() in setOf("roadclosed", "roadworks", "laneclosed") }
             nearIncidents = (tt + RoadFeed.withoutDuplicates(got.second.filter { hazardKind(it) >= 0 }, got.first)).take(80)
             pushHazards(hzProgress)

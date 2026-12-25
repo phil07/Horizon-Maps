@@ -90,6 +90,9 @@ object RouteSync {
         for (e in others(from)) if (e.route != null) apply { e.endRoute() }
     }
 
+    /** The engine on the car's screen, while one is connected. */
+    fun car(): NavEngine? = synchronized(engines) { engines.firstOrNull { it.isCar } }
+
     /** True when an Android Auto screen is connected (then the phone stays quiet and the car does the talking). */
     fun carConnected(): Boolean = synchronized(engines) { engines.any { it.isCar } }
 }

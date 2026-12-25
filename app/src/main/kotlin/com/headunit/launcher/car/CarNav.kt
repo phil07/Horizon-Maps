@@ -1,5 +1,6 @@
 package com.headunit.launcher.car
 
+import kotlinx.coroutines.launch
 import com.headunit.launcher.mapColours
 import com.headunit.launcher.setColours
 import com.headunit.launcher.neon
@@ -207,9 +208,11 @@ class CarNavSession : Session() {
      * route choice; a name or address opens the search with it filled in; "home" and "work" go to yours.
      */
     private fun takeNav(i: Intent?) {
-        if (i == null || i.action != CarContext.ACTION_NAVIGATE) return
+        val command = i?.data?.scheme == com.headunit.launcher.VoiceActions.SCHEME
+        if (i == null || (i.action != CarContext.ACTION_NAVIGATE && !command)) return
         val e = holder.engine
         if (e == null) { pendingNav = i; return }
+        if (command) { i.dataString?.let { com.headunit.launcher.VoiceActions.run(e, it) }; return }
         val raw = i.dataString ?: return
         pendingNavWaitToken++
         val token = pendingNavWaitToken
@@ -255,6 +258,22 @@ class CarNavSession : Session() {
         }.apply { isDaemon = true; name = "car-nav-intent" }
         pendingNavWait = worker
         worker.start()
+    }
+
+    /** What was said on the car's screen, when it is a command ("mute", "avoid tolls", "report an accident") rather than a place: done here. */
+    private fun spoken(text: String): Boolean {
+        val e = holder.engine ?: return false; val ms = mapScreen ?: return false
+        // (while a stop is being looked for, whatever is said is a place)
+        if (com.headunit.launcher.ui.CarSearch.forStop) return false
+        val before = e.nearbyKind
+        val a = e.handleVoice(text) ?: return false
+        when {
+            a == "" -> { ms.closeSearch(); e.nearbyKind?.takeIf { it != before }?.let { ms.screenManager.push(NearbyScreen(carContext, holder, it)) } }
+            a == "share" -> { ms.closeSearch(); e.toast(com.headunit.launcher.Lang.t("Die Ankunft teilst du am Handy", "Share your arrival from the phone"), 4000) }
+            a.startsWith("stop:") && e.driving() -> { ms.closeSearch(); e.addStopByQuery(a.removePrefix("stop:")) }
+            else -> com.headunit.launcher.ui.CarSearch.query = a.substringAfter(':')
+        }
+        return true
     }
 
     /** Night colours on the car screen: follow the car, the same as the phone, or always day / always night (quick settings on the car). */
@@ -366,7 +385,7 @@ class CarNavSession : Session() {
             } else screen.screenManager.push(CarSettingsScreen(carContext, holder) { applyTheme() })
         }
         // what was said is searched for in the card, as if it had been typed
-        voice = CarVoice(carContext, onNoMic = { screen.screenManager.push(SearchScreen(carContext, holder, keyboard = false, mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }) { text -> com.headunit.launcher.ui.CarSearch.query = text }
+        voice = CarVoice(carContext, onNoMic = { screen.screenManager.push(SearchScreen(carContext, holder, keyboard = false, mode = if (com.headunit.launcher.ui.CarSearch.forStop) "stop" else "ask")) }) { text -> if (!spoken(text)) com.headunit.launcher.ui.CarSearch.query = text }
         screen.closeSearch = { CarCardLog.note(carContext.applicationContext); voice.finish(""); holder.engine?.pendingSave = null; com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false; com.headunit.launcher.ui.CarStops.open = false; screen.invalidate() }
         // (Android Auto works the visible area out again when it lays the screen out)
         surface.onAreaDoubt = { try { screen.invalidate() } catch (e: Exception) { } }
@@ -491,7 +510,16 @@ class CarNavSession : Session() {
         try { NavService.start(carContext.applicationContext, L.t("Android Auto")) } catch (e: Exception) { }
         mapScreen?.start()
         // asked for a destination before the map was up (Android Auto opened the app for it)
-        pendingNav?.let { pendingNav = null; takeNav(it) }
+        pendingNav?.let { pendingNav = null; takeNav(it) } ?: offerPlanned(engine)
+    }
+
+    /** A trip put aside on the phone for the car: its route choice opens as soon as there is a position. */
+    private fun offerPlanned(e: NavEngine) {
+        val t = com.headunit.launcher.KeptTrip.take(e.prefs) ?: return
+        e.scope.launch {
+            var n = 0; while (e.fix == null && n < 60) { kotlinx.coroutines.delay(500); n++ }
+            if (holder.engine === e && e.route == null && e.dest == null) { e.voiceAsked(); e.startPlanned(t); e.toast(com.headunit.launcher.Lang.t("Vorgemerkte Fahrt: ", "Your planned trip: ") + t.dest.name, 5000) }
+        }
     }
 
     override fun onCarConfigurationChanged(newConfiguration: Configuration) {
@@ -1511,8 +1539,11 @@ class ReportScreen(carContext: CarContext, private val holder: CarHolder) : Scre
             .setOnClickListener { screenManager.push(SearchScreen(carContext, holder)) }.build())
         val grid = GridTemplate.Builder().setTitle(L.t("Report here")).setHeaderAction(Action.BACK).setSingleList(list.build())
         // (among the title's buttons: the list has no room left for it)
-        if (holder.engine?.let { com.headunit.launcher.SpeedReports.on(it.prefs) } == true) grid.setActionStrip(androidx.car.app.model.ActionStrip.Builder().addAction(
-            Action.Builder().setTitle(com.headunit.launcher.Lang.t("Tempolimit", "Speed limit")).setOnClickListener { screenManager.push(LimitReportScreen(carContext, holder)) }.build()).build())
+        val strip = androidx.car.app.model.ActionStrip.Builder().addAction(Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_sos, 0xFFF28B82.toInt()))
+            .setOnClickListener { screenManager.push(EmergencyScreen(carContext, holder)) }.build())
+        if (holder.engine?.let { com.headunit.launcher.SpeedReports.on(it.prefs) } == true) strip.addAction(
+            Action.Builder().setTitle(com.headunit.launcher.Lang.t("Tempolimit", "Speed limit")).setOnClickListener { screenManager.push(LimitReportScreen(carContext, holder)) }.build())
+        grid.setActionStrip(strip.build())
         return grid.build()
     }
 
@@ -1600,7 +1631,12 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
     /** The microphone button beside the search box (original #699: many cars' own search screen has none). What was said is searched for on a fresh screen, as the words in the box can't be changed on this one. */
     private val voice = CarVoice(carContext, onNoMic = {}) { said ->
         val sm = screenManager
-        try { sm.pop(); sm.push(SearchScreen(carContext, holder, said, keyboard = false, mode = mode)) } catch (x: Exception) { android.util.Log.w("CarNav", "search: voice", x) }
+        val a = if (mode == "stop") null else holder.engine?.handleVoice(said)
+        try {
+            sm.pop()
+            if (a == "") { holder.engine?.nearbyKind?.let { sm.push(NearbyScreen(carContext, holder, it)) }; return@CarVoice }
+            sm.push(SearchScreen(carContext, holder, if (a != null && ':' in a) a.substringAfter(':') else said, keyboard = false, mode = if (a?.startsWith("stop:") == true) "stop" else mode))
+        } catch (x: Exception) { android.util.Log.w("CarNav", "search: voice", x) }
     }
     private var heardShown = false
     /** Listening has started or stopped by itself: the screen says so. */
@@ -1755,7 +1791,7 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         })
     }
 
-    private val title = if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> "Nearby" })
+    private val title = if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> "Nearby" })
     private val iconRes = when (kind) { "fuel" -> R.drawable.ic_car_fuel; "charging" -> R.drawable.ic_car_charging; "food" -> R.drawable.ic_car_food; "coffee" -> R.drawable.ic_car_coffee; "parking" -> R.drawable.ic_car_parking; else -> R.drawable.ic_car_pin }
     private val tint = when (kind) { "fuel" -> 0xFFEA4335.toInt(); "charging" -> 0xFF34A853.toInt(); "food" -> 0xFFF29900.toInt(); "coffee" -> 0xFFA56BFF.toInt(); else -> 0xFF4C8DFF.toInt() }
 

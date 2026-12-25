@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EvStation
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.Star
@@ -258,6 +259,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         for ((label, m) in listOf(L.t("Now") to 0, L.t("+15 min") to 15, L.t("+30 min") to 30, "+1 h" to 60, "+2 h" to 120)) {
             Pill(label, engine.departMin == m, { if (engine.departMin != m) engine.setDeparture(m); openPart = "" })
         }
+        if (engine.hasKey) Pill(com.headunit.launcher.Lang.t("Beste Zeit", "Best time"), openPart == "best", { openPart = "best" })
         Pill(L.t("Arrive by…"), hold, { arriveBy = true; openPart = "" })
     }
     // (the time you'd leave, once it's later than now)
@@ -275,6 +277,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         if (openPart == "leave") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { leavePart() }
+        if (openPart == "best") DepartTimes(engine) { m -> if (engine.departMin != m) engine.setDeparture(m); openPart = "" }
         if (openPart == "stops") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { stopsPart() }
     }
@@ -334,6 +337,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             // paired with your car (Settings > Places & trips): send it there instead of driving it from here
             if (engine.prefs.s(PreferenceKeys.LINK_ROLE, "") == "phone" && engine.prefs.s(PreferenceKeys.LINK_CODE, "").isNotBlank())
                 PanelChip(Icons.Rounded.DirectionsCar, L.t("Send to car"), false) { engine.sendToCar(d) }
+            // (Android Auto asks for it when it's connected next)
+            if (!engine.isCar) PanelChip(Icons.Rounded.DirectionsCar, com.headunit.launcher.Lang.t("Für die Fahrt vormerken", "Keep for the drive"), false) { engine.planForCar() }
             if (flyOn) PanelChip(Icons.Rounded.PlayArrow, L.t("Fly over route"), false) { openPart = ""; engine.flyOver() }
             if (demoOn) PanelChip(Icons.Rounded.DirectionsCar, L.t("Demo"), engine.demoNext) { engine.toggleDemoNext() }
         }
@@ -739,6 +744,7 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "lorrypark" -> Icons.Rounded.LocalShipping
     "camp" -> Icons.Rounded.RvHookup
     "sights" -> Icons.Rounded.AccountBalance
+    "hospital" -> Icons.Rounded.LocalHospital
     "dump" -> Icons.Rounded.WaterDrop
     "lpg" -> Icons.Rounded.PropaneTank
     "places" -> Icons.Rounded.Bookmarks
@@ -751,6 +757,7 @@ private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contai
     "groceries" -> L.t("Groceries"); "toilets" -> L.t("Toilets"); "services" -> L.t("Services"); "lorrypark" -> L.t("Lorry parks")
     "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"
     "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights")
+    "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals")
     "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
 }
 

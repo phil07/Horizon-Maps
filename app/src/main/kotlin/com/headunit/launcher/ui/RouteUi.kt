@@ -552,6 +552,10 @@ fun StopsPanel(engine: NavEngine, modifier: Modifier, onClose: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 10.dp)) { Text(name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
         }
+        if (stops.size >= 2) engine.shortestOrder(stops)?.takeIf { it != stops }?.let { better ->
+            Text(com.headunit.launcher.Lang.t("Kürzeste Reihenfolge", "Shortest order"), color = blue, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.tile).clickable { stops = better }.padding(horizontal = 16.dp, vertical = 10.dp))
+        }
         // the stops, then where you're going, as the list's rows
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             stops.forEachIndexed { i, p ->

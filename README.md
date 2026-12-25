@@ -33,12 +33,16 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🚦 Speed limits and warnings
 - **Several sources vote on the speed limit:** OpenStreetMap, TomTom, HERE, Mapillary, official feeds and other drivers, including limits that only apply at certain times
 - **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
+- **Warnings without a route:** jams, accidents, closures and wrong-way drivers ahead on the road you are on
+- **Emergency card:** road, direction and coordinates to read out, the call and the nearest hospital, on the phone and in Android Auto
 - **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
+- **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
+- **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
 - **Cars with a trailer or caravan** as a vehicle of their own, with the size of both together and 80 or 100 km/h
@@ -96,12 +100,16 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🚦 Tempolimits und Warnungen
 - **Mehrere Quellen stimmen über das Tempolimit ab:** OpenStreetMap, TomTom, HERE, Mapillary, amtliche Dienste und andere Fahrer, auch mit Limits, die nur zu bestimmten Zeiten gelten
 - **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
+- **Warnungen auch ohne Route:** Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße
+- **Notfallkarte:** Straße, Richtung und Koordinaten zum Vorlesen, Notruf und nächstes Krankenhaus, am Handy und in Android Auto
 - **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
+- **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
+- **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
 - **Auto mit Anhänger oder Wohnwagen** als eigener Fahrzeugtyp, mit den Maßen des Gespanns und 80 oder 100 km/h

@@ -1,30 +1,22 @@
 ## Unreleased
 
 ### New
-- Ladestopps zeigen, was es in der Nähe gibt: WC, Essen, Einkaufen und Spielplatz. So wählst du leichter die passende Säule.
-  EN: Charging stops show what is nearby: toilets, food, shops and a playground, so it's easier to pick the right charger.
-- Tipp auf der Routenauswahl, wenn du mit etwas weniger Tempo einen Ladestopp sparst.
-  EN: A tip on the route choice when driving a little slower saves a charging stop.
-- Ladestopp an die App deines Autos senden. Viele Autos wärmen den Akku dann von selbst vor.
-  EN: Send a charging stop to your car's app. Many cars then warm up the battery by themselves.
-- Ladepreise jetzt auch in den Niederlanden.
-  EN: Charging prices in the Netherlands too.
-- Ersteinrichtung: neuer Schritt „Dein Auto“ mit Antrieb, Akku-Widget und Automodell.
-  EN: First setup: a new step, "Your car", with the fuel, the battery widget and the car model.
-- Akku-Widget: Es kann sich auch ohne Android Auto während einer Route aktualisieren (Einstellungen > Tanken und Laden, ab Werk aus).
-  EN: Battery widget: it can refresh during a route without Android Auto too (Settings > Fuel & charging, off by default).
-- Einstellungen: Die am häufigsten gesuchten stehen jetzt gleich oben auf der ersten Seite.
-  EN: Settings: the ones most looked for are now at the top of the first page.
-
-### Improved
-- Akku-Widget: Kommen keine neuen Werte, fragt die App nur noch alle 5 Minuten nach. Das schont das Herstellerkonto.
-  EN: Battery widget: when nothing new comes, the app only asks every 5 minutes, which is easier on the maker's account.
-- Mautpreise: Vignettenpreise für 2027 ergänzt. Preise aus einem früheren Jahr sind jetzt gekennzeichnet.
-  EN: Tolls: vignette prices for 2027 added. Prices from an earlier year now say so.
-- Einstellungen: Vorleseprogramme sagen jetzt, welche Auswahl aktiv ist.
-  EN: Settings: screen readers now say which choice is on.
-- Fehlerbericht: Er enthält jetzt auch Abstürze, die nur in Android Auto passieren. Er bleibt auf deinem Gerät, bis du ihn sendest.
-  EN: Problem report: it now has crashes that only happen in Android Auto too. It stays on your device until you send it.
+- Warnungen ohne Route: Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße. Auf deutschen Autobahnen ohne Schlüssel, sonst mit TomTom-Schlüssel (Einstellungen > Warnungen).
+  EN: Warnings without a route: jams, accidents, closures and wrong-way drivers ahead on your road. On German motorways without a key, elsewhere with a TomTom key (Settings > Alerts).
+- Sprachbefehle gehen jetzt auch in Android Auto, zum Beispiel „Maut vermeiden“ oder „Unfall melden“.
+  EN: Voice commands now work in Android Auto too, such as "avoid tolls" or "report an accident".
+- Gemini und Google Assistant können die App bedienen, soweit sie das in deiner Sprache anbieten.
+  EN: Gemini and Google Assistant can control the app, as far as they offer it in your language.
+- Notfallkarte im Meldemenü, auch im Auto: Straße, Richtung und Koordinaten, Notruf, Standort senden und nächstes Krankenhaus.
+  EN: Emergency card in the report menu, in the car too: road, direction and coordinates, the call, sending where you are, and the nearest hospital.
+- Beste Abfahrtszeit: Balken zeigen, wie lange die Fahrt in den nächsten Stunden dauert (Losfahren > Beste Zeit, mit TomTom-Schlüssel).
+  EN: Best time to leave: bars show how long the trip takes over the next hours (Leave > Best time, with a TomTom key).
+- Mehrere Zwischenstopps lassen sich mit einem Tipp in die kürzeste Reihenfolge bringen.
+  EN: Several stops can be put in the shortest order with one tap.
+- Fahrt vormerken: Android Auto zeigt sie beim nächsten Verbinden.
+  EN: Keep a trip for the drive: Android Auto shows it when it's connected next.
+- Neue Einstellung „Stau meiden“: Die Route mit dem wenigsten Stau kommt zuerst, auch wenn sie etwas länger dauert.
+  EN: New setting "Avoid jams": the route with the least jams comes first, even when it takes a little longer.
 
 ## 1.0.246 — 2026-10-28
 

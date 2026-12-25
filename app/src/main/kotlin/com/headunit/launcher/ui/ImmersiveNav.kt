@@ -1517,6 +1517,11 @@ private fun QuickReportPanel(engine: NavEngine, big: Boolean = false, close: () 
                     maxLines = 2, lineHeight = if (big) 19.sp else 16.sp)
             }
         }
+        var sos by remember { mutableStateOf(false) }
+        if (sos) EmergencyDialog(engine) { sos = false; close() }
+        Text(com.headunit.launcher.Lang.t("Notfall: Standort und Notruf", "Emergency: where I am, and the call"), color = Color.White,
+            fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(Look.TileShape).background(Color(0xFFC62828)).pressClick { sos = true }.padding(14.dp))
         Text(com.headunit.launcher.Lang.t("Fester Blitzer fehlt hier", "A fixed camera is missing here"), color = c.text,
             fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(Look.TileShape).background(c.tile).pressClick { engine.report("fixedcam"); close() }.padding(14.dp))

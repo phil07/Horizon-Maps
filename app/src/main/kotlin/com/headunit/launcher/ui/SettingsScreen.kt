@@ -759,6 +759,8 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Choosing a route")) {
         SToggle(prefs, L.t("Eco routes"), "route_eco", false, if (needsKey) keyNote else L.t("Fuel-efficient instead of fastest"))
         SToggle(prefs, L.t("Prefer simpler routes"), "prefer_simple", true, L.t("When a route is only a minute or so slower but has far fewer turns, it's picked first (labelled Simplest). Off always picks the fastest"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Stau meiden", "Avoid jams"), PreferenceKeys.AVOID_JAMS, false,
+            com.headunit.launcher.Lang.t("Die Route mit dem wenigsten Stau kommt zuerst, auch wenn sie bis zu 15 Minuten länger dauert", "The route with the least jams comes first, even when it takes up to 15 minutes longer"))
         SToggle(prefs, L.t("Prefer main roads"), PreferenceKeys.PREFER_MAIN_ROADS, false,
             L.t("Keeps to main roads rather than residential streets and lanes, even if it takes a few minutes longer (labelled Main roads). Online, it picks the route with the most main roads from those offered; offline car routes favour bigger roads"))
         SToggle(prefs, L.t("Offer faster routes"), "fasterroute", true, if (needsKey) keyNote else null)
@@ -1058,6 +1060,8 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b("incidents", true)) SToggle(prefs, L.t("Police warnings"), PreferenceKeys.POLICE_WARN, true, L.t("Turn off to stop the warning line and voice for police directing traffic. They stay on the map"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Falschfahrer-Meldungen", "Wrong-way driver reports"), PreferenceKeys.WRONG_WAY_REPORTS, true,
             com.headunit.launcher.Lang.t("Alarm bei einer Meldung bis 30 km voraus auf deutschen Autobahnen", "An alarm for a report up to 30 km ahead on German motorways"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Warnen auch ohne Route", "Warn without a route too"), PreferenceKeys.FREE_ALERTS, true,
+            com.headunit.launcher.Lang.t("Stau, Unfälle und Sperrungen voraus auf deiner Straße, vor allem auf Autobahnen", "Jams, accidents and closures ahead on your road, on motorways above all"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Rettungsgasse", "Rescue lane"), PreferenceKeys.RESCUE_LANE, true,
             com.headunit.launcher.Lang.t("Hinweis im Autobahnstau, wo sie Pflicht ist", "A reminder in motorway jams, where it's the law"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Katastrophen- und Hochwasserwarnungen", "Disaster and flood warnings"), PreferenceKeys.CIVIL_WARN, true,

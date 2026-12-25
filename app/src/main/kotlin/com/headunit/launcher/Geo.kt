@@ -42,7 +42,9 @@ private val HOUSE_NUMBER_STREET = Regex("^\\d+[a-z]?(?:[-/]\\d+[a-z]?)?\\s+\\p{L
 
 /** A live incident. [mag]: how much it holds traffic up, 0 unknown, 1 minor, 2 moderate, 3 major (TomTom's magnitude / Mapbox's impact). */
 /** [ends]: [pts] are only its two ends, with no line between. [way]: for a single point, which way it is for (degrees), or -1. */
-class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0, val ends: Boolean = false, val way: Int = -1)
+class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0, val ends: Boolean = false, val way: Int = -1,
+    /** The numbers of its road ("A7 E45"), where the service says. */
+    val road: String = "")
 class Lane(val dirs: List<String>, val follow: String?)
 class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>)
 
@@ -911,7 +913,8 @@ object TomTomRest {
                     else -> pr.optString("iconCategory").let { if (it.isNotEmpty() && !it[0].isDigit()) it else "other" }
                 }
                 // (a closure whose description says it's only a lane)
-                out += Incident(pr.optString("id"), if (cat == "roadClosed" && ev.contains("lane", true)) "laneClosed" else cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3))
+                out += Incident(pr.optString("id"), if (cat == "roadClosed" && ev.contains("lane", true)) "laneClosed" else cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3),
+                    road = pr.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).joinToString(" ") { a.optString(it) } }.orEmpty())
             } catch (e: Exception) { /* skip bad entry */ }
         }
         return out

@@ -340,6 +340,8 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // "mute", "report an accident", "avoid tolls" said to Gemini or Google Assistant: for the car's screen when it's connected
+        if (i?.data?.scheme == VoiceActions.SCHEME) { i.dataString?.let { VoiceActions.run(RouteSync.car() ?: engine, it) }; return }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true

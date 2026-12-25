@@ -108,6 +108,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="horizonnav" android:host="cloud" />
             </intent-filter>
+            <!-- "mute", "report an accident", "avoid tolls" ... from Gemini / Google Assistant (VoiceActions) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="geo.action" />
+            </intent-filter>
             <!-- "navigate to ..." and "add a stop at ..." from Gemini / Google Assistant on the phone -->
             <intent-filter>
                 <action android:name="android.intent.action.NAVIGATE" />
