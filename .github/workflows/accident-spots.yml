@@ -1,0 +1,32 @@
+# Once a month: the places in Germany where serious accidents keep happening, from the statistical offices' accident atlas (dl-de/by-2-0),
+# cut down to one small table (tools/accident_spots.py) in the "app" release, where the app gets it from. The atlas has a new year every summer.
+name: Accident spots
+
+on:
+  schedule:
+    - cron: "41 2 9 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  germany:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          base=https://www.opengeodata.nrw.de/produkte/transport_verkehr/unfallatlas
+          files=""
+          for y in $(seq $(($(date +%Y) - 1)) -1 2020); do
+            [ "$(echo $files | wc -w)" -lt 3 ] || break
+            if curl -fsSL --retry 3 -o "$y.zip" "$base/Unfallorte${y}_EPSG25832_CSV.zip"; then files="$files $y.zip"; else rm -f "$y.zip"; fi
+          done
+          echo "years:$files"
+          [ "$(echo $files | wc -w)" -eq 3 ]
+          python3 tools/accident_spots.py accident_spots.tsv $files
+          ls -l accident_spots.tsv
+          gh release upload app accident_spots.tsv --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
