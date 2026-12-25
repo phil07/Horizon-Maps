@@ -36,7 +36,7 @@ internal class BorderWatch(private val n: NavEngine) {
         if (r == null) { countries = emptyList(); needed = Vignettes(); return }
         n.scope.launch {
             val (cs, v) = withContext(Dispatchers.Default) { try { Countries.along(r) to Vignette.along(r) } catch (e: Exception) { softFail(e); emptyList<Countries.Part>() to Vignettes() } }
-            if (lookedAt === r) { countries = cs; needed = v; knownFor = r; n.heavy.looked(r, cs, v) }
+            if (lookedAt === r) { countries = cs; needed = v; knownFor = r; n.heavy.looked(r, cs, v); n.bridges.looked(r, cs); n.webcams.looked(r, cs) }
             if (!v.none) { val p = withContext(Dispatchers.IO) { TollPrices.load(n.ctx) }; prices = if (Vehicle.motorbike || Vehicle.heavy) null else p }
             // (asked for on the route choice only: not again for every new way found on the road)
             if (lookedAt === r && n.previewing && n.online()) { val sum = withContext(Dispatchers.IO) { TollPrices.hereTotal(n.prefs, r) }; if (lookedAt === r) hereToll = sum }

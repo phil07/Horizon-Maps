@@ -60,6 +60,11 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Meteoalarm (abschaltbar) | Unwetterwarnungen in der Schweiz, in Slowenien und Teilen Frankreichs | Nur der Abruf der Datei des Landes, ohne deine Position |
 | Autobahn GmbH des Bundes | Baustellen, Sperrungen, Warnungen, Falschfahrer und Baustellen-Tempolimits auf deutschen Autobahnen | Welche Autobahn (z. B. „A3“), ohne deine Position |
 | NDW (Niederlande) | Verkehrsmeldungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
+| NDW (Niederlande) (abschaltbar) | Geplante Brückenöffnungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
+| MobiData BW und Vlaams Verkeerscentrum (Belgien) (abschaltbar) | Baustellen, Sperrungen und Verkehrsmeldungen in Baden-Württemberg und Flandern | Nur der Abruf der Dateien, wenn du dort unterwegs bist; keine Position |
+| OpenHolidays API | Schulferien: ob Schulwarnungen und bestimmte Tempolimits gelten | Nur Land und Tag; das Bundesland bestimmt das Handy selbst, keine Position |
+| GitHub (GitHub Inc., USA), Unfallschwerpunkte (abschaltbar; Daten: Unfallatlas der Statistischen Ämter) | Hinweis vor Unfallschwerpunkten in Deutschland | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
+| Open Data Hub Südtirol und Autostrada del Brennero (Italien) | Webcams an der A22, wenn deine Route dort entlangführt | Nur der Abruf der Liste und der Bilder, die du öffnest; keine Position |
 | Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
 | Warnportal des Bundes, warnung.bund.de (abschaltbar) | Katastrophen- und Hochwasserwarnungen in Deutschland | Nur der Abruf der Dateien, keine Position |
 | Wikipedia (nur bei der Suche nach Sehenswertem) | Sehenswürdigkeiten | Ein Punkt in deiner Nähe oder bis zu vier Punkte der Route |

@@ -14,13 +14,13 @@ internal object ConditionalLimit {
     private const val MPH = 0.44704
     private val DAYS = listOf("su", "mo", "tu", "we", "th", "fr", "sa")   // Calendar.DAY_OF_WEEK - 1
 
-    fun at(cond: String, country: String, now: Calendar, wet: Boolean = false): Double? {
+    fun at(cond: String, country: String, now: Calendar, wet: Boolean = false, holidays: Boolean = SchoolHolidays.now): Double? {
         for (rule in splitTop(cond)) {
             val at = rule.indexOf('@'); if (at < 0) continue
             val value = rule.substring(0, at).trim().lowercase()
             var c = rule.substring(at + 1).trim()
             if (c.startsWith("(") && c.endsWith(")")) c = c.substring(1, c.length - 1).trim()
-            if (c.isEmpty() || !applies(c.lowercase(), now, wet)) continue
+            if (c.isEmpty() || !applies(c.lowercase(), now, wet, holidays)) continue
             if (value == "none") return -1.0
             val m = Regex("^(\\d+)\\s*(mph|km/h|kmh|kph)?$").find(value) ?: continue
             val n = m.groupValues[1].toDouble()
@@ -62,28 +62,29 @@ internal object ConditionalLimit {
     }
 
     /** Whether the condition (lower case, without the brackets) holds now for a car. */
-    internal fun applies(c: String, now: Calendar, wet: Boolean): Boolean {
+    internal fun applies(c: String, now: Calendar, wet: Boolean, holidays: Boolean = false): Boolean {
         // conditions joined with AND must all hold
-        if (c.contains(" and ")) return c.split(" and ").all { applies(it.trim(), now, wet) }
+        if (c.contains(" and ")) return c.split(" and ").all { applies(it.trim(), now, wet, holidays) }
         if (c == "wet") return wet
         // vehicles other than a car, or by weight, length, axle load, trailer…: not for a car
         val vehicle = listOf("weight", "hgv", "goods", "trailer", "length", "axleload", "width", "height", "bus", "caravan", "snowmobile", "maxweight", "agricultural")
         if (vehicle.any { c.contains(it) }) return false
         if (c in setOf("snow", "fog", "winter", "summer", "flashing", "signal")) return false
-        return opening(c, now)
+        return opening(c, now, holidays)
     }
 
     /**
      * A simple opening-hours expression: "22:00-06:00", "Mo-Fr 07:00-17:00", "Mo,We 7:00-9:00,15:00-17:00", "Sa,Su",
-     * "Mo-Fr 07:00-17:00; SH off" (the school-holiday part is ignored: no holiday calendar here, so it applies on school days
-     * and holidays alike, the safer way round). Several parts separated by ";" or "," between day groups: any one can match.
+     * "Mo-Fr 07:00-17:00; SH off" (with [holidays], the school holidays are on: it doesn't apply then; not known, it
+     * applies on school days and holidays alike, the safer way round). Several parts separated by ";" or "," between day groups: any one can match.
      */
-    internal fun opening(c: String, now: Calendar): Boolean {
+    internal fun opening(c: String, now: Calendar, holidays: Boolean = false): Boolean {
+        if (holidays && c.split(';').any { it.trim().endsWith(" off") && Regex("\\bsh\\b").containsMatchIn(it) }) return false
         val parts = c.split(';').map { it.trim() }.filter { it.isNotEmpty() && !it.endsWith(" off") && it != "off" }
         if (parts.isEmpty()) return false
         var understood = false
         for (p in parts) {
-            val r = part(p, now) ?: continue
+            val r = part(p, now, holidays) ?: continue
             understood = true
             if (r) return true
         }
@@ -92,10 +93,10 @@ internal object ConditionalLimit {
     }
 
     /** One part ("Mo-Fr 07:00-17:00"): true/false, or null when it isn't understood. */
-    private fun part(p0: String, now: Calendar): Boolean? {
+    private fun part(p0: String, now: Calendar, holidays: Boolean): Boolean? {
         var p = p0.trim()
-        // "SH" / "PH" alone: no holiday calendar, so not applied
-        if (p == "sh" || p == "ph") return false
+        // "SH" / "PH" alone: that is in the holidays only
+        if (p == "sh" || p == "ph") return holidays && p == "sh"
         // ("sa,su,ph 08:00-20:00": without the comma it leaves behind)
         p = p.replace(Regex("\\b(ph|sh)\\b,?"), "").replace(Regex(",(?=\\s|$)"), "").trim().trimStart(',').trim()
         val tokens = p.split(Regex("\\s+")).filter { it.isNotEmpty() }

@@ -609,6 +609,7 @@ internal fun borderLines(engine: NavEngine): List<String> = listOfNotNull(
     engine.borders.vignettes.takeIf { !it.none }?.let { com.headunit.launcher.Vignette.summary(it, engine.borders.prices) },
     engine.borders.hereToll?.takeIf { it > 0.0 }?.let { com.headunit.launcher.Lang.t("Maut auf der Strecke: ca. ", "Tolls on the way: about ") + com.headunit.launcher.TollPrices.money(it, "EUR") +
         (if (com.headunit.launcher.Vehicle.trailer) com.headunit.launcher.Lang.t(" (ohne Anhänger)", " (without the trailer)") else "") },
+    engine.bridges.line(),
 ) + engine.heavy.lines()
 
 /** Route options row: [borderLines]. */

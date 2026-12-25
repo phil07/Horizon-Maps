@@ -721,6 +721,9 @@ internal object PreferenceKeys {
     const val VIGNETTE_WARN = "vignettewarn"
     const val BORDER_NOTE = "bordernote"
     const val HOLIDAY_HINT = "holidayhint"
+    /** Bridges in the Netherlands that open for ships, and places in Germany where serious accidents keep happening. */
+    const val BRIDGES = "bridgeopenings"
+    const val ACCIDENT_SPOTS = "accidentspots"
     /** Sharing the trip as a live link: on or off, the name the page shows, and a random ID for the server. */
     const val TRIP_LIVE = "triplive"
     const val TRIP_NAME = "tripname"

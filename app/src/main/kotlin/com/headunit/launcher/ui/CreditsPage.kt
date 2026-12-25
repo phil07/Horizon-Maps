@@ -120,9 +120,11 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         "Bundesamt für Bevölkerungsschutz und Katastrophenhilfe (warnung.bund.de), Länderübergreifendes Hochwasserportal, Die Autobahn GmbH des Bundes, WSV Pegelonline (DL-DE Zero 2.0), Wikipedia (CC BY-SA 4.0), MobiData BW")
                     SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
                         onClick = { openLink(ctx, "https://meteoalarm.org") })
-                    SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date")
+                    SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date, OpenHolidays API (ODbL)")
                     SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD. " + com.headunit.launcher.Lang.t("Lkw-Stellplätze: Toll Collect GmbH", "Lorry bays: Toll Collect GmbH"))
-                    SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain)")
+                    SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain), Straßenbauverwaltung Baden-Württemberg / Landesmeldestelle Baden-Württemberg / MobiData BW (dl-de/by-2-0), Agentschap Wegen en Verkeer / Vlaams Verkeerscentrum (Gratis Open Data Licentie Vlaanderen)")
+                    SItem(com.headunit.launcher.Lang.t("Unfallschwerpunkte", "Accident black spots"), "Statistische Ämter des Bundes und der Länder, Unfallatlas (dl-de/by-2-0), " + com.headunit.launcher.Lang.t("zusammengefasst", "summarised"), onClick = { openLink(ctx, "https://unfallatlas.statistikportal.de") })
+                    SItem("Webcams", "Autostrada del Brennero S.p.A., Open Data Hub South Tyrol (CC0)")
                     SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
                 }
                 for (f in files) {

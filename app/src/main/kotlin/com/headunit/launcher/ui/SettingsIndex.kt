@@ -219,6 +219,8 @@ private val allSettingsIndex = listOf(
     SettingRef("Roadworks and incidents", "", "Hazards", 7),
     SettingRef("Roadworks warnings", "The warning line and voice for roadworks", "Hazards", 7),
     SettingRef("Police warnings", "The warning line and voice for police directing traffic", "Hazards", 7),
+    SettingRef("Accident black spots", "Unfallschwerpunkte, Unfallatlas, gefährliche Stellen", "Hazards", 7),
+    SettingRef("Bridge openings", "Brückenöffnungen, Niederlande, Zugbrücke, Schiffe", "Hazards", 7),
     SettingRef("Warn without a route too", "Warnen auch ohne Route, Stau, Unfall, Sperrung", "Hazards", 7),
     SettingRef("Wrong-way driver reports", "Falschfahrer-Meldungen auf der Autobahn", "Hazards", 7),
     SettingRef("Rescue lane", "Rettungsgasse im Stau", "Hazards", 7),

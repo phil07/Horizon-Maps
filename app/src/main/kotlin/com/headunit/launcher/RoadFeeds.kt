@@ -1,32 +1,36 @@
 package com.headunit.launcher
 
-import android.util.Xml
-import java.util.zip.GZIPInputStream
 import org.xmlpull.v1.XmlPullParser
 
 /** A country's official live traffic file: everything inside a box (call off the main thread). */
 internal interface RoadFeed {
-    fun near(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): List<Incident>
+    fun near(ctx: android.content.Context, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double): List<Incident>
 
     companion object {
         /** The feed for where you are, or null. */
         fun at(country: String, p: LL): RoadFeed? = when {
             country.equals("ES", true) || (country.isBlank() && DgtIncidents.inSpain(p)) -> DgtIncidents
             country.equals("NL", true) -> NdwIncidents
+            country.equals("DE", true) && p in BwRoads.AREA -> BwRoads
+            country.equals("BE", true) -> FlandersRoads
             else -> null
         }
 
         /** Whether an incident comes from one of the official sources, not from TomTom or the route. */
-        fun official(i: Incident) = i.id.startsWith("dgt-") || i.id.startsWith("ndw-") || i.id.startsWith("ab-")
+        fun official(i: Incident) = i.id.startsWith("dgt-") || quietSource(i)
 
-        /** Germany's and the Netherlands' official roadworks are many: on the map and as the line on the turn card, without a pop-up or voice. */
-        fun quiet(i: Incident) = (i.id.startsWith("ndw-") || i.id.startsWith("ab-")) && i.cat in WORKS
+        /** Germany's, Belgium's and the Netherlands' official roadworks are many: on the map and as the line on the turn card, without a pop-up or voice. */
+        fun quiet(i: Incident) = quietSource(i) && i.cat in WORKS
+        private fun quietSource(i: Incident) = SOURCES.any { i.id.startsWith(it) }
+        private val SOURCES = listOf("ndw-", "ab-", "bw-", "be-")
         private val WORKS = setOf("roadWorks", "laneClosed")
 
         /** The official ones that [others] (TomTom's or the route's) don't have already, so nothing is said twice. */
         fun withoutDuplicates(official: List<Incident>, others: List<Incident>): List<Incident> = official.filter { d ->
             // (two services start the same roadworks at different places)
-            val reach = if (quiet(d)) 1500.0 else 100.0
+            // (and a motorway's accident is placed by the state's traffic centre somewhere else than by the motorway company)
+            val twice = d.id.startsWith("bw-i-") && Autobahn.roadOf(d.road) != null
+            val reach = if (quiet(d)) 1500.0 else if (twice) 3000.0 else 100.0
             others.none { o -> o.pts.isNotEmpty() && (reach == 100.0 || o.cat == d.cat) && Geo.dist(o.pts.first(), d.pts.first()) < reach }
         }
     }
@@ -37,34 +41,10 @@ internal interface RoadFeed {
  * broken-down vehicles, jams, closures and roadworks, one small DATEX II file.
  */
 internal object NdwIncidents : RoadFeed {
-    private const val FILE = "https://opendata.ndw.nu/actueel_beeld.xml.gz"
-    private const val KEEP_MS = 5 * 60_000L
-    private var kept: List<Incident> = emptyList()
-    private var at = 0L
+    private val live = LiveFile("https://opendata.ndw.nu/actueel_beeld.xml.gz", 5 * 60_000L, gz = true) { p, now -> parse(p, now) }
 
-    override fun near(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) =
-        all().filter { i -> i.pts.any { it.lat in minLat..maxLat && it.lon in minLon..maxLon } }
-
-    @Synchronized
-    private fun all(): List<Incident> {
-        val now = System.currentTimeMillis()
-        if (now - at !in 0..KEEP_MS) {
-            at = now
-            try { kept = fetch() } catch (e: Exception) { softFail(e) }   // (what we had stays)
-        }
-        return kept
-    }
-
-    private fun fetch(): List<Incident> {
-        Net.check()
-        val c = java.net.URL(FILE).openConnection() as java.net.HttpURLConnection
-        try {
-            c.connectTimeout = 15_000; c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")
-            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
-            return GZIPInputStream(c.inputStream).use { s -> parse(Xml.newPullParser().apply { setInput(s, "UTF-8") }, System.currentTimeMillis()) }
-        } finally { c.disconnect() }
-    }
+    override fun near(ctx: android.content.Context, minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) =
+        live.get().filter { i -> i.pts.any { it.lat in minLat..maxLat && it.lon in minLon..maxLon } }
 
     private class Rec(val type: String, val id: String) {
         val pts = ArrayList<LL>(); var lat: Double? = null
@@ -101,8 +81,8 @@ internal object NdwIncidents : RoadFeed {
                     val v = text().split(Regex("\\s+")).mapNotNull { it.toDoubleOrNull() }
                     if (v.size >= 2) { r.pts.clear(); for (i in 0 until v.size / 2) r.pts += LL(v[2 * i], v[2 * i + 1]) }
                 }
-                "overallStartTime" -> r.start = time(text())
-                "overallEndTime" -> r.end = time(text())
+                "overallStartTime" -> r.start = Datex.time(text())
+                "overallEndTime" -> r.end = Datex.time(text())
                 "causeType" -> if (r.cause.isEmpty()) r.cause = text()
                 "roadOrCarriagewayOrLaneManagementType" -> if (r.lane.isEmpty()) r.lane = text()
                 "vehicleObstructionType" -> if (r.vehicle.isEmpty()) r.vehicle = text()
@@ -113,8 +93,6 @@ internal object NdwIncidents : RoadFeed {
 
     private fun attr(p: XmlPullParser, local: String): String =
         (0 until p.attributeCount).firstOrNull { p.getAttributeName(it).substringAfter(':') == local }?.let { p.getAttributeValue(it) }.orEmpty()
-
-    private fun time(s: String): Long = try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) { 0L }
 
     private fun incident(r: Rec, now: Long): Incident? {
         if (r.pts.isEmpty() || r.start > now || (r.end in 1..now)) return null

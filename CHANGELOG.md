@@ -1,12 +1,18 @@
 ## Unreleased
 
 ### New
-- Karte für den Beifahrer: „Karte hier zeigen“ zeigt auf dem Handy jetzt wirklich eine Karte, während Android Auto läuft. Sie ist einfacher gezeichnet und braucht mehr Akku.
-  EN: A map for your passenger: "Show the map here" now really shows a map on the phone while Android Auto is running. It is drawn more simply and uses more battery.
+- Baustellen, Sperrungen und Meldungen auch in Baden-Württemberg abseits der Autobahn und in Flandern.
+  EN: Roadworks, closures and incidents in Baden-Württemberg away from the motorways too, and in Flanders.
+- Niederlande: Hinweis, wenn eine Brücke auf deiner Route bei der Ankunft wahrscheinlich für Schiffe offen ist.
+  EN: Netherlands: a note when a bridge on your route is likely to be open for ships as you get there.
+- Kurzer Hinweis vor Unfallschwerpunkten in Deutschland. Abschalten kannst du ihn unter Einstellungen > Warnungen.
+  EN: A short note before accident black spots in Germany. You can switch it off in Settings > Alerts.
+- Webcams an der Brennerautobahn (A22) in der Routenauswahl, solange du stehst.
+  EN: Webcams on the Brenner motorway (A22) on the route choice, while you're standing.
 
 ### Improved
-- Deine Autos: Jedes Auto behält jetzt auch seine Anzeige in Android Auto, also Größen, Kartenpositionen sowie Tag und Nacht.
-  EN: Your cars: each car now keeps its Android Auto display too: sizes, card positions, and day and night.
+- Schulferien werden berücksichtigt: keine Schulwarnungen in den Ferien, und Tempolimits mit dem Zusatz „außer in den Schulferien“ stimmen jetzt.
+  EN: School holidays are taken into account: no school warnings while they're on, and speed limits "except in the school holidays" are now right.
 
 ## 1.0.246 — 2026-10-28
 

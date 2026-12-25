@@ -35,6 +35,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
 - **Warnings without a route:** jams, accidents, closures and wrong-way drivers ahead on the road you are on
 - **Emergency card:** road, direction and coordinates to read out, the call and the nearest hospital, on the phone and in Android Auto
+- **More official roadworks and closures:** in Baden-Württemberg away from the motorways too, and in Flanders
+- **Accident black spots in Germany:** a short note before places with several serious accidents in three years
+- **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
 - **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 
@@ -53,6 +56,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Rules for big vehicles:** how a motorhome over 3.5 t pays tolls abroad, driving bans and a driving time clock for lorries, free lorry bays at German motorways, side wind, car parks that are too low, and roads closed to motorcycles
 - **Motorway rest areas in Germany** with their room for cars and lorries, toilets, showers and food
 - **Sights** nearby or along the way, from Wikipedia, and the water level of big rivers in Germany on a place's card
+- **Bridges in the Netherlands:** a warning when a bridge on your route is likely to be open for ships as you get there
+- **Webcams on the Brenner motorway** (A22) in the route options, while you're standing
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -104,6 +109,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
 - **Warnungen auch ohne Route:** Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße
 - **Notfallkarte:** Straße, Richtung und Koordinaten zum Vorlesen, Notruf und nächstes Krankenhaus, am Handy und in Android Auto
+- **Mehr amtliche Baustellen und Sperrungen:** in Baden-Württemberg auch abseits der Autobahn und in Flandern
+- **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren
+- **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
 - **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 
@@ -122,6 +130,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Regeln für große Fahrzeuge:** womit ein Wohnmobil über 3,5 t im Ausland Maut zahlt, Fahrverbote und Lenkzeit-Uhr für Lkw, freie Lkw-Stellplätze an deutschen Autobahnen, Seitenwind, zu niedrige Parkhäuser und für Motorräder gesperrte Straßen
 - **Rastplätze an deutschen Autobahnen** mit Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie
 - **Sehenswertes** in der Nähe oder entlang der Route aus Wikipedia, dazu der Pegelstand großer Flüsse in Deutschland auf der Ortskarte
+- **Brücken in den Niederlanden:** eine Warnung, wenn eine Brücke auf deiner Route bei der Ankunft wahrscheinlich für Schiffe offen ist
+- **Webcams an der Brennerautobahn** (A22) in den Routenoptionen, solange du stehst
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
@@ -262,6 +272,7 @@ No account, no ads and no tracking. The original project runs a small server for
 | Wikipedia (only when you look for sights) | A point near you, or up to four along your route | Sights |
 | Pegelonline (WSV) | Which river gauge is asked for, when one is near a place you open | Water levels (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, rest areas, wrong-way drivers and speed limits |
+| MobiData BW, Verkeerscentrum (Flanders), OpenHolidays, Open Data Hub | Nothing about you, or only the country | Roadworks and closures, school holidays, webcams on the Brenner motorway |
 | The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
 | Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers and charging prices, for electric cars |
 | MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |

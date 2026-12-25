@@ -41,6 +41,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     internal val garageMap = GarageMap(this)
     internal val borders = BorderWatch(this)
     internal val heavy = HeavyWatch(this)
+    internal val bridges = BridgeWatch(this)
+    internal val webcams = RouteWebcams(this)
+    private val accidentSpots = AccidentSpots(this)
     internal val pace = TripPace(this)
     private val holidays = HolidayNote(this)
     internal val tripShare = TripShare(this)
@@ -4876,7 +4879,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { motorways.checkRescueLane(p, onFastRoad) { jamHere(p.pos) } } catch (e: Exception) { softFail(e) }
         try { fuelRange.check(p) } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
-        try { borders.check(p); heavy.check(p) } catch (e: Exception) { softFail(e) }
+        try { borders.check(p); heavy.check(p); bridges.check(); accidentSpots.check(p) } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         try { ev.staleCheck() } catch (e: Exception) { softFail(e) }
@@ -6200,6 +6203,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             try { updateRoadInfo(p); trackParking(p) } catch (e: Exception) { android.util.Log.w("NavEngine", "road info failed", e) }
             try { checkArea(p.pos) } catch (e: Exception) { }
             try { areaIncidents(p.pos) } catch (e: Exception) { }
+            if (simMode == 0) SchoolHolidays.look(this, p.pos)
             if (simMode == 0 && (route == null || previewing) && !quiet()) try { motorways.checkFree(p, roadNow, nearReported) } catch (e: Exception) { softFail(e) }
             if (shortRoute) try { completeShortRoute() } catch (e: Exception) { }
         }
@@ -7713,7 +7717,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val got = withContext(Dispatchers.IO) {
                 val tt = if (hasKey) try { TomTomRest.incidents(apiKey, pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { null } else emptyList()
                 // Spain's and the Netherlands' official incidents too (free, no key needed)
-                val dg = if (feed != null) try { feed.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
+                val dg = if (feed != null) try { feed.near(ctx, pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat) } catch (e: Exception) { emptyList() } else emptyList()
                 // the closures, roadworks and queues from the original project's storage, nearest first (RoadEvents.kt)
                 val own = if (hz) RoadEvents.near(pos.lon - dLon, pos.lat - dLat, pos.lon + dLon, pos.lat + dLat, route = false).sortedBy { i -> i.pts.minOf { Geo.dist(it, pos) } } else emptyList()
                 if (tt == null && dg.isEmpty()) null else (tt ?: emptyList()) to dg + RoadFeed.withoutDuplicates(own, dg)   // (the Netherlands are in both)
@@ -7804,8 +7808,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             minLat = min(minLat, q.lat); maxLat = max(maxLat, q.lat); minLon = min(minLon, q.lon); maxLon = max(maxLon, q.lon)
                         }
                         if (!any) emptyList() else {
-                            val dg = (if (feed != null) try { feed.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()) +
-                                (if (autobahn) motorways.incidents(r, progress) else emptyList())
+                            val ab = if (autobahn) motorways.incidents(r, progress) else emptyList()
+                            val dg = ab + RoadFeed.withoutDuplicates((if (feed != null) try { feed.near(ctx, minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01) } catch (e: Exception) { emptyList() } else emptyList()), ab)
                             val base = when {
                                 hz -> RoadEvents.near(minLon - 0.01, minLat - 0.01, maxLon + 0.01, maxLat + 0.01, route = true).let { RoadEvents.beside(it, r.pts, r.cum, progress - 200, progress + 40_000) }
                                 fromRoute -> r.incidents

@@ -1074,6 +1074,10 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Amtliche Warnungen in Deutschland auf der Strecke der nächsten Stunde, etwa Großbrand, Gefahrstoffe oder Hochwasser", "Official warnings in Germany on the way of the next hour, such as big fires, hazardous substances or floods"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Unwetterwarnungen", "Severe weather warnings"), PreferenceKeys.WEATHER_WARN, true,
             com.headunit.launcher.Lang.t("Amtliche Warnungen für die nächste Stunde der Route: Deutschland, Österreich, Schweiz, Slowenien und Teile Frankreichs", "Official warnings for the next hour of the route: Germany, Austria, Switzerland, Slovenia and parts of France"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Unfallschwerpunkte", "Accident black spots"), PreferenceKeys.ACCIDENT_SPOTS, true,
+            com.headunit.launcher.Lang.t("Kurzer Hinweis ohne Ansage vor Stellen in Deutschland, an denen es in 3 Jahren mehrere schwere Unfälle gab. Auf dem Motorrad zählen auch Motorradunfälle", "A short note without a voice before places in Germany with several serious accidents in 3 years. On a motorcycle, motorcycle accidents count too"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Brückenöffnungen", "Bridge openings"), PreferenceKeys.BRIDGES, true,
+            com.headunit.launcher.Lang.t("In den Niederlanden: wenn eine Brücke auf der Route wahrscheinlich gerade für Schiffe offen ist", "In the Netherlands: when a bridge on the route is likely to be open for ships as you get there"))
         SToggle(prefs, L.t("Wrong-way warning"), "wrongway", true, L.t("If you turn the wrong way into a one-way street"), sign = "wrongway")
         SToggle(prefs, L.t("Speed bumps"), "bumps", true, sign = "bump")
         SToggle(prefs, L.t("Sharp bends"), PreferenceKeys.BEND_WARN, true, L.t("Bends that need slowing for are striped yellow on the route, with a warning and a comfortable speed before each"), sign = "bend")

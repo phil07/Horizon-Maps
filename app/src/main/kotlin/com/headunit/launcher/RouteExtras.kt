@@ -412,8 +412,9 @@ object RouteExtras {
         return if (e - s in 400.0..60_000.0) AvgOnRoute(d, s, e) else null
     }
 
-    /** True on weekday school-run times (term dates are not known, so holidays are included). */
-    fun schoolTime(now: Long): Boolean {
+    /** True on weekday school-run times, outside the school holidays where they're known. */
+    fun schoolTime(now: Long, holidays: Boolean = SchoolHolidays.now): Boolean {
+        if (holidays) return false
         val c = java.util.Calendar.getInstance().apply { timeInMillis = now }
         val d = c.get(java.util.Calendar.DAY_OF_WEEK)
         if (d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY) return false
