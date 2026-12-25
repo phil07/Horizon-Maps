@@ -625,9 +625,9 @@ object TomTomRest {
             "$hd$lang&sectionType=traffic&sectionType=lanes"
         if (!quick) {
         // the Orbis fallback cannot take areas to avoid, so it is only used for ordinary requests
-        // (nor a lorry's size: a lorry gets no route rather than a car's one under a low bridge)
+        // (nor a lorry's or a motorhome's size: they get no route rather than a car's one under a low bridge)
         // (nor for the toll-free route: it can't be told to keep off toll roads, so its route could have them)
-        if (avoidJson == null && !Vehicle.lorry && !noToll) {
+        if (avoidJson == null && !Vehicle.sized && !noToll) {
             if (dep.isNotEmpty()) attempts += "$base$dep&sectionType=traffic"
             attempts += "$base&traffic=live&sectionType=traffic"
             attempts += base

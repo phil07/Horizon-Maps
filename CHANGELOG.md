@@ -1,20 +1,10 @@
 ## Unreleased
 
-### New
-- Das Wohnmobil ist als Fahrzeug zurück (Einstellungen > Routen und Fahrzeug): mit Höhe, Breite, Länge, Gewicht und Achslast in 100-kg-Schritten. Routen meiden zu niedrige, zu schmale und zu schwache Strecken, Lkw-Fahrverbote gelten nicht.
-  EN: The motorhome is back as a vehicle (Settings > Routes & vehicle): with height, width, length, weight and axle weight in steps of 100 kg. Routes avoid ways that are too low, too narrow or too weak, and lorry bans don't apply.
-- Stellplätze, Ver- und Entsorgung und Autogas finden, in der Nähe und entlang der Route, wenn ein Wohnmobil eingestellt ist.
-  EN: Find pitches, water & waste and LPG, nearby and along the route, with a motorhome set.
-
-### Improved
-- Lkw und Wohnmobil: Die App warnt jetzt auch vor Straßen mit zu niedriger Achslast. Beim Lkw lässt sich die Achslast ab 1 t einstellen.
-  EN: Lorry and motorhome: the app now also warns about roads with too low an axle weight limit. For a lorry the axle weight can be set from 1 t.
-
 ### Fixed
-- Sicherungen aus älteren Versionen lassen sich wieder einspielen, mit Wohnmobil-Maßen und GPX-Fahrten. Die Verbindung zum Akku-Widget bleibt dabei erhalten.
-  EN: Backups from older versions can be restored again, with motorhome sizes and GPX tracks. The link to the battery widget stays as it is.
-- Mehrere Autos: Der Verbrauch eines Autos aus einer früheren App-Version wurde bei jedem Autowechsel erneut umgerechnet. Das passiert nicht mehr.
-  EN: Several cars: the consumption of a car from an earlier version of the app was converted again each time you switched cars. That no longer happens.
+- Mehrere Fahrzeuge: Ein Lkw aus einer früheren App-Version behält beim Wechsel die eingestellten Maße.
+  EN: Several vehicles: a lorry from an earlier version of the app keeps the sizes you set when you switch to it.
+- Wohnmobil: Es wird keine Online-Route mehr angezeigt, bei der die Maße nicht berücksichtigt werden konnten.
+  EN: Motorhome: an online route that couldn't take its size into account is no longer shown.
 
 ## 1.0.246 — 2026-10-28
 

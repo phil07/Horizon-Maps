@@ -54,6 +54,13 @@ class VehicleProfilesTest {
         assertEquals(once, again); assertFalse(again.single().full)
     }
 
+    @Test fun aLorryAlreadyConvertedKeepsTheSizesSetSince() {
+        // (as the versions before the motorhome came back kept it: no sizes of its own, so switching to it must not bring any)
+        val c = VehicleProfiles.read("""[{"id":"car1","name":"MAN","bt":[],"data":{"vehicle":"lorry"},"v":1}]""").single()
+        assertEquals(mapOf(PreferenceKeys.VEHICLE to "lorry"), c.data)
+        assertTrue(changes(c, emptyList(), PreferenceKeys.VEHICLE to "lorry", PreferenceKeys.LORRY_HEIGHT to "400").isEmpty())
+    }
+
     @Test fun todaysCarsAreReadAsWritten() {
         val c = car("a", PreferenceKeys.EV_LEARN to "false", PreferenceKeys.EV_LEARNED to "1,2")
         assertEquals(listOf(c), VehicleProfiles.read(VehicleProfiles.write(listOf(c))))

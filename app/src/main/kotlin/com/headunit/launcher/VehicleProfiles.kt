@@ -35,12 +35,12 @@ object VehicleProfiles {
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
             val bt = o.optJSONArray("bt") ?: JSONArray(); val d = o.optJSONObject("data") ?: JSONObject()
-            // (1, or none: a car of the app from before as it was; 2: every setting of today; 3: one from before, brought up to date)
+            // (none: a car of the app from before as it was; 2: every setting of today; 1 or 3: one from before, brought up to date)
             val v = o.optInt("v"); val full = v == 2
             val data = d.keys().asSequence().associateWith { d.getString(it) }
             // (a car of the app from before has the names and units of then)
             Car(o.getString("id"), o.getString("name"), (0 until bt.length()).map { bt.getString(it) },
-                (if (v >= 2) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full)
+                (if (v >= 1) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full)
         }
     } catch (e: Exception) { emptyList() }
 
