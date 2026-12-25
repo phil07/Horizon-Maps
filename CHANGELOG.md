@@ -1,18 +1,22 @@
 ## Unreleased
 
 ### New
-- Baustellen, Sperrungen und Meldungen auch in Baden-Württemberg abseits der Autobahn und in Flandern.
-  EN: Roadworks, closures and incidents in Baden-Württemberg away from the motorways too, and in Flanders.
-- Niederlande: Hinweis, wenn eine Brücke auf deiner Route bei der Ankunft wahrscheinlich für Schiffe offen ist.
-  EN: Netherlands: a note when a bridge on your route is likely to be open for ships as you get there.
-- Kurzer Hinweis vor Unfallschwerpunkten in Deutschland. Abschalten kannst du ihn unter Einstellungen > Warnungen.
-  EN: A short note before accident black spots in Germany. You can switch it off in Settings > Alerts.
-- Webcams an der Brennerautobahn (A22) in der Routenauswahl, solange du stehst.
-  EN: Webcams on the Brenner motorway (A22) on the route choice, while you're standing.
-
-### Improved
-- Schulferien werden berücksichtigt: keine Schulwarnungen in den Ferien, und Tempolimits mit dem Zusatz „außer in den Schulferien“ stimmen jetzt.
-  EN: School holidays are taken into account: no school warnings while they're on, and speed limits "except in the school holidays" are now right.
+- Straßen selbst sperren: Halte auf der Karte auf eine Straße und tippe auf „Straße sperren“. Deine Routen meiden sie dann, auf Zeit oder dauerhaft.
+  EN: Shut roads off yourself: hold on a road on the map and tap "Shut the road off". Your routes then keep off it, for a while or for good.
+- Park+Ride: Die Ortskarte zeigt Parkplätze vor der Stadt mit Bus oder Bahn ab dort und deiner Ankunftszeit.
+  EN: Park+Ride: a place's card shows car parks outside the town, with the bus or train from there and when you arrive.
+- Straßenfoto und Bewertungen zu einem Ort, sofern es dort welche gibt.
+  EN: A street photo and reviews of a place, where there are any.
+- Kartenfehler direkt an OpenStreetMap melden, ohne Konto.
+  EN: Report map mistakes straight to OpenStreetMap, with no account.
+- Anzeige für die Windschutzscheibe: nächste Abbiegung, Tempo und Limit gespiegelt. Du findest sie während der Fahrt im Menü unter „Scheibe“.
+  EN: Windscreen display: the next turn, speed and limit mirrored. It's in the menu while driving, under "Windscreen".
+- Gespeicherte Orte auf mehreren Geräten über deine eigene Nextcloud oder einen WebDAV-Speicher. Einrichten unter Einstellungen > Orte und Fahrten.
+  EN: Saved places on several devices through your own Nextcloud or WebDAV storage. Set it up in Settings > Places & trips.
+- Plus Codes in der Suche, zum Beispiel „4HPG+X6 München“.
+  EN: Plus codes in the search, for example "4HPG+X6 München".
+- Android Auto: eigene Größe für die Routenauswahl.
+  EN: Android Auto: a size of its own for the route choice.
 
 ## 1.0.246 — 2026-10-28
 

@@ -747,6 +747,18 @@ internal object PreferenceKeys {
     const val TTS_VOICE = "ttsvoice"
     /** Favourites' tags, by position (JSON). */
     const val FAV_TAGS = "favtags"
+    /** Roads shut off by yourself ([RoadBlocks]). */
+    const val ROAD_BLOCKS = "roadblocks"
+    /** Saved places on several devices ([PlacesSync]): the WebDAV address, the user and the app password (stored encrypted). */
+    const val SYNC_URL = "syncurl"
+    const val SYNC_USER = "syncuser"
+    const val SYNC_PASS = "syncpass"
+    /** Reviews from Mangrove on a place's card. */
+    const val RATINGS = "ratings"
+    /** The windscreen display's picture is mirrored. */
+    const val HUD_MIRROR = "hudmirror"
+    /** The route choice's own size on the car's screen, on top of the card size. */
+    const val CAR_ROUTE_SIZE = "carroutesize"
     /** The app's own accent colour (hex), or "" for the usual one. */
     const val ACCENT_COLOUR = "accentcolour"
     /** The map lighter or darker by night and by day, -50 .. 50. */
@@ -821,7 +833,7 @@ class Prefs(ctx: Context) {
         val SEALED_KEYS = setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
-            PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY,
+            PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY, PreferenceKeys.SYNC_PASS,
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */

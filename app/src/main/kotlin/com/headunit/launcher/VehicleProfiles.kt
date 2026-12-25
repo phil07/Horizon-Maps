@@ -17,7 +17,7 @@ object VehicleProfiles {
         PreferenceKeys.EV_DRIVES)
 
     /** How Android Auto looks on a car's own screen: each radio has another size and shape (Andreas, issue 4). */
-    private val SCREEN = listOf(PreferenceKeys.CARSCALE, PreferenceKeys.CAR_CARD_SIZE, PreferenceKeys.CAR_TURN_ARROW, PreferenceKeys.CAR_TURN_WIDTH, PreferenceKeys.CAR_TURN_HEIGHT,
+    private val SCREEN = listOf(PreferenceKeys.CARSCALE, PreferenceKeys.CAR_CARD_SIZE, PreferenceKeys.CAR_ROUTE_SIZE, PreferenceKeys.CAR_TURN_ARROW, PreferenceKeys.CAR_TURN_WIDTH, PreferenceKeys.CAR_TURN_HEIGHT,
         PreferenceKeys.CAR_TURN_AT_SCALE, PreferenceKeys.CAR_TEXT_SIZE, PreferenceKeys.CAR_SPEED_SIZE, PreferenceKeys.CAR_LIMIT_SIZE, PreferenceKeys.CAR_BUTTON_SIZE,
         PreferenceKeys.CAR_ARROW_SIZE, PreferenceKeys.CAR_BAR_HEIGHT, PreferenceKeys.CAR_ROAD_NAME_SIZE, PreferenceKeys.CAR_TRIP_BTN_SIZE, PreferenceKeys.CAR_TRIP_POS,
         PreferenceKeys.CAR_SPLIT_TRIP, PreferenceKeys.SPEED_POS_CAR, PreferenceKeys.CAR_SPEED_SIDE, PreferenceKeys.CAR_SPEED_STYLE, PreferenceKeys.CARTHEME, PreferenceKeys.TILT_CAR,

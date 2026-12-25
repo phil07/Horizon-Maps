@@ -58,6 +58,11 @@ To work, the app sends requests to these services. A request contains only what 
 - **School holidays (OpenHolidays API):** the app asks whether it is school holidays in the country you are in. Only the country and the day are sent; the phone works out the state itself. Your IP address is seen.
 - **Accident black spots (GitHub; can be switched off):** a table for Germany that is the same for everyone (data: the statistical offices' accident atlas), downloaded about once a month. No position is sent.
 - **Webcams on the Brenner motorway (Open Data Hub South Tyrol, Autostrada del Brennero, Italy):** when a route goes along the A22, the app downloads the list of its cameras, and the pictures once you open them. Your IP address is seen; not your position.
+- **Panoramax (panoramax.xyz and its members' servers), only when you tap "Street photo":** it receives an area of about 90 m around the place you opened, and your IP address. With your own Mapillary token, Mapillary is asked after it.
+- **Transitous (transitous.org), only when you tap "Park+Ride":** it receives up to three car parks, your destination and the time, and your IP address; not your position.
+- **Mangrove (Open Reviews Association; can be switched off):** reviews on a place's card. It receives an area of about 200 m around a named place you open, and your IP address.
+- **OpenStreetMap notes, only when you send one:** the place and the text you write. Both become public, without your name.
+- **Your own WebDAV storage (for example Nextcloud), only when you set it up:** Home, Work, your places and favourites are kept there as one file. The password is stored encrypted on the device.
 - **HERE, only with your own key:** speed limits and the tolls of a route. For speed limits it receives your last few positions (up to five), for the tolls the start, the end and up to 20 points of the route you choose, and each time the key and your IP address. The tolls can be switched off in Settings.
 - **Mapillary (Meta, USA), only with your own token:** speed limits from signs on street photos. It receives an area of about 2 km around you, the token and your IP address.
 - **DGT (Spain):** when you are in Spain, the app downloads the DGT's public file of live traffic incidents (nap.dgt.es). It is the same file for everyone: no position or other information about you is sent.

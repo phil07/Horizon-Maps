@@ -58,6 +58,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Sights** nearby or along the way, from Wikipedia, and the water level of big rivers in Germany on a place's card
 - **Bridges in the Netherlands:** a warning when a bridge on your route is likely to be open for ships as you get there
 - **Webcams on the Brenner motorway** (A22) in the route options, while you're standing
+- **Roads you shut off yourself:** hold on a road and your routes keep off it, for a day, some months or for good
+- **Plus codes** in the search, also short ones with a town, worked out on the device
+- **Report map mistakes** to OpenStreetMap straight from the map, with no account
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -66,6 +69,10 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth
 - **A map for your passenger:** the phone can show its own map while Android Auto shows one too
 - **Car parks with free spaces** on the map (Germany and nearby cities), and a parking timer that reminds you in time for the walk back
+- **Park and ride:** car parks outside the town on your way in, with the bus or train from there and when you arrive
+- **Street photo and reviews of a place** from open sources (Panoramax, Mangrove), where there are any
+- **Windscreen display:** the next turn, speed and limit mirrored, for the phone lying under the windscreen at night
+- **The same saved places on several devices,** through your own Nextcloud or another WebDAV storage
 - **Range on the tank** for petrol and diesel cars that give their fuel level over Android Auto
 - **Trip log as PDF or table,** with business trips marked
 
@@ -132,6 +139,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Sehenswertes** in der Nähe oder entlang der Route aus Wikipedia, dazu der Pegelstand großer Flüsse in Deutschland auf der Ortskarte
 - **Brücken in den Niederlanden:** eine Warnung, wenn eine Brücke auf deiner Route bei der Ankunft wahrscheinlich für Schiffe offen ist
 - **Webcams an der Brennerautobahn** (A22) in den Routenoptionen, solange du stehst
+- **Straßen selbst sperren:** Halte auf eine Straße, und deine Routen meiden sie, für einen Tag, ein paar Monate oder dauerhaft
+- **Plus Codes** in der Suche, auch kurze mit Ortsnamen, direkt auf dem Gerät ausgerechnet
+- **Kartenfehler melden:** direkt von der Karte an OpenStreetMap, ohne Konto
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
@@ -140,6 +150,10 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos
 - **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
+- **Park+Ride:** Parkplätze vor der Stadt auf deinem Weg, mit Bus oder Bahn ab dort und deiner Ankunftszeit
+- **Straßenfoto und Bewertungen zu einem Ort** aus offenen Quellen (Panoramax, Mangrove), sofern es dort welche gibt
+- **Anzeige für die Windschutzscheibe:** nächste Abbiegung, Tempo und Limit gespiegelt, wenn das Handy nachts unter der Scheibe liegt
+- **Dieselben Orte auf mehreren Geräten** über deine eigene Nextcloud oder einen anderen WebDAV-Speicher
 - **Reichweite des Tanks** für Benziner und Diesel, die ihren Tankstand über Android Auto melden
 - **Fahrtenliste als PDF oder Tabelle,** mit markierten Geschäftsfahrten
 
@@ -273,6 +287,10 @@ No account, no ads and no tracking. The original project runs a small server for
 | Pegelonline (WSV) | Which river gauge is asked for, when one is near a place you open | Water levels (can be switched off) |
 | Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, rest areas, wrong-way drivers and speed limits |
 | MobiData BW, Verkeerscentrum (Flanders), OpenHolidays, Open Data Hub | Nothing about you, or only the country | Roadworks and closures, school holidays, webcams on the Brenner motorway |
+| Panoramax, Transitous (only when you ask) | The place you opened; Transitous also the car parks near it and the time | A street photo, connections for park and ride |
+| Mangrove | The area of about 200 m around a named place you open | Reviews (can be switched off) |
+| OpenStreetMap notes (only when you send one) | The place and your text, public | Map mistakes |
+| Your own WebDAV storage (only when you set it up) | Your saved places | The same places on several devices |
 | The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
 | Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers and charging prices, for electric cars |
 | MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |

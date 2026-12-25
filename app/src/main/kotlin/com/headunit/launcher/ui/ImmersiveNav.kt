@@ -2,6 +2,7 @@ package com.headunit.launcher.ui
 
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Flip
 import com.headunit.launcher.L
 
 import androidx.activity.compose.BackHandler
@@ -1616,6 +1617,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                     TileSpec(Icons.Rounded.DoNotDisturbOn, L.t("Avoid road"), Warn, { engine.avoidRoadAhead(); close() }),
                     TileSpec(Icons.Rounded.Route, L.t("Overview"), c.accent, { engine.overview(); close() }),
                     TileSpec(Icons.Rounded.Share, L.t("Share ETA"), Good, { shareEta(); close() }),
+                    TileSpec(Icons.Rounded.Flip, com.headunit.launcher.Lang.t("Scheibe", "Windscreen"), c.accent, { engine.hudOpen = true; close() }),
                 ) + if (engine.tripShare.url == null) emptyList() else listOf(
                     TileSpec(Icons.Rounded.Close, com.headunit.launcher.Lang.t("Teilen beenden", "Stop sharing"), Bad, { engine.tripShare.stop(); close() }),
                 ))

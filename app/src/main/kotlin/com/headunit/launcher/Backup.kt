@@ -54,6 +54,7 @@ object Backup {
         keepWidgets(o, EvWidget.widgetId(prefs), VehicleProfiles.widgets(prefs))
         // the settings are checked in full before any are changed (Prefs.importJson); tracks only after that check has passed
         val n = prefs.importJson(o.toString())
+        PlacesSync.forget(ctx)
         // (what is held in memory, the battery widget and what was learned about the car, is read again)
         android.os.Handler(android.os.Looper.getMainLooper()).post { VehicleProfiles.restored(prefs) }
         var t = 0

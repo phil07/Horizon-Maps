@@ -10,7 +10,10 @@ import java.io.IOException
 object Http {
     private val UA get() = "HorizonNav/${BuildConfig.VERSION_NAME} (Android navigation app)"
 
-    class Reply(val code: Int, val body: String) { val ok: Boolean get() = code in 200..299 }
+    /** For services that ask who is calling and where to complain: the app's name and its public page. */
+    val CONTACT: Map<String, String> get() = mapOf("User-Agent" to "HorizonNav/${BuildConfig.VERSION_NAME} (Android; +https://github.com/${BuildConfig.UPDATE_REPO})")
+
+    class Reply(val code: Int, val body: String, val etag: String = "") { val ok: Boolean get() = code in 200..299 }
 
     /**
      * Sends the request and returns the status and the reply's text, whatever the status. Throws an IOException when there is no
@@ -43,7 +46,7 @@ object Http {
             }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
-            return Reply(code, stream?.use { readCapped(it, maxBytes) }.orEmpty())
+            return Reply(code, stream?.use { readCapped(it, maxBytes) }.orEmpty(), c.getHeaderField("ETag").orEmpty())
         } catch (e: IOException) {
             NetHealth.note(e, what)
             throw e

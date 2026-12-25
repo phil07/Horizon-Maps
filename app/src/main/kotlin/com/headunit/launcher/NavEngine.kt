@@ -2887,6 +2887,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (q.length < 2) { results = emptyList(); return }
         val near = fix?.pos ?: map.center()
         searchJob = scope.launch {
+            if (PlusCode.find(q) != null) { val at = plusCode(q, near); if (at != null) { results = listOf(at); return@launch } }
             // with signal it always searches online (TomTom, Mapbox, or OpenStreetMap with neither); with none, the downloaded names
             if (!online()) {
                 val local = offlineMatches(q, near)
@@ -2970,9 +2971,20 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return pcs + others
     }
 
+    /** The place a plus code in [q] stands for ([PlusCode]); a short one near the town written with it, or near here without one. */
+    private suspend fun plusCode(q: String, near: LL?): Place? {
+        val c = PlusCode.find(q) ?: return null
+        val by = if (!c.short || c.town.length < 2) near else {
+            val found = if (online()) try { withContext(Dispatchers.IO) { netGeocode("", c.town, near) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
+            (found?.firstOrNull() ?: offlineMatches(c.town, near).firstOrNull())?.pos ?: return null
+        }
+        return PlusCode.at(c, by)?.let { Place("Plus Code ${c.text}", c.town, it) }
+    }
+
     /** Search used by the stops editor: the same sources as the search box, returned instead of shown. */
     suspend fun findPlaces(q: String): List<Place> {
         val near = fix?.pos ?: map.center()
+        plusCode(q, near)?.let { return listOf(it) }
         if (!online()) return offlineMatches(q, near)
         val shops = shopsJob(q, near, typed = false)
         return withShops(shops, q, near, findNamed(q, near))
@@ -3368,7 +3380,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (newTrip) studdedBoxes.clear()
         val rects = ArrayList<Pair<LL, LL>>(sessionAvoid + studdedBoxes)
         val rings = ArrayList<List<LL>>()
+        // the roads shut off by yourself that this trip could come past
+        val blocks = RoadBlocks.near(RoadBlocks.active(prefs), listOfNotNull(from) + via.map { it.pos } + listOfNotNull(to)).map { RoadBlocks.box(it) }
+        rects += blocks.take(RoadBlocks.ONLINE)
         for (b in rects) rings += ring(b)
+        for (b in blocks.drop(RoadBlocks.ONLINE).take(20)) rings += ring(b)
         // Avoid only full-road closures matched to this route, never every closure in the surrounding 7 km.
         // Use short segment rectangles instead of one large bounding box, which can accidentally block parallel roads.
         val closedPts = ArrayList<LL>()
@@ -3534,6 +3550,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     // ---- round trips ([RoundTrip]) ----
     fun canPlan(): Boolean = hasOnline || OfflineRouter.installed(ctx) || roadsHere()
+    /** The windscreen display (HudScreen.kt) is open. */
+    var hudOpen by mutableStateOf(false)
     /** The page to ask for one is open. */
     var tourOpen by mutableStateOf(false)
 
@@ -7495,6 +7513,21 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
+    /** Shuts off the road at the place held on ([RoadBlocks]) for [days], or for good (0). A route over it is planned again. */
+    fun blockRoad(p: LL, name: String, days: Int) {
+        RoadBlocks.add(prefs, RoadBlocks.Block(p, name, if (days == 0) 0L else System.currentTimeMillis() + days * 86_400_000L))
+        toast(Lang.t("Straße gesperrt. Aufheben kannst du das unter Einstellungen > Routen", "Road shut off. You can undo that in Settings > Routes"), 5000)
+        blocksChanged()
+        val r = route ?: return; val d = dest ?: return
+        if (r.pts.indices.any { i -> i > 0 && r.cum[i] >= curProgress && Geo.segDist(p, r.pts[i - 1], r.pts[i]) < 25.0 }) startRoute(d, if (previewing) departMin else 0, true, startNow = !previewing)
+    }
+
+    /** The marks on the map, as the list is now. */
+    fun blocksChanged() = pushHazards(hzProgress)
+
+    /** Seconds by car from here, for the park and ride choice; below 0 when it can't be worked out. Blocking. */
+    internal fun driveSecs(to: LL): Double = try { previewEta(to) } catch (e: Exception) { softFail(e); -1.0 }
+
     /** The drive to [to] for the preview: from the downloaded map if there is one, else one quick route request; -1 if neither. */
     private fun previewEta(to: LL): Double {
         val from = fix?.pos ?: return -1.0
@@ -7702,6 +7735,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Looks them up for about 7 km round you, every 5 minutes, or sooner once you've gone 4 km. */
     private fun areaIncidents(pos: LL) {
+        // (the roads shut off by yourself are on the map with or without any of the sources below)
+        if (hazardSig == 0) pushHazards(hzProgress)
         val feed = roadFeed(pos); val hz = eventsOn(pos)
         if ((!hasKey && feed == null && !hz) || !prefs.b(PreferenceKeys.INCIDENTS, true) || !prefs.b(PreferenceKeys.HAZARD_ICONS, true) || simMode != 0) {
             if (nearIncidents.isNotEmpty()) { nearIncidents = emptyList(); pushHazards(hzProgress) }
@@ -7735,6 +7770,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val list = ArrayList<Pair<LL, Int>>()
         if (prefs.b(PreferenceKeys.HAZARD_ICONS, true)) {
             for (r in reportsActive()) list += r.pos to reportIcon(r.kind)
+            for (b in RoadBlocks.active(prefs)) list += b.pos to 2
             // other drivers' reports (already grouped and capped, see sharedTick)
             list.addAll(sharedMarkers)
             val shown = HashSet<String>()

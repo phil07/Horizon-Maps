@@ -373,6 +373,8 @@ class MainActivity : ComponentActivity() {
         if (!locOffAsked && hasLocation()) window.decorView.postDelayed({ askLocationOn() }, 1500L)
         // the daily automatic backup, if it's on and due (a minute in, once the start's heavy work is done; its own thread)
         window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) try { Backup.maybeRun(applicationContext, engine.prefs) } catch (e: Throwable) { } }, 60_000L)
+        // the saved places as the other devices have them (PlacesSync.kt)
+        window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) { val ctx = applicationContext; val p = engine.prefs; Thread { PlacesSync.maybe(ctx, p, leaving = false) }.start() } }, 8_000L)
     }
 
     private var locOffAsked = false
@@ -415,6 +417,7 @@ class MainActivity : ComponentActivity() {
             val now = android.os.SystemClock.elapsedRealtime()
             if (homeScreenAt == 0L || now - homeScreenAt > 600_000L) { homeScreenAt = now; PlacesWidget.refresh(ctx, p) } else PlacesWidget.show(ctx, p)
             CalendarTrips.check(ctx, p)
+            PlacesSync.maybe(ctx, p, leaving = true)
         }.start()
     }
 

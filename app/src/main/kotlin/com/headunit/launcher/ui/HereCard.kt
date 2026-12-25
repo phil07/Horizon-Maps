@@ -3,6 +3,7 @@ package com.headunit.launcher.ui
 import com.headunit.launcher.L
 
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Language
@@ -200,6 +201,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.EvStation, "ABRP", c.text) { com.headunit.launcher.Abrp.open(engine, h.place) }
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.DirectionsCar, com.headunit.launcher.Lang.t("Ans Auto", "To the car"), c.text) { com.headunit.launcher.CarApp.send(ctx, h.place) }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
+                HereMoreActions(engine, h, dropped)
             }
             naming?.let { cur ->
                 fun keep() {
@@ -238,6 +240,12 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.WaterLevels.at(ctx, h.place.pos) }
                 }
                 water?.let { DetailLine(Icons.Rounded.WaterDrop, it) }
+                // what people wrote about it (PlaceRatings.kt)
+                val rating by androidx.compose.runtime.produceState<String?>(null, h.place) {
+                    if (!dropped && engine.prefs.b(com.headunit.launcher.PreferenceKeys.RATINGS, true) && engine.online())
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.PlaceRatings.at(h.place.pos, h.place.name)?.text() }
+                }
+                rating?.let { DetailLine(Icons.Rounded.RateReview, "$it (Mangrove)") }
                 if (h.charger.isNotBlank()) HighlightLine(Icons.Rounded.EvStation, Color(0xFF34A853), L.t("Charger"), h.charger)
                 h.garage?.label()?.takeIf { it.isNotBlank() }?.let { HighlightLine(Icons.Rounded.LocalParking, Color(h.garage.colour()), L.t("Car park"), it) }
                 if (h.fuelPrice.isNotBlank()) HighlightLine(Icons.Rounded.LocalGasStation, Color(0xFFEA4335), L.t("Fuel"), h.fuelPrice)
@@ -249,7 +257,7 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
 }
 
 @Composable
-private fun RoundAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+internal fun RoundAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     val c = LocalVw.current
     // a chip: the picture and its word side by side (still a good size to tap: 40 dp high)
     Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile).pressClick(onClick).padding(horizontal = 12.dp),

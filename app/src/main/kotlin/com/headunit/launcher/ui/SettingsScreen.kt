@@ -595,6 +595,8 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
         SToggle(prefs, com.headunit.launcher.Lang.t("Pegelstände", "Water levels"), PreferenceKeys.WATER_LEVELS, true,
             com.headunit.launcher.Lang.t("Wasserstand großer Flüsse in Deutschland auf der Ortskarte, wenn ein Pegel in der Nähe ist", "The level of big rivers in Germany on a place's card, when a gauge is close by"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Bewertungen", "Reviews"), PreferenceKeys.RATINGS, true,
+            com.headunit.launcher.Lang.t("Sterne und Meinungen auf der Ortskarte, aus dem offenen Verzeichnis Mangrove. Bisher gibt es sie nur für wenige Orte", "Stars and opinions on a place's card, from the open directory Mangrove. Only a few places have any so far"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), PreferenceKeys.GARAGES_MAP, true,
             com.headunit.launcher.Lang.t("Parkhäuser mit ihren freien Plätzen, sobald die Karte nah genug ist. Live vor allem in Baden-Württemberg und einigen Städten wie Dresden, Hamburg, Nürnberg, Basel und Zürich; grau: nur die Größe ist bekannt",
                 "Car parks with their free spaces once the map is close enough. Live mostly in Baden-Württemberg and some cities such as Dresden, Hamburg, Nuremberg, Basel and Zurich; grey: only the size is known"))
@@ -707,6 +709,7 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
     val keyNote = L.t("Online routes need your API key")
     VehicleGroup(prefs, engine.imperial)
     VehiclesGroup(prefs)
+    RoadBlocksGroup(engine)
     SGroup(L.t("Avoid"), footer = L.t("Changes apply to the next route you plan. \"Avoid this road\" on the map only lasts for that trip.")) {
         SToggle(prefs, L.t("Avoid toll roads"), "avoid_toll", false, if (prefs.b(PreferenceKeys.AVOID_TOLL, false)) L.t("Everywhere") else null)
         // ...or only in some countries: a route that would use a toll road in one of them is planned without toll roads
@@ -1342,6 +1345,7 @@ private fun PlacesSection(engine: NavEngine) {
         }
         if (favs.size > 1) SItem(L.t("Remove every favourite")) { SButton(L.t("Remove all"), danger = true) { pl.clearFavourites() } }
     }
+    PlacesSyncGroup(engine.prefs)
     // (the Home and Work buttons under the search bar, in the app and on Android Auto: each can be left off)
     // everything about the area under the search bar in one place (it was spread over four groups)
     SGroup(L.t("Under the search bar"), footer = L.t("On this screen and on Android Auto. Your Home and Work places are kept either way.")) {
@@ -1877,10 +1881,12 @@ private fun AndroidAutoSection(prefs: Prefs) {
         var carAdvanced by rememberSaveable { mutableStateOf(false) }
         SItem(L.t("Advanced car-screen sizes"), L.t("Fine-tune individual elements independently")) {
             // (in the app's colour with the number it opens: plain grey it looked like a label and was missed, by email)
-            SButton(if (carAdvanced) L.t("Hide") else L.t("Show {0} more", 9), primary = !carAdvanced, icon = androidx.compose.material.icons.Icons.Rounded.Tune) { carAdvanced = !carAdvanced }
+            SButton(if (carAdvanced) L.t("Hide") else L.t("Show {0} more", 10), primary = !carAdvanced, icon = androidx.compose.material.icons.Icons.Rounded.Tune) { carAdvanced = !carAdvanced }
         }
         if (carAdvanced) {
             SSlider(L.t("Card size"), prefs.i(PreferenceKeys.CAR_CARD_SIZE, 100).toFloat(), 70f..150f, "%", sub = L.t("Turn, trip and route cards"), steps = 16, reset = 100f) { prefs.put(PreferenceKeys.CAR_CARD_SIZE, it) }
+            SSlider(com.headunit.launcher.Lang.t("Routenauswahl", "Route choice"), prefs.i(PreferenceKeys.CAR_ROUTE_SIZE, 100).toFloat(), 60f..150f, "%",
+                sub = com.headunit.launcher.Lang.t("Die Karte mit den Routen vor der Fahrt und die anderen Wege, zusätzlich zur Kartengröße darüber", "The card with the routes before you set off and the other ways, on top of the card size above"), steps = 17, reset = 100f) { prefs.put(PreferenceKeys.CAR_ROUTE_SIZE, it) }
             SSlider(L.t("Turn arrow size"), prefs.i(PreferenceKeys.CAR_TURN_ARROW, 100).toFloat(), 80f..200f, "%", sub = L.t("The arrow on the turn card, on its own"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_ARROW, it); pinTurnCard(prefs) }
             SSlider(L.t("Turn card width"), prefs.i(PreferenceKeys.CAR_TURN_WIDTH, 100).toFloat(), 60f..130f, "%", sub = L.t("How far the turn card reaches across the map"), steps = 13, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_WIDTH, it); pinTurnCard(prefs) }
             SSlider(L.t("Turn card height"), prefs.i(PreferenceKeys.CAR_TURN_HEIGHT, 100).toFloat(), 70f..130f, "%", sub = L.t("The room above and below the writing"), steps = 11, reset = 100f) { prefs.put(PreferenceKeys.CAR_TURN_HEIGHT, it); pinTurnCard(prefs) }

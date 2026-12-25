@@ -942,12 +942,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (on a wide screen that isn't very wide, a slim column down the left, so the routes on the map can be seen beside it:
         // across the bottom, with the routes side by side, it covered nearly the whole of a short screen)
         val previewSide = !portrait && maxWidth < 1120.dp
-        if (previewing && previewSide) Box(Modifier.align(Alignment.BottomStart).padding(start = left, top = top, bottom = bottom).width(minOf(300.dp, maxWidth * 0.42f) * cardScale)) {
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { CarRoutePreview(engine, side = true) }
+        val routeScale = cardScale * engine.prefs.i(PreferenceKeys.CAR_ROUTE_SIZE, 100).coerceIn(60, 150) / 100f
+        if (previewing && previewSide) Box(Modifier.align(Alignment.BottomStart).padding(start = left, top = top, bottom = bottom).width(minOf(300.dp, maxWidth * 0.42f) * routeScale)) {
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * routeScale, dens.fontScale)) { CarRoutePreview(engine, side = true) }
         }
         if (previewing && !previewSide) Box(Modifier.align(Alignment.BottomCenter).padding(start = left, end = if (portrait) rightBottom else rightTop, bottom = bottom)) {
-            // ("Card size" covers the route cards too)
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale, dens.fontScale)) { CarRoutePreview(engine) }
+            // ("Card size" covers the route cards too, and they have a size of their own on top)
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * routeScale, dens.fontScale)) { CarRoutePreview(engine) }
         }
 
         // working out a route: a small spinner at the top, as in the app
@@ -974,7 +975,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             // then shrink further on narrow or short displays so it doesn't cover the map.
             val routesFit = minOf(1f, maxWidth.value / 520f, room.value / 460f).coerceIn(0.68f, 1f)
             Box(Modifier.align(Alignment.TopEnd).padding(end = insR + 8.dp, top = boxTop, bottom = bottom)) {
-                CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale * routesFit, dens.fontScale)) {
+                CompositionLocalProvider(LocalDensity provides Density(dens.density * routeScale * routesFit, dens.fontScale)) {
                     RoutesBox(engine, Modifier.heightIn(max = room), maxH = room)
                 }
             }

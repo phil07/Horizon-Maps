@@ -65,6 +65,11 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | OpenHolidays API | Schulferien: ob Schulwarnungen und bestimmte Tempolimits gelten | Nur Land und Tag; das Bundesland bestimmt das Handy selbst, keine Position |
 | GitHub (GitHub Inc., USA), Unfallschwerpunkte (abschaltbar; Daten: Unfallatlas der Statistischen Ämter) | Hinweis vor Unfallschwerpunkten in Deutschland | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
 | Open Data Hub Südtirol und Autostrada del Brennero (Italien) | Webcams an der A22, wenn deine Route dort entlangführt | Nur der Abruf der Liste und der Bilder, die du öffnest; keine Position |
+| Panoramax (panoramax.xyz und die Server seiner Teilnehmer; nur auf Tippen) | Straßenfoto eines Ortes | Ein Ausschnitt von etwa 90 m um den geöffneten Ort. Mit eigenem Mapillary-Token wird danach auch Mapillary gefragt |
+| Transitous (transitous.org; nur auf Tippen) | Bus- und Bahnverbindungen bei Park+Ride | Bis zu drei Parkplätze, das Ziel und die Uhrzeit; nicht deine Position |
+| Mangrove (Open Reviews Association; abschaltbar) | Bewertungen auf der Ortskarte | Ein Ausschnitt von etwa 200 m um einen Ort mit Namen, den du öffnest |
+| OpenStreetMap-Hinweise (openstreetmap.org; nur wenn du einen sendest) | Kartenfehler melden | Die Stelle und dein Text. Beides wird öffentlich, ohne deinen Namen |
+| Dein eigener WebDAV-Speicher, zum Beispiel Nextcloud (nur wenn du ihn einrichtest) | Gespeicherte Orte auf mehreren Geräten | Zuhause, Arbeit, eigene Orte und Favoriten sowie deine Anmeldung bei diesem Speicher. Das Passwort liegt verschlüsselt auf dem Gerät |
 | Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
 | Warnportal des Bundes, warnung.bund.de (abschaltbar) | Katastrophen- und Hochwasserwarnungen in Deutschland | Nur der Abruf der Dateien, keine Position |
 | Wikipedia (nur bei der Suche nach Sehenswertem) | Sehenswürdigkeiten | Ein Punkt in deiner Nähe oder bis zu vier Punkte der Route |

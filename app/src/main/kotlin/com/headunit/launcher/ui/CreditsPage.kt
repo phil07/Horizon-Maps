@@ -124,6 +124,8 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                     SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD. " + com.headunit.launcher.Lang.t("Lkw-Stellplätze: Toll Collect GmbH", "Lorry bays: Toll Collect GmbH"))
                     SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain), Straßenbauverwaltung Baden-Württemberg / Landesmeldestelle Baden-Württemberg / MobiData BW (dl-de/by-2-0), Agentschap Wegen en Verkeer / Vlaams Verkeerscentrum (Gratis Open Data Licentie Vlaanderen)")
                     SItem(com.headunit.launcher.Lang.t("Unfallschwerpunkte", "Accident black spots"), "Statistische Ämter des Bundes und der Länder, Unfallatlas (dl-de/by-2-0), " + com.headunit.launcher.Lang.t("zusammengefasst", "summarised"), onClick = { openLink(ctx, "https://unfallatlas.statistikportal.de") })
+                    SItem(com.headunit.launcher.Lang.t("Fahrplan für Park+Ride", "Timetables for park and ride"), "Transitous, transitous.org/sources", onClick = { openLink(ctx, "https://transitous.org/sources/") })
+                    SItem(com.headunit.launcher.Lang.t("Straßenfotos und Bewertungen", "Street photos and reviews"), "Panoramax (Licence Ouverte 2.0, CC BY-SA 4.0), Mapillary (CC BY-SA 4.0), Mangrove (CC BY 4.0)")
                     SItem("Webcams", "Autostrada del Brennero S.p.A., Open Data Hub South Tyrol (CC0)")
                     SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
                 }
