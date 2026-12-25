@@ -373,6 +373,14 @@ class MainActivity : ComponentActivity() {
         if (!locOffAsked && hasLocation()) window.decorView.postDelayed({ askLocationOn() }, 1500L)
         // the daily automatic backup, if it's on and due (a minute in, once the start's heavy work is done; its own thread)
         window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) try { Backup.maybeRun(applicationContext, engine.prefs) } catch (e: Throwable) { } }, 60_000L)
+        // (from before the keys in a backup were locked: they stay out of it until there's a password, said once)
+        window.decorView.postDelayed({
+            val p = engine.prefs
+            if (!isFinishing && !isDestroyed && p.b(PreferenceKeys.BACKUP_KEYS, false) && !Backup.keysReady(p) && !guiding() && !p.b(PreferenceKeys.BACKUP_PASS_TOLD, false)) {
+                p.put(PreferenceKeys.BACKUP_PASS_TOLD, true)
+                engine.toast(Lang.t("Deine API-Schlüssel kommen erst wieder in die Sicherung, wenn du unter Einstellungen > Info und Sicherung ein Passwort festlegst", "Your API keys only go into the backup again once you set a password in Settings > About & backup"), 9000)
+            }
+        }, 20_000L)
         // the saved places as the other devices have them (PlacesSync.kt)
         window.decorView.postDelayed({ if (!isFinishing && !isDestroyed) { val ctx = applicationContext; val p = engine.prefs; Thread { PlacesSync.maybe(ctx, p, leaving = false) }.start() } }, 8_000L)
     }

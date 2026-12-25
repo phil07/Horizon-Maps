@@ -2059,11 +2059,17 @@ private fun AboutSection(prefs: Prefs, engine: NavEngine) {
             mainH.post { android.widget.Toast.makeText(ctx, if (ok) L.t("Backup saved") else L.t("Could not save the backup"), android.widget.Toast.LENGTH_SHORT).show() }
         }.start()
     }
+    var lockedKeys by remember { mutableStateOf<String?>(null) }
+    lockedKeys?.let { UnlockKeysDialog(prefs, it) { lockedKeys = null } }
     val restoreFrom: (android.net.Uri?) -> Unit = { uri ->
         if (uri != null) Thread {
             val msg = try {
                 val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val (n, t) = com.headunit.launcher.Backup.restore(ctx, prefs, text)
+                com.headunit.launcher.Backup.lockedKeys(text)?.let { locked ->
+                    // (the same password as here opens them by itself, else it's asked for)
+                    try { com.headunit.launcher.KeyBackup.restore(prefs, locked, prefs.s(PreferenceKeys.BACKUP_PASS, "")) } catch (e: Exception) { mainH.post { lockedKeys = locked } }
+                }
                 L.t("Restored {0} settings", n) + (if (t > 0) " · " + L.t("{0} GPX tracks", t) else "")
             } catch (e: Throwable) { L.t("That file is not a valid backup") }
             mainH.post { android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show() }
@@ -2082,7 +2088,8 @@ private fun AboutSection(prefs: Prefs, engine: NavEngine) {
         }
     }
     SGroup(L.t("Backup"), footer = L.t("Includes settings, saved places and GPX tracks, not the offline pack. Your API keys are only included with the switch on. A backup from Horizon Launcher can be restored here too.")) {
-        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, L.t("Puts your API keys in the backup file, so Restore brings them back. The file is plain text: keep it somewhere safe"))
+        SToggle(prefs, L.t("Include API keys"), PreferenceKeys.BACKUP_KEYS, false, com.headunit.launcher.Lang.t("Deine Schlüssel kommen verschlüsselt in die Sicherung. Beim Wiederherstellen brauchst du dein Passwort", "Your keys go into the backup encrypted. Restoring them takes your password"))
+        if (prefs.b(PreferenceKeys.BACKUP_KEYS, false)) BackupPasswordItem(prefs)
         SItem(L.t("Settings, places and tracks")) {
             SButton(L.t("Back up")) {
                 try { exporter.launch("horizon-nav-backup.json") }

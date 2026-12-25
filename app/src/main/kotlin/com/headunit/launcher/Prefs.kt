@@ -467,8 +467,12 @@ internal object PreferenceKeys {
     /** The Home and Work buttons under the search bar (the app and the Android Auto screen alike): each can be left off. */
     const val HOME_BTN = "homebtn"
     const val WORK_BTN = "workbtn"
-    /** Settings > Backup: put the API keys (TomTom, Met Office) in the backup file too. Off unless switched on: the file is plain text. */
+    /** Settings > Backup: put the API keys in the backup file too, locked with [BACKUP_PASS] (without one they stay out). */
     const val BACKUP_KEYS = "backupkeys"
+    /** The password the keys in the backup are locked with: kept on this device only, stored encrypted, for the automatic backup. */
+    const val BACKUP_PASS = "backuppass"
+    /** Said once that the keys need a password now. */
+    const val BACKUP_PASS_TOLD = "backuppasstold"
     /** Electric car: still show the Fuel (petrol station) button on the map page. */
     const val EV_SHOW_FUEL = "evshowfuel"
     /** While navigating, the notification shows the next turn (arrow, distance, road) for launchers, watches and other screens. */
@@ -833,11 +837,11 @@ class Prefs(ctx: Context) {
         val SEALED_KEYS = setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
             // (keys of the app from before, for the features that come back one by one)
-            PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY, PreferenceKeys.SYNC_PASS,
+            PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY, PreferenceKeys.SYNC_PASS, PreferenceKeys.BACKUP_PASS,
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
             PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN)
         /** Never in a backup: the sign-in at the car maker works on one device only, and the car's number is nobody's business. */
-        val NOT_BACKED_UP = setOf(PreferenceKeys.CALENDAR_PLACES, PreferenceKeys.CALENDAR_TOLD, PreferenceKeys.LAST_SEEN, PreferenceKeys.WIDGET_TIMES, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
+        val NOT_BACKED_UP = setOf(PreferenceKeys.BACKUP_PASS, PreferenceKeys.BACKUP_PASS_TOLD, PreferenceKeys.CALENDAR_PLACES, PreferenceKeys.CALENDAR_TOLD, PreferenceKeys.LAST_SEEN, PreferenceKeys.WIDGET_TIMES, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_EXPIRES, PreferenceKeys.CLOUD_VERIFIER, PreferenceKeys.CLOUD_STATE,
             PreferenceKeys.CLOUD_VEHICLE, PreferenceKeys.CLOUD_SC_USER, PreferenceKeys.CLOUD_SC_CONN, PreferenceKeys.CLOUD_CONTAINER, PreferenceKeys.CLOUD_CAR,
             // (what only holds for this phone, now)
             PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL, PreferenceKeys.TRIP_DEVICE, PreferenceKeys.LIMIT_DEVICE)
@@ -871,9 +875,9 @@ class Prefs(ctx: Context) {
      * Everything as JSON text (settings, saved places, logs...). The API keys go in only with [includeKeys] (Settings > Backup >
      * Include API keys): the file is plain text, so they're left out unless asked for.
      */
-    fun exportJson(includeKeys: Boolean = false): String = synchronized(LOCK) {
+    fun exportJson(): String = synchronized(LOCK) {
         val o = JSONObject()
-        raw.forEach { (k, v) -> if (k !in NOT_BACKED_UP && (includeKeys || k !in SECRET_KEYS)) o.put(k, v) }
+        raw.forEach { (k, v) -> if (k !in NOT_BACKED_UP && k !in SECRET_KEYS) o.put(k, v) }
         o.toString(2)
     }
 

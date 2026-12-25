@@ -448,6 +448,6 @@ private val allSettingsIndex = listOf(
     SettingRef("Settings, places and tracks", "Back up or restore your settings, saved places and GPX tracks", "Backup", 17),
     SettingRef("Keys with a password", "Schlüssel mit Passwort, sichern, wiederherstellen, API", "Backup", 17),
     SettingRef("Automatic backup", "Once a day, to a folder you choose", "Backup", 17),
-    SettingRef("Include API keys", "Puts your API keys in the backup file, so Restore brings them back.", "Backup", 17),
+    SettingRef("Include API keys", "Schlüssel in der Sicherung, Passwort, verschlüsselt", "Backup", 17),
     SettingRef("Backup files", "", "Backup", 17),
 )

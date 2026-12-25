@@ -21,10 +21,20 @@ object Backup {
     /** Settings that belong to this device, never carried over: the automatic backup's folder (its permission is for this unit) and when it ran. */
     private val LOCAL = setOf(PreferenceKeys.AUTO_BACKUP_DIR, PreferenceKeys.AUTO_BACKUP_AT)
 
+    /** The API keys, locked ([KeyBackup]). As a text, not a group: the original app turns a file with a group it doesn't know down. */
+    private const val KEYS = "__keys"
+
+    /** The keys go into the backup: switched on, and there's a password to lock them with. */
+    fun keysReady(prefs: Prefs) = prefs.b(PreferenceKeys.BACKUP_KEYS, false) && prefs.s(PreferenceKeys.BACKUP_PASS, "").length >= KeyBackup.MIN_PASSWORD
+
+    /** The locked keys in a backup, or null: [restore] leaves them for whoever has the password. */
+    fun lockedKeys(text: String): String? = try { JSONObject(text).optString(KEYS).ifBlank { null } } catch (e: org.json.JSONException) { null }
+
     /** The whole backup as text. (Off the main thread: with tracks it can be a couple of megabytes.) */
     fun export(ctx: Context, prefs: Prefs): String {
-        val o = JSONObject(prefs.exportJson(prefs.b(PreferenceKeys.BACKUP_KEYS, false)))
+        val o = JSONObject(prefs.exportJson())
         for (k in LOCAL) o.remove(k)
+        if (keysReady(prefs)) o.put(KEYS, KeyBackup.save(prefs, prefs.s(PreferenceKeys.BACKUP_PASS, "")))
         val arr = JSONArray()
         val dir = File(ctx.filesDir, "gpx")
         (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).forEach { f ->
@@ -48,7 +58,7 @@ object Backup {
         o.optJSONArray(GPX_BEFORE)?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { oldTrack(it) }?.let { tracks.put(it) } }
         o.remove(GPX); o.remove(GPX_BEFORE)
         val mine = o.optJSONArray(MINE)
-        o.remove(MINE)
+        o.remove(MINE); o.remove(KEYS)
         for (k in LOCAL) o.remove(k)
         dropLists(o)
         keepWidgets(o, EvWidget.widgetId(prefs), VehicleProfiles.widgets(prefs))

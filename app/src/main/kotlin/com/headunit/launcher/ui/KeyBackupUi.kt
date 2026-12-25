@@ -102,3 +102,48 @@ internal fun KeyBackupItem(prefs: Prefs) {
         dismissButton = { TextButton(::drop) { Text(L.t("Cancel")) } },
     )
 }
+
+/** The password the keys in the ordinary and the automatic backup are locked with. */
+@Composable
+internal fun BackupPasswordItem(prefs: Prefs) {
+    val set = com.headunit.launcher.Backup.keysReady(prefs)
+    var pw by remember { mutableStateOf("") }
+    SItemStacked(Lang.t("Passwort für die Schlüssel", "Password for the keys"),
+        if (set) Lang.t("Festgelegt. Ohne dieses Passwort lassen sich die Schlüssel nicht wiederherstellen", "Set. The keys can't be restored without this password")
+        else Lang.t("Fehlt noch: So lange bleiben die Schlüssel aus der Sicherung heraus", "Still missing: until then the keys stay out of the backup")) {
+        SField(pw, { pw = it }, placeholder = Lang.t("Mindestens ${KeyBackup.MIN_PASSWORD} Zeichen", "At least ${KeyBackup.MIN_PASSWORD} characters"), password = true, width = 240.dp)
+        if (pw.length >= KeyBackup.MIN_PASSWORD) SButton(L.t("Save"), primary = true) { prefs.put(com.headunit.launcher.PreferenceKeys.BACKUP_PASS, pw); pw = "" }
+    }
+}
+
+/** A backup with locked keys was restored, and the password here doesn't open them ([locked]): it's asked for. */
+@Composable
+internal fun UnlockKeysDialog(prefs: Prefs, locked: String, onDone: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    var pw by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(Lang.t("Schlüssel wiederherstellen", "Restore the keys")) },
+        text = {
+            Column {
+                Text(note.ifEmpty { Lang.t("Die Einstellungen sind zurück. Für die API-Schlüssel in dieser Sicherung brauchst du das Passwort, mit dem sie gesichert wurden.", "Your settings are back. The API keys in this backup need the password they were saved with.") }, modifier = Modifier.padding(bottom = 8.dp))
+                OutlinedTextField(pw, { pw = it }, label = { Text(Lang.t("Passwort", "Password")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            }
+        },
+        confirmButton = {
+            TextButton({
+                busy = true
+                scope.launch {
+                    val n = withContext(Dispatchers.IO) { try { KeyBackup.restore(prefs, locked, pw) } catch (e: KeyBackup.WrongPassword) { -1 } catch (e: Exception) { softFail(e); -2 } }
+                    busy = false
+                    if (n >= 0) {
+                        // (and the next backups are locked with it too)
+                        if (prefs.s(com.headunit.launcher.PreferenceKeys.BACKUP_PASS, "").isEmpty() && pw.length >= KeyBackup.MIN_PASSWORD) prefs.put(com.headunit.launcher.PreferenceKeys.BACKUP_PASS, pw)
+                        Toast.makeText(ctx, Lang.t("$n Schlüssel wiederhergestellt", "$n keys restored"), Toast.LENGTH_LONG).show(); onDone()
+                    } else note = if (n == -1) Lang.t("Das Passwort stimmt nicht. Versuche es noch einmal.", "Wrong password. Try again.") else Lang.t("Die Schlüssel in dieser Sicherung sind beschädigt.", "The keys in this backup are damaged.")
+                }
+            }, enabled = pw.isNotEmpty() && !busy) { Text(L.t("Restore")) }
+        },
+        dismissButton = { TextButton(onDone) { Text(L.t("Not now")) } },
+    )
+}
