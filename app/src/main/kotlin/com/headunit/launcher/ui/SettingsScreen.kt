@@ -776,14 +776,14 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
     }
 }
 
-/** Car or lorry; for a lorry its size and weight, which every route is then planned for (see Vehicle). */
+/** Car, motorcycle, motorhome or lorry; for the last two their size and weight, which every route is then planned for (see Vehicle). */
 @Composable
 private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
     val lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
-    SGroup(L.t("Vehicle"), footer = if (lorry) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
-        val bike = Vehicle.isMotorbike(prefs)
-        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "motorbike" to Lang.t("Motorrad", "Motorcycle"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else if (bike) "motorbike" else "car",
-            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (bike) Lang.t("Regen und Unwetter meldet die App früher. Umweltzonen gelten für Motorräder nicht", "Rain and severe weather are announced earlier. German Umweltzonen don't apply to motorcycles") else null) { prefs.put(PreferenceKeys.VEHICLE, it); Vehicle.load(prefs) }
+    SGroup(L.t("Vehicle"), footer = if (lorry || Vehicle.isCamper(prefs)) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
+        val bike = Vehicle.isMotorbike(prefs); val camper = Vehicle.isCamper(prefs)
+        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "camper" to Lang.t("Wohnmobil", "Motorhome"), "motorbike" to Lang.t("Motorrad", "Motorcycle"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else if (bike) "motorbike" else if (camper) "camper" else "car",
+            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (camper) Lang.t("Routen meiden zu niedrige, zu schmale und zu schwache Brücken und Straßen. Fahrverbote für Lkw gelten nicht", "Routes avoid bridges and roads that are too low, too narrow or too weak. Lorry bans don't apply") else if (bike) Lang.t("Regen und Unwetter meldet die App früher. Umweltzonen gelten für Motorräder nicht", "Rain and severe weather are announced earlier. German Umweltzonen don't apply to motorcycles") else null) { prefs.put(PreferenceKeys.VEHICLE, it); Vehicle.load(prefs) }
         if (bike) SToggle(prefs, Lang.t("Kurvige Strecken", "Winding routes"), PreferenceKeys.CURVY, false,
             Lang.t("Kurvige kleine Straßen statt der schnellsten Route, möglichst ohne Autobahn. Am besten mit TomTom-Schlüssel, offline werden nur Autobahnen gemieden",
                 "Winding small roads instead of the quickest way, with as little motorway as possible. Best with a TomTom key; offline it only keeps off motorways"))
@@ -808,12 +808,19 @@ private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
                 SButton("+") { save(steps[(idx + 1).coerceAtMost(steps.size - 1)]) }
             }
         }
+        if (camper) {
+            SStep(L.t("Height"), Lang.t("Mit Dachaufbauten wie Klimaanlage und Sat-Schüssel", "With everything on the roof, such as the air conditioning"), prefs, PreferenceKeys.CAMPER_HEIGHT, Vehicle.CAMPER_H, 180, 450, 5) { Vehicle.heightText(it, imperial) }
+            SStep(L.t("Width"), L.t("Without mirrors"), prefs, PreferenceKeys.CAMPER_WIDTH, Vehicle.CAMPER_W, 160, 300, 5) { String.format(java.util.Locale.US, "%.2f m", it / 100.0) }
+            SStep(L.t("Length"), Lang.t("Mit Fahrradträger oder Anhänger", "With a bike rack or trailer"), prefs, PreferenceKeys.CAMPER_LENGTH, Vehicle.CAMPER_L, 400, 2000, 10) { String.format(java.util.Locale.US, "%.1f m", it / 100.0) }
+            SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.CAMPER_WEIGHT, Vehicle.CAMPER_T, 15, 400, 1) { tonnes(it) }
+            SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.CAMPER_AXLE, Vehicle.CAMPER_AXLE, 5, 200, 1) { tonnes(it) }
+        }
         if (lorry) {
             SStep(L.t("Height"), L.t("Including the load. Low bridges are checked against this"), prefs, PreferenceKeys.LORRY_HEIGHT, 400, 200, 500, 5) { Vehicle.heightText(it, imperial) }
             SStep(L.t("Width"), L.t("Without mirrors"), prefs, PreferenceKeys.LORRY_WIDTH, 255, 180, 300, 5) { String.format(java.util.Locale.US, "%.2f m", it / 100.0) }
             SStep(L.t("Length"), L.t("Tractor and trailer"), prefs, PreferenceKeys.LORRY_LENGTH, 1650, 500, 2500, 50) { String.format(java.util.Locale.US, "%.1f m", it / 100.0) }
             SStep(L.t("Weight"), L.t("Fully loaded"), prefs, PreferenceKeys.LORRY_WEIGHT, 440, 35, 600, 5) { tonnes(it) }
-            SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.LORRY_AXLE, 115, 50, 200, 5) { tonnes(it) }
+            SStep(L.t("Axle weight"), L.t("Heaviest axle"), prefs, PreferenceKeys.LORRY_AXLE, 115, 10, 200, 5) { tonnes(it) }
             SToggle(prefs, L.t("Hazardous goods"), PreferenceKeys.LORRY_HAZMAT, false, L.t("Avoids tunnels and roads closed to hazardous loads"))
             SChoice(Lang.t("ADR-Tunnelcode", "ADR tunnel code"), listOf("" to L.t("Off")) + Vehicle.ADR_CODES.map { it to it }, prefs.s(PreferenceKeys.LORRY_ADR, ""),
                 Lang.t("Aus den Beförderungspapieren. Mit C meidet die Route Tunnel der Kategorien C, D und E. Offline werden alle für Gefahrgut gesperrten Straßen gemieden",

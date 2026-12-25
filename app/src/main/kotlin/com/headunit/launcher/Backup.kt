@@ -14,6 +14,8 @@ import java.io.File
  */
 object Backup {
     private const val GPX = "__gpx"
+    /** The tracks as the app wrote them before it was rebuilt: a name, a folder and a line for each point. */
+    private const val GPX_BEFORE = "gpx_tracks"
     /** Your saved routes (My routes, #321), the same way as the tracks. */
     private const val MINE = "__myroutes"
     /** Settings that belong to this device, never carried over: the automatic backup's folder (its permission is for this unit) and when it ran. */
@@ -41,15 +43,21 @@ object Backup {
     fun restore(ctx: Context, prefs: Prefs, text: String): Pair<Int, Int> {
         require(text.isNotBlank() && text.length <= 24 * 1024 * 1024) { "Backup is empty or too large" }
         val o = JSONObject(text)
-        val tracks = o.optJSONArray(GPX)
-        o.remove(GPX)
+        val tracks = JSONArray()
+        o.optJSONArray(GPX)?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { tracks.put(it) } }
+        o.optJSONArray(GPX_BEFORE)?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { oldTrack(it) }?.let { tracks.put(it) } }
+        o.remove(GPX); o.remove(GPX_BEFORE)
         val mine = o.optJSONArray(MINE)
         o.remove(MINE)
         for (k in LOCAL) o.remove(k)
+        dropLists(o)
+        keepWidgets(o, EvWidget.widgetId(prefs), VehicleProfiles.widgets(prefs))
         // the settings are checked in full before any are changed (Prefs.importJson); tracks only after that check has passed
         val n = prefs.importJson(o.toString())
+        // (what is held in memory, the battery widget and what was learned about the car, is read again)
+        android.os.Handler(android.os.Looper.getMainLooper()).post { VehicleProfiles.restored(prefs) }
         var t = 0
-        if (tracks != null) {
+        if (tracks.length() > 0) {
             val dir = File(ctx.filesDir, "gpx").apply { mkdirs() }
             for (i in 0 until tracks.length()) {
                 val e = tracks.optJSONObject(i) ?: continue
@@ -74,6 +82,39 @@ object Backup {
             if (m > 0) MyRoutes.reload(ctx)
         }
         return n to t
+    }
+
+    /**
+     * The battery widget belongs to this device: its number in a backup means nothing on another one, or after the app was installed
+     * again. So the one in use here ([now], -1 for none) stays with its last reading, and one the backup names, for the settings or
+     * for one of the cars, only counts when this device has it ([known]).
+     */
+    internal fun keepWidgets(o: JSONObject, now: Int, known: Set<Int>) {
+        val id = EvWidget.CAR_KEYS[0]
+        fun strange(d: JSONObject) = d.has(id) && d.optString(id).toIntOrNull().let { it == null || it !in known }
+        if (o.optString(id).toIntOrNull().let { it == null || it == now || it !in known }) for (k in EvWidget.CAR_KEYS) o.remove(k)
+        val cars = try { JSONArray(o.optString(PreferenceKeys.VEH_PROFILES)) } catch (e: Exception) { return }
+        for (i in 0 until cars.length()) cars.optJSONObject(i)?.optJSONObject("data")?.let { d -> if (strange(d)) for (k in EvWidget.CAR_KEYS) d.remove(k) }
+        o.put(PreferenceKeys.VEH_PROFILES, cars.toString())
+    }
+
+    /** Settings are single values: a list or a group another version put in the file is left out, rather than the whole file turned down. */
+    internal fun dropLists(o: JSONObject) {
+        for (k in o.keys().asSequence().toList()) if (o.get(k).let { it is JSONObject || it is JSONArray }) o.remove(k)
+    }
+
+    /** A track of the app from before ([GPX_BEFORE]) as one of today's, or null without points. The same track always gets the same name, so restoring twice doesn't double it. */
+    internal fun oldTrack(t: JSONObject): JSONObject? {
+        val name = t.optString("name").trim().take(60).ifBlank { "Track" }; val group = t.optString("g").trim().take(24)
+        val pts = t.optString("text").lines().mapNotNull { line ->
+            val p = line.split(',')
+            if (p.size == 2) LL(p[0].trim().toDoubleOrNull() ?: return@mapNotNull null, p[1].trim().toDoubleOrNull() ?: return@mapNotNull null) else null
+        }
+        if (pts.size < 2) return null
+        val a = JSONArray(); var len = 0.0
+        for ((i, p) in pts.withIndex()) { a.put(p.lat); a.put(p.lon); if (i > 0) len += Geo.dist(pts[i - 1], p) }
+        val id = "old" + Integer.toHexString("$name|$group|${pts.first()}|${pts.size}".hashCode())
+        return JSONObject().put("id", id).put("track", JSONObject().put("name", name).put("group", group).put("len", len).put("at", System.currentTimeMillis()).put("pts", a))
     }
 
     // ------------------------------------------------------------------ automatic backup

@@ -877,7 +877,7 @@ object OfflineRouter {
             try { closeEngine() } catch (x: Throwable) { }
             throw IllegalStateException(L.t("The phone ran out of memory planning this route offline"), e)
         }
-        if (Vehicle.lorry) for (r in rs) r.lorry = "full"
+        if (Vehicle.sized) for (r in rs) r.lorry = "full"
         return rs
     }
 

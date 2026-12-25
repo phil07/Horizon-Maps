@@ -54,8 +54,18 @@ internal object SettingsMigration {
     /** The former "Sun times on Android Auto" switch: one of the choices for the car screen's day and night now. */
     private const val CAR_SUN = "carsun"
 
+    /** The sizes of a motorhome and a lorry were typed in, in metres and kilograms, under these names; each kind's are now its own settings, in cm and tonnes x 10. */
+    private val measures = listOf("camper" to listOf("camperh", "camperw", "camperl", "campert", "camperaxle"), "lorry" to listOf("lorryh", "lorryw", "lorryl", "lorryt", "lorryaxle"))
+        .flatMap { (kind, now) -> listOf("h" to 100.0, "w" to 100.0, "l" to 100.0, "kg" to 0.01, "axlekg" to 0.01).mapIndexed { i, (what, by) -> "veh_${kind}_$what" to (now[i] to by) } }.toMap()
+    /** What the app from before took for a size that wasn't filled in: 3.0 m, 2.3 m, 7 m, 3.5 t and 100 km/h, or for a lorry or trailer 2.6 m, 2.3 m, 12 m, 3 t and 80 km/h. */
+    private val usual = mapOf("camper" to listOf("300", "230", "700", "35", "35", "100"), "lorry" to listOf("260", "230", "1200", "30", "30", "80"))
+    private val tops = listOf("veh_camper_max", "veh_lorry_max", "veh_car_max")
+
     fun needed(all: Map<String, String>): Boolean =
-        FROM_BEFORE in all || ONLY_NETWORKS in all || CAR_SUN in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
+        FROM_BEFORE in all || all.keys.any { it in measures || it in tops } || ONLY_NETWORKS in all || CAR_SUN in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
+
+    /** Straight from the app from before. Settings brought up to date once have none of its names left, and their numbers mustn't be converted a second time. */
+    private fun untouched(all: Map<String, String>) = FROM_BEFORE in all || all.keys.any { it in renamed || it in sizes || it in valued }
 
     /** The former "Only these providers" field: names that hid every other charger. */
     private fun typedNetworks(all: Map<String, String>) = !all["evproviders"].isNullOrBlank() && "evprovidersonly" !in all
@@ -85,10 +95,13 @@ internal object SettingsMigration {
         }
         move("avoid_motorway_km", "avoid_motorway_under") { v -> number(v)?.let { Math.round(it * (if (out["units"] == "imperial") 1609.344 else 1000.0)).toString() } }
         // the efficiency was km per kWh and is miles per kWh, the fuel use was litres per 100 km and is miles per (UK) gallon
-        change("evmpk") { v -> number(v)?.let { String.format(Locale.US, "%.3f", it / 1.609344) } }
-        change("fuelmpg") { v -> number(v)?.let { String.format(Locale.US, "%.2f", 282.481 / it) } }
+        val before = untouched(old)
+        if (before) {
+            change("evmpk") { v -> number(v)?.let { String.format(Locale.US, "%.3f", it / 1.609344) } }
+            change("fuelmpg") { v -> number(v)?.let { String.format(Locale.US, "%.2f", 282.481 / it) } }
+        }
         // what the app from before had learned about the car's battery use; today's "evlearn" is a switch
-        move("evlearn", "evlearned") { it.takeIf { v -> v.isNotBlank() } }
+        if (before) move("evlearn", "evlearned") { it.takeIf { v -> v.isNotBlank() } }
         move(ONLY_NETWORKS, "evproviders") { v ->
             val ids = v.split(',').map { it.trim() }
             ChargeOperators.all.filter { it.id in ids }.joinToString(", ") { it.aliases.first() }.takeIf { it.isNotEmpty() }
@@ -103,7 +116,16 @@ internal object SettingsMigration {
         // (it only counted while the screen followed the car)
         if (out.remove(CAR_SUN) == "true" && (out["cartheme"] ?: "car") == "car") out["cartheme"] = "sun"
         // choices that don't exist any more
-        change("vehicle") { v -> if (v == "camper") "car" else v }
+        change("vehicle") { v -> if (v == "trailer") "lorry" else v }
+        val kind = out["vehicle"].orEmpty()
+        val top = number(old["veh_${kind}_max"].orEmpty())
+        for ((from, to) in measures) move(from, to.first) { v -> number(v)?.let { Math.round(it * to.second).toString() } }
+        for (t in tops) out.remove(t)
+        // (only straight from the app from before: later the sizes left empty are today's own)
+        if (before) usual[kind]?.let { u ->
+            for ((i, k) in measures.values.map { it.first }.filter { it.startsWith(kind) }.withIndex()) if (k !in out) out[k] = u[i]
+            if ("top_speed" !in out) { out["top_speed"] = Math.round(top ?: u[5].toDouble()).toString(); out["top_speed_unit"] = "kmh" }
+        }
         change("lanestyle") { v -> v.takeIf { it != "hero" } }
         change("carspeedstyle") { v -> v.takeIf { it != "normal" } }
         change("voicechan") { v -> when (v) { "notification" -> "notif"; "ringtone" -> "ring"; else -> v } }

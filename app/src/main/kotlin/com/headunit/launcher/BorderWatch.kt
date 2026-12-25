@@ -13,7 +13,7 @@ internal class BorderWatch(private val n: NavEngine) {
     var countries by mutableStateOf<List<Countries.Part>>(emptyList()); private set
     private var needed by mutableStateOf(Vignettes())
     /** The vignettes and section tolls (none when the note is off, or for a lorry: it pays by the kilometre instead). */
-    val vignettes: Vignettes get() = if (n.prefs.b(PreferenceKeys.VIGNETTE_WARN, true) && !Vehicle.lorry) needed else Vignettes()
+    val vignettes: Vignettes get() = if (n.prefs.b(PreferenceKeys.VIGNETTE_WARN, true) && !Vehicle.heavy) needed else Vignettes()
 
     private var lookedAt: Route? = null
     private var knownFor: Route? = null
@@ -59,7 +59,7 @@ internal class BorderWatch(private val n: NavEngine) {
         val next = countries.firstOrNull { it.off - at in 0.0..20_000.0 && it.cc !in toldBorder } ?: return
         toldBorder += next.cc
         val info = BorderDrivingInfo.forCountry(next.cc) ?: return
-        n.raiseAlert("border", info.country, 15_000, force = true, sub = info.short(limits = !Vehicle.lorry))
-        n.speak(L.spoken { info.spoken(limits = !Vehicle.lorry) }, true)
+        n.raiseAlert("border", info.country, 15_000, force = true, sub = info.short(limits = !Vehicle.heavy))
+        n.speak(L.spoken { info.spoken(limits = !Vehicle.heavy) }, true)
     }
 }

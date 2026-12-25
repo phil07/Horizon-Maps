@@ -23,14 +23,14 @@ object NearFiles {
 
     /** The number each kind has in the files (searchdb.py, NEAR). */
     internal fun code(kind: String): Int = when (kind) {
-        "fuel", "fuel_e85", "fuel_lpg" -> 1; "charging" -> 2; "parking" -> 3; "food" -> 4; "coffee" -> 5; "groceries" -> 6; "toilets" -> 7
+        "fuel", "fuel_e85", "fuel_lpg", "lpg" -> 1; "charging" -> 2; "parking" -> 3; "food" -> 4; "coffee" -> 5; "groceries" -> 6; "toilets" -> 7
         "services", "services_mw" -> 8; "lorrypark" -> 9; else -> 0
     }
 
     /** Whether one is really of [kind], for the kinds that are part of another. */
     internal fun fits(kind: String, tags: JSONObject): Boolean = when (kind) {
         "fuel_e85" -> tags.optString("fuel:e85") == "yes"
-        "fuel_lpg" -> tags.optString("fuel:lpg") == "yes"
+        "fuel_lpg", "lpg" -> tags.optString("fuel:lpg") == "yes"
         "services_mw" -> tags.optString("highway") == "services"
         else -> true
     }

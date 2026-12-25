@@ -136,7 +136,7 @@ The things most people look for first.
 *Vehicle, avoid, choosing, starting*
 
 **Vehicle**
-- **Vehicle**: car, motorcycle or lorry. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
+- **Vehicle**: car, motorhome, motorcycle or lorry. For a motorhome, routes avoid bridges and roads that are too low, too narrow or too weak for its height, width, length, weight and axle weight, without the bans for lorries, and pitches, water & waste and LPG can be searched for. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
 
 **Avoid**

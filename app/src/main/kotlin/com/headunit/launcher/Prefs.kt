@@ -470,7 +470,7 @@ internal object PreferenceKeys {
     const val EV_SHOW_FUEL = "evshowfuel"
     /** While navigating, the notification shows the next turn (arrow, distance, road) for launchers, watches and other screens. */
     const val TURN_NOTIF = "turnnotif"
-    /** What routes are planned for: "car" or "lorry" (Settings > Routes > Vehicle), and the lorry's measurements:
+    /** What routes are planned for: "car", "motorbike", "camper" or "lorry" (Settings > Routes > Vehicle), and the lorry's measurements:
      *  height, width and length in cm, weight and axle weight in tonnes x 10, and whether it carries hazardous goods. */
     const val VEHICLE = "vehicle"
     /** Top speed for arrival times (GitHub #134): the number, and whether it's in "mph" or "kmh"; 0 = off. */
@@ -482,6 +482,12 @@ internal object PreferenceKeys {
     const val LORRY_WEIGHT = "lorryt"
     const val LORRY_AXLE = "lorryaxle"
     const val LORRY_HAZMAT = "lorryhaz"
+    /** A motorhome's own measurements, in the same units as a lorry's. */
+    const val CAMPER_HEIGHT = "camperh"
+    const val CAMPER_WIDTH = "camperw"
+    const val CAMPER_LENGTH = "camperl"
+    const val CAMPER_WEIGHT = "campert"
+    const val CAMPER_AXLE = "camperaxle"
     /** The load's ADR tunnel code: "B", "C", "D", "E", or "" (original #677). */
     const val LORRY_ADR = "lorryadr"
     /** Keep off the streets closed to studded tyres (StuddedBans.kt, original #673). */

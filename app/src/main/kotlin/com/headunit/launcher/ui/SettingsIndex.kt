@@ -275,6 +275,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Avoid car trains", "Trains that carry your car, like the Channel Tunnel shuttle or the Alpine tunnel trains", "Avoid", 5),
     SettingRef("Avoid unpaved roads", "", "Avoid", 5),
     SettingRef("Avoid streets closed to studded tyres", "Spikereifen, Spikes, dubbdäck, Schweden", "Avoid", 5),
+    SettingRef("Motorhome", "Wohnmobil, Reisemobil, Camper, Höhe, Achslast, RV", "Vehicle", 5),
     SettingRef("Winding routes", "Motorrad, kurvige Strecken, motorcycle", "Vehicle", 5),
     SettingRef("Avoid Clean Air Zones and ULEZ", "A zone you start or finish in can't be avoided", "Avoid", 5),
     SettingRef("Eco routes", "Fuel-efficient instead of fastest", "Choosing a route", 5),

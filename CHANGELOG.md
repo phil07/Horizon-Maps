@@ -1,28 +1,20 @@
 ## Unreleased
 
 ### New
-- Routen ohne Schlüssel und ohne Kartendownload gibt es jetzt auch in Deutschland, weiten Teilen Westeuropas und Asien. Die App lädt nur die Straßen, die eine Fahrt braucht.
-  EN: Routes with no key and nothing downloaded now work in Germany, most of western Europe and Asia too. The app gets just the roads a trip needs.
-- Blitzer aus einer weltweiten Liste: Sie sind sofort da, auch ohne Empfang, und auf deiner Route bei jeder Zoomstufe zu sehen.
-  EN: Speed cameras from a worldwide list: they are there at once, with no signal too, and on your route they show at every zoom.
+- Das Wohnmobil ist als Fahrzeug zurück (Einstellungen > Routen und Fahrzeug): mit Höhe, Breite, Länge, Gewicht und Achslast in 100-kg-Schritten. Routen meiden zu niedrige, zu schmale und zu schwache Strecken, Lkw-Fahrverbote gelten nicht.
+  EN: The motorhome is back as a vehicle (Settings > Routes & vehicle): with height, width, length, weight and axle weight in steps of 100 kg. Routes avoid ways that are too low, too narrow or too weak, and lorry bans don't apply.
+- Stellplätze, Ver- und Entsorgung und Autogas finden, in der Nähe und entlang der Route, wenn ein Wohnmobil eingestellt ist.
+  EN: Find pitches, water & waste and LPG, nearby and along the route, with a motorhome set.
 
 ### Improved
-- Offline-Routen meiden jetzt Maut, Fähren, Autozüge und unbefestigte Straßen, wenn du das eingestellt hast.
-  EN: Offline routes now avoid tolls, ferries, car trains and unpaved roads when you've chosen that.
-- Bremsschwellen: eine Warnung mit Schild rechtzeitig davor, bei mehreren hintereinander nur eine.
-  EN: Speed bumps: one warning with a sign in good time, and only one for several in a row.
-- Größere Knöpfe bei „Schnellere Route gefunden“, klarere Karten für andere Routen und besser lesbarer Abschnittsblitzer.
-  EN: Bigger buttons on "Faster route found", clearer cards on other routes, and average speed checks that are easier to read.
-- Warnungen sehen mit und ohne Route gleich aus, bei Blitzern mit Entfernung.
-  EN: Warnings look the same with and without a route, with the distance for speed cameras.
+- Lkw und Wohnmobil: Die App warnt jetzt auch vor Straßen mit zu niedriger Achslast. Beim Lkw lässt sich die Achslast ab 1 t einstellen.
+  EN: Lorry and motorhome: the app now also warns about roads with too low an axle weight limit. For a lorry the axle weight can be set from 1 t.
 
 ### Fixed
-- Offline-Routen zu autofreien Plätzen enden an der nächsten befahrbaren Straße, statt zu scheitern.
-  EN: Offline routes to car-free squares end at the nearest street you can drive to instead of failing.
-- Android Auto: Nach vielem An- und Abstecken bleibt kein Speicher mehr belegt, und Wahrzeichen und Schatten lassen sich weiter umschalten.
-  EN: Android Auto: plugging in and out many times no longer keeps memory in use, and landmarks and shadows can still be switched.
-- Android 8: Die App stürzt nicht mehr ab, wenn die Stimme über den Handylautsprecher kommt.
-  EN: Android 8: the app no longer closes when the voice comes from the phone's speaker.
+- Sicherungen aus älteren Versionen lassen sich wieder einspielen, mit Wohnmobil-Maßen und GPX-Fahrten. Die Verbindung zum Akku-Widget bleibt dabei erhalten.
+  EN: Backups from older versions can be restored again, with motorhome sizes and GPX tracks. The link to the battery widget stays as it is.
+- Mehrere Autos: Der Verbrauch eines Autos aus einer früheren App-Version wurde bei jedem Autowechsel erneut umgerechnet. Das passiert nicht mehr.
+  EN: Several cars: the consumption of a car from an earlier version of the app was converted again each time you switched cars. That no longer happens.
 
 ## 1.0.246 — 2026-10-28
 

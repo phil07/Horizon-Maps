@@ -450,7 +450,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
         TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
             for (r in rs) r.from = "tomtom"
-            if (Vehicle.lorry) for (r in rs) r.lorry = "full"
+            if (Vehicle.sized) for (r in rs) r.lorry = "full"
         }
 
     /** Online routes, the simpler of two much alike first ([simple]: a new route, not a reroute or a check while driving). */
@@ -459,7 +459,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val rs = offStudded(routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick)) { routesFrom(from, to, alternatives, departAtMs, via, headingDeg, quick) }
         val out = if (simple) simpleFirst(rs) else rs
         // (TomTom keeps off them itself where it can: this is for choosing between them)
-        return if (TomTomRest.avoidVignette && !Vehicle.lorry) Vignette.fewestFirst(out, Vignette.passedThrough(via + from + to)) else out
+        return if (TomTomRest.avoidVignette && !Vehicle.heavy) Vignette.fewestFirst(out, Vignette.passedThrough(via + from + to)) else out
     }
 
     /** The boxes this trip is kept out of, on streets closed to studded tyres. */
@@ -5207,6 +5207,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             }
                         } else osmNearby("lorrypark", centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
+                    // a motorhome's places: only OpenStreetMap knows pitches, dump stations and LPG (a wider strip along the route)
+                    if (kind in Overpass.CAMPER_KINDS) {
+                        return@async if (alongRoute && rt != null) {
+                            osmAlong(kind, RouteExtras.line(rt, progress, progress + 80_000.0, 3000.0, 45), 3000).mapNotNull { n ->
+                                val pr = RouteExtras.project(rt, n.place.pos, 4000.0, progress) ?: return@mapNotNull null
+                                if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
+                            }
+                        } else osmNearby(kind, centre, 25_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                    }
                     // bioethanol: only stations mapped as selling E85 (TomTom's search can't tell which do)
                     val e85 = kind == "fuel" && (fuelType == "E85" || fuelType == "LPG")
                     // (LPG the same way: stations mapped as selling it, where no price service covers the country: TheDMAI)
@@ -7184,14 +7193,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private val lorrySpoken = HashSet<String>()
 
     /**
-     * For a lorry on a route: the height, weight, width and length limits on the next 15 km (looked up again as you get near
+     * For a lorry or a motorhome on a route: the height, weight, width and length limits on the next 15 km (looked up again as you get near
      * the end of that, or for a new route), drawn on the map, with a warning card and a spoken warning (at about 1 km and
      * again at 300 m) for one the lorry is over. Nothing at all for a car.
      */
     private fun checkLorry() {
         Vehicle.load(prefs)
         val rt = route
-        if (!Vehicle.lorry || rt == null || previewing) {
+        if (!Vehicle.sized || rt == null || previewing) {
             if (lorryShown) { lorryShown = false; map.setLimits(emptyList()) }
             lorryWarn = null; lorryLims = emptyList(); lorryRoute = null
             return
@@ -7221,12 +7230,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             "height" -> Vehicle.heightText(Vehicle.heightCm, false)
             "width" -> String.format(java.util.Locale.US, "%.2f m", Vehicle.widthCm / 100.0)
             "length" -> String.format(java.util.Locale.US, "%.1f m", Vehicle.lengthCm / 100.0)
-            else -> (Vehicle.weightT10 / 10.0).let { if (it % 1.0 == 0.0) "${it.toInt()} t" else String.format(java.util.Locale.US, "%.1f t", it) }
+            else -> ((if (l.kind == "axle") Vehicle.axleT10 else Vehicle.weightT10) / 10.0).let { if (it % 1.0 == 0.0) "${it.toInt()} t" else String.format(java.util.Locale.US, "%.1f t", it) }
         }
         val limTxt = LorryLimits.signText(l, false).replace("m", " m").replace("t", " t")
-        lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), LorryLimits.signText(l, imperial), d, "$limTxt. Your lorry is $mine")
+        lorryWarn = LorryWarn(l.kind, LorryLimits.title(l.kind), LorryLimits.signText(l, imperial), d, if (Vehicle.camper) Lang.t("$limTxt. Dein Wohnmobil: $mine", "$limTxt. Your motorhome is $mine") else "$limTxt. Your lorry is $mine")
         val key = "${l.kind}@${Math.round(l.off)}"
-        val unit = if (l.kind == "weight") "tonnes" else "metres"
+        val unit = if (l.kind == "weight" || l.kind == "axle") "tonnes" else "metres"
         val said = LorryLimits.signText(l, false).dropLast(1)
         if (d <= 1100.0 && lorrySpoken.add("$key/1")) {
             if (d <= 320.0) lorrySpoken.add("$key/2")
@@ -7243,14 +7252,16 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * looked up 25 km at a time in the background. [Route] with "" while it's checking, then the line to show.
      */
     var lorryCheck by mutableStateOf<Pair<Route, String>?>(null)
+    /** What it came to: true with no limits in the way, false with some, null while checking or when it couldn't finish. */
+    var lorryCheckOk by mutableStateOf<Boolean?>(null); private set
     @Volatile private var lorryCheckToken = 0
 
     fun lorryRouteCheck(r: Route?) {
         Vehicle.load(prefs)
-        if (r == null || !Vehicle.lorry) return
+        if (r == null || !Vehicle.sized) return
         if (lorryCheck?.first === r) return
         val token = ++lorryCheckToken
-        lorryCheck = r to ""
+        lorryCheck = r to ""; lorryCheckOk = null
         scope.launch {
             val over = ArrayList<LorryLimits.Lim>()
             var failed = false
@@ -7265,14 +7276,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }
             }
             if (token != lorryCheckToken) return@launch
-            val text = when {
+            lorryCheckOk = if (over.isNotEmpty()) false else if (failed) null else true
+            val text = if (Vehicle.camper) camperCheckText(over, failed, r.len > end, end) else when {
                 over.isEmpty() && failed -> "Lorry check couldn't finish (no signal, or the map server is busy)"
                 over.isEmpty() -> "Lorry check: no limits under your lorry" + (if (r.len > end) " in the first ${Geo.fmtDist(end, imperial)}" else "")
                 else -> {
                     // each kind once, with how many and the lowest ("1 low bridge (3.9 m)")
                     val parts = over.groupBy { it.kind }.map { (k, list) ->
                         val n = list.size
-                        val name = when (k) { "height" -> "low bridge"; "weight" -> "weight limit"; "width" -> "width limit"; else -> "length limit" } + (if (n == 1) "" else "s")
+                        val name = when (k) { "height" -> "low bridge"; "weight" -> "weight limit"; "axle" -> "axle weight limit"; "width" -> "width limit"; else -> "length limit" } + (if (n == 1) "" else "s")
                         val lowest = LorryLimits.signText(list.minBy { it.value }, imperial).replace(Regex("([0-9])([mt])$"), "$1 $2")
                         "$n $name ($lowest)"
                     }
@@ -7281,6 +7293,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             lorryCheck = r to text
         }
+    }
+
+    /** The same check's line for a motorhome. */
+    private fun camperCheckText(over: List<LorryLimits.Lim>, failed: Boolean, cut: Boolean, end: Double): String = when {
+        over.isEmpty() && failed -> Lang.t("Prüfung für dein Wohnmobil nicht fertig (kein Empfang oder Kartenserver überlastet)", "Motorhome check couldn't finish (no signal, or the map server is busy)")
+        over.isEmpty() -> Lang.t("Keine Engstelle für dein Wohnmobil gefunden", "No limits in the way of your motorhome") + (if (cut) Lang.t(" auf den ersten ", " in the first ") + Geo.fmtDist(end, imperial) else "")
+        else -> Lang.t("Zu eng für dein Wohnmobil: ", "In the way of your motorhome: ") + over.groupBy { it.kind }.map { (k, l) ->
+            "${l.size} × " + LorryLimits.title(k) + " (" + LorryLimits.signText(l.minBy { it.value }, imperial) + ")" }.joinToString(", ")
     }
 
     fun clearReports() { prefs.put(PreferenceKeys.REPORTS, ""); prefs.put(PreferenceKeys.POLICEREP, ""); pushHazards(hzProgress); toast(L.t("Reports cleared"), 2000) }

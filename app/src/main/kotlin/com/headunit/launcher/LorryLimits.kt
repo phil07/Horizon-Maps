@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * gets a red warning card and is spoken (the map data being newer than the route's, or the driver having left the route).
  */
 object LorryLimits {
-    /** One limit: [off] metres along the route, [kind] "height" / "weight" / "width" / "length", [value] in metres or tonnes. */
+    /** One limit: [off] metres along the route, [kind] "height" / "weight" / "axle" / "width" / "length", [value] in metres or tonnes. */
     class Lim(val off: Double, val pos: LL, val kind: String, val value: Double, val over: Boolean)
 
     /** A length in metres from an OSM value: "4.1", "4.1 m", "13'6\"", "13 ft 6 in". Null for "none", "default" and the like. */
@@ -37,12 +37,12 @@ object LorryLimits {
 
     /** The sign's text: "4.1m" (or 13′6″ when [imperial]) for a height, "7.5t" for a weight. */
     fun signText(l: Lim, imperial: Boolean): String = when (l.kind) {
-        "weight" -> fmt(l.value) + "t"
+        "weight", "axle" -> fmt(l.value) + "t"
         "height" -> if (imperial) { val inch = Math.round(l.value / 0.0254).toInt(); "${inch / 12}′${inch % 12}″" } else fmt(l.value) + "m"
         else -> fmt(l.value) + "m"
     }
 
-    fun title(kind: String): String = L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
+    fun title(kind: String): String = if (kind == "axle") Lang.t("Achslast-Limit", "Axle weight limit") else L.t(when (kind) { "height" -> "Low bridge"; "weight" -> "Weight limit"; "width" -> "Width limit"; else -> "Length limit" })
 
     private fun fmt(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
 
@@ -51,6 +51,7 @@ object LorryLimits {
         "height" -> value + 0.005 < Vehicle.heightCm / 100.0
         "width" -> value + 0.005 < Vehicle.widthCm / 100.0
         "length" -> value + 0.05 < Vehicle.lengthCm / 100.0
+        "axle" -> value + 0.05 < Vehicle.axleT10 / 10.0
         else -> value + 0.05 < Vehicle.weightT10 / 10.0
     }
 
@@ -74,7 +75,7 @@ object LorryLimits {
         val q = buildString {
             val ln = line.joinToString(",") { String.format(Locale.US, "%.5f,%.5f", it.lat, it.lon) }
             append("[out:json][timeout:20];(")
-            for (k in listOf("maxheight", "maxheight:physical", "maxweight", "maxwidth", "maxlength")) append("way(around:25,$ln)[\"highway\"][\"$k\"];")
+            for (k in listOf("maxheight", "maxheight:physical", "maxweight", "maxaxleload", "maxwidth", "maxlength")) append("way(around:25,$ln)[\"highway\"][\"$k\"];")
             append("node(around:25,$ln)[\"maxheight\"];")
             append(");out tags geom 400;")
         }
@@ -126,6 +127,7 @@ object LorryLimits {
             val h = parseLen(tags.optString("maxheight:physical").ifBlank { tags.optString("maxheight") })
             if (h != null) out += Lim(off, at, "height", h, over("height", h))
             parseWeight(tags.optString("maxweight"))?.let { out += Lim(off, at, "weight", it, over("weight", it)) }
+            parseWeight(tags.optString("maxaxleload"))?.let { out += Lim(off, at, "axle", it, over("axle", it)) }
             parseLen(tags.optString("maxwidth"))?.let { out += Lim(off, at, "width", it, over("width", it)) }
             parseLen(tags.optString("maxlength"))?.let { out += Lim(off, at, "length", it, over("length", it)) }
         }

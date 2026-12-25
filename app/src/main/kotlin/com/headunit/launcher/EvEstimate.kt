@@ -403,11 +403,11 @@ internal class EvEstimate(private val n: NavEngine) {
     /** The weight: an ordinary car of this battery, or the vehicle from Settings > Routes > Vehicle when that is heavier. */
     internal fun evMass(): Double {
         val car = EvModel.massFor(evBatteryKwh())
-        return if (Vehicle.lorry) maxOf(car, Vehicle.weightT10 * 100.0) else car
+        return if (Vehicle.sized) maxOf(car, Vehicle.weightT10 * 100.0) else car
     }
 
-    /** Extra air drag: 60 % for a lorry or a car with a trailer, none for a car. */
-    internal fun evDragExtra(): Double = if (Vehicle.lorry) 0.6 else 0.0
+    /** Extra air drag: 70 % for a motorhome, 60 % for a lorry or a car with a trailer, none for a car. */
+    internal fun evDragExtra(): Double = if (Vehicle.camper) 0.7 else if (Vehicle.lorry) 0.6 else 0.0
 
     /** The hills and the weather along [r], for the estimate. */
     internal fun evEnv(r: Route): EvModel.Env {

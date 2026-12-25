@@ -546,7 +546,7 @@ object TomTomRest {
             }
         }
         // (with all tolls avoided TomTom keeps off every vignette road already; naming countries would allow the others again)
-        val vignette = if (avoidVignette && !Vehicle.lorry && "tollRoads" !in avoid) Vignette.iso3(Vignette.passedThrough(via + from + to)) else emptyList()
+        val vignette = if (avoidVignette && !Vehicle.heavy && "tollRoads" !in avoid) Vignette.iso3(Vignette.passedThrough(via + from + to)) else emptyList()
         val body = avoidBody(rects, vignette) ?: return ask(null)
         return try { ask(body) }
         catch (e: IOException) {
@@ -612,7 +612,7 @@ object TomTomRest {
             attempts += "$classic$dep&sectionType=traffic&sectionType=lanes"
             attempts += "$classic$dep"
         }
-        if (evParams.isNotEmpty()) attempts += "$classic$lang&sectionType=traffic&sectionType=lanes$evParams"
+        if (evParams.isNotEmpty()) attempts += "${classic.replace(Regex("&vehicleWeight=\\d+"), "")}$lang&sectionType=traffic&sectionType=lanes$evParams"   // (its own weight is in there)
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic&sectionType=lanes"

@@ -751,12 +751,17 @@ object Overpass {
         else -> listOf(oneFilter(kind))
     }
 
+    /** The places a motorhome looks for: pitches and camp sites, waste and fresh water, LPG. */
+    val CAMPER_KINDS = setOf("camp", "dump", "lpg")
+
     private fun oneFilter(kind: String): String = when (kind) {
+        "camp" -> "[\"tourism\"~\"^(caravan_site|camp_site)$\"]"
+        "dump" -> "[\"amenity\"~\"^(sanitary_dump_station|water_point)$\"]"
         "fuel" -> "[\"amenity\"=\"fuel\"]"
         // stations mapped as selling bioethanol (E85)
         "fuel_e85" -> "[\"amenity\"=\"fuel\"][\"fuel:e85\"=\"yes\"]"
         // stations mapped as selling LPG (autogas)
-        "fuel_lpg" -> "[\"amenity\"=\"fuel\"][\"fuel:lpg\"=\"yes\"]"
+        "fuel_lpg", "lpg" -> "[\"amenity\"=\"fuel\"][\"fuel:lpg\"=\"yes\"]"
         "charging" -> "[\"amenity\"=\"charging_station\"]"
         "food" -> "[\"amenity\"~\"^(restaurant|fast_food)$\"]"
         "coffee" -> "[\"amenity\"=\"cafe\"]"
@@ -771,7 +776,8 @@ object Overpass {
 
     fun kindLabel(kind: String): String = when (kind) {
         "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
-        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"; else -> "Car park"
+        "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"
+        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG station"; else -> "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
@@ -864,6 +870,12 @@ object Overpass {
                     (tags.optString("capacity:hgv").ifBlank { tags.optString("capacity") }).takeIf { it.isNotBlank() }?.let { extra += "$it spaces" }
                     if (tags.optString("shower") == "yes" || tags.optString("amenity:shower") == "yes") extra += "Showers"
                     priceText(tags.optString("charge"))?.let { extra += it }
+                }
+                "camp", "dump" -> {
+                    hoursText(tags.optString("opening_hours"))?.let { extra += it }
+                    if (kind == "camp" && tags.optString("power_supply").let { it.isNotBlank() && it != "no" }) extra += Lang.t("Strom", "Power")
+                    if (kind == "camp" && tags.optString("sanitary_dump_station").let { it.isNotBlank() && it != "no" }) extra += Lang.t("Entsorgung", "Waste disposal")
+                    if (tags.optString("fee") == "no") extra += Lang.t("kostenlos", "free") else priceText(tags.optString("charge"))?.let { extra += it }
                 }
                 "food", "coffee" -> {
                     tags.optString("cuisine").takeIf { it.isNotBlank() }?.let { extra += it.replace("_", " ").replace(";", ", ") }

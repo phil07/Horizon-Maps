@@ -33,6 +33,9 @@ import androidx.compose.material.icons.rounded.LocalConvenienceStore
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocalParking
 import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.PropaneTank
+import androidx.compose.material.icons.rounded.RvHookup
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Wc
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -47,6 +50,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.headunit.launcher.L
+import com.headunit.launcher.Lang
+import com.headunit.launcher.Vehicle
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.PreferenceKeys
 
@@ -69,7 +74,12 @@ internal fun allShortcuts(engine: NavEngine): List<Shortcut> {
         // your own saved places, and your GPX tracks (GitHub #164): the list opens nearest first, like the others
         Shortcut("places", "places", Icons.Rounded.Bookmarks, Color(0xFF12A4B4), "Your places", "Your places"),
         Shortcut("tracks", "tracks", Icons.Rounded.Route, Color(0xFFD4537E), "Your tracks", "Your tracks"),
-    )
+    ) + (if (!Vehicle.isCamper(engine.prefs)) emptyList() else listOf(
+        // only a motorhome looks for these
+        Shortcut("camp", "camp", Icons.Rounded.RvHookup, Color(0xFF2E9E5B), Lang.t("Stellplätze", "Pitches"), Lang.t("Stellplätze in der Nähe", "Motorhome pitches nearby")),
+        Shortcut("dump", "dump", Icons.Rounded.WaterDrop, Color(0xFF0288D1), Lang.t("Entsorgung", "Water & waste"), Lang.t("Ver- und Entsorgung in der Nähe", "Water and waste disposal nearby")),
+        Shortcut("lpg", "lpg", Icons.Rounded.PropaneTank, Color(0xFFEF6C00), "LPG", Lang.t("Autogas in der Nähe", "LPG nearby")),
+    ))
 }
 
 /** Saved in place of a list when every shortcut has been taken off. */

@@ -40,11 +40,18 @@ class VehicleProfilesTest {
         val old = """[{"id":"car1","name":"Golf","bt":["AA:BB"],"data":{"evlearn":"1.0,1.1","evcar":"ID.3","vehicle":"camper","veh_camper_h":"3.1"}}]"""
         val c = VehicleProfiles.read(old).single()
         assertFalse(c.full)
-        assertEquals("1.0,1.1", c.data[PreferenceKeys.EV_LEARNED]); assertEquals("car", c.data[PreferenceKeys.VEHICLE]); assertNull(c.data["evlearn"]); assertNull(c.data["veh_camper_h"])
+        assertEquals("1.0,1.1", c.data[PreferenceKeys.EV_LEARNED]); assertEquals("camper", c.data[PreferenceKeys.VEHICLE]); assertEquals("310", c.data[PreferenceKeys.CAMPER_HEIGHT]); assertNull(c.data["evlearn"]); assertNull(c.data["veh_camper_h"])
         assertEquals(listOf("AA:BB"), c.bt)
         // what it doesn't say stays as it is, and being kept again unchanged it is still a car from before
         assertNull(changes(c, emptyList(), PreferenceKeys.EV_BATTERY_KWH to "58")[PreferenceKeys.EV_BATTERY_KWH])
         assertEquals(c, VehicleProfiles.read(VehicleProfiles.write(listOf(c))).single())
+    }
+
+    @Test fun aCarFromBeforeIsConvertedOnlyOnce() {
+        val once = VehicleProfiles.read("""[{"id":"car1","name":"Golf","bt":[],"data":{"evmpk":"5.5","fuelmpg":"7.0"}}]""")
+        assertEquals("3.418", once.single().data[PreferenceKeys.EVMPK])
+        val again = VehicleProfiles.read(VehicleProfiles.write(VehicleProfiles.read(VehicleProfiles.write(once))))
+        assertEquals(once, again); assertFalse(again.single().full)
     }
 
     @Test fun todaysCarsAreReadAsWritten() {

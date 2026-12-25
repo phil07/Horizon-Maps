@@ -19,7 +19,8 @@ object VehicleProfiles {
     /** The settings that describe a car. */
     private val KEYS = LEARNED + EvWidget.CAR_KEYS + listOf(
         PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.VEHICLE, PreferenceKeys.LORRY_HEIGHT, PreferenceKeys.LORRY_WIDTH, PreferenceKeys.LORRY_LENGTH,
-        PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT,
+        PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.CAMPER_HEIGHT, PreferenceKeys.CAMPER_WIDTH,
+        PreferenceKeys.CAMPER_LENGTH, PreferenceKeys.CAMPER_WEIGHT, PreferenceKeys.CAMPER_AXLE, PreferenceKeys.TOP_SPEED, PreferenceKeys.TOP_SPEED_UNIT,
         PreferenceKeys.EV_BATTERY_KWH, PreferenceKeys.EVMPK, PreferenceKeys.EV_CHARGE_PCT, PreferenceKeys.EV_CAR, PreferenceKeys.EV_CAR_KWH, PreferenceKeys.EV_CAR_KW,
         PreferenceKeys.EV_CAR_CURVE, PreferenceKeys.EV_LEARN, PreferenceKeys.GREEN_STICKER, PreferenceKeys.CURVY)
 
@@ -34,16 +35,17 @@ object VehicleProfiles {
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
             val bt = o.optJSONArray("bt") ?: JSONArray(); val d = o.optJSONObject("data") ?: JSONObject()
-            val full = o.optInt("v") >= 2
+            // (1, or none: a car of the app from before as it was; 2: every setting of today; 3: one from before, brought up to date)
+            val v = o.optInt("v"); val full = v == 2
             val data = d.keys().asSequence().associateWith { d.getString(it) }
             // (a car of the app from before has the names and units of then)
             Car(o.getString("id"), o.getString("name"), (0 until bt.length()).map { bt.getString(it) },
-                (if (full) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full)
+                (if (v >= 2) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full)
         }
     } catch (e: Exception) { emptyList() }
 
     internal fun write(cars: List<Car>): String = JSONArray().apply {
-        for (c in cars) put(JSONObject().put("id", c.id).put("name", c.name).put("bt", JSONArray(c.bt)).put("data", JSONObject(c.data)).put("v", if (c.full) 2 else 1))
+        for (c in cars) put(JSONObject().put("id", c.id).put("name", c.name).put("bt", JSONArray(c.bt)).put("data", JSONObject(c.data)).put("v", if (c.full) 2 else 3))
     }.toString()
 
     fun cars(p: Prefs): List<Car> = read(p.s(PreferenceKeys.VEH_PROFILES, "[]"))
@@ -63,6 +65,16 @@ object VehicleProfiles {
     }
 
     private fun widgetOf(data: Map<String, String>): Int? = data[EvWidget.CAR_KEYS[0]]?.toIntOrNull()?.takeIf { it >= 0 }
+
+    /** The battery widgets this device has: the one in use and those kept with the cars. */
+    internal fun widgets(p: Prefs): Set<Int> = (cars(p).mapNotNull { widgetOf(it.data) } + EvWidget.widgetId(p)).filter { it >= 0 }.toSet()
+
+    /** A backup was put back: everything held in memory is read from the settings again. Main thread. */
+    internal fun restored(p: Prefs) {
+        Vehicle.load(p)
+        EvWidget.carSwitched(p)
+        for (l in listeners) try { l.afterSwitch() } catch (e: Exception) { softFail(e) }
+    }
 
     /** Whether a car other than the active one reads the battery widget [id] (it must not be thrown away then). */
     fun widgetUsedElsewhere(p: Prefs, id: Int): Boolean = cars(p).any { it.id != activeId(p) && widgetOf(it.data) == id }

@@ -4,14 +4,23 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * The vehicle routes are planned for (Settings > Routes > Vehicle): a car, a motorcycle, or a lorry with its size and weight, so routes
- * keep off low bridges, weight limits and lorry bans. Read from the settings before every route ([load]).
+ * The vehicle routes are planned for (Settings > Routes > Vehicle): a car, a motorcycle, a motorhome with its size and weight, so
+ * routes keep off low bridges and weight limits, or a lorry, which keeps off roads closed to lorries too. Read from the settings before every route ([load]).
  *
  * TomTom takes every measurement (lorry mode), the offline router (Valhalla's truck mode) takes every measurement too,
  * Mapbox only height, width and weight. A lorry never falls back to a car route: no lorry route means "No route found".
  */
 object Vehicle {
     @Volatile var lorry = false
+    /** A motorhome: planned like a car (lorry bans and lorry speeds aren't for it), but with its size and weight. */
+    @Volatile var camper = false
+    fun isCamper(prefs: Prefs): Boolean = prefs.s(PreferenceKeys.VEHICLE, "car") == "camper"
+    /** Its size and weight count: a lorry or a motorhome. */
+    val sized: Boolean get() = lorry || camper
+    /** Over 3.5 t (every lorry, and a motorhome that weighs more): not a car for vignettes and a country's car speed limits. */
+    val heavy: Boolean get() = lorry || (camper && weightT10 > 35)
+    /** A motorhome's usual measurements, until they are set: height, width and length in cm, weights in tonnes x 10. */
+    const val CAMPER_H = 300; const val CAMPER_W = 230; const val CAMPER_L = 700; const val CAMPER_T = 35; const val CAMPER_AXLE = 25
     /** A motorcycle, and whether its routes go for bends rather than speed (Settings > Routes > Vehicle). */
     @Volatile var motorbike = false
     @Volatile var curvy = false
@@ -42,11 +51,20 @@ object Vehicle {
         lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
         motorbike = isMotorbike(prefs)
         curvy = motorbike && prefs.b(PreferenceKeys.CURVY, false)
-        heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)
-        widthCm = prefs.i(PreferenceKeys.LORRY_WIDTH, 255).coerceIn(150, 400)
-        lengthCm = prefs.i(PreferenceKeys.LORRY_LENGTH, 1650).coerceIn(400, 3000)
-        weightT10 = prefs.i(PreferenceKeys.LORRY_WEIGHT, 440).coerceIn(35, 1000)
-        axleT10 = prefs.i(PreferenceKeys.LORRY_AXLE, 115).coerceIn(10, 300)
+        camper = isCamper(prefs)
+        if (camper) {
+            heightCm = prefs.i(PreferenceKeys.CAMPER_HEIGHT, CAMPER_H).coerceIn(150, 600)
+            widthCm = prefs.i(PreferenceKeys.CAMPER_WIDTH, CAMPER_W).coerceIn(150, 400)
+            lengthCm = prefs.i(PreferenceKeys.CAMPER_LENGTH, CAMPER_L).coerceIn(300, 3000)
+            weightT10 = prefs.i(PreferenceKeys.CAMPER_WEIGHT, CAMPER_T).coerceIn(10, 1000)
+            axleT10 = prefs.i(PreferenceKeys.CAMPER_AXLE, CAMPER_AXLE).coerceIn(5, 300)
+        } else {
+            heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)
+            widthCm = prefs.i(PreferenceKeys.LORRY_WIDTH, 255).coerceIn(150, 400)
+            lengthCm = prefs.i(PreferenceKeys.LORRY_LENGTH, 1650).coerceIn(400, 3000)
+            weightT10 = prefs.i(PreferenceKeys.LORRY_WEIGHT, 440).coerceIn(35, 1000)
+            axleT10 = prefs.i(PreferenceKeys.LORRY_AXLE, 115).coerceIn(10, 300)
+        }
         hazmat = prefs.b(PreferenceKeys.LORRY_HAZMAT, false)
         adrTunnel = prefs.s(PreferenceKeys.LORRY_ADR, "").takeIf { it in ADR_CODES }.orEmpty()
         preferMainRoads = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
@@ -59,15 +77,15 @@ object Vehicle {
 
     private fun f(v: Double) = String.format(Locale.US, "%.2f", v)
 
+    /** The measurements as TomTom takes them, for any way of travelling. */
+    private fun tomtomSize() = "&vehicleHeight=" + f(heightCm / 100.0) + "&vehicleWidth=" + f(widthCm / 100.0) + "&vehicleLength=" + f(lengthCm / 100.0) +
+        "&vehicleWeight=" + weightT10 * 100 + "&vehicleAxleWeight=" + axleT10 * 100
+
     /** TomTom's lorry mode (empty for a car). Weights in kilograms, sizes in metres. */
     fun tomtom(): String {
-        if (!lorry) return (if (motorbike) "&travelMode=motorcycle" else "") + tomtomTop()
+        if (!lorry) return (if (motorbike) "&travelMode=motorcycle" else if (camper) tomtomSize() else "") + tomtomTop()
         val sb = StringBuilder("&travelMode=truck&vehicleCommercial=true")
-        sb.append("&vehicleHeight=").append(f(heightCm / 100.0))
-        sb.append("&vehicleWidth=").append(f(widthCm / 100.0))
-        sb.append("&vehicleLength=").append(f(lengthCm / 100.0))
-        sb.append("&vehicleWeight=").append(weightT10 * 100)
-        sb.append("&vehicleAxleWeight=").append(axleT10 * 100)
+        sb.append(tomtomSize())
         if (hazmat) sb.append("&vehicleLoadType=otherHazmatGeneral")
         if (adrTunnel.isNotEmpty()) sb.append("&vehicleAdrTunnelRestrictionCode=").append(adrTunnel)
         return sb.toString() + tomtomTop()
@@ -84,6 +102,7 @@ object Vehicle {
             // (avoiding motorways: Valhalla's strongest "keep off highways"; it still takes one where there's no other way)
             if (avoidMotorways || curvy) options.put("use_highways", 0.0)
             else OfflineRoadPreference.useHighways(preferMainRoads)?.let { options.put("use_highways", it) }
+            if (camper) options.put("height", heightCm / 100.0).put("width", widthCm / 100.0).put("length", lengthCm / 100.0).put("weight", weightT10 / 10.0)
             avoiding(options)
             if (options.length() > 0) req.put("costing_options", JSONObject().put(mode, options))
             return

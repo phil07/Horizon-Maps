@@ -29,6 +29,26 @@ class SettingsMigrationTest {
         for ((k, v) in keep) assertEquals(v, n[k])
     }
 
+    @Test fun aMotorhomeKeepsItsSizes() {
+        val n = run("vehicle" to "camper", "veh_camper_h" to "3,15", "veh_camper_kg" to "4250", "veh_camper_axlekg" to "2300", "veh_camper_max" to "90")
+        assertEquals("camper", n["vehicle"]); assertEquals("315", n["camperh"]); assertEquals("43", n["campert"]); assertEquals("23", n["camperaxle"])
+        assertEquals("230", n["camperw"]); assertEquals("700", n["camperl"]); assertEquals("90", n["top_speed"]); assertEquals("kmh", n["top_speed_unit"])
+        assertFalse(n.keys.any { it.startsWith("veh_") }); assertSame(n, SettingsMigration.run(n))
+        // sizes left over from an update that dropped the motorhome: kept for it, and the vehicle chosen since stays
+        val late = SettingsMigration.run(mapOf("vehicle" to "car", "veh_camper_h" to "2.9"))
+        assertEquals(mapOf("vehicle" to "car", "camperh" to "290"), late)
+        // a trailer was a lorry, with the smaller sizes of then
+        assertEquals("260", run("vehicle" to "trailer")["lorryh"]); assertEquals("lorry", run("vehicle" to "trailer")["vehicle"])
+        assertNull(run("vehicle" to "car")["top_speed"])
+    }
+
+    /** Leftovers of the motorhome in settings that are today's already: the numbers beside them stay as they are. */
+    @Test fun leftoversDoNotConvertAnythingTwice() {
+        val now = mapOf("evmpk" to "3.418", "fuelmpg" to "40.35", "evlearn" to "false", "evlearned" to "1.0,1.1", "evwidget" to "12", "evcharge" to "80", "vehicle" to "car")
+        assertEquals(now + ("camperaxle" to "21"), SettingsMigration.run(now + ("veh_camper_axlekg" to "2100") + ("veh_camper_max" to "100")))
+        assertEquals(now + ("cartheme" to "sun"), SettingsMigration.run(now + ("carsun" to "true")))
+    }
+
     @Test fun theSecondRunChangesNothing() {
         val once = run("evmpk" to "5.5", "savedicon" to "200", "evlearn" to "{\"a\":1}")
         assertFalse(SettingsMigration.needed(once))

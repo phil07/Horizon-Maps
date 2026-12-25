@@ -35,6 +35,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Borders:** which vignettes and section tolls the route needs, routes without a vignette, and public holidays
 - **Start from anywhere** on the route choice, and the waypoints of a GPX file as stops
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
+- **Motorhomes** as a vehicle of their own: height, width, weight and axle weight without the bans for lorries, and pitches, waste disposal and LPG along the way
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
 - **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
@@ -83,6 +84,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, Routen ohne Vignette und Feiertage
 - **Anderer Startpunkt** in der Routenauswahl, und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
+- **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze, Entsorgung und Autogas unterwegs
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
 - **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
