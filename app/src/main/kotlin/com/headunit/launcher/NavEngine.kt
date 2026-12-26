@@ -639,6 +639,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
+        searchScope.launch(Dispatchers.IO) { try { OpenFuel.danish = OpenFuel.places(ctx.assets.open("dkfuel.txt").bufferedReader().readLines()) } catch (e: Exception) { softFail(e) } }
         ElevationTiles.dir = java.io.File(ctx.cacheDir, "heights")
         CarTrains.filesDir = ctx.filesDir   // (the car-train lines, for Avoid car trains)   // (Italy's fuel price list is kept on the device)
         // the language for directions (Settings > Sound & voice > Language): before the voice starts, so it starts in it

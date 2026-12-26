@@ -1,14 +1,12 @@
 ## Unreleased
 
 ### New
-- Spritpreise in der Suche: Tippst du „Tankstelle“ ein, steht bei jeder Tankstelle der Preis für deinen Kraftstoff, die günstigste ist grün. „Günstigste zuerst“ zeigt alle nach Preis sortiert. Auch in Android Auto, überall wo es Preise gibt.
-  EN: Fuel prices in the search: type "petrol station" and each one shows the price of your fuel, the cheapest in green. "Cheapest first" lists them all by price. In Android Auto too, wherever there are prices.
-- Die Suche versteht Tankstellen, Ladesäulen, Parkplätze und Toiletten jetzt in der Sprache der App, zum Beispiel „gasolinera“ oder „station-service“.
-  EN: The search now understands petrol stations, chargers, car parks and toilets in the app's own language, such as "gasolinera" or "station-service".
+- Spritpreise in Dänemark, Kroatien, Island, Moldau und Québec, ohne Schlüssel: in der Tankliste, in der Suche, auf der Route und in Android Auto.
+  EN: Fuel prices in Denmark, Croatia, Iceland, Moldova and Québec, with no key: in the fuel list, the search, along the route and in Android Auto.
 
-### Fixed
-- Unter den Spritpreisen steht jetzt der richtige Preisdienst deines Landes. Bisher stand dort überall der britische.
-  EN: The right price service for your country is now named under the fuel prices. It used to say the British one everywhere.
+### Improved
+- Regen auf der Karte: kleinere, schlanke, gleichmäßige Tropfen, und er bleibt nicht mehr stehen, wenn die Karte stillsteht.
+  EN: Rain on the map: smaller, slim, even drops, and it no longer pauses when the map is still.
 
 ## 1.0.246 — 2026-10-28
 

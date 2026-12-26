@@ -24,6 +24,10 @@ fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {
     "€" -> String.format(java.util.Locale.UK, "€%.3f", price / 100.0)
     "c" -> String.format(java.util.Locale.UK, "%.1fc", price)
     "$" -> String.format(java.util.Locale.UK, "$%.2f", price / 100.0)
+    // (Danish kroner, Moldovan lei, Icelandic krónur; Canada's cents)
+    "kr", "lei" -> String.format(java.util.Locale.UK, "%.2f ", price / 100.0) + unit
+    "ISK" -> String.format(java.util.Locale.UK, "%.1f kr", price / 100.0)
+    "¢" -> String.format(java.util.Locale.UK, "%.1f¢", price)
     else -> String.format(java.util.Locale.UK, "%.1fp", price)
 }
 

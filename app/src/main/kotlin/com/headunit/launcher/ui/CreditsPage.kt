@@ -131,6 +131,11 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://data.norge.no/nlod") })
                     SItem(com.headunit.launcher.Lang.t("Spritpreise in Westaustralien", "Fuel prices in Western Australia"), "FuelWatch, www.fuelwatch.wa.gov.au", onClick = { openLink(ctx, "https://www.fuelwatch.wa.gov.au") })
                     SItem(com.headunit.launcher.Lang.t("Spritpreise in Mexiko", "Fuel prices in Mexico"), "Comisión Nacional de Energía, www.cne.gob.mx")
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Dänemark", "Fuel prices in Denmark"), "OK, Shell, Circle K, INGO, Q8, F24, OIL!")
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Québec", "Fuel prices in Québec"), "Régie de l'énergie, regieessencequebec.ca (CC BY 4.0)", onClick = { openLink(ctx, "https://regieessencequebec.ca") })
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Kroatien", "Fuel prices in Croatia"), "Izvor podataka: Ministarstvo gospodarstva, mzoe-gor.hr", onClick = { openLink(ctx, "https://mzoe-gor.hr") })
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Moldau", "Fuel prices in Moldova"), "ANRE, ecarburanti.anre.md")
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Island", "Fuel prices in Iceland"), "Gasvaktin (MIT), Copyright (c) 2016 gasvaktin", onClick = { openLink(ctx, "https://github.com/gasvaktin/gasvaktin") })
                     SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0), Statens vegvesen (NLOD). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
                 }
                 for (f in files) {

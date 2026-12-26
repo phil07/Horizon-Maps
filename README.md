@@ -213,7 +213,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - A warning before low emission and clean air zones in many countries, and routes that avoid them
 - Lorry (HGV) routes: enter your lorry's height, width, length, weight and axle weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
-- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany, Denmark, Croatia, Iceland, Moldova, Québec, Mexico and parts of Australia, plus E85 (the UK, Germany, New South Wales and Tasmania need a free key of your own)
 - A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
 - Petrol stations typed into the search box show their prices too, the cheapest marked, in the app's own language ("Tankstelle", "gasolinera"), on the phone and Android Auto
 - One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets

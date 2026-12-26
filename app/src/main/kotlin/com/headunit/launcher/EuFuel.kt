@@ -17,6 +17,7 @@ import java.net.URLEncoder
  *  - Portugal: DGEG's price service (precoscombustiveis.dgeg.gov.pt), no key needed. One list per fuel for the whole country,
  *    fetched every 3 hours at most and kept on the device ([PtFuel]).
  *  - Western Australia and Mexico: see [MoreFuel], no key needed.
+ *  - Denmark, Québec, Croatia, Moldova and Iceland: see [OpenFuel], no key needed.
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
  * list, so the app simply falls back to its normal station search without prices.
  */
@@ -27,17 +28,18 @@ object EuFuel {
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
         "FR", "AT", "IT", "ES", "PT", "MX", "AU" -> true   // (Australia: Western Australia; New South Wales and Tasmania with a key)
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
-        else -> false
+        else -> OpenFuel.covers(country.uppercase())   // (Canada: Québec)
     }
 
     /** Whose prices they are, for under the list. */
     fun source(country: String): String = when (country.uppercase()) {
         "FR" -> "data.economie.gouv.fr"; "AT" -> "E-Control"; "DE" -> "Tankerkönig (MTS-K)"; "IT" -> "MIMIT"; "ES" -> "MITECO"; "PT" -> "DGEG"
-        "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"; else -> ""
+        "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"
+        "DK" -> "OK, Shell, Circle K, INGO, Q8, F24, OIL!"; "CA" -> "Régie de l'énergie (Québec)"; "HR" -> "Ministarstvo gospodarstva, mzoe-gor.hr"; "MD" -> "ANRE"; "IS" -> "Gasvaktin"; else -> ""
     }
 
     /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia, pesos ("$23.99") in Mexico. */
-    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; else -> "€" }
+    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; "DK" -> "kr"; "CA" -> "¢"; "MD" -> "lei"; "IS" -> "ISK"; else -> "€" }
 
     /** Whether the country's service has prices for this fuel at all ("E10", "E5", "B7" or "E85"). */
     fun hasFuel(country: String, fuel: String): Boolean = when (country.uppercase()) {
@@ -49,7 +51,7 @@ object EuFuel {
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "PT" -> PtFuel.ids(fuel).isNotEmpty()
         "MX" -> fuel in setOf("E10", "E5", "B7")
-        else -> false
+        else -> OpenFuel.covers(country.uppercase()) && OpenFuel.hasFuel(country.uppercase(), fuel)
     }
 
     /** Stations with a price for [fuel] within [radiusKm] of [c] (at most about 25 km; the services cap it anyway). */
@@ -64,7 +66,7 @@ object EuFuel {
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
             "PT" -> portugal(c, radiusKm.coerceIn(1, 25), fuel)
-            else -> emptyList()
+            else -> filesDir?.let { OpenFuel.near(country.uppercase(), it, c, radiusKm.coerceIn(1, 25), fuel) } ?: emptyList()
         }
     } catch (e: Exception) { emptyList() }
 
