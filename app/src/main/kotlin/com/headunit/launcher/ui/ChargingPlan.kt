@@ -126,9 +126,9 @@ internal fun ChargersOnMapItems(prefs: Prefs) {
         Lang.t("Mit Leistung und, wo bekannt, freien Ladepunkten. Grün: etwas frei, rot: alles belegt oder außer Betrieb, blau: unbekannt",
             "With their power and, where known, how many are free. Green: some free, red: all in use or out of order, blue: not known"))
     if (prefs.b(PreferenceKeys.CHARGERS_ON_MAP, true))
-        SToggle(prefs, Lang.t("Ladesäulen in Frankreich, den Niederlanden und Brüssel", "Chargers in France, the Netherlands and Brussels"), PreferenceKeys.CHARGERS_ABROAD, false,
-            Lang.t("Braucht viele Daten, sobald die Karte dort ist: Frankreich etwa 130 MB im Monat und 10 MB alle 10 Minuten, Niederlande 5 MB alle 20 Minuten",
-                "Uses a lot of data while the map is there: France about 130 MB a month and 10 MB every 10 minutes, the Netherlands 5 MB every 20 minutes"))
+        SToggle(prefs, Lang.t("Ladesäulen in Frankreich, den Niederlanden, Brüssel und der Schweiz", "Chargers in France, the Netherlands, Brussels and Switzerland"), PreferenceKeys.CHARGERS_ABROAD, false,
+            Lang.t("Braucht viele Daten, sobald die Karte dort ist: Frankreich etwa 130 MB im Monat und 10 MB alle 10 Minuten, Niederlande 5 MB alle 20 Minuten, Schweiz 1 MB alle 3 Tage",
+                "Uses a lot of data while the map is there: France about 130 MB a month and 10 MB every 10 minutes, the Netherlands 5 MB every 20 minutes, Switzerland 1 MB every 3 days"))
 }
 
 /** Settings › Fuel › Your electric car: how the charging stops are planned, and where the chargers come from. */
@@ -161,7 +161,7 @@ internal fun ChargingPlanItems(prefs: Prefs, imperial: Boolean) {
 @Composable
 internal fun ChargePriceItems(prefs: Prefs) {
     SToggle(prefs, Lang.t("Ladepreise anzeigen", "Show charging prices"), PreferenceKeys.EV_PRICES_ONLINE, true,
-        Lang.t("Preise fürs Laden ohne Vertrag in Deutschland (MobiData BW) und den Niederlanden (NDW). Nicht jede Säule meldet einen", "Prices for charging without a contract in Germany (MobiData BW) and the Netherlands (NDW). Not every charger publishes one"))
+        Lang.t("Preise fürs Laden ohne Vertrag in Deutschland (MobiData BW), den Niederlanden (NDW) und der Schweiz (Bundesamt für Energie, zum Tageskurs in Euro). Nicht jede Säule meldet einen", "Prices for charging without a contract in Germany (MobiData BW), the Netherlands (NDW) and Switzerland (Federal Office of Energy, in euros at the day's rate). Not every charger publishes one"))
     val ph = Lang.t("z. B. 0,59", "e.g. 0.59")
     SFieldItem(Lang.t("Mein Preis am Schnelllader (€ je kWh)", "My price at fast chargers (€ per kWh)"), prefs.s(PreferenceKeys.EV_PRICE_DC, ""),
         Lang.t("Ab 50 kW, wenn die Säule keinen Preis meldet", "From 50 kW, when the charger publishes no price"), placeholder = ph, number = true) { prefs.put(PreferenceKeys.EV_PRICE_DC, it.trim().take(6)) }
@@ -225,8 +225,8 @@ private fun OpenChargeMapItem(prefs: Prefs) {
         Lang.t("Freiwillig: mehr Ladesäulen mit Leistung, auch außerhalb Deutschlands. Kostenlos auf openchargemap.org", "Optional: more chargers with their power, outside Germany too. Free at openchargemap.org"),
         placeholder = Lang.t("Schlüssel einfügen", "Paste the key"), password = true) { prefs.put(PreferenceKeys.OCM_KEY, it.trim()); result = "" }
     SItem(Lang.t("Quellen der Ladesäulen", "Where the chargers come from"),
-        result.ifBlank { Lang.t("TomTom, OpenStreetMap, Ladesäulenregister der Bundesnetzagentur (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0)",
-            "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0)") }) {
+        result.ifBlank { Lang.t("TomTom, OpenStreetMap, Ladesäulenregister der Bundesnetzagentur (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0), Bundesamt für Energie BFE (ich-tanke-strom.ch)",
+            "TomTom, OpenStreetMap, Germany's charger register (Bundesnetzagentur.de, CC BY 4.0), Open Charge Map (CC BY-SA 4.0), MobiData BW, transport.data.gouv.fr (Licence Ouverte 2.0), NDW (CC0), Brussels Mobility (CC BY 4.0), Swiss Federal Office of Energy (ich-tanke-strom.ch)") }) {
         if (prefs.s(PreferenceKeys.OCM_KEY, "").isNotBlank()) SButton(Lang.t("Schlüssel testen", "Test key")) {
             result = Lang.t("Wird geprüft …", "Checking …")
             scope.launch { result = withContext(Dispatchers.IO) { com.headunit.launcher.KeyTest.of(PreferenceKeys.OCM_KEY, prefs)?.note.orEmpty() } }

@@ -44,12 +44,13 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Met Office (nur mit eigenem Schlüssel) | Wetter in Großbritannien | Position auf etwa 10 m genau, dein Schlüssel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und, wenn die Terrain Tiles nicht antworten, Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung; bei Elektroautos Höhen entlang der Route für die Akkuschätzung | Kartenausschnitt; für die Route etwa 12 km große Kacheln, durch die sie führt. Sie bleiben auf dem Gerät gespeichert |
-| Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
+| Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder, FuelWatch in Westaustralien), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
 | Ladesäulenregister der Bundesnetzagentur (abgefragt beim Kartendienst ArcGIS Online von Esri, USA) | Nur bei Elektroautos: Ladesäulen auf der Karte (abschaltbar) und für die Planung der Ladestopps, wenn der Akku nicht bis zum Ziel reicht | Kartenausschnitt; für die Planung die Route als Linie, ohne Start- und Zieladresse |
 | Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen auf der Karte und für die Planung der Ladestopps | Kartenausschnitt, die Route als Linie, dein Schlüssel |
 | MobiData BW, freie Ladepunkte in Deutschland | Freie Ladepunkte auf der Karte, in den Listen und kurz vor einem geplanten Ladestopp, nur bei Elektroautos | Die etwa 5 km großen Gebiete, in denen die angezeigten Ladesäulen liegen |
-| Nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
+| Nur wenn eingeschaltet: transport.data.gouv.fr und data.gouv.fr (Frankreich), NDW (Niederlande), Brussels Mobility (Brüssel), GitHub (Tabelle für die Schweiz; Daten: Bundesamt für Energie) | Ladesäulen und freie Ladepunkte auf der Karte, nur bei Elektroautos | Nur der Abruf der Dateien, wenn die Karte die Gegend zeigt; keine Position |
 | MobiData BW (Nahverkehrsgesellschaft Baden-Württemberg), ParkenDD (abschaltbar, nur in Deutschland und Umgebung) | Parkhäuser mit freien Plätzen auf der Karte, bei der Parkplatzsuche und am Ziel | MobiData BW: Mitte der Karte bzw. dein Ziel oder die gesuchte Stelle, auf etwa 100 m gerundet; ParkenDD: nur der Name der Stadt |
+| Ville de Luxembourg, Stad Gent, Open Data Hub Südtirol (abschaltbar) | Parkhäuser mit freien Plätzen in Luxemburg, Gent und Südtirol | Nur der Abruf der ganzen Datei, wenn die Karte oder dein Ziel dort ist; keine Position |
 | MobiData BW mit Daten der Toll Collect GmbH, nur wenn eingeschaltet | Freie Lkw-Stellplätze an deutschen Autobahnen | Auf etwa 1 km gerundete Position: dein Standort oder ein Punkt auf der Route voraus |
 | Nager.Date (abschaltbar) | Hinweis auf Feiertage beim Start einer Route | Nur Land und Jahr; keine Position |
 | Eigener Server dieser App (Cloudflare Workers, Cloudflare Inc.), nur wenn du deine Ankunft teilst | Live-Link zu deiner Fahrt | Siehe Abschnitt „Ankunft teilen“ |
@@ -57,11 +58,12 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | BMW Group (Deutschland), Volvo Cars (Schweden), Smartcar Inc. (USA), nur wenn du das Konto einrichtest | Akkustand, Reichweite und Ladestatus deines Elektroautos | Deine Anmeldung und deine Schlüssel, Fahrzeugkennung; siehe Abschnitt „Hersteller-Konto“ |
 | Deutscher Wetterdienst (abschaltbar) | Unwetterwarnungen in Deutschland | Punkte entlang der nächsten Stunde der Route bzw. deine Position, auf etwa 100 m gerundet |
 | GeoSphere Austria (abschaltbar) | Unwetterwarnungen in Österreich | Bis zu sechs Punkte der Route bzw. deine Position, auf etwa 1 km gerundet |
-| Meteoalarm (abschaltbar) | Unwetterwarnungen in der Schweiz, in Slowenien und Teilen Frankreichs | Nur der Abruf der Datei des Landes, ohne deine Position |
+| National Weather Service (USA) und Environment and Climate Change Canada (Kanada) (abschaltbar) | Unwetterwarnungen in den USA und in Kanada | USA: bis zu sechs Punkte der Route bzw. deine Position, auf etwa 1 km gerundet; Kanada: das Rechteck um diese Strecke |
+| Meteoalarm (abschaltbar) | Unwetterwarnungen in den übrigen Ländern Europas und in Israel | Nur der Abruf der Datei des Landes, ohne deine Position |
 | Autobahn GmbH des Bundes | Baustellen, Sperrungen, Warnungen, Falschfahrer und Baustellen-Tempolimits auf deutschen Autobahnen | Welche Autobahn (z. B. „A3“), ohne deine Position |
 | NDW (Niederlande) | Verkehrsmeldungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
 | NDW (Niederlande) (abschaltbar) | Geplante Brückenöffnungen in den Niederlanden | Nur der Abruf der Datei, ohne deine Position |
-| MobiData BW und Vlaams Verkeerscentrum (Belgien) (abschaltbar) | Baustellen, Sperrungen und Verkehrsmeldungen in Baden-Württemberg und Flandern | Nur der Abruf der Dateien, wenn du dort unterwegs bist; keine Position |
+| MobiData BW, Vlaams Verkeerscentrum (Belgien) und Transport for NSW (Australien) (abschaltbar) | Baustellen, Sperrungen und Verkehrsmeldungen in Baden-Württemberg, Flandern und New South Wales | Nur der Abruf der Dateien, wenn du dort unterwegs bist; keine Position |
 | OpenHolidays API | Schulferien: ob Schulwarnungen und bestimmte Tempolimits gelten | Nur Land und Tag; das Bundesland bestimmt das Handy selbst, keine Position |
 | GitHub (GitHub Inc., USA), Unfallschwerpunkte (abschaltbar; Daten: Unfallatlas der Statistischen Ämter) | Hinweis vor Unfallschwerpunkten in Deutschland | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
 | Open Data Hub Südtirol und Autostrada del Brennero (Italien) | Webcams an der A22, wenn deine Route dort entlangführt | Nur der Abruf der Liste und der Bilder, die du öffnest; keine Position |
@@ -71,12 +73,14 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | OpenStreetMap-Hinweise (openstreetmap.org; nur wenn du einen sendest) | Kartenfehler melden | Die Stelle und dein Text. Beides wird öffentlich, ohne deinen Namen |
 | Dein eigener WebDAV-Speicher, zum Beispiel Nextcloud (nur wenn du ihn einrichtest) | Gespeicherte Orte auf mehreren Geräten | Zuhause, Arbeit, eigene Orte und Favoriten sowie deine Anmeldung bei diesem Speicher. Das Passwort liegt verschlüsselt auf dem Gerät |
 | Rijkswaterstaat (über PDOK, Niederlande) | Tempolimits auf niederländischen Autobahnen und Schnellstraßen | Kartenausschnitt von etwa 300 m um deine Position |
+| Statens vegvesen (Norwegen) | Tempolimits in Norwegen | Kartenausschnitt von etwa 450 m um deine Position |
+| GitHub (GitHub Inc., USA), Mautstellen und Blitzer in Norwegen (Daten: Statens vegvesen) | Maut in der Routenauswahl, Blitzerwarnung | Nur der Abruf von Dateien, die für alle gleich sind; keine Position |
 | Warnportal des Bundes, warnung.bund.de (abschaltbar) | Katastrophen- und Hochwasserwarnungen in Deutschland | Nur der Abruf der Dateien, keine Position |
 | Wikipedia (nur bei der Suche nach Sehenswertem) | Sehenswürdigkeiten | Ein Punkt in deiner Nähe oder bis zu vier Punkte der Route |
 | Pegelonline der Wasserstraßen- und Schifffahrtsverwaltung (abschaltbar) | Pegelstände auf der Ortskarte | Welcher Pegel abgefragt wird, wenn ein geöffneter Ort höchstens 4 km entfernt ist |
 | HERE (nur mit eigenem Schlüssel) | Tempolimits; Maut der gewählten Route (abschaltbar) | Tempolimits: deine letzten bis zu fünf Positionen; Maut: Start, Ziel und bis zu 20 Punkte der Route; jeweils dein Schlüssel |
 | MobiData BW, Ladepreise in Deutschland (abschaltbar) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Position der angezeigten Ladesäulen und der geplanten Ladestopps |
-| GitHub (GitHub Inc., USA), Ladepreise in den Niederlanden (abschaltbar; Daten: NDW) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
+| GitHub (GitHub Inc., USA), Ladepreise in den Niederlanden und der Schweiz (abschaltbar; Daten: NDW, Bundesamt für Energie) | Preis je kWh an Ladesäulen, nur bei Elektroautos | Nur der Abruf einer Datei, die für alle gleich ist; keine Position |
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |

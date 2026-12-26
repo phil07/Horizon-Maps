@@ -19,7 +19,7 @@ class AroundChargerTest {
 
     @Test fun dutchPrices() {
         val t = "48.00050\t11.00000\t150\t1\t0.770\t0.35\t60:0.100 120:0.000\n48.00000\t11.00100\t43\t0\t0.560\t0.00\t\n52.0\t5.0\t300\t1\t0.8\t0\t\nbroken"
-        val got = ChargePrices.dutch(t.lineSequence(), listOf(a, b))
+        val got = ChargePrices.table(t.lineSequence(), listOf(a, b))
         assertEquals(setOf(a), got.keys); assertEquals(2, got[a]!!.size)
         val p = ChargePrices.pick(got[a]!!, 150)!!
         assertEquals(0.77, p.perKwh, 1e-9); assertEquals(0.35, p.fee, 1e-9); assertEquals(6.0, p.byTime(300), 1e-9)

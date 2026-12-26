@@ -63,6 +63,26 @@ object SpeedCams {
         cams = l; version++
     }
 
+    private var norwayIn: Cams? = null
+    /** Adds the Norwegian road authority's cameras that the list doesn't have. Blocking, never throws. */
+    @Synchronized fun addNorway(ctx: Context) {
+        val l = cams ?: return
+        if (l === norwayIn) return
+        val more = NorwayRoads.cameras(ctx).ifEmpty { return }
+        val known = inside(l, 57.8, 4.4, 71.3, 31.2) { _, _ -> true }
+        val new = with(l, NorwayRoads.missing(more, known))
+        norwayIn = new; cams = new; version++
+    }
+
+    /** [l] with the cameras [more], from south to north as before. */
+    internal fun with(l: Cams, more: List<LL>): Cams {
+        val add = more.map { Math.round(it.lat * 1e5).toInt() to Math.round(it.lon * 1e5).toInt() }
+        val n = l.lat.size
+        val order = (0 until n + add.size).sortedBy { if (it < n) l.lat[it] else add[it - n].first }
+        return Cams(IntArray(order.size) { k -> order[k].let { if (it < n) l.lat[it] else add[it - n].first } }, IntArray(order.size) { k -> order[k].let { if (it < n) l.lon[it] else add[it - n].second } },
+            ShortArray(order.size) { k -> order[k].let { if (it < n) l.dir[it] else -1 } }, ByteArray(order.size) { k -> order[k].let { if (it < n) l.what[it] else 0 } })
+    }
+
     /** The cameras in a box that [keep] says yes to; null until there is a list. */
     fun box(s: Double, w: Double, n: Double, e: Double, keep: (Double, Double) -> Boolean = { _, _ -> true }): List<LL>? = cams?.let { inside(it, s, w, n, e, keep) }
 

@@ -65,19 +65,20 @@ internal class FileFetch(private val name: String, private val url: String, priv
     private var failedAt = 0L
 
     /** The stored file (an old one when it can't be fetched just now), or null when there's none. Blocking. */
+    fun get(ctx: Context): File? = get(ctx.filesDir)
     @Synchronized
-    fun get(ctx: Context): File? {
-        val f = File(ctx.filesDir, name)
+    fun get(dir: File): File? {
+        val f = File(dir, name)
         val now = System.currentTimeMillis()
         val old = !f.exists() || now - f.lastModified() !in 0..maxAgeMs
         // (after a failure it waits a while: a big file must not be started again and again on a bad connection)
-        if (old && now - failedAt !in 0..RETRY_MS) try { fetch(ctx, f); failedAt = 0L } catch (e: Exception) { failedAt = now; softFail(e) }
+        if (old && now - failedAt !in 0..RETRY_MS) try { fetch(dir, f); failedAt = 0L } catch (e: Exception) { failedAt = now; softFail(e) }
         return f.takeIf { it.exists() }
     }
 
-    private fun fetch(ctx: Context, f: File) {
+    private fun fetch(dir: File, f: File) {
         Net.check()
-        val part = File(ctx.filesDir, "$name.part")
+        val part = File(dir, "$name.part")
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 60_000
@@ -159,6 +160,14 @@ internal object BruChargers : ChargerFile("bxl_chargers_v2.tsv", "https://data.m
             row(Row(xy.optDouble(1), xy.optDouble(0), 0, if (p.isNull("operator_name")) "" else p.optString("operator_name"), p.optInt("charging_points", 0), null))
         }
     }
+}
+
+/**
+ * Switzerland: the Federal Office of Energy's ich-tanke-strom.ch (free to use with its name), as a small table made once a day by
+ * tools/country_data.py: the file itself has 20 MB. Without live counts, which a table made once a day can't have.
+ */
+internal object ChChargers : ChargerFile("ch_chargers.tsv", "https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/app/ch_chargers.tsv", 3 * 86_400_000L, MapBox(45.8, 5.9, 47.9, 10.6)) {
+    override fun convert(input: InputStream, row: (Row) -> Unit) = input.bufferedReader().useLines { l -> l.mapNotNull(Row::of).forEach(row) }
 }
 
 /** France: the national base (transport.data.gouv.fr, Licence Ouverte 2.0), one line per charge point. About 130 MB, once a month. */

@@ -24,7 +24,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Around each charging stop:** toilets, food, shops and a playground within a short walk, and a tip when driving a little slower saves a stop
 - **At the charger:** a note when it's charged enough, and shortly before a blocking fee starts. What is to be left on arrival can be set in percent for each trip
 - **Battery review:** what each drive was forecast to use against what it took, and your use week by week
-- **What charging costs:** published prices for charging without a contract at many chargers in Germany and the Netherlands, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
+- **What charging costs:** published prices for charging without a contract at many chargers in Germany, the Netherlands and Switzerland, with prices by the minute and blocking fees, your own prices for each network, and cheaper stops if you like
 - **A note when the battery level is old,** and a little more in hand for the charging stops until a new one comes in
 - **A reminder to warm the battery** before a planned fast charger, and any place handed to ABRP or your car's own app with one tap
 - **Chargers on the map** with their power and, where it's published, how many are free, in all of Germany without a key (the official register, MobiData BW and more)
@@ -35,15 +35,16 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
 - **Warnings without a route:** jams, accidents, closures and wrong-way drivers ahead on the road you are on
 - **Emergency card:** road, direction and coordinates to read out, the call and the nearest hospital, on the phone and in Android Auto
-- **More official roadworks and closures:** in Baden-Württemberg away from the motorways too, and in Flanders
+- **More official roadworks and closures:** in Baden-Württemberg away from the motorways too, in Flanders and in New South Wales
+- **Norway's own road data:** posted speed limits and speed cameras from the road authority
 - **Accident black spots in Germany:** a short note before places with several serious accidents in three years
 - **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
-- **Official warnings** along your route: severe weather, and in Germany floods, big fires and hazardous substances too
+- **Official warnings** along your route: severe weather in nearly all of Europe, the USA and Canada, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. With your own HERE key also the tolls by distance, such as in France and Italy
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
@@ -70,7 +71,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
 - **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth
 - **A map for your passenger:** the phone can show its own map while Android Auto shows one too
-- **Car parks with free spaces** on the map (Germany and nearby cities), and a parking timer that reminds you in time for the walk back
+- **Car parks with free spaces** on the map (Germany and nearby cities, Luxembourg, Ghent and South Tyrol), and a parking timer that reminds you in time for the walk back
 - **Park and ride:** car parks outside the town on your way in, with the bus or train from there and when you arrive
 - **Street photo and reviews of a place** from open sources (Panoramax, Mangrove), where there are any
 - **Windscreen display:** the next turn, speed and limit mirrored, for the phone lying under the windscreen at night
@@ -107,7 +108,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Rund um jeden Ladestopp:** WC, Essen, Einkaufen und Spielplatz in Laufnähe, dazu ein Tipp, wenn du mit etwas weniger Tempo einen Stopp sparst
 - **Am Ladestopp:** eine Meldung, wenn genug geladen ist, und kurz bevor eine Blockiergebühr beginnt. Wie viel am Ziel übrig sein soll, stellst du je Fahrt in Prozent ein
 - **Akku-Rückblick:** was für jede Fahrt berechnet war und was sie wirklich verbraucht hat, dazu dein Verbrauch pro Woche
-- **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland und den Niederlanden, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
+- **Was das Laden kostet:** gemeldete Preise fürs Laden ohne Vertrag an vielen Säulen in Deutschland, den Niederlanden und der Schweiz, mit Minutenpreisen und Blockiergebühren, eigene Preise je Anbieter und auf Wunsch günstigere Ladestopps
 - **Ein Hinweis bei altem Akkustand** und etwas mehr Reserve für die Ladestopps, bis ein neuer kommt
 - **Eine Erinnerung ans Vorwärmen** des Akkus vor einem geplanten Schnelllader, und jeder Ort mit einem Tipp an ABRP oder die App deines Autos
 - **Ladesäulen auf der Karte** mit Leistung und, wo es veröffentlicht wird, mit freien Plätzen, in ganz Deutschland auch ohne Schlüssel (Ladesäulenregister der Bundesnetzagentur, MobiData BW und weitere)
@@ -118,15 +119,16 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
 - **Warnungen auch ohne Route:** Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße
 - **Notfallkarte:** Straße, Richtung und Koordinaten zum Vorlesen, Notruf und nächstes Krankenhaus, am Handy und in Android Auto
-- **Mehr amtliche Baustellen und Sperrungen:** in Baden-Württemberg auch abseits der Autobahn und in Flandern
+- **Mehr amtliche Baustellen und Sperrungen:** in Baden-Württemberg auch abseits der Autobahn, in Flandern und in New South Wales
+- **Norwegens eigene Straßendaten:** ausgeschilderte Tempolimits und Blitzer von der Straßenbehörde
 - **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren
 - **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
-- **Amtliche Warnungen** entlang deiner Route: Unwetter und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
+- **Amtliche Warnungen** entlang deiner Route: Unwetter in fast ganz Europa, den USA und Kanada und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
@@ -153,7 +155,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
 - **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos
 - **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
-- **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
+- **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte, Luxemburg, Gent und Südtirol) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
 - **Park+Ride:** Parkplätze vor der Stadt auf deinem Weg, mit Bus oder Bahn ab dort und deiner Ankunftszeit
 - **Straßenfoto und Bewertungen zu einem Ort** aus offenen Quellen (Panoramax, Mangrove), sofern es dort welche gibt
 - **Anzeige für die Windschutzscheibe:** nächste Abbiegung, Tempo und Limit gespiegelt, wenn das Handy nachts unter der Scheibe liegt
@@ -286,19 +288,19 @@ No account, no ads and no tracking. The original project runs a small server for
 | Terrain Tiles (Amazon Web Services) | Squares about 12 km across: along your route for electric cars, or the area of the map you're looking at with Hill shading on | Hills for the battery estimate, hill shading |
 | Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |
 | Fuel price services (each country has its own) | The area you're searching | Fuel prices |
-| Weather services (Deutscher Wetterdienst, GeoSphere Austria, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
+| Weather services (Deutscher Wetterdienst, GeoSphere Austria, National Weather Service, Environment Canada, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
 | Federal warning portal (warnung.bund.de) | Nothing about you | Disaster and flood warnings in Germany (can be switched off) |
 | Wikipedia (only when you look for sights) | A point near you, or up to four along your route | Sights |
 | Pegelonline (WSV) | Which river gauge is asked for, when one is near a place you open | Water levels (can be switched off) |
-| Autobahn GmbH, NDW, Rijkswaterstaat | The motorway's number; in the Netherlands an area of about 300 m around you | Roadworks, closures, rest areas, wrong-way drivers and speed limits |
-| MobiData BW, Verkeerscentrum (Flanders), OpenHolidays, Open Data Hub | Nothing about you, or only the country | Roadworks and closures, school holidays, webcams on the Brenner motorway |
+| Autobahn GmbH, NDW, Rijkswaterstaat, Statens vegvesen | The motorway's number; in the Netherlands and Norway an area of about 300 to 450 m around you | Roadworks, closures, rest areas, wrong-way drivers and speed limits |
+| MobiData BW, Verkeerscentrum (Flanders), Transport for NSW, OpenHolidays, Open Data Hub | Nothing about you, or only the country | Roadworks and closures, school holidays, webcams on the Brenner motorway |
 | Panoramax, Transitous (only when you ask) | The place you opened; Transitous also the car parks near it and the time | A street photo, connections for park and ride |
 | Mangrove | The area of about 200 m around a named place you open | Reviews (can be switched off) |
 | OpenStreetMap notes (only when you send one) | The place and your text, public | Map mistakes |
 | Your own WebDAV storage (only when you set it up) | Your saved places | The same places on several devices |
 | The original project's storage (files.hrznmaps.com) | Which files are downloaded, so roughly which area the map is showing or a trip goes through | Lanes, 3D landmarks, extra buildings, search and road files, live chargers, closures and roadworks, low emission zones, speed cameras |
 | Charger registers (Bundesnetzagentur, Open Charge Map with your key, MobiData BW and others) | The area of the map or the line of your route, some nothing about you | Chargers and charging prices, for electric cars |
-| MobiData BW, ParkenDD | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |
+| MobiData BW, ParkenDD, Luxembourg City, Ghent, Open Data Hub | Your destination or the middle of the map, rounded, or only the city | Free parking spaces (can be switched off) |
 | BMW, Volvo or Smartcar (only when you sign in) | Your sign-in with them | The car's battery level |
 | HERE, Mapillary (only with your key) | Your last few positions, or the area around you; HERE also the start, end and points of a route you choose | Speed limits, the tolls of a route |
 | GitHub | Nothing about you | Checking for and downloading updates |

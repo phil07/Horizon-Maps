@@ -1,0 +1,41 @@
+# Once a day: Switzerland's charging stations with their prices (Swiss Federal Office of Energy) and Norway's toll stations and speed cameras
+# (Statens vegvesen, NLOD), cut down to small tables (tools/country_data.py) in the "app" release, where the app gets them from.
+name: Country data
+
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/country_data.py", ".github/workflows/country-data.yml"]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  switzerland:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsS --retry 3 -o ch.json https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet_de.json
+          curl -fsS --retry 3 -o ecb.xml https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
+          python3 tools/country_data.py ch ch.json ecb.xml ch_chargers.tsv ch_prices.tsv
+          gh release upload app ch_chargers.tsv ch_prices.tsv --clobber
+  norway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          for x in 45:tolls 162:cameras; do
+            curl -fsS --retry 3 -H "X-Client: HorizonNav" -o "${x#*:}.json" "https://nvdbapiles.atlas.vegvesen.no/vegobjekter/${x%:*}?antall=1000&inkluder=egenskaper,geometri&srid=4326"
+          done
+          python3 tools/country_data.py no tolls.json cameras.json no_tolls.tsv no_cameras.tsv
+          gh release upload app no_tolls.tsv no_cameras.tsv --clobber

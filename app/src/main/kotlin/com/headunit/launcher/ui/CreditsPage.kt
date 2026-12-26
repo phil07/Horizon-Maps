@@ -118,16 +118,20 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                 SGroup(com.headunit.launcher.Lang.t("Warnungen und Tempolimits", "Warnings and speed limits")) {
                     SItem(com.headunit.launcher.Lang.t("Amtliche Warnungen, Rastplätze, Pegel, Sehenswertes, Ladepreise", "Official warnings, rest areas, water levels, sights, charging prices"),
                         "Bundesamt für Bevölkerungsschutz und Katastrophenhilfe (warnung.bund.de), Länderübergreifendes Hochwasserportal, Die Autobahn GmbH des Bundes, WSV Pegelonline (DL-DE Zero 2.0), Wikipedia (CC BY-SA 4.0), MobiData BW")
-                    SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm. Shortened by this app; the services themselves have the full, current warnings.",
+                    SItem(com.headunit.launcher.Lang.t("Wetterwarnungen", "Weather warnings"), "Deutscher Wetterdienst (dwd.de), GeoSphere Austria (CC BY 4.0), EUMETNET – MeteoAlarm (CC BY 4.0), US National Weather Service, Environment and Climate Change Canada. Shortened by this app; the services themselves have the full, current warnings.",
                         onClick = { openLink(ctx, "https://meteoalarm.org") })
                     SItem(com.headunit.launcher.Lang.t("Ländergrenzen und Feiertage", "Borders and public holidays"), "Natural Earth (public domain), Nager.Date, OpenHolidays API (ODbL)")
-                    SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD. " + com.headunit.launcher.Lang.t("Lkw-Stellplätze: Toll Collect GmbH", "Lorry bays: Toll Collect GmbH"))
-                    SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain), Straßenbauverwaltung Baden-Württemberg / Landesmeldestelle Baden-Württemberg / MobiData BW (dl-de/by-2-0), Agentschap Wegen en Verkeer / Vlaams Verkeerscentrum (Gratis Open Data Licentie Vlaanderen)")
+                    SItem(com.headunit.launcher.Lang.t("Freie Parkplätze", "Free parking spaces"), "MobiData BW (ParkAPI), ParkenDD, Ville de Luxembourg (CC0), Stad Gent (Modellicentie Gratis Hergebruik), Open Data Hub South Tyrol. " + com.headunit.launcher.Lang.t("Lkw-Stellplätze: Toll Collect GmbH", "Lorry bays: Toll Collect GmbH"))
+                    SItem(com.headunit.launcher.Lang.t("Verkehr", "Traffic"), "Die Autobahn GmbH des Bundes, NDW (Netherlands), DGT (Spain), Straßenbauverwaltung Baden-Württemberg / Landesmeldestelle Baden-Württemberg / MobiData BW (dl-de/by-2-0), Agentschap Wegen en Verkeer / Vlaams Verkeerscentrum (Gratis Open Data Licentie Vlaanderen), Transport for NSW (CC BY 4.0)")
                     SItem(com.headunit.launcher.Lang.t("Unfallschwerpunkte", "Accident black spots"), "Statistische Ämter des Bundes und der Länder, Unfallatlas (dl-de/by-2-0), " + com.headunit.launcher.Lang.t("zusammengefasst", "summarised"), onClick = { openLink(ctx, "https://unfallatlas.statistikportal.de") })
                     SItem(com.headunit.launcher.Lang.t("Fahrplan für Park+Ride", "Timetables for park and ride"), "Transitous, transitous.org/sources", onClick = { openLink(ctx, "https://transitous.org/sources/") })
                     SItem(com.headunit.launcher.Lang.t("Straßenfotos und Bewertungen", "Street photos and reviews"), "Panoramax (Licence Ouverte 2.0, CC BY-SA 4.0), Mapillary (CC BY-SA 4.0), Mangrove (CC BY 4.0)")
                     SItem("Webcams", "Autostrada del Brennero S.p.A., Open Data Hub South Tyrol (CC0)")
-                    SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
+                    SItem(com.headunit.launcher.Lang.t("Norwegen", "Norway"), com.headunit.launcher.Lang.t("Maut, Blitzer und Tempolimits: ", "Tolls, speed cameras and speed limits: ") + "Contains data under the Norwegian licence for Open Government data (NLOD) distributed by the Norwegian Public Roads Administration (Statens vegvesen)",
+                        onClick = { openLink(ctx, "https://data.norge.no/nlod") })
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Westaustralien", "Fuel prices in Western Australia"), "FuelWatch, www.fuelwatch.wa.gov.au", onClick = { openLink(ctx, "https://www.fuelwatch.wa.gov.au") })
+                    SItem(com.headunit.launcher.Lang.t("Spritpreise in Mexiko", "Fuel prices in Mexico"), "Comisión Nacional de Energía, www.cne.gob.mx")
+                    SItem(L.t("Speed limits"), "OpenStreetMap, Rijkswaterstaat (CC0), Statens vegvesen (NLOD). With your own key: HERE, and Mapillary (CC BY-SA 4.0)")
                 }
                 for (f in files) {
                     SGroup(L.t("Offline search · {0}", f.area), footer = if (f.built.isNotBlank()) L.t("Built {0}", f.built) else null) {

@@ -16,6 +16,7 @@ import java.net.URLEncoder
  *    once a day and kept on the device as one small list, so a search there is just a look through that list.
  *  - Portugal: DGEG's price service (precoscombustiveis.dgeg.gov.pt), no key needed. One list per fuel for the whole country,
  *    fetched every 3 hours at most and kept on the device ([PtFuel]).
+ *  - Western Australia and Mexico: see [MoreFuel], no key needed.
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
  * list, so the app simply falls back to its normal station search without prices.
  */
@@ -24,14 +25,13 @@ object EuFuel {
 
     /** Countries with a price service here (Germany only once a Tankerkönig key is in). */
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
-        "FR", "AT", "IT", "ES", "PT" -> true
+        "FR", "AT", "IT", "ES", "PT", "MX", "AU" -> true   // (Australia: Western Australia; New South Wales and Tasmania with a key)
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
-        "AU" -> prefs.s(PreferenceKeys.NSW_FUEL_KEY, "").isNotBlank() && prefs.s(PreferenceKeys.NSW_FUEL_SECRET, "").isNotBlank()
         else -> false
     }
 
-    /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia. */
-    fun unit(country: String): String = if (country.uppercase() == "AU") "c" else "€"
+    /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia, pesos ("$23.99") in Mexico. */
+    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; else -> "€" }
 
     /** Whether the country's service has prices for this fuel at all ("E10", "E5", "B7" or "E85"). */
     fun hasFuel(country: String, fuel: String): Boolean = when (country.uppercase()) {
@@ -42,6 +42,7 @@ object EuFuel {
         "IT" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "PT" -> PtFuel.ids(fuel).isNotEmpty()
+        "MX" -> fuel in setOf("E10", "E5", "B7")
         else -> false
     }
 
@@ -51,7 +52,9 @@ object EuFuel {
             "FR" -> france(c, radiusKm.coerceIn(1, 25), fuel)
             "AT" -> austria(c, fuel)
             "DE" -> germany(prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").trim(), c, radiusKm.coerceIn(1, 25), fuel)
-            "AU" -> nsw(prefs, c, radiusKm.coerceIn(1, 25), fuel)
+            "AU" -> if (c in MoreFuel.WEST) MoreFuel.westernAustralia(c, radiusKm.coerceIn(1, 25), fuel)
+                else if (prefs.s(PreferenceKeys.NSW_FUEL_KEY, "").isBlank() || prefs.s(PreferenceKeys.NSW_FUEL_SECRET, "").isBlank()) emptyList() else nsw(prefs, c, radiusKm.coerceIn(1, 25), fuel)
+            "MX" -> filesDir?.let { MoreFuel.mexico(it, c, radiusKm.coerceIn(1, 25), fuel) } ?: emptyList()
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
             "PT" -> portugal(c, radiusKm.coerceIn(1, 25), fuel)

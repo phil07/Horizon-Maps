@@ -1,14 +1,16 @@
 ## Unreleased
 
-### Improved
-- Das passende Kartengebiet ist leichter zu finden: Die Suche nach einer Insel oder einem kleinen Land (Curaçao, Aruba, Barbados, Katar, Hongkong …) zeigt jetzt das größere Gebiet, in dem es enthalten ist. Ländernamen gehen auch auf Deutsch.
-  EN: Easier to find the area to download: searching for an island or small country (Curaçao, Aruba, Barbados, Qatar, Hong Kong...) now shows the bigger area that has it, and country names can be typed in your own language.
-
-### Fixed
-- Schatten von Gebäuden verdunkeln in engen Straßen nicht mehr die Routenlinie.
-  EN: Building shadows no longer darken the route line in narrow streets.
-- Auf der Abbiegekarte wechseln Entfernung und Einheit jetzt gemeinsam, es steht nicht mehr kurz eine falsche Kombination da.
-  EN: On the turn card the distance and its unit now change together, so a wrong pair no longer shows for a moment.
+### New
+- Unwetterwarnungen jetzt in fast ganz Europa, in den USA, in Kanada und in Israel. In den neuen Ländern und in Frankreich zählen Warnungen ab der Stufe Orange.
+  EN: Severe weather warnings in nearly all of Europe, the USA, Canada and Israel. In the new countries and in France, warnings count from orange on.
+- Norwegen: Die Routenauswahl zeigt, wie viele Mautstellen auf der Strecke liegen und was sie höchstens kosten. Dazu kommen Tempolimits und fehlende Blitzer von der Straßenbehörde.
+  EN: Norway: the route choice shows how many toll stations are on the way and what they cost at most. Speed limits and missing speed cameras come from the road authority too.
+- Schweiz: Ladesäulen auf der Karte (Einstellungen, Ladesäulen im Ausland) und Ladepreise ohne Vertrag, in Euro umgerechnet.
+  EN: Switzerland: chargers on the map (Settings, chargers abroad) and prices for charging without a contract, turned into euros.
+- Freie Parkplätze in Parkhäusern in Luxemburg, Gent und Südtirol.
+  EN: Free spaces in car parks in Luxembourg City, Ghent and South Tyrol.
+- Australien: Unfälle, Sperrungen und Baustellen in New South Wales und Spritpreise in Westaustralien. Dazu Spritpreise in Mexiko. Alles ohne Schlüssel.
+  EN: Australia: accidents, closures and roadworks in New South Wales, and fuel prices in Western Australia. Fuel prices in Mexico too. All without a key.
 
 ## 1.0.246 — 2026-10-28
 

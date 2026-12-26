@@ -23,6 +23,7 @@ data class Nearby(val place: Place, val dist: Double, val extra: String, val pri
 fun fmtFuelPrice(price: Double, unit: String): String = when (unit) {
     "€" -> String.format(java.util.Locale.UK, "€%.3f", price / 100.0)
     "c" -> String.format(java.util.Locale.UK, "%.1fc", price)
+    "$" -> String.format(java.util.Locale.UK, "$%.2f", price / 100.0)
     else -> String.format(java.util.Locale.UK, "%.1fp", price)
 }
 

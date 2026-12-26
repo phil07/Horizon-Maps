@@ -54,6 +54,7 @@ data class Garage(val id: String, val name: String, val pos: LL, val total: Int,
  * Live car park occupancy from two free sources, no key needed:
  *  - ParkAPI by MobiData BW (api.mobidata-bw.de): car parks all over Germany, live counts mostly in Baden-Württemberg;
  *  - ParkenDD (api.parkendd.de): city guidance systems, e.g. Dresden, Nürnberg, Freiburg, Zürich, Basel.
+ * Luxembourg, Ghent and South Tyrol have a file of their own ([ParkingAbroad]).
  * Car parks both list are merged (the one with a live count wins). Asked for a few kilometres at a time and kept 3 minutes.
  */
 internal object ParkingLive {
@@ -73,7 +74,7 @@ internal object ParkingLive {
 
     /** The car parks within [radius] metres of [p] (from what's held when it covers that), or null when nothing could be fetched. */
     fun around(p: LL, radius: Int): List<Garage>? {
-        if (p !in AREA) return emptyList()
+        if (p !in AREA && !ParkingAbroad.covers(p)) return emptyList()
         val now = System.currentTimeMillis()
         synchronized(lock) {
             val h = held
@@ -83,9 +84,10 @@ internal object ParkingLive {
         // a little more than asked, so moving the map a bit needs no new request
         val r = maxOf(radius, 3000) + 1500
         val a = if (p !in GERMANY) emptyList() else try { mobidata(p, r) } catch (e: Exception) { softFail(e); null }
-        val b = try { parkendd(p, r) } catch (e: Exception) { softFail(e); null }
-        if ((a ?: b.orEmpty()).isEmpty() && (a == null || b == null)) { synchronized(lock) { failedAt = now }; return null }
-        val merged = merge(a.orEmpty(), b.orEmpty())
+        val b = if (p !in AREA) emptyList() else try { parkendd(p, r) } catch (e: Exception) { softFail(e); null }
+        val c = ParkingAbroad.near(p)?.filter { Geo.dist(p, it.pos) <= r }
+        if (a.isNullOrEmpty() && b.isNullOrEmpty() && c.isNullOrEmpty() && (a == null || b == null || c == null)) { synchronized(lock) { failedAt = now }; return null }
+        val merged = merge(merge(a.orEmpty(), b.orEmpty()), c.orEmpty())
         synchronized(lock) { held = Area(p, r, now, merged) }
         return merged.filter { Geo.dist(p, it.pos) <= radius }
     }

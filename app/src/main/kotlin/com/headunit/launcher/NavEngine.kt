@@ -4945,7 +4945,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             camAt = now; camPos = p.pos
             // the cameras within 6 km: warned about as you approach, and drawn on the map (route or not)
             scope.launch {
-                val found = withContext(Dispatchers.IO) { SpeedCams.near(p.pos, 6000.0) ?: localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
+                val norway = detectedCountry.equals("NO", true)
+                val found = withContext(Dispatchers.IO) { if (norway) SpeedCams.addNorway(ctx); SpeedCams.near(p.pos, 6000.0) ?: localCameras(p.pos, 6000.0) ?: Overpass.cameras(p.pos, 6000) }
                 // a failed lookup (weak signal, busy server) keeps the ones already shown and tries again in about half a minute
                 if (found == null) { camAt = System.currentTimeMillis() - 90_000L; camPos = null }
                 else { aroundCams = found; mergeCams() }

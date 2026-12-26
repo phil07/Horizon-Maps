@@ -37,13 +37,21 @@ internal data class WeatherWarning(val id: String, val event: String, val level:
 
 /** Official warnings by country. Each source is asked for the areas a line crosses, and throws when it can't be reached. */
 internal object WeatherSources {
-    fun covers(cc: String) = cc == "DE" || cc == "AT" || cc in FEEDS
+    fun covers(cc: String) = cc == "DE" || cc == "AT" || cc == "US" || cc == "CA" || cc in FEEDS || cc in BY_CODE
 
-    fun along(line: List<LL>, cc: String): List<WeatherWarning> = when (cc) {
+    fun along(ctx: android.content.Context, line: List<LL>, cc: String): List<WeatherWarning> = when (cc) {
         "DE" -> dwd(line)
         "AT" -> geoSphere(line)
-        else -> FEEDS[cc]?.let { meteoAlarm(it, line) } ?: emptyList()
+        "US" -> unitedStates(line)
+        "CA" -> canada(line)
+        in BY_CODE -> byCode(ctx, cc, line)
+        in FROM_YELLOW -> meteoAlarm(FEEDS.getValue(cc), line)
+        // (these come in English or their own language only: "WIND")
+        else -> FEEDS[cc]?.let { meteoAlarm(it, line) }.orEmpty().filter { it.level >= 3 }.mapNotNull { w -> eventName(w.event)?.let { w.copy(event = it) } }
     }
+
+    /** Six places along the way: enough for warnings that cover whole districts, where there's one question for each. */
+    private fun six(line: List<LL>) = if (line.size <= 6) line else (0 until 6).map { line[it * (line.size - 1) / 5] }
 
     private fun severity(s: String): Int = when (s) { "Moderate" -> 2; "Severe" -> 3; "Extreme" -> 4; else -> 0 }
     private fun time(s: String): Long = try { OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) { try { Instant.parse(s).toEpochMilli() } catch (e: Exception) { 0L } }
@@ -73,9 +81,7 @@ internal object WeatherSources {
     // ---- Austria: GeoSphere Austria, by municipality ----
 
     private fun geoSphere(line: List<LL>): List<WeatherWarning> {
-        // (one question per place: six along the way are enough for warnings that cover whole districts)
-        val at = if (line.size <= 6) line else (0 until 6).map { line[it * (line.size - 1) / 5] }
-        return at.map { String.format(Locale.US, "lon=%.2f&lat=%.2f", it.lon, it.lat) }.distinct()
+        return six(line).map { String.format(Locale.US, "lon=%.2f&lat=%.2f", it.lon, it.lat) }.distinct()
             .flatMap { parseGeoSphere(Http.text("https://warnungen.zamg.at/wsapp/api/getWarningsForCoords?$it&lang=de", what = "GeoSphere")) }
     }
 
@@ -95,9 +101,106 @@ internal object WeatherSources {
         }
     }
 
-    // ---- elsewhere: Meteoalarm, only where a country sends its areas' outlines (without them there's no telling who is meant) ----
+    // ---- the United States: National Weather Service (public domain), by place ----
 
-    private val FEEDS = mapOf("FR" to "france", "SI" to "slovenia", "CH" to "switzerland")
+    private fun unitedStates(line: List<LL>): List<WeatherWarning> = six(line).map { String.format(Locale.US, "%.2f,%.2f", it.lat, it.lon) }.distinct()
+        .flatMap { parseNws(Http.text("https://api.weather.gov/alerts/active?point=$it", what = "NWS")) }
+
+    /** Watches and warnings (severe and extreme); advisories are left out. */
+    fun parseNws(body: String): List<WeatherWarning> = objects(JSONObject(body).optJSONArray("features")).mapNotNull { f ->
+        val p = f.optJSONObject("properties") ?: return@mapNotNull null
+        val level = severity(p.optString("severity"))
+        if (level < 3 || p.optString("status") != "Actual" || p.optString("messageType") == "Cancel") return@mapNotNull null
+        // ("expires" is when the text is renewed, "ends" when the weather is over)
+        val end = if (p.isNull("ends")) p.optString("expires") else p.optString("ends")
+        WeatherWarning(p.optString("id"), p.optString("event"), level, p.optString("areaDesc").substringBefore(';'), time(p.optString("onset")), time(end))
+    }
+
+    // ---- Canada: Environment and Climate Change Canada, with the areas' outlines ----
+
+    private fun canada(line: List<LL>): List<WeatherWarning> {
+        val b = String.format(Locale.US, "%.2f,%.2f,%.2f,%.2f", line.minOf { it.lon } - 0.01, line.minOf { it.lat } - 0.01, line.maxOf { it.lon } + 0.01, line.maxOf { it.lat } + 0.01)
+        return parseCanada(Http.text("https://api.weather.gc.ca/collections/weather-alerts/items?f=json&limit=200&bbox=$b", what = "ECCC"), if (L.lang == "fr") "fr" else "en")
+            .filter { a -> a.second.any { o -> line.any { inside(it, o) } } }.map { it.first }
+    }
+
+    fun parseCanada(body: String, lang: String): List<Pair<WeatherWarning, List<List<LL>>>> = objects(JSONObject(body).optJSONArray("features")).mapNotNull { f ->
+        val p = f.optJSONObject("properties") ?: return@mapNotNull null
+        if (p.optString("alert_type") != "warning" || p.optString("status_en") in setOf("ended", "cancelled")) return@mapNotNull null
+        val g = f.optJSONObject("geometry") ?: return@mapNotNull null
+        val polys = g.optJSONArray("coordinates")?.let { if (g.optString("type") == "Polygon") JSONArray().put(it) else it } ?: return@mapNotNull null
+        val rings = (0 until polys.length()).mapNotNull { polys.optJSONArray(it)?.optJSONArray(0) }.map { r -> (0 until r.length()).mapNotNull { r.optJSONArray(it) }.map { LL(it.optDouble(1), it.optDouble(0)) } }
+        val name = p.optString("feature_name_$lang"); val event = p.optString("alert_name_$lang").replaceFirstChar { it.uppercase() }
+        WeatherWarning("ca-" + p.optString("alert_code") + "|" + p.optString("event_end_datetime"), event, if (p.optString("risk_colour_en") == "red") 4 else 3, name,
+            time(p.optString("validity_datetime")), time(p.optString("event_end_datetime").ifEmpty { p.optString("expiration_datetime") })) to rings
+    }
+
+    // ---- Europe: Meteoalarm. These countries only name their areas' codes, see [WarnAreas] ----
+
+    private val BY_CODE = mapOf("BA" to "bosnia-herzegovina", "BE" to "belgium", "BG" to "bulgaria", "CY" to "cyprus", "CZ" to "czechia", "DK" to "denmark", "ES" to "spain",
+        "FI" to "finland", "FR" to "france", "GR" to "greece", "HR" to "croatia", "HU" to "hungary", "IE" to "ireland", "IT" to "italy", "LT" to "lithuania", "MD" to "moldova",
+        "ME" to "montenegro", "MK" to "republic-of-north-macedonia", "MT" to "malta", "NL" to "netherlands", "PL" to "poland", "PT" to "portugal", "RO" to "romania", "RS" to "serbia", "SK" to "slovakia")
+    /** A warning and the code of its area. */
+    class Coded(val code: String, val w: WeatherWarning)
+    private var codedFor = ""; private var coded: List<Coded> = emptyList(); private var codedAt = 0L
+
+    /** (The short list, a tenth of the size of the full one; a country's is read once every half hour, also after a failure.) */
+    @Synchronized
+    private fun byCode(ctx: android.content.Context, cc: String, line: List<LL>): List<WeatherWarning> {
+        val now = System.currentTimeMillis()
+        if (codedFor != cc || now - codedAt !in 0..1_800_000L) {
+            codedFor = cc; codedAt = now; coded = emptyList()
+            val body = Http.text("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-" + BY_CODE.getValue(cc), readMs = 30_000, what = "Meteoalarm")
+            coded = try { parseAtom(android.util.Xml.newPullParser().apply { setInput(java.io.StringReader(body)) }) } catch (e: org.xmlpull.v1.XmlPullParserException) { throw java.io.IOException(e) }
+        }
+        if (coded.isEmpty()) return emptyList()
+        val here = WarnAreas.along(ctx, cc, line)
+        return coded.filter { it.code in here }.map { it.w }
+    }
+
+    /** The warnings from orange on: yellow ones are out for half a country on many days. */
+    fun parseAtom(p: org.xmlpull.v1.XmlPullParser): List<Coded> {
+        val out = ArrayList<Coded>(); var f = HashMap<String, String>(); val codes = ArrayList<String>(); var inEntry = false
+        while (true) when (p.next()) {
+            org.xmlpull.v1.XmlPullParser.END_DOCUMENT -> return out
+            org.xmlpull.v1.XmlPullParser.START_TAG -> when (val name = p.name.substringAfter(':')) {
+                "entry" -> { inEntry = true; f = HashMap(); codes.clear() }
+                "value" -> if (inEntry) codes += p.nextText().trim()
+                "event", "severity", "areaDesc", "onset", "expires", "identifier", "status", "message_type" -> if (inEntry) f[name] = p.nextText().trim()
+            }
+            org.xmlpull.v1.XmlPullParser.END_TAG -> if (p.name.substringAfter(':') == "entry") {
+                inEntry = false
+                val level = severity(f["severity"].orEmpty()); val event = eventName(f["event"].orEmpty())
+                if (level >= 3 && event != null && f["status"] == "Actual" && f["message_type"] != "Cancel") for (c in codes.distinct())
+                    out += Coded(c, WeatherWarning(f["identifier"].orEmpty() + "|" + event, event, level, f["areaDesc"].orEmpty(), time(f["onset"].orEmpty()), time(f["expires"].orEmpty())))
+            }
+        }
+    }
+
+    /** "Orange Wind Warning" as a word in the app's language; null for the coast, which says nothing about the road. */
+    fun eventName(raw: String): String? {
+        val s = raw.lowercase(Locale.ROOT)
+        return when {
+            "coast" in s || "marine" in s || "wave" in s && "heat" !in s && "cold" !in s -> null
+            "thunder" in s -> Lang.t("Gewitter", "Thunderstorm")
+            "avalanche" in s -> Lang.t("Lawinen", "Avalanches")
+            "snow" in s || "ice" in s -> Lang.t("Schnee und Eis", "Snow and ice")
+            "wind" in s || "storm" in s -> Lang.t("Sturm", "Storm")
+            "flood" in s -> Lang.t("Hochwasser", "Flooding")
+            "rain" in s -> Lang.t("Starkregen", "Heavy rain")
+            "fog" in s -> Lang.t("Nebel", "Fog")
+            "fire" in s -> Lang.t("Waldbrandgefahr", "Forest fire danger")
+            "high" in s && "temp" in s || "heat" in s -> Lang.t("Hitze", "Heat")
+            "low" in s && "temp" in s || "cold" in s || "frost" in s -> Lang.t("Kälte", "Cold")
+            else -> raw
+        }
+    }
+
+    // ---- and these send their areas' outlines ----
+
+    private val FEEDS = mapOf("SI" to "slovenia", "CH" to "switzerland", "EE" to "estonia", "GB" to "united-kingdom", "IL" to "israel", "IS" to "iceland", "LV" to "latvia",
+        "NO" to "norway", "SE" to "sweden", "UA" to "ukraine")
+    private val FROM_YELLOW = setOf("SI", "CH")
     private class Area(val w: WeatherWarning, val outlines: List<List<LL>>)
     private var feed = ""; private var areas: List<Area> = emptyList(); private var readAt = 0L
 
@@ -167,7 +270,7 @@ internal class WeatherWatch(private val n: NavEngine) {
                 val found = withContext(Dispatchers.IO) {
                     // (one service out of reach doesn't keep the other's warnings back)
                     (if (civil && cc == "DE") try { CivilWarnings.along(line) } catch (e: java.io.IOException) { emptyList() } catch (e: org.json.JSONException) { softFail(e); emptyList() } else emptyList()) +
-                        (if (weather && WeatherSources.covers(cc)) try { WeatherSources.along(line, cc) } catch (e: java.io.IOException) { emptyList() } else emptyList())
+                        (if (weather && WeatherSources.covers(cc)) try { WeatherSources.along(n.ctx, line, cc) } catch (e: java.io.IOException) { emptyList() } else emptyList())
                 }
                 val t = System.currentTimeMillis()
                 // one warning covers many districts: the first along the way is named

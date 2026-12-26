@@ -7,7 +7,7 @@ import kotlinx.coroutines.coroutineScope
 
 /**
  * The speed limit of the road you're on. Every source is asked at once and a weighted vote decides ([SpeedVote]): OpenStreetMap,
- * the route's own limits, TomTom and HERE with a key, Rijkswaterstaat in the Netherlands, the Autobahn GmbH's roadworks, and
+ * the route's own limits, TomTom and HERE with a key, Rijkswaterstaat in the Netherlands, Statens vegvesen in Norway, the Autobahn GmbH's roadworks, and
  * the last sign passed on Mapillary's photos, and what other drivers reported ([SpeedReports]).
  */
 internal class LimitLookup(private val n: NavEngine) {
@@ -43,13 +43,14 @@ internal class LimitLookup(private val n: NavEngine) {
             val tt = async(Dispatchers.IO) { if (routeMs != null && routeFrom == "tomtom") null else tomtom() }
             val hr = async(Dispatchers.IO) { if (hereKey.isEmpty() || way0.size < 2) null else here.get(p, way) { HereLimits.at(hereKey, way0) } }
             val nl = async(Dispatchers.IO) {
-                if (cc != "NL" || osm?.major != true) null
+                if (cc == "NO") rws.get(p, 0L) { NorwayRoads.limits(p) }?.let { RwsLimits.at(it, p, heading, 0) }
+                else if (cc != "NL" || osm?.major != true) null
                 else rws.get(p, 0L) { RwsLimits.around(p) }?.let { RwsLimits.at(it, p, heading, java.time.LocalTime.now(java.time.ZoneId.of("Europe/Amsterdam")).hour) }
             }
             val ab = async(Dispatchers.IO) { autobahn?.let { Autobahn.limitAt(it, p, heading) } }
             val ph = async(Dispatchers.IO) { if (photoToken.isEmpty()) null else sign(MapillarySigns.around(photoToken, p, cc == "GB" || cc == "US"), p, heading, osm) }
             val dr = async(Dispatchers.IO) { SpeedReports.around(n.prefs, p) }
-            Heard(osm, routeMs, tt.await(), hr.await(), hereSilent = hereKey.isNotEmpty() && here.answered, rws = nl.await(), roadworks = ab.await(), sign = ph.await(),
+            Heard(osm, routeMs, tt.await(), hr.await(), hereSilent = hereKey.isNotEmpty() && here.answered, rws = nl.await(), rwsName = if (cc == "NO") "Vegvesen" else "RWS", roadworks = ab.await(), sign = ph.await(),
                 drivers = SpeedReports.votes(dr.await(), p, heading, System.currentTimeMillis(), roadworks = ab.await() != null))
         }
         val won = SpeedVote.decide(votes(heard, System.currentTimeMillis()), n.imperial) ?: return Answer(osm, osmName)
@@ -81,7 +82,7 @@ internal class LimitLookup(private val n: NavEngine) {
 
     /** What each source said (m/s; negative: no limit; null: nothing). [hereSilent]: HERE answered, but may have named no limit. */
     class Heard(val osm: Overpass.Limit?, val route: Double? = null, val tomtom: Double? = null, val here: Double? = null, val hereSilent: Boolean = false,
-        val rws: Double? = null, val roadworks: Pair<Double, Boolean>? = null, val sign: PhotoSign? = null,
+        val rws: Double? = null, val rwsName: String = "RWS", val roadworks: Pair<Double, Boolean>? = null, val sign: PhotoSign? = null,
         val drivers: List<SpeedVote.Vote> = emptyList())
 
     companion object {
@@ -102,7 +103,7 @@ internal class LimitLookup(private val n: NavEngine) {
             if (h.here == null && h.hereSilent && osm != null && osm.major && !posted) map("HERE", -1.0, SpeedVote.W_HERE)
             // (TomTom has no way of saying "no limit": where OpenStreetMap does, its number is from the stretch before)
             if (osm?.noLimit != true) map("TomTom", h.tomtom, SpeedVote.W_TOMTOM)
-            map("RWS", h.rws, SpeedVote.W_RWS)
+            map(h.rwsName, h.rws, SpeedVote.W_RWS)
             if (h.route != null && h.route > 0.0) map(Lang.t("Route", "Route"), h.route, SpeedVote.W_ROUTE)
             h.roadworks?.let { (ms, named) ->
                 // maps don't know roadworks: what they say above the limit there doesn't count (a sign on a photo may be as old)

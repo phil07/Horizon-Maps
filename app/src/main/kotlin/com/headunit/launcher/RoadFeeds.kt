@@ -13,6 +13,7 @@ internal interface RoadFeed {
             country.equals("NL", true) -> NdwIncidents
             country.equals("DE", true) && p in BwRoads.AREA -> BwRoads
             country.equals("BE", true) -> FlandersRoads
+            country.equals("AU", true) && p in NswRoads.AREA -> NswRoads
             else -> null
         }
 
@@ -22,7 +23,7 @@ internal interface RoadFeed {
         /** Germany's, Belgium's and the Netherlands' official roadworks are many: on the map and as the line on the turn card, without a pop-up or voice. */
         fun quiet(i: Incident) = quietSource(i) && i.cat in WORKS
         private fun quietSource(i: Incident) = SOURCES.any { i.id.startsWith(it) }
-        private val SOURCES = listOf("ndw-", "ab-", "bw-", "be-")
+        private val SOURCES = listOf("ndw-", "ab-", "bw-", "be-", "nsw-")
         private val WORKS = setOf("roadWorks", "laneClosed")
 
         /** The official ones that [others] (TomTom's or the route's) don't have already, so nothing is said twice. */
