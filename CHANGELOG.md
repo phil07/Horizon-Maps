@@ -1,16 +1,8 @@
 ## Unreleased
 
-### New
-- Unwetterwarnungen jetzt in fast ganz Europa, in den USA, in Kanada und in Israel. In den neuen Ländern und in Frankreich zählen Warnungen ab der Stufe Orange.
-  EN: Severe weather warnings in nearly all of Europe, the USA, Canada and Israel. In the new countries and in France, warnings count from orange on.
-- Norwegen: Die Routenauswahl zeigt, wie viele Mautstellen auf der Strecke liegen und was sie höchstens kosten. Dazu kommen Tempolimits und fehlende Blitzer von der Straßenbehörde.
-  EN: Norway: the route choice shows how many toll stations are on the way and what they cost at most. Speed limits and missing speed cameras come from the road authority too.
-- Schweiz: Ladesäulen auf der Karte (Einstellungen, Ladesäulen im Ausland) und Ladepreise ohne Vertrag, in Euro umgerechnet.
-  EN: Switzerland: chargers on the map (Settings, chargers abroad) and prices for charging without a contract, turned into euros.
-- Freie Parkplätze in Parkhäusern in Luxemburg, Gent und Südtirol.
-  EN: Free spaces in car parks in Luxembourg City, Ghent and South Tyrol.
-- Australien: Unfälle, Sperrungen und Baustellen in New South Wales und Spritpreise in Westaustralien. Dazu Spritpreise in Mexiko. Alles ohne Schlüssel.
-  EN: Australia: accidents, closures and roadworks in New South Wales, and fuel prices in Western Australia. Fuel prices in Mexico too. All without a key.
+### Improved
+- Der Regen auf der Karte sieht echter aus: mehr und kürzere Tropfen in weichem Grau. Auf schnellen Handys verzerrt jeder Tropfen auch die Karte dahinter wie echtes Wasser. Das lässt sich in den Einstellungen unter „Wetter“ mit „Gläserne Regentropfen“ ein- und ausschalten.
+  EN: Rain on the map looks more like rain: more drops, shorter and in a softer grey. On fast phones each drop also bends the map behind it, like real water. Turn it on or off in Settings, Weather, Glassy raindrops.
 
 ## 1.0.246 — 2026-10-28
 
