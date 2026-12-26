@@ -470,6 +470,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (Vehicle.sized) for (r in rs) r.lorry = "full"
         }
 
+    /** The same, with the last stretch added from OpenStreetMap where they stop well short of [to] (see [RouteTail]): for the trip itself. */
+    private fun fullRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
+                           simple: Boolean = false): List<Route> =
+        netRoutes(from, to, alternatives, departAtMs, via, headingDeg, quick, simple).map { r -> try { RouteTail.complete(ctx, r, to, online()) } catch (e: Exception) { softFail(e); r } }
+
     /** Online routes, the simpler of two much alike first ([simple]: a new route, not a reroute or a check while driving). */
     private fun netRoutes(from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
                           simple: Boolean = false): List<Route> {
@@ -3694,7 +3699,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             try {
                 val full = MyRoutes.read(ctx, m.id) ?: continue
                 val vp = MyRoutes.viaPoints(full.pts)
-                val r = netRoutes(from, to, false, departMs, vp).firstOrNull() ?: continue
+                val r = fullRoutes(from, to, false, departMs, vp).firstOrNull() ?: continue
                 r.mine = m.name; r.mineId = m.id; r.mineVia = vp
                 out += r
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
@@ -3937,7 +3942,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     // no TomTom key and nothing downloaded: say how to get routes (with the box to paste the key)
                     if (!hasOnline && !haveOffline) { askTomTomKey = true; throw IllegalStateException(L.t("Online routes need your API key")) }
                     if (haveOffline && (!hasOnline || !online())) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) }
-                    else try { netRoutes(from, target, true, departMs, routeVia(), simple = true) }
+                    else try { fullRoutes(from, target, true, departMs, routeVia(), simple = true) }
                     catch (e: Exception) {
                         if (haveOffline && NavigationFallbackPolicy.shouldUseOffline(e)) { usedOffline = true; offlineRoutes(from, target, routeVia(), others = !startNow) } else throw e
                     }
@@ -3958,6 +3963,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
                 // when the online routes should have answered and didn't)
                 else if (usedOffline && (hasOnline || !online())) toast(L.t("Offline route: no traffic or live data"), 4000)
+                // (the online route stopped short: say where its end comes from, or that it doesn't get there)
+                else if (rs[0].tail > 0) toast(Lang.t("Letztes Stück (${Geo.fmtDist(rs[0].tail, imperial)}) aus OpenStreetMap: TomTom kennt die Straße nicht oder hält sie für gesperrt",
+                    "Last stretch (${Geo.fmtDist(rs[0].tail, imperial)}) from OpenStreetMap: TomTom doesn't know the road, or has it as closed"), 8000)
+                else if (!usedOffline) RouteTail.gap(rs[0], target)?.takeIf { it > 300.0 }?.let { toast(Lang.t("Die Route endet ${Geo.fmtDist(it, imperial)} vor dem Ziel: Näher heran führt keine bekannte Straße",
+                    "The route ends ${Geo.fmtDist(it, imperial)} short of the destination: no known road goes closer"), 8000) }
                 if (rs[0].steps.isEmpty()) toast(L.t("This key returned no turn instructions. Check it has TomTom Routing API access"), 6000)
                 if (departInMin > 0 && !usedOffline && !departApplied) toast(L.t("Departure time not supported here: showing live traffic"), 4000)
                 departMin = departInMin
@@ -4341,7 +4351,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!hasOnline || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
         try {
-            val online = mainRoadsFirst(netRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1)
+            val online = mainRoadsFirst(fullRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1)
             // (on a road the online routes don't know, each new route began on some other road they do know, hundreds of metres from
             // the car, and it re-planned over and over: the downloaded map's route is used while it has the road you're on)
             val off = startGap(from, online)
@@ -8203,7 +8213,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             try {
                 syncRoutePrefs(f.pos, d.pos)
                 // (both route services when there are keys for both, so there are more ways to choose from)
-                val rs = withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false) }
+                val rs = withContext(Dispatchers.IO) { fullRoutes(f.pos, d.pos, true, 0L, viaPts, -1.0, false) }
                 if (route !== cur) return@launch
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
@@ -8316,7 +8326,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         scope.launch {
             try {
                 syncRoutePrefs(f.pos, d.pos)
-                val rs = try { withContext(Dispatchers.IO) { netRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
+                val rs = try { withContext(Dispatchers.IO) { fullRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
                 if (route !== cur) return@launch
                 rs.firstOrNull()?.let { fresh -> refreshTraffic(cur, fresh, at) }

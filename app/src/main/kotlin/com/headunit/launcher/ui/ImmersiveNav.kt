@@ -2338,6 +2338,8 @@ internal fun ImmTurnCard(
     car: Boolean = false,
     /** Android Auto with the turn still far off: just one line (arrow, distance, road), so more of the map shows. */
     slim: Boolean = false,
+    /** The lane close-up under the card shows the lanes (Android Auto): not in the card as well. */
+    lanesBelow: Boolean = false,
     /** Extra row along the bottom of the card (Android Auto puts the hazards ahead there). */
     footer: (@Composable () -> Unit)? = null,
 ) { TextSides {
@@ -2439,7 +2441,7 @@ internal fun ImmTurnCard(
         // (the road picture under the card, or the small strip: "hero" and "modern", earlier pictures, show as the road picture now, #575)
         val bigLanes = engine.prefs.s(PreferenceKeys.LANE_STYLE, "hero") != "classic"
         val heroOn = !car && laneOn && bigLanes && (t.lanes?.lanes?.size ?: 0) >= 2 && t.laneDist < 900.0
-        val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) || ((!compact || car) && laneOn && t.lanes != null) ||
+        val hasBelow = ((!compact || car) && t.thenManeuver != null && !thenIcon && !dock) || ((!compact || car) && laneOn && t.lanes != null && !lanesBelow) ||
             (!compact && !heroOn && !(car && t.lanes != null && laneOn) && t.laneAdvice != null) || footer != null
         val topB = (if (compact) 9.dp else if (dock) 12.dp else 16.dp) * padK
         val botB = (if (compact) 8.dp else if (dock) (if (noBar) 12.dp else 6.dp) else 12.dp) * padK
@@ -2501,7 +2503,7 @@ internal fun ImmTurnCard(
         // The large junction destination sign is intentionally removed from the turn card.
         // (the lanes stay on a small car screen too: they were left off with everything else, so small screens had no lane guidance)
         // (not while the lane close-up under the turn card shows them already: wide screens, GitHub #597)
-        val closeupHasLanes = !car && !engine.alertsUnderTurn && !engine.minimalHud && laneCloseupUp(engine)
+        val closeupHasLanes = lanesBelow || !car && !engine.alertsUnderTurn && !engine.minimalHud && laneCloseupUp(engine)
         if ((!compact || car) && !closeupHasLanes && engine.prefs.b(PreferenceKeys.LANE_STRIP, true)) t.lanes?.let { ls ->
             // lane hero view: before a complex junction the lanes grow into a big picture with yours lit; simple ones keep the strip
             // (not in Android Auto: the big lane picture made the card grow to fill much of a car screen as soon as a junction came up)

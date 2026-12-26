@@ -78,6 +78,21 @@ object MapExtras {
     private fun a(vararg v: Any): JSONArray = JSONArray().apply { v.forEach { put(it) } }
 
     /**
+     * The street names, and the road number badges just over them, moved above the shops and places: the map gives room to its topmost
+     * layer first, so in a town the places left hardly a street name (2 of 27 in the middle of Warsaw, original #733). Only petrol
+     * stations and chargers still come before them.
+     */
+    fun namesFirst(layers: JSONArray): JSONArray {
+        val all = (0 until layers.length()).map { layers.getJSONObject(it) }
+        fun id(l: JSONObject) = l.optString("id")
+        val names = all.filter { id(it) == "road-label" }.flatMap { listOf(it, shieldLayer("omt")) }
+        val fuel = all.filter { id(it) == "poi-r1-fuel" }
+        val rest = all.filter { id(it) != "road-label" && id(it) != "poi-r1-fuel" }
+        val at = rest.indexOfLast { id(it).startsWith("poi-") }.let { if (it < 0) rest.indexOfLast { l -> id(l) == "housenumber" } else it } + 1
+        return JSONArray(rest.take(at) + names + fuel + rest.drop(at))
+    }
+
+    /**
      * Road number badges along the roads ("M3", "A31", "B3000"), from the map tiles' road numbers: always upright and facing the
      * screen, spaced out, from zoom 10 (main roads) and 13 (the rest). UK colours: motorways blue with white numbers, trunk and primary
      * roads green with yellow numbers, others white with black.

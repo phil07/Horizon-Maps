@@ -588,6 +588,14 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // (worked out here: the screen's height can't be read from inside the column below)
         val optionalRoom = (maxHeight - top - bottom - with(dens) { (aboveH + bottomColH + (if (tripCol) tripColH else 0) + (if (speedUnderTurn) speedUnderH else 0)).toDp() } - 28.dp - (if (speedUnderTurn) 8.dp else 0.dp)).coerceAtLeast(0.dp)
         val laneRoom = (optionalRoom - with(dens) { (if (tripCol) optionalColH else 0).toDp() }).coerceAtLeast(0.dp)
+        // the lane close-up, while there's room for it: the turn card then leaves its own lanes out, or they showed twice (original #732).
+        // Without the room they go back into the card, and stay there for this junction, so the two can't take turns
+        val closeupFor = if (!small && laneCloseupUp(engine)) engine.turn?.lanes?.let { it.off } else null
+        val closeupWas = remember(closeupFor) { booleanArrayOf(false) }
+        var closeupNoRoom by remember(closeupFor) { mutableStateOf(false) }
+        // (106 dp: what the close-up needs at least, see JunctionCloseup)
+        val closeup = closeupFor != null && !closeupNoRoom && laneRoom >= 106.dp
+        androidx.compose.runtime.SideEffect { if (closeup) closeupWas[0] = true else if (closeupWas[0]) closeupNoRoom = true }
         // the lines along the bottom of the turn card (average speed check, services, parking...: they were cards of their own
         // under it): as many as leave the turn card clear of what's at the bottom of the screen (the trip card, the speed), one
         // taken away when it would reach them and one given back when there's room again (with a margin, so it can't flicker)
@@ -630,7 +638,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
               Column(Modifier.onSizeChanged { aboveH = it.height }, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 // (the car's "Navigation arrow size" is the arrow on the map, as on the phone: CarNav applies it there)
                 CompositionLocalProvider(LocalDensity provides Density(dens.density * cardScale * turnK, dens.fontScale)) {
-                    engine.turn?.let { t -> ImmTurnCard(engine, t, compact = compact, car = true, slim = slimNow,
+                    engine.turn?.let { t -> ImmTurnCard(engine, t, compact = compact, car = true, slim = slimNow, lanesBelow = closeup,
                         footer = {
                             if (incShown || camShown) Column(Modifier.fillMaxWidth().background(turnCardDeep(engine)).padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (incShown && inc != null) CarHazardLine("incident", L.t(inc.label), Geo.fmtDist(inc.dist, engine.imperial))
@@ -664,7 +672,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     }
                 }
                 // Leave the remaining space to the close-up, after the trip card and its controls.
-                if (!small) JunctionCloseup(engine, maxH = laneRoom)
+                if (closeup) JunctionCloseup(engine, maxH = laneRoom)
             }
         }
 

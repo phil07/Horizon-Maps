@@ -1,20 +1,16 @@
 ## Unreleased
 
 ### Improved
-- Regen auf der Karte: Die Tropfen haben jetzt die Farbe von Wasser, tagsüber blassblau und nachts tiefblau.
-  EN: Rain on the map: the drops now have the colour of water, pale blue by day and deep blue at night.
-- Android Auto: Liegt eine andere App über der Karte, arbeitet das Handy deutlich weniger, und die Karte läuft beim Zurückkehren sofort flüssig.
-  EN: Android Auto: with another app over the map, the phone does much less work, and the map is smooth straight away when you go back to it.
-- Weniger Akkuverbrauch: Die App weckt das Handy nicht mehr ständig, während du eine andere App nutzt, und die Streckenleiste wird nur noch neu gezeichnet, wenn sich ihr Pfeil bewegt.
-  EN: Battery: the app no longer keeps waking the phone while you use another app, and the route bar is only drawn again when its arrow moves.
-- Flüssigere Fahrt: Karte und Abbiegekarte machen beim Fahren weniger unnötige Arbeit, das hilft vor allem langsameren Geräten.
-  EN: Smoother driving: the map and the turn card do less needless work as you drive, which helps slower devices most.
+- Regen auf der Karte: viele feine, durchsichtige Streifen, nah und fern, die nahen fallen am schnellsten.
+  EN: Rain on the map: lots of fine, see-through streaks, near and far, the close ones falling fastest.
 
 ### Fixed
-- Lange Strecken: Die Suche nach einer schnelleren Route hält den Bildschirm nicht mehr kurz an.
-  EN: Long trips: looking for a faster route no longer freezes the screen for a moment.
-- Android Auto: Nach dem Abstecken lief der Teil für das Autodisplay im Hintergrund weiter und verbrauchte Akku. Jetzt hört er ganz auf.
-  EN: Android Auto: after unplugging, the car screen's part of the app carried on in the background and used battery. It now stops completely.
+- Routen bis vor die Tür: Hört die Route von TomTom weit vor dem Ziel auf, weil TomTom die Straße nicht kennt oder für gesperrt hält, kommt das letzte Stück jetzt aus OpenStreetMap. Die App sagt dir, wenn das so ist.
+  EN: Routes all the way: when TomTom's route stops well short of the destination, because it doesn't know the road or has it as closed, the last stretch now comes from OpenStreetMap. The app tells you when it does.
+- Straßennamen auf der Karte: In Städten verdrängten Läden und andere Orte fast alle Straßennamen und Straßennummern. Die Namen haben jetzt Vorrang, Tankstellen und Ladesäulen bleiben sichtbar.
+  EN: Street names on the map: in towns, shops and other places pushed out nearly all street names and road numbers. The names now come first, and petrol stations and chargers stay visible.
+- Android Auto: Mit dem Nahbild der Fahrspuren standen die Spuren kurz vor dem Abbiegen doppelt da.
+  EN: Android Auto: with the lane close-up picture, the lanes showed twice shortly before a turn.
 
 ## 1.0.246 — 2026-10-28
 

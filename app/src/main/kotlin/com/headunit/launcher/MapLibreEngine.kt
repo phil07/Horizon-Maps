@@ -895,10 +895,7 @@ object MapLibreEngine {
         if (sat == null) theme?.look?.let { MapThemes.paint(out, it, dark) }
         val edged = if (sat != null) out else shoreline(out, dark)
         if (dark && sat == null && theme?.farOut != false) farOut(edged)
-        // road number badges, just over the street names
-        val withBadges = JSONArray()
-        for (i in 0 until edged.length()) { val l = edged.getJSONObject(i); withBadges.put(l); if (l.optString("id") == "road-label") withBadges.put(MapExtras.shieldLayer("omt")) }
-        j.put("layers", withBadges)
+        j.put("layers", MapExtras.namesFirst(edged))
         if (trafficKey != null) j.getJSONObject("sources").put(MapExtras.TRAFFIC, MapExtras.trafficSource(trafficKey)).put(TrafficBlend.SOURCE, TrafficBlend.source())
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)

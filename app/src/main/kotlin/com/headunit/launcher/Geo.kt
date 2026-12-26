@@ -105,6 +105,8 @@ class Route(
     @Volatile var noToll: Boolean = false
     /** Picked first for keeping to main roads (Prefer main roads): labelled "Main roads" on the route choice. */
     @Volatile var mainRoads: Boolean = false
+    /** The metres at its end that were added from OpenStreetMap's roads, as the online route stopped short (see [RouteTail]); 0: none. */
+    @Volatile var tail: Double = 0.0
     /** An offline route's own time before the usual-traffic estimate ([JourneyTimes]) was added; 0 for other routes. */
     @Volatile var baseTime: Double = 0.0
 
@@ -116,7 +118,7 @@ class Route(
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
         n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollParts = tollParts; n.noToll = noToll; n.vignette = vignette
-        n.baseTime = if (baseTime > 0) baseTime else time
+        n.baseTime = if (baseTime > 0) baseTime else time; n.tail = tail
         return n
     }
 }
