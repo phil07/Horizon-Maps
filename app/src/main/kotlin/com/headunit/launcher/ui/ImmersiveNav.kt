@@ -1792,7 +1792,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
             if (cam != null && engine.alert?.kind != "camera") HazardBadge("camera", L.t(if (engine.cameraRed) "Red-light camera" else "Speed camera"), Geo.fmtNear(cam.toDouble(), engine.imperial))
         }
         eta?.let { e ->
-            val dc = delayTint(e.delayMin, c.surface)
+            val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
             val shape = Look.CardShape
             // landscape: the card is only as wide as its contents (figures, then the buttons close by), and the route bar matches that width.
             // portrait: full width, with the buttons under the figures.
@@ -1818,7 +1818,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evStat = evPct != null && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t("time left"), dc, compact = slim, readable = slim, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = slim, readable = slim, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
                     ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim, icon = TripIcon.ARRIVE)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim, icon = TripIcon.DIST)
                     if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim, icon = TripIcon.BATTERY, note = engine.evHasLearned)
@@ -1863,11 +1863,11 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                     // squeezed onto one line the figures ran into each other ("21 min14:1216 km75")
                     val nStats = if (evStat) 4 else 3
                     val nButtons = (if (evPct != null) 3 else 2) + (if (canShare) 1 else 0)
-                    val oneLine = maxWidth >= (nStats * 74 + nButtons * 42 + 30).dp
+                    val oneLine = maxWidth >= (nStats * 74 + (if (e.noLive) 26 else 0) + nButtons * 42 + 30).dp
                     val figures: @Composable (Modifier) -> Unit = { m ->
                         // (grouped together on the left: spread across the card they looked stretched out)
                         Row(m, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
                             ImmStat(e.arrive, L.t("arrival"), c.text, compact = true, icon = TripIcon.ARRIVE)
                             ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, icon = TripIcon.DIST)
                             if (evStat) ImmStat("$evPct%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true, icon = TripIcon.BATTERY, note = engine.evHasLearned)
@@ -2368,7 +2368,6 @@ internal fun ImmTurnCard(
     val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || t.tag.startsWith("Exit") || t.exitNo.isNotBlank())
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
-    var placesBelow by remember(signPlaces) { mutableStateOf(false) }
     val rowBg = TealDeep
     val thenIcon = t.thenManeuver != null && engine.prefs.s(PreferenceKeys.THEN_STYLE, "row") == "icon"
     // (Horizon: the mini card under it grows with it, so the two stay together)
@@ -2429,7 +2428,8 @@ internal fun ImmTurnCard(
                 // at traffic lights or a stop sign: that in big ("At the lights"), and the distance moves down beside the road name
                 val lmk = t.landmark.isNotBlank()
                 val chipsRow: @Composable () -> Unit = {
-                    if (t.tag.isNotBlank() && !(ukSign && t.tag.startsWith("Exit"))) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    // (the exit has its own badge below: the same words in another language, "Ausfahrt 12", stood beside it twice)
+                    if (t.tag.isNotBlank() && !(ukSign && t.tag.startsWith("Exit")) && !(t.exitNo.isNotBlank() && t.tag == L.t("Exit {0}", t.exitNo))) Text(t.tag, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp))
                     if (!ukSign && t.sign.isNotBlank() && t.sign != t.street) Text(t.sign, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 130.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E8E55)).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -2459,18 +2459,16 @@ internal fun ImmTurnCard(
                     else RollText(distText, Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                     chipsRow()
                 }
-                Row(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (lmk) chipsRow()
-                    RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, ref = if (!lmk) t.ref else "")
-                    // the places on the junction's sign (Southampton, Portsmouth) beside the small road sign, on the same line while they
-                    // fit; on a narrow card they move to one short line underneath instead of being cut off
-                    if (signPlaces.isNotEmpty() && !placesBelow) Text(signPlaces, color = Color.White, fontSize = if (compact) 14.sp else 16.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                        onTextLayout = { if (it.hasVisualOverflow) placesBelow = true })
+                // the places on the junction's sign (Southampton, Portsmouth) beside the small road sign, on the same line while they fit; on
+                // a narrow card they go on a line of their own underneath instead of being cut off. (The layout itself does that: moved down
+                // by a second pass once they had been cut, they sometimes stayed cut, original #730)
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(Modifier.heightIn(min = if (compact) 20.dp else 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (lmk) Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { chipsRow() }
+                    RoadLine(if (lmk) Geo.fmtNear(t.dist, engine.imperial) + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, if (compact) 16.sp else 19.sp, Modifier.align(Alignment.CenterVertically), ref = if (!lmk) t.ref else "")
+                    if (signPlaces.isNotEmpty()) Text(signPlaces, color = Color.White.copy(alpha = 0.95f), fontSize = if (compact) 14.sp else 16.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
                 }
-                if (signPlaces.isNotEmpty() && placesBelow) Text(signPlaces, color = Color.White.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 15.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // the turn straight after, as a small arrow (the "Then" line below is used instead when that style is chosen); the arrows of both
             // follow Settings > Turn arrow size with the main one (they stayed tiny whatever it was set to, fahadfadi #589)
@@ -2571,7 +2569,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
     val showChips = open || tall || prefs.b(PreferenceKeys.SHEET_CHIPS, false)
     val showFuel = open || tall || prefs.b(PreferenceKeys.SHEET_FUEL, false)
     val shape = Look.SheetShape
-    val dc = delayTint(e.delayMin, c.surface)
+    val dc = if (e.noLive) c.text else delayTint(e.delayMin, c.surface)
     val shareCtx = androidx.compose.ui.platform.LocalContext.current
     val canShare = (engine.fix?.speed ?: 0.0) < 2.0
     val arriving = e.dist < 800.0
@@ -2602,7 +2600,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             // (the figures take what room is left and are clipped if the screen is too narrow or its text too large, so the buttons
             // after them are never pushed off the edge: End went missing that way on a wide, large-text screen, GitHub #341)
             Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t("time left"), dc, compact = true, readable = true, icon = TripIcon.LEFT, note = e.delayMin >= 1)
+                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = true, readable = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
                 ImmStat(e.arrive, L.t("arrival"), c.text, readable = true, icon = TripIcon.ARRIVE)
                 ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true, icon = TripIcon.DIST)
             }

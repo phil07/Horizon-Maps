@@ -1,10 +1,16 @@
 ## Unreleased
 
-### New
-- Maut in Südkorea: Die Routenauswahl zeigt auch dort, was die Autobahnen ungefähr kosten, ohne Schlüssel und ohne Rabatte.
-  EN: Tolls in South Korea: the route choice shows about what the motorways cost there too, with no key and without discounts.
-- Unwetterwarnungen in Japan: amtliche Warnungen vor Starkregen, Erdrutschen, Sturm und Schnee entlang deiner Route.
-  EN: Severe weather warnings in Japan: official warnings of heavy rain, landslides, storms and snow along your route.
+### Improved
+- Fahrtkarte: Wurde die Route aus deinen heruntergeladenen Karten berechnet, steht dort jetzt „Kein Live-Verkehr“. Bisher war die Zeit grün, als wäre die Straße frei.
+  EN: Trip card: it now says "No live traffic" when a route was planned from your downloaded maps, instead of showing the time in green as if the roads were clear.
+- Geländeschattierung: weicher und klarer, auch nachts gut zu sehen. Die Schatten sind nicht mehr fast schwarz.
+  EN: Hill shading: softer and clearer, and visible at night too. The shadows no longer come out nearly black.
+
+### Fixed
+- Abbiegekarte: Die Ausfahrtnummer stand auf Deutsch und in anderen Sprachen doppelt da.
+  EN: Turn card: in German and other languages the exit number was shown twice.
+- Abbiegekarte: Die Ziele vom Ausfahrtsschild werden auf schmalen Bildschirmen nicht mehr neben der Straße abgeschnitten, sie stehen dann in einer eigenen Zeile.
+  EN: Turn card: the places on the exit sign are no longer cut off beside the road on narrow screens, they get a line of their own.
 
 ## 1.0.246 — 2026-10-28
 

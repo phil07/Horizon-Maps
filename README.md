@@ -202,6 +202,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Closures, roadworks and queues with no key in England, the Netherlands, France, Finland, Luxembourg, New Zealand, Western Australia, British Columbia, Quebec, Toronto and 21 US states
 - Offline maps and offline routing for every country, several areas at once. Big countries can be downloaded a region at a time (a German state, an English county...), and the app suggests the area you're in
 - Lane guidance on the turn card and on the map, plus a lane sign over the road at junctions
+- The turn card gives the places on an exit sign a line of their own when they don't fit beside the road
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive, or rerouting by itself with an announcement and a way back

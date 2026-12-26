@@ -2038,6 +2038,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             appendLine("Unit: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), screen ${dm.widthPixels}x${dm.heightPixels}")
             appendLine("Country: ${detectedCountry.ifBlank { "unknown" }} · map: ${prefs.mapSource()} · API key: ${if (hasKey) "yes" else "no"} · routes from: ${provider.ifBlank { "offline" }} · online: ${if (online()) "yes" else "no"}")
             appendLine("Offline area: ${installedPackId() ?: "none"}")
+            // (the route on screen: who really planned it, as a refused key or a slow answer falls back to the downloaded area, and the traffic it has)
+            route?.let { r -> appendLine("This route: from ${r.from.ifBlank { "the device's own roads (no live traffic)" }} · ${Math.round(r.time / 60)} min, traffic ${Math.round(r.delay)} s, ${r.delays.size} slow stretches, ${r.sev.count { it > 0 }} of ${r.sev.size} pieces coloured · traffic on the map: ${if (prefs.b(PreferenceKeys.TRAFFIC, true)) "on" else "off"}") }
             if (OfflineRouter.lastError.isNotEmpty()) appendLine("Offline route failed: ${OfflineRouter.lastError}")
             appendLine(SharedReportSync.status() + " · showing: ${if (sharedShowOn()) "yes" else "no"} · sharing: ${prefs.s(PreferenceKeys.SHARED_SEND, "not asked")}")
             TomTomRest.lastIncidentError?.let { appendLine("Traffic incidents turned down by TomTom: $it") }
@@ -4105,7 +4107,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun withUsualTimes(rs: List<Route>, to: LL): List<Route> {
         val at = if (departAtMs > System.currentTimeMillis()) departAtMs else System.currentTimeMillis()
-        return rs.map { r -> try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r } }
+        return rs.map { r -> (try { JourneyTimes.adjust(ctx, r, to, at) } catch (e: Exception) { r }).also { it.noLive = true } }
     }
 
     /** Starts the chosen route. An electric trip waits for its charging stops first, unless it is to go on [atOnce] (stops changed on the way, say). */
@@ -8286,6 +8288,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // fresh offsets count from where you were when it was asked, so shift them onto the full route
         if (fresh.len > 0) {
             cur.freeFlow = max(0.0, fresh.time - fresh.delay) / fresh.len * cur.len
+            if (!fresh.noLive) cur.noLive = false
             cur.delays = fresh.delays.map { DelaySeg(it.off + at, it.end + at, it.secs) }
         }
         ownSev = base.copyOf(); ownSevRoute = cur
@@ -8589,7 +8592,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val mine = pace.secs(secs, delayMin * 60.0)
             val arrive = Clock.hm(nowMs + ((mine + charging) * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, mine + charging, delayMin)
+            eta = EtaInfo(arrive, rem, mine + charging, delayMin, r.noLive && delayMin < 1)
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }
