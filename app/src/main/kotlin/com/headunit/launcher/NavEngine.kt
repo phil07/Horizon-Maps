@@ -10648,11 +10648,24 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (at.none { (p, _) -> LaneLines.knows(p.lat, p.lon) }) return null
         paintTries++
         val off = cur.off; val man = cur.maneuver
+        // (where the lane beside the ones leaving usually goes both ways)
+        val shared = detectedCountry.uppercase() in setOf("US", "CA", "PR")
+        var how = ""
         scope.launch {
             val found = withContext(Dispatchers.Default) {
-                try { at.firstNotNullOfOrNull { (p, b) -> LaneLines.turnsAt(p.lat, p.lon, b) }?.let { LaneChoice.fromPainted(it, man, off) } } catch (e: Exception) { null }
+                try {
+                    // (no arrows mapped there: on a motorway or main road, from how many lanes go on and how many the slip road has)
+                    val arrows = at.firstNotNullOfOrNull { (p, b) -> LaneLines.turnsAt(p.lat, p.lon, b) }
+                    if (arrows != null) { how = "arrows"; LaneChoice.fromPainted(arrows, man, off) }
+                    else { how = "lane counts"; at.firstNotNullOfOrNull { (p, b) -> LaneLines.exitLanesAt(p.lat, p.lon, b, shared) }?.let { LaneChoice.fromCounts(it, man, off) } }
+                } catch (e: Exception) { null }
             }
-            if (found != null && paintFor?.first === r && paintFor?.second == off) paintSec = found
+            if (found != null && paintFor?.first === r && paintFor?.second == off) {
+                paintSec = found
+                // (for the feedback report, as for the route's own lanes)
+                laneNote = "Lanes for the next turn (OpenStreetMap's $how): " +
+                    found.lanes.joinToString(" | ") { ln -> ln.dirs.joinToString("+") { it.lowercase() } + (ln.follow?.let { f -> " (use: ${f.lowercase()})" } ?: "") }
+            }
         }
         return null
     }

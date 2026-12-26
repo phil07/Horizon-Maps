@@ -102,6 +102,13 @@ object LaneLines {
     /** Whether the roads round a place are here, so [turnsAt] can tell. */
     fun knows(lat: Double, lon: Double): Boolean { val s = sq(lat, lon); return synchronized(squares) { squares.containsKey(name(s[0], s[1])) } }
 
+    /** The lanes for a slip road just ahead, worked out from the roads' lane counts (see [LaneShapes.exitLanesAt]). Not for the main thread. */
+    internal fun exitLanesAt(lat: Double, lon: Double, heading: Double, shared: Boolean): LaneShapes.ExitLanes? {
+        val s = sq(lat, lon)
+        val ways = synchronized(squares) { squares[name(s[0], s[1])] } ?: return null
+        return LaneShapes.exitLanesAt(ways, lat, lon, heading, shared)
+    }
+
     private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
         // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces

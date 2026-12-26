@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Regen auf der Karte: Jeder Tropfen fällt mit eigener Neigung und Länge, so verbinden sie sich nicht mehr zu Linien.
-  EN: Rain on the map: each drop falls at its own slant and length, so they no longer join up into lines.
+- Fahrspuren an Autobahnausfahrten: Sind auf der Karte keine Pfeile eingetragen, zeigt die App die richtigen Spuren jetzt anhand der Anzahl der Spuren.
+  EN: Lanes at motorway exits: where the arrows aren't mapped, the app now works out the right lanes from how many there are.
 
 ## 1.0.246 — 2026-10-28
 
