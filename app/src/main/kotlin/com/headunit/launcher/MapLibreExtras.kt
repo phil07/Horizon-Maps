@@ -41,6 +41,37 @@ object MapExtras {
     }
 
     const val TRAFFIC = "traffic"
+    private val CLOSED get() = a("==", a("get", "road_closure"), true)
+    const val CLOSED_DASH = "traffic-closed"; const val CLOSED_SIGN = "traffic-closed-sign"
+    /** The no-entry sign on closed roads. Its picture: [closedIcon]. */
+    const val CLOSED_ICON = "hz-closed"
+
+    /**
+     * Closed roads, told apart from standing traffic (original #728): white dashes over [traffic]'s black line, so it shows on the night
+     * map too, and from zoom 13 a small no-entry sign along it.
+     */
+    fun closedLayers(traffic: JSONObject): List<JSONObject> {
+        val paint = traffic.getJSONObject("paint")
+        fun base(id: String, type: String) = JSONObject().put("id", id).put("type", type).put("source", TRAFFIC).put("source-layer", "Traffic flow").put("filter", CLOSED)
+        return listOf(
+            base(CLOSED_DASH, "line").put("minzoom", 9).put("layout", JSONObject().put("line-join", "round").put("line-cap", "butt"))
+                .put("paint", JSONObject().put("line-color", "#FFFFFF").put("line-dasharray", a(2, 2))
+                    .put("line-width", JSONArray(paint.getJSONArray("line-width").toString())).put("line-offset", JSONArray(paint.getJSONArray("line-offset").toString()))),
+            base(CLOSED_SIGN, "symbol").put("minzoom", 13).put("layout", JSONObject().put("symbol-placement", "line").put("symbol-spacing", 220)
+                .put("icon-image", CLOSED_ICON).put("icon-rotation-alignment", "viewport").put("icon-pitch-alignment", "viewport").put("icon-padding", 12)
+                .put("icon-size", a("interpolate", a("linear"), a("zoom"), 13, 0.7, 17, 1.1))))
+    }
+
+    /** A no-entry sign: red, white edge and bar. */
+    fun closedIcon(density: Float): android.graphics.Bitmap {
+        val s = (20 * density).toInt().coerceAtLeast(20); val b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888)
+        b.density = (160 * density).toInt()
+        val c = android.graphics.Canvas(b); val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); val m = s / 2f
+        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(m, m, m, p)
+        p.color = 0xFFC1121C.toInt(); c.drawCircle(m, m, m * 0.88f, p)
+        p.color = 0xFFFFFFFF.toInt(); c.drawRect(m * 0.42f, m * 0.8f, m * 1.58f, m * 1.2f, p)
+        return b
+    }
     /** The badge pictures the map is given ([MapLibreEngine] draws them): blue for motorways, green for main roads, white for the rest. */
     const val SHIELD_BLUE = "hn-shield-blue"; const val SHIELD_GREEN = "hn-shield-green"; const val SHIELD_WHITE = "hn-shield-white"
 
@@ -303,7 +334,7 @@ object MapExtras {
      */
     fun trafficColour(heavy: Boolean): JSONArray {
         val level = a("coalesce", a("get", "traffic_level"), 1)
-        return a("case", a("==", a("get", "road_closure"), true), "#8E1C1C",
+        return a("case", CLOSED, "#111111",
             if (heavy) a("step", level, "#8E1C1C", 0.1, "#E03A32", 0.25, "#F39A1E", SLOW_HEAVY, "#2FB55A")
             else a("step", level, "#8E1C1C", 0.15, "#E03A32", 0.4, "#F39A1E", SLOW, "#2FB55A"))
     }
@@ -312,11 +343,12 @@ object MapExtras {
 
     /** Which roads are drawn with free-flowing traffic left out: the slow ones and the closed ones. */
     fun trafficShown(heavy: Boolean): String =
-        a("any", a("==", a("get", "road_closure"), true), a("<", a("coalesce", a("get", "traffic_level"), 1), if (heavy) SLOW_HEAVY else SLOW)).toString()
+        a("any", CLOSED, a("<", a("coalesce", a("get", "traffic_level"), 1), if (heavy) SLOW_HEAVY else SLOW)).toString()
 
     /**
      * The traffic colours: a line along each side of the road (on the side traffic drives, where TomTom gives each direction its own
-     * line), green flowing, orange slow, red queuing, dark red stopped or closed. From zoom 9; a little see-through.
+     * line), green flowing, orange slow, red queuing, dark red stopped; closed roads black, with
+     * [closedLayers] over them. From zoom 9; a little see-through.
      */
     fun trafficLayer(heavy: Boolean = false): JSONObject {
         val oneSide = a("==", a("get", "traffic_road_coverage"), "one_side")

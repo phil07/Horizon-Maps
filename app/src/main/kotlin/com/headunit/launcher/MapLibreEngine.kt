@@ -222,7 +222,7 @@ object MapLibreEngine {
     /** Footpaths shown or not, light traffic in green or not, and hill shading on or off, on the map [st] as it is. */
     private fun showTraffic(st: Style, on: Boolean) {
         val v = PropertyFactory.visibility(if (on) "visible" else "none")
-        for (id in listOf("traffic") + TrafficBlend.PAIRS.map { TrafficBlend.layerId(it) }) try { st.getLayer(id)?.setProperties(v) } catch (e: Throwable) { }
+        for (id in listOf("traffic", MapExtras.CLOSED_DASH, MapExtras.CLOSED_SIGN) + TrafficBlend.PAIRS.map { TrafficBlend.layerId(it) }) try { st.getLayer(id)?.setProperties(v) } catch (e: Throwable) { }
     }
 
     private var blendAt = doubleArrayOf(999.0, 999.0, 0.0)
@@ -252,7 +252,9 @@ object MapLibreEngine {
                 for (f in feats.take(6000)) {
                     val pr = f.properties() ?: continue
                     fun flag(k: String) = pr.get(k)?.takeIf { it.isJsonPrimitive }?.asString == "true"
-                    val col = TrafficBlend.colourOf(pr.get("traffic_level")?.takeIf { it.isJsonPrimitive }?.asDouble ?: 1.0, flag("road_closure"), heavy)
+                    // (a closed road has a look of its own, and runs into no other colour)
+                    if (flag("road_closure")) continue
+                    val col = TrafficBlend.colourOf(pr.get("traffic_level")?.takeIf { it.isJsonPrimitive }?.asDouble ?: 1.0, heavy)
                     val side = if (pr.get("traffic_road_coverage")?.takeIf { it.isJsonPrimitive }?.asString != "one_side") 0 else if (flag("left_hand_traffic")) -1 else 1
                     val lines = when (val g = f.geometry()) {
                         is org.maplibre.geojson.LineString -> listOf(g.coordinates())
@@ -860,7 +862,7 @@ object MapLibreEngine {
                 for (x in LaneShapes.standardLayers(dark, lat, lon, bridge = true)) out.put(x)
                 for (x in LaneShapes.layers(LaneLines.SOURCE, dark, bridge = true)) out.put(x)
                 // live traffic colours over the roads (with the user's own TomTom key), under the buildings and labels
-                if (trafficKey != null) { val tl = MapExtras.trafficLayer(); out.put(tl); for (x in TrafficBlend.layers(tl)) out.put(x) }
+                if (trafficKey != null) { val tl = MapExtras.trafficLayer(); out.put(tl); for (x in TrafficBlend.layers(tl) + MapExtras.closedLayers(tl)) out.put(x) }
                 if (sat == null) out.put(MapExtras.onewayLayer(dark))
             }
             if (l.optString("id") == "building-3d") {
@@ -1261,6 +1263,7 @@ object MapLibreEngine {
                 }
                 // (the shops' and places' circle icons: each made the first time the map asks for it, from the map's own icon)
                 view.addOnStyleImageMissingListener { id ->
+                    if (id == MapExtras.CLOSED_ICON) map.style?.let { st -> try { st.addImage(id, MapExtras.closedIcon(ctx.resources.displayMetrics.density)) } catch (e: Throwable) { softFail(e) } }
                     if (id == MapExtras.ONEWAY_DAY || id == MapExtras.ONEWAY_NIGHT) map.style?.let { st -> try { st.addImage(id, MapExtras.onewayIcon(ctx.resources.displayMetrics.density, id)) } catch (e: Throwable) { softFail(e) } }
                     if (id.startsWith("hzp|")) map.style?.let { st ->
                         try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }

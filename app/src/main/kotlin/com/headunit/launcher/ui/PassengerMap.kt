@@ -33,7 +33,7 @@ internal fun flatStyle(json: String, trafficKey: String?, dark: Boolean, heavy: 
     for (i in 0 until layers.length()) {
         val l = layers.getJSONObject(i)
         if (l.optString("type") == "fill-extrusion") continue
-        if (!traffic && l.optString("type") == "symbol") { out.put(MapExtras.trafficLayer(heavy)); traffic = true }
+        if (!traffic && l.optString("type") == "symbol") { val tl = MapExtras.trafficLayer(heavy); out.put(tl); for (x in MapExtras.closedLayers(tl)) out.put(x); traffic = true }
         if (!arrows && l.optString("type") == "symbol") { out.put(MapExtras.onewayLayer(dark)); arrows = true }
         out.put(l)
     }
@@ -125,6 +125,7 @@ private class PlainMap(ctx: android.content.Context, private val nav: MapBinding
             // (live traffic: not kept, and fetched again at most every 2 minutes, as on the full map)
             try { st.getSourceAs<org.maplibre.android.style.sources.VectorSource>(MapExtras.TRAFFIC)?.let { it.setVolatile(true); it.setMinimumTileUpdateInterval(120_000L) } } catch (e: Throwable) { softFail(e) }
             for (id in listOf(MapExtras.ONEWAY_DAY, MapExtras.ONEWAY_NIGHT)) st.addImage(id, MapExtras.onewayIcon(view.resources.displayMetrics.density, id))
+            st.addImage(MapExtras.CLOSED_ICON, MapExtras.closedIcon(view.resources.displayMetrics.density))
             layers?.install(st)
         }
     }

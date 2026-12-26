@@ -10,7 +10,7 @@ import org.json.JSONObject
  */
 internal object TrafficBlend {
     const val SOURCE = "traffic-blend"
-    /** Stopped or closed, queuing, slow, flowing (as [MapExtras.trafficLayer] draws them). */
+    /** Stopped, queuing, slow, flowing (as [MapExtras.trafficLayer] draws them). */
     val COLOURS = listOf("#8E1C1C", "#E03A32", "#F39A1E", "#2FB55A")
     val PAIRS = (0..3).flatMap { a -> (a + 1..3).map { b -> a to b } }
     /** How far the colours run into each other on each side of the joint, and the most of a short piece that may take. */
@@ -23,8 +23,8 @@ internal object TrafficBlend {
     class Joint(val pts: List<LL>, val from: Int, val to: Int, val side: Int)
 
     /** [heavy]: only heavier traffic is shown, with the same steps as [MapExtras.trafficColour]. */
-    fun colourOf(level: Double, closed: Boolean, heavy: Boolean = false): Int =
-        if (closed || level < (if (heavy) 0.1 else 0.15)) 0 else if (level < (if (heavy) 0.25 else 0.4)) 1 else if (level < (if (heavy) 0.5 else 0.75)) 2 else 3
+    fun colourOf(level: Double, heavy: Boolean = false): Int =
+        if (level < (if (heavy) 0.1 else 0.15)) 0 else if (level < (if (heavy) 0.25 else 0.4)) 1 else if (level < (if (heavy) 0.5 else 0.75)) 2 else 3
 
     private fun key(p: LL) = Math.round(p.lat * 1e5) * 100_000_000L + Math.round(p.lon * 1e5)
 

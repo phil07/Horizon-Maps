@@ -1,16 +1,14 @@
 ## Unreleased
 
-### Improved
-- Fahrtkarte: Wurde die Route aus deinen heruntergeladenen Karten berechnet, steht dort jetzt „Kein Live-Verkehr“. Bisher war die Zeit grün, als wäre die Straße frei.
-  EN: Trip card: it now says "No live traffic" when a route was planned from your downloaded maps, instead of showing the time in green as if the roads were clear.
-- Geländeschattierung: weicher und klarer, auch nachts gut zu sehen. Die Schatten sind nicht mehr fast schwarz.
-  EN: Hill shading: softer and clearer, and visible at night too. The shadows no longer come out nearly black.
+### New
+- Gesperrte Straßen sind auf der Verkehrskarte jetzt schwarz-weiß gestrichelt, mit einem Einfahrt-verboten-Schild. Bisher sahen sie aus wie stehender Verkehr.
+  EN: Closed roads on the traffic map are now dashed black and white, with a no-entry sign. They used to look like standing traffic.
+- Kommende Tempolimits lassen sich am Tacho ausblenden, die Schilder auf der Route bleiben: Einstellungen › Tempolimits › Auch am Tacho anzeigen.
+  EN: Coming speed limits can be hidden by the speedometer while the signs on the route stay: Settings › Speed limits › Show them by the speedometer too.
 
-### Fixed
-- Abbiegekarte: Die Ausfahrtnummer stand auf Deutsch und in anderen Sprachen doppelt da.
-  EN: Turn card: in German and other languages the exit number was shown twice.
-- Abbiegekarte: Die Ziele vom Ausfahrtsschild werden auf schmalen Bildschirmen nicht mehr neben der Straße abgeschnitten, sie stehen dann in einer eigenen Zeile.
-  EN: Turn card: the places on the exit sign are no longer cut off beside the road on narrow screens, they get a line of their own.
+### Improved
+- Abbiegekarte: Ausfahrtnummer und Ziele stehen jetzt auch da, wenn die Ausfahrt noch weit weg ist.
+  EN: Turn card: the exit number and where it goes now show while the exit is still far off too.
 
 ## 1.0.246 — 2026-10-28
 

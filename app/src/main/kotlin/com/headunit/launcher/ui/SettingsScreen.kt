@@ -571,7 +571,8 @@ private fun WeatherSection(prefs: Prefs) {
 /** Shown on the map: traffic, what is on your route, places, your own places. */
 @Composable
 private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
-    SGroup(L.t("Traffic")) {
+    SGroup(L.t("Traffic"), footer = Lang.t("Orange: langsam, rot: Stau, dunkelrot: steht. Gesperrte Straßen sind schwarz-weiß gestrichelt, mit Einfahrt-verboten-Schild.",
+        "Orange: slow, red: queuing, dark red: standing. Closed roads are dashed black and white, with a no-entry sign.")) {
         SToggle(prefs, L.t("Live traffic"), "traffic", true)
         SToggle(prefs, L.t("Only show traffic on your route while navigating"), "routetrafficonly", false, L.t("Off shows traffic on the roads around you too, as Google Maps does"))
         SToggle(prefs, L.t("Light traffic in green"), PreferenceKeys.TRAFFIC_GREEN, false, L.t("Free-flowing main roads shown green, as well as slow traffic in amber and red"))
@@ -997,6 +998,8 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Zählen beim Tempolimit mit. Tippe auf das Tempolimit-Schild, um das richtige Limit zu melden. Der Server dieser App erfährt dafür das Gebiet um dich (etwa 10 km) und den Ort deiner Meldungen, nicht wer du bist",
                 "Count towards the speed limit shown. Tap the speed limit sign to report the right limit. For that this app's server learns the area around you (about 10 km) and where your reports were made, not who you are"))
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
+        if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) SToggle(prefs, Lang.t("Auch am Tacho anzeigen", "Show them by the speedometer too"), PreferenceKeys.NEXT_LIMIT_CARD, true,
+            Lang.t("Aus: Die kommenden Limits stehen nur als Schilder auf der Route", "Off: the coming limits are only signs on the route"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }
     SGroup(L.t("Over the limit")) {
