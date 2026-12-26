@@ -601,6 +601,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 val tucked = engine.homeTucked
                 // the weather where you are, small, just under the search bar (not while you search)
                 if ((narrow || !landOpen) && !tucked && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) WeatherChip(engine)
+                // (a new version: seen without opening the panel, which has it too)
+                if (!narrow && !landOpen && !tucked && !engine.cruising && engine.walk == null && q.isEmpty() && engine.results.isEmpty() && engine.nearbyKind == null) AppUpdateCard(engine)
                 if (!tucked && !sheetMode) engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
                 if (!tucked && !sheetMode && q.isEmpty() && engine.results.isEmpty()) EventCard(engine)
                 // a GPX track you're looking at (Settings › Places & trips › GPX tracks › Show)

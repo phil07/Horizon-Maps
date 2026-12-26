@@ -1,14 +1,16 @@
 ## Unreleased
 
-### New
-- Falsche Route gemeldet: Beim Melden eines Kartenfehlers führt ein Knopf zu TomTom, wenn du mit deinem Schlüssel fährst.
-  EN: Wrong route: when you report a map mistake, a button takes you to TomTom if you drive with your own key.
-- Kleines Offline-Gebiet für Aruba, Bonaire, Curaçao, Sint Maarten, Saba und Statia. Zum Herunterladen steht es bereit, sobald die Dateien veröffentlicht sind.
-  EN: A small offline area for Aruba, Bonaire, Curaçao, Sint Maarten, Saba and Statia. It can be downloaded once its files are published.
+### Improved
+- Der Hinweis auf eine neue Version sieht frischer aus und steht gleich unter der Suchleiste.
+  EN: The notice about a new version has a fresher look and shows right under the search bar.
+- Weihnachtsschmuck gibt es vom 1. bis 31. Dezember, Halloween vom 16. Oktober bis 1. November.
+  EN: Christmas decorations run from 1 to 31 December, Halloween from 16 October to 1 November.
 
 ### Fixed
-- Routen enden an der Straße, die in der Adresse steht, und nicht mehr an der Straße dahinter. Das gilt auch für Zwischenstopps und für den Start von zu Hause oder einem gespeicherten Ort.
-  EN: Routes end on the street in the address, not on the road behind it. The same goes for stops, and for starting from home or a saved place.
+- Die App findet neue Versionen zuverlässiger. Klappt die Prüfung nicht, versucht sie es bald noch einmal und sagt nicht mehr, du seist auf dem neuesten Stand.
+  EN: The app finds new versions more reliably. If a check fails, it tries again soon and no longer says you are up to date.
+- 3D-Bäume hören in Wäldern nicht mehr in einem Kreis um dich herum auf, sondern werden zur Ferne hin weniger.
+  EN: 3D trees in woods no longer stop in a circle around you. They thin out into the distance.
 
 ## 1.0.246 — 2026-10-28
 

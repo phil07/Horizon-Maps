@@ -74,7 +74,7 @@ The things most people look for first.
 - **Hill shading**: soft shading on hillsides, even on a flat map. Lighter work than 3D hills.
 - **Sloped roofs**: houses near you have sloped roofs instead of flat ones.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
-- **Seasonal decorations** (with trees on): snow, lights and presents at Christmas (Santa may fly past at night), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves and pumpkins at Halloween.
+- **Seasonal decorations** (with trees on): snow, lights and presents at Christmas (1 to 31 December; Santa may fly past at night until Christmas Day), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves, and pumpkins at Halloween (16 October to 1 November).
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 
 - **Night sky in 3D**: twinkling stars above the horizon after dark.
