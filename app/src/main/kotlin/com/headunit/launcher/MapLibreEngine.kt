@@ -1287,6 +1287,7 @@ object MapLibreEngine {
                     }
                     // (the route you follow: the 3D buildings right beside it are drawn see-through, so it shows through them)
                     nl.onRoute = { pts -> overlay.seeRoute = pts; map.triggerRepaint() }
+                    nl.onRouteWide = { w -> overlay.routeWide = w }
                     nl.onWeather = { code -> overlay.setWeather(code); main.removeCallbacks(wxTick); if (overlay.weatherOn) main.post(wxTick) }
                     val byFinger = nl.wire(nav, c.resources.displayMetrics.density)
                     gestureHook = byFinger; myGesture[0] = byFinger

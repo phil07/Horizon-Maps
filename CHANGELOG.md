@@ -1,8 +1,14 @@
 ## Unreleased
 
 ### Improved
-- Die Orte auf der Karte kosten weniger Rechenleistung, dadurch bewegt sie sich in Innenstädten flüssiger.
-  EN: The places on the map take less work to draw, so it moves more freely in city centres.
+- Das passende Kartengebiet ist leichter zu finden: Die Suche nach einer Insel oder einem kleinen Land (Curaçao, Aruba, Barbados, Katar, Hongkong …) zeigt jetzt das größere Gebiet, in dem es enthalten ist. Ländernamen gehen auch auf Deutsch.
+  EN: Easier to find the area to download: searching for an island or small country (Curaçao, Aruba, Barbados, Qatar, Hong Kong...) now shows the bigger area that has it, and country names can be typed in your own language.
+
+### Fixed
+- Schatten von Gebäuden verdunkeln in engen Straßen nicht mehr die Routenlinie.
+  EN: Building shadows no longer darken the route line in narrow streets.
+- Auf der Abbiegekarte wechseln Entfernung und Einheit jetzt gemeinsam, es steht nicht mehr kurz eine falsche Kombination da.
+  EN: On the turn card the distance and its unit now change together, so a wrong pair no longer shows for a moment.
 
 ## 1.0.246 — 2026-10-28
 
