@@ -27,6 +27,11 @@ internal object TollPrices {
         }
         fun vignette(cc: String, day: LocalDate): Price? = of("vignettes", cc, day)
         fun section(name: String, day: LocalDate): Price? = of("sections", name, day)
+        /** The rates by distance in [cc] on [day] (see [AsiaTolls]): of those that have begun, the latest. */
+        fun distance(cc: String, day: LocalDate): JSONObject? {
+            val a = o.optJSONObject("distance")?.optJSONArray(cc) ?: return null
+            return (0 until a.length()).map { a.getJSONObject(it) }.filter { LocalDate.parse(it.getString("from")) <= day }.maxByOrNull { it.getString("from") }
+        }
     }
 
     @Volatile private var now: Prices? = null
@@ -34,10 +39,14 @@ internal object TollPrices {
     /** The list, fetched afresh when it's a day old. Blocking; null only when even the built-in one can't be read. */
     fun load(ctx: Context): Prices? {
         val got = try { file.get(ctx)?.let { Prices(it.readText()) } } catch (e: Exception) { softFail(e); null }
-        val p = got ?: now ?: try { Prices(ctx.assets.open(NAME).bufferedReader().use { it.readText() }) } catch (e: Exception) { softFail(e); null }
+        val p = got ?: now ?: builtIn(ctx)
         now = p
         return p
     }
+    private fun builtIn(ctx: Context): Prices? = try { Prices(ctx.assets.open(NAME).bufferedReader().use { it.readText() }) } catch (e: Exception) { softFail(e); null }
+
+    /** The rates by distance in [cc] (a list fetched before there were any: the built-in ones). Blocking. */
+    fun distance(ctx: Context, cc: String, day: LocalDate): JSONObject? = load(ctx)?.distance(cc, day) ?: builtIn(ctx)?.distance(cc, day)
 
     fun money(v: Double, cur: String): String = when (cur) {
         "EUR" -> String.format(L.locale, "%.2f €", v)

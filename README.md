@@ -44,7 +44,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most. With your own HERE key also the tolls by distance, such as in France and Italy
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan and Taiwan about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
@@ -128,7 +128,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan und Taiwan ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy

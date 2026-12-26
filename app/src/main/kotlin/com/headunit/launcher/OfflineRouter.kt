@@ -890,7 +890,7 @@ object OfflineRouter {
         if (r.pts.isNotEmpty() && Geo.dist(r.pts.last(), to) > 1500.0) endsShort = true
         if (endsShort) {
             val steps = r.steps.filterNot { it.maneuver.startsWith("ARRIVE") }
-            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev))
+            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev).also { it.tollParts = r.tollParts })
         }
         return rs
     }
@@ -1219,6 +1219,11 @@ object OfflineRouter {
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val steps = ArrayList<Step>()
         val cc = Overpass.countryAt(pts.first())
+        val tolls = mans.filter { (_, m) -> m.optBoolean("toll") }.mapNotNull { (base, m) ->
+            val a = (base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1); val b = (base + m.optInt("end_shape_index", 0)).coerceIn(a, pts.size - 1)
+            val names = listOf("street_names", "begin_street_names").flatMap { k -> m.optJSONArray(k)?.let { x -> (0 until x.length()).map { x.optString(it) } }.orEmpty() }
+            if (b > a) TollPart(cum[a], cum[b], names.distinct().joinToString(" / ")) else null
+        }
         for ((base, m) in mans) {
             val exits = m.optInt("roundabout_exit_count", 0)
             val man = manText(m.optInt("type", 0), exits) ?: continue
@@ -1233,6 +1238,6 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0)
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0).also { it.tollParts = tolls }
     }
 }

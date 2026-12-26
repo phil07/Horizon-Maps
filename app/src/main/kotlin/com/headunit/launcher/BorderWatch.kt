@@ -20,6 +20,8 @@ internal class BorderWatch(private val n: NavEngine) {
     var hereToll by mutableStateOf<Double?>(null); private set
     /** Norway's toll stations on the chosen route, from its road authority. */
     var norway by mutableStateOf<NorwayRoads.Total?>(null); private set
+    /** The motorway tolls of Japan or Taiwan on the chosen route, worked out from the published rates. */
+    var asia by mutableStateOf<AsiaTolls.Total?>(null); private set
 
     private var lookedAt: Route? = null
     private var knownFor: Route? = null
@@ -34,13 +36,14 @@ internal class BorderWatch(private val n: NavEngine) {
     fun look() {
         val r = n.route
         if (r === lookedAt) return
-        lookedAt = r; hereToll = null; norway = null
+        lookedAt = r; hereToll = null; norway = null; asia = null
         if (r == null) { countries = emptyList(); needed = Vignettes(); return }
         n.scope.launch {
             val (cs, v) = withContext(Dispatchers.Default) { try { Countries.along(r) to Vignette.along(r) } catch (e: Exception) { softFail(e); emptyList<Countries.Part>() to Vignettes() } }
             if (lookedAt === r) { countries = cs; needed = v; knownFor = r; n.heavy.looked(r, cs, v); n.bridges.looked(r, cs); n.webcams.looked(r, cs) }
             if (!v.none) { val p = withContext(Dispatchers.IO) { TollPrices.load(n.ctx) }; prices = if (Vehicle.motorbike || Vehicle.heavy) null else p }
             if (n.previewing && cs.any { it.cc == "NO" }) { val t = withContext(Dispatchers.IO) { NorwayRoads.along(n.ctx, r) }; if (lookedAt === r) norway = t }
+            if (n.previewing && r.tollParts.isNotEmpty()) { val t = withContext(Dispatchers.IO) { AsiaTolls.along(n.ctx, r) }; if (lookedAt === r) asia = t }
             // (asked for on the route choice only: not again for every new way found on the road)
             if (lookedAt === r && n.previewing && n.online()) { val sum = withContext(Dispatchers.IO) { TollPrices.hereTotal(n.prefs, r) }; if (lookedAt === r) hereToll = sum }
         }

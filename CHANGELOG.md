@@ -1,16 +1,8 @@
 ## Unreleased
 
-### Improved
-- Der Hinweis auf eine neue Version sieht frischer aus und steht gleich unter der Suchleiste.
-  EN: The notice about a new version has a fresher look and shows right under the search bar.
-- Weihnachtsschmuck gibt es vom 1. bis 31. Dezember, Halloween vom 16. Oktober bis 1. November.
-  EN: Christmas decorations run from 1 to 31 December, Halloween from 16 October to 1 November.
-
-### Fixed
-- Die App findet neue Versionen zuverlässiger. Klappt die Prüfung nicht, versucht sie es bald noch einmal und sagt nicht mehr, du seist auf dem neuesten Stand.
-  EN: The app finds new versions more reliably. If a check fails, it tries again soon and no longer says you are up to date.
-- 3D-Bäume hören in Wäldern nicht mehr in einem Kreis um dich herum auf, sondern werden zur Ferne hin weniger.
-  EN: 3D trees in woods no longer stop in a circle around you. They thin out into the distance.
+### New
+- Maut in Japan und Taiwan: Die Routenauswahl zeigt, was die Autobahnen auf der Strecke ungefähr kosten, ohne Schlüssel. In Japan zählen auch Stadtautobahnen, die Tokyo Bay Aqua-Line und die Brücken nach Shikoku mit. Rabatte sind nicht eingerechnet.
+  EN: Tolls in Japan and Taiwan: the route choice shows about what the motorways on the way cost, with no key. In Japan that includes the city expressways, the Tokyo Bay Aqua-Line and the bridges to Shikoku. Discounts aren't counted.
 
 ## 1.0.246 — 2026-10-28
 

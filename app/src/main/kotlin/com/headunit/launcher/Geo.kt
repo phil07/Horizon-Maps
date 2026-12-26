@@ -92,6 +92,8 @@ class Route(
     @Volatile var toll: Boolean = false
     /** The stretches (from, to in metres) that need a vignette, from TomTom's vignette sections; null when it wasn't asked (see [Vignette]). */
     @Volatile var vignette: List<Pair<Double, Double>>? = null
+    /** The stretches on toll roads (TomTom's toll sections; an offline route's own), for [AsiaTolls]; empty when there are none or it isn't known. */
+    @Volatile var tollParts: List<TollPart> = emptyList()
     /** The countries (two letters) it pays a toll in, when that was asked for (Avoid tolls only in). */
     @Volatile var tollIn: Set<String> = emptySet()
     /** The toll-free route offered next to a quicker one that has tolls (Settings › Routes › Offer a route without tolls): labelled "No tolls". */
@@ -108,7 +110,7 @@ class Route(
     fun withTime(secs: Double): Route {
         val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
         n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
-        n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.noToll = noToll; n.vignette = vignette
+        n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollParts = tollParts; n.noToll = noToll; n.vignette = vignette
         n.baseTime = if (baseTime > 0) baseTime else time
         return n
     }
@@ -1090,14 +1092,15 @@ object TomTomRest {
             val secs = r.optJSONArray("sections") ?: JSONArray()
             (0 until secs.length()).any { TollPolicy.isTollSection(secs.optJSONObject(it)?.optString("sectionType").orEmpty()) }
         } catch (e: Exception) { false }
-        val vignettes = ArrayList<Pair<Double, Double>>()
+        val vignettes = ArrayList<Pair<Double, Double>>(); val tollParts = ArrayList<TollPart>()
         val secs0 = r.optJSONArray("sections")
         for (n in 0 until (secs0?.length() ?: 0)) {
             val sec = secs0!!.optJSONObject(n) ?: continue
-            if (!sec.optString("sectionType").equals("TOLL_VIGNETTE", true) || pts.isEmpty()) continue
+            if (!TollPolicy.isTollSection(sec.optString("sectionType")) || pts.isEmpty()) continue
             val a = sec.optInt("startPointIndex", 0).coerceIn(0, pts.size - 1)
             val b = sec.optInt("endPointIndex", a).coerceIn(0, pts.size - 1)
-            if (b > a) vignettes += cum[a] to cum[b]
+            if (b <= a) continue
+            if (sec.optString("sectionType").equals("TOLL", true)) tollParts += AsiaTolls.cut(cum[a], cum[b], steps) else vignettes += cum[a] to cum[b]
         }
         val tollIn = if (!toll || tollCountries.isEmpty()) emptySet() else try {
             val secs = r.optJSONArray("sections") ?: JSONArray()
@@ -1105,7 +1108,7 @@ object TomTomRest {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.limits = limits; it.toll = toll; it.tollIn = tollIn }
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollParts = tollParts.sortedBy { p -> p.off } }
     }
 }
 
