@@ -2996,6 +2996,17 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
     }
 } }
 
+/** At the top of the petrol stations found: opens them all with their prices, the cheapest first. */
+@Composable
+private fun CheapestFuelRow(onOpen: () -> Unit) {
+    val c = LocalVw.current; val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).clip(shape).background(Good.copy(alpha = 0.13f)).border(2.dp, Good, shape)
+        .clickable { onOpen() }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.LocalGasStation, null, tint = Good, modifier = Modifier.size(26.dp))
+        Text(com.headunit.launcher.Lang.t("Günstigste zuerst", "Cheapest first"), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
+    }
+}
+
 @Composable
 internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onPicked: () -> Unit) {
     // (a place picked: the keyboard goes, so the place's card and the map have the screen)
@@ -3007,7 +3018,10 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
     val chainN = remember(engine.results, q) { if (q.trim().length >= 2) engine.chainCount(q.trim()) else 0 }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).then(if (flat) Modifier else Modifier.panel(10.dp, shape, c.surface)).padding(vertical = 6.dp)) {
-        if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, q.trim(), chainN) { } }
+        // (petrol stations with prices: all of them, cheapest first, in the Fuel button's own list)
+        val tags = engine.fuelTags.takeIf { t -> t.isNotEmpty() && engine.results.any { it.pos in t } }.orEmpty()
+        if (tags.isNotEmpty()) item { CheapestFuelRow { kb?.hide(); focus.clearFocus(); onPicked(); engine.results = emptyList(); engine.nearbySort = "cheap"; engine.loadNearby("fuel", false) } }
+        else if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, q.trim(), chainN) { } }
         items(engine.results) { p ->
             Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a GPX track (GitHub #162): its pink route mark; otherwise the shop's own logo where there is one
@@ -3024,7 +3038,10 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
                     Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     OpenLine(p.open?.state())
                 }
-                if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                    tags[p.pos]?.let { Text(it.text, color = if (it.cheapest) Good else c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                    if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                }
                 // (Go straight from the list: one tap to drive there, rather than open the place, then Directions. Not for a GPX track,
                 // whose card has its own ways to follow it)
                 if (!p.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.accent)

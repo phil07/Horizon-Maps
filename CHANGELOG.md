@@ -1,10 +1,14 @@
 ## Unreleased
 
-### Improved
-- Gesperrte Abschnitte sind jetzt auch auf deiner Route schwarz-weiß gestrichelt, nicht nur auf der Verkehrskarte.
-  EN: Closed stretches are now dashed black and white on your route too, not only on the traffic map.
-- Der Schalter für kommende Tempolimits am Tacho ist jetzt in allen Sprachen der App übersetzt und heißt „Auch neben dem Tempo zeigen“.
-  EN: The switch for coming speed limits by the speedometer is now translated into all of the app's languages and is called "Also show by your speed".
+### New
+- Spritpreise in der Suche: Tippst du „Tankstelle“ ein, steht bei jeder Tankstelle der Preis für deinen Kraftstoff, die günstigste ist grün. „Günstigste zuerst“ zeigt alle nach Preis sortiert. Auch in Android Auto, überall wo es Preise gibt.
+  EN: Fuel prices in the search: type "petrol station" and each one shows the price of your fuel, the cheapest in green. "Cheapest first" lists them all by price. In Android Auto too, wherever there are prices.
+- Die Suche versteht Tankstellen, Ladesäulen, Parkplätze und Toiletten jetzt in der Sprache der App, zum Beispiel „gasolinera“ oder „station-service“.
+  EN: The search now understands petrol stations, chargers, car parks and toilets in the app's own language, such as "gasolinera" or "station-service".
+
+### Fixed
+- Unter den Spritpreisen steht jetzt der richtige Preisdienst deines Landes. Bisher stand dort überall der britische.
+  EN: The right price service for your country is now named under the fuel prices. It used to say the British one everywhere.
 
 ## 1.0.246 — 2026-10-28
 

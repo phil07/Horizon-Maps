@@ -197,7 +197,7 @@ internal fun CarSearchPanel(engine: NavEngine, actions: CarActions, small: Boole
                 } else LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     itemsIndexed(found) { i, p ->
                         val d = if (here != null) Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial) else ""
-                        CarSearchLine(p.name, p.sub, d, Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) }, go = true, open = p.open?.state())
+                        CarSearchLine(p.name, p.sub, listOfNotNull(engine.fuelTags[p.pos]?.text, d.ifBlank { null }).joinToString(" · "), Icons.Rounded.Place, Color(0xFFEA4335), rowH, Modifier.carTap("sp-f$i") { pick(p) }, go = true, open = p.open?.state())
                     }
                 }
             }

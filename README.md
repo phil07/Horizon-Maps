@@ -215,6 +215,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
 - Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany and parts of Australia, plus E85 (the UK, Germany and Australia need a free key of your own)
 - A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
+- Petrol stations typed into the search box show their prices too, the cheapest marked, in the app's own language ("Tankstelle", "gasolinera"), on the phone and Android Auto
 - One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets
 - Report police, crashes, hazards, broken-down cars, mobile cameras, roadworks and closed roads, on the head unit, phone or Android Auto, and share them with other Horizon drivers (you choose)
 - Voice guidance with or without road names, km/h or mph, 12 or 24-hour clock

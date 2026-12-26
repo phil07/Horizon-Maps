@@ -53,8 +53,9 @@ android {
 
     buildFeatures { compose = true; buildConfig = true }
     // A release build runs noticeably faster than the debug one (no debug overhead, and the libraries' built-in speed-up profiles are applied).
-    // R8 removes the code and resources the app never uses, which makes the APK much smaller. It doesn't rename anything (see
-    // proguard-rules.pro), so problem reports stay readable, and it leaves the map library and the offline router alone.
+    // R8 removes the code and resources the app never uses, which makes the app much smaller. In the GitHub version it doesn't rename
+    // or change anything (proguard-github.pro), so problem reports stay readable; in the Play version it does (proguard-play.pro),
+    // as Google Play asks for. Either way the map library and the offline router are left alone (proguard-rules.pro).
     buildTypes {
         // Local test builds install beside the released app (com.headunit.nav.public.dev) under their own name, so the
         // real one needn't be uninstalled to try a change on a phone or the Desktop Head Unit.
@@ -82,6 +83,7 @@ android {
         create("public") {
             dimension = "key"
             applicationIdSuffix = ".public"
+            proguardFile("proguard-github.pro")
             // No TomTom key is ever built into the app: anyone can pull it out of a shared APK and run up the bill on it.
             // People paste their own in Settings > Data (or the app uses Mapbox).
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")
@@ -108,6 +110,7 @@ android {
             dimension = "key"
             // unsigned when the upload key isn't there (the workflow then skips the Play build)
             signingConfig = signingConfigs.findByName("playUpload")
+            proguardFile("proguard-play.pro")
             // called Horizon Maps on the home screen, in Android Auto and in its own messages, so it's easy to tell from the GitHub one
             resValue("string", "app_name", "Horizon Maps")
             buildConfigField("String", "TOMTOM_API_KEY", "\"\"")

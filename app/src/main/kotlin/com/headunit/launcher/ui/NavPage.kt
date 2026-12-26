@@ -774,6 +774,8 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val along = engine.nearby.any { it.ahead }
     val title = (if (adding) L.t("Add a stop: ") else "") + if (along) L.t("{0} ahead", nearbyTitle(engine.nearbyKind)) else nearbyTitle(engine.nearbyKind)
     val hasPrices = engine.nearby.any { it.price != null }
+    // (whose prices they are: it said Fuel Finder, the British service, in every country)
+    val fuelSource = if (engine.nearby.any { it.price != null && it.unit != "p" }) com.headunit.launcher.Lang.t("Preise: ", "Prices: ") + com.headunit.launcher.EuFuel.source(engine.detectedCountry) else L.t("Prices: Fuel Finder (gov.uk)")
     var tall by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // a pin tapped on the map: its row scrolls into view
@@ -870,9 +872,9 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     }
                 }
             }
-            if (hasPrices && tight) item { Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) }
+            if (hasPrices && tight) item { Text(fuelSource, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) }
         }
-        if (hasPrices && !tight) Text(L.t("Prices: Fuel Finder (gov.uk)"), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        if (hasPrices && !tight) Text(fuelSource, color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

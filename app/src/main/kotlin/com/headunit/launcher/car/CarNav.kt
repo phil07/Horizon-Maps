@@ -1728,7 +1728,8 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
         if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
             // the shop's logo (once it's been loaded) or a red pin, the name, and how far it is with the address under it
             val r = Row.Builder().setTitle(p.name).setImage(logoIcon(p) ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFFEA4335.toInt()))
-            val line = listOf(distFrom(e, p), p.sub).filter { it.isNotBlank() }.joinToString(" · ")
+            // (a petrol station: its price first)
+            val line = listOf(e?.fuelTags?.get(p.pos)?.text.orEmpty(), distFrom(e, p), p.sub).filter { it.isNotBlank() }.joinToString(" · ")
             if (line.isNotBlank()) r.addText(line)
             r.setOnClickListener { go(e, p); screenManager.popToRoot() }
             list.addItem(r.build())

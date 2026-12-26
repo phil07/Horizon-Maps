@@ -19,7 +19,14 @@ internal object PoiSearch {
     /** The kind of place a search means, when it is just a kind's name ("Supermarkt", "Apotheken", "pharmacy"), else null. */
     fun kindOf(q: String): Kind? {
         val w = q.trim().lowercase().removeSuffix(".").replace('é', 'e')
-        if (w.isEmpty() || w.contains(' ') && w !in MULTI) return null
+        if (w.isEmpty()) return null
+        // (petrol stations, chargers, car parks and toilets in the app's own language too: "gasolinera", "station-service")
+        return (if (w.contains(' ') && w !in MULTI) null else known(w)) ?: when (L.kindWord(q.trim().removeSuffix("."))) {
+            "fuel" -> known("fuel"); "charging" -> known("ev charging"); "toilet" -> known("toilet"); "parking" -> known("parking"); else -> null
+        }
+    }
+
+    private fun known(w: String): Kind? {
         return when (w) {
             "supermarkt", "supermärkte", "supermarket", "supermarkets", "lebensmittel", "einkaufen", "discounter" ->
                 k("[\"shop\"=\"supermarket\"]", "supermarket", "Supermarkt", "Supermarket")

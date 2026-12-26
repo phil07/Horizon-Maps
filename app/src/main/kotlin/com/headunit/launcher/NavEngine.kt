@@ -2844,7 +2844,43 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (near == null || (kind == null && (typed || q.any { it.isDigit() }))) return null
         val key = apiKey.takeIf { hasKey && refusedKey != apiKey }
         // (not part of the search that asks: that one needn't wait for a slow answer to end)
+        if (FuelSearch.isFuel(q)) return scope.async { fuelShops(kind!!, key, near) }
         return scope.async(Dispatchers.IO) { if (kind != null) PoiSearch.ofKind(kind, key, near) else PoiSearch.named(q, key, near) }
+    }
+
+    /** The prices of the petrol stations last searched for, by place ([FuelSearch]). */
+    internal var fuelTags by mutableStateOf<Map<LL, FuelSearch.Tag>>(emptyMap())
+        private set
+
+    /** The petrol stations round [near], with their prices. Those that take longer (Spain's and Italy's first list of the day) join the list once they're in. */
+    private suspend fun fuelShops(kind: PoiSearch.Kind, key: String?, near: LL): List<Place> {
+        val gen = searchGen
+        fuelTags = emptyMap()
+        val prices = scope.async(Dispatchers.IO) { try { pricedNear(near, 10_000.0) } catch (e: Exception) { softFail(e); emptyList() } }
+        val plain = withContext(Dispatchers.IO) { PoiSearch.ofKind(kind, key, near) }
+        val quick = kotlinx.coroutines.withTimeoutOrNull(2500L) { prices.await() }
+        if (quick == null) scope.launch {
+            val late = prices.await()
+            if (late.isNotEmpty() && gen == searchGen && results.isNotEmpty()) { fuelTags = FuelSearch.tags(results, late) }
+        }
+        val out = FuelSearch.merge(plain, quick.orEmpty(), near)
+        fuelTags = FuelSearch.tags(out, quick.orEmpty())
+        return out
+    }
+
+    /** Every petrol station within [radius] metres of [near] whose price for your fuel is known. Network work: call it off the main thread. */
+    private fun pricedNear(near: LL, radius: Double): List<FuelSearch.Priced> {
+        val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
+        if (fuel == "EV") return emptyList()
+        if (FuelFinder.configured(prefs)) {
+            val gb = FuelFinder.stations(ctx).filter { Geo.dist(it.pos, near) <= radius }
+                .mapNotNull { s -> FuelFinder.priceOf(ctx, s.id, fuel)?.let { FuelSearch.Priced(Place(s.name, s.postcode, s.pos), it.pence, "p") } }
+            if (gb.isNotEmpty()) return gb
+        }
+        val cc = detectedCountry.uppercase()
+        if (cc == "GB" || !EuFuel.supported(cc, prefs) || !EuFuel.hasFuel(cc, fuel) || !online()) return emptyList()
+        return EuFuel.near(cc, prefs, near, (radius / 1000).toInt(), fuel).filter { Geo.dist(it.pos, near) <= radius }
+            .map { FuelSearch.Priced(Place(it.name, it.sub, it.pos), it.cents, EuFuel.unit(cc)) }
     }
 
     /** [found] with those shops: a kind's nearest first, a name's branches ranked with the rest. [found] goes to [soon] while they're awaited. */

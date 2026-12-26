@@ -30,6 +30,12 @@ object EuFuel {
         else -> false
     }
 
+    /** Whose prices they are, for under the list. */
+    fun source(country: String): String = when (country.uppercase()) {
+        "FR" -> "data.economie.gouv.fr"; "AT" -> "E-Control"; "DE" -> "Tankerkönig (MTS-K)"; "IT" -> "MIMIT"; "ES" -> "MITECO"; "PT" -> "DGEG"
+        "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"; else -> ""
+    }
+
     /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia, pesos ("$23.99") in Mexico. */
     fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; else -> "€" }
 
@@ -296,7 +302,12 @@ object EuFuel {
 
     /** Reads the ministry's JSON a station at a time (decimal commas; an empty price means not sold) into a new file, swapped in whole. */
     private fun spainFetch(out: java.io.File) {
-        val c = URL("https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/")
+        // (the ministry's service at its long-standing address, then at its newer one: the first answered "Service unavailable" in December 2026)
+        try { spainFetch(out, "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes") }
+        catch (e: Exception) { spainFetch(out, "https://energia.serviciosmin.gob.es/ServiciosRestCarburantes") }
+    }
+    private fun spainFetch(out: java.io.File, service: String) {
+        val c = URL("$service/PreciosCarburantes/EstacionesTerrestres/")
             .also { com.headunit.launcher.Net.check() }.openConnection() as HttpURLConnection
         c.connectTimeout = 10_000; c.readTimeout = 45_000
         c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME}")

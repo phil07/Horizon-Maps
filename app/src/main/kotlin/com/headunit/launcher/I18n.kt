@@ -142,8 +142,7 @@ object L {
      * look for ("naar huis" becomes "go home", "nächste Tankstelle" becomes "find fuel"). English is returned as it is.
      */
     fun voiceToEnglish(text: String): String {
-        // (Bosnian voice commands are close enough to Croatian to share its words)
-        val rules = voiceRules[when (lang) { "bs" -> "hr"; "esar", "esmx" -> "es"; "zhhk" -> "zh"; "ptbr" -> "pt"; else -> lang }] ?: return text
+        val rules = voiceRules[voiceLang()] ?: return text
         // (a capital İ made lower-case the English way leaves a stray dot mark, so "İşe" wouldn't match "işe")
         var t = " " + text.lowercase(locale).replace("\u0307", "").trim() + " "
         // Japanese puts the place first ("渋谷駅に行って"): the place is what comes before "…に行って" / "…までナビ"
@@ -179,6 +178,16 @@ object L {
         for ((from, to) in rules) t = Regex(from).replace(t, to)
         return t.trim().replace(Regex("\\s+"), " ")
     }
+
+    /** The kind of place a word on its own means in the app's language ("gasolinera": fuel), from the same words the voice commands know, or null. */
+    fun kindWord(word: String, code: String = voiceLang()): String? {
+        val w = word.trim().lowercase(locale).replace("\u0307", "").ifEmpty { return null }
+        val rules = voiceRules[code] ?: return null
+        return rules.firstOrNull { (from, to) -> to.trim() in KINDS && from.replace("\\s", "").let { try { Regex(it).matches(w) } catch (e: Exception) { false } } }?.second?.trim()
+    }
+    private val KINDS = setOf("fuel", "charging", "toilet", "parking")
+    // (Bosnian voice commands are close enough to Croatian to share its words)
+    private fun voiceLang(): String = when (lang) { "bs" -> "hr"; "esar", "esmx" -> "es"; "zhhk" -> "zh"; "ptbr" -> "pt"; else -> lang }
 
     // (checked in order: the place and route commands first, then the words they're made of)
     private val voiceRules: Map<String, List<Pair<String, String>>> by lazy {
