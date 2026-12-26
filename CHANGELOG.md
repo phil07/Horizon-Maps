@@ -1,10 +1,20 @@
 ## Unreleased
 
 ### Improved
-- Regen auf der Karte: weiche, durchsichtige Tropfen, die die Karte dahinter verzerren, in der Ferne klein und langsam, nah groß und schnell. Sehr langsame Geräte zeigen einfache graue Tropfen. Der Schalter für gläserne Tropfen entfällt.
-  EN: Rain on the map: soft, see-through drops that bend the map behind them, small and slow far off, big and quick close to you. Very slow devices show simple grey drops. The Glassy raindrops switch is gone.
-- Morgendämmerung: Die Karte hat jetzt eigene kühle Morgenfarben mit rosa Sonnenlicht auf den Gebäuden und sieht nicht mehr fast wie die Nacht aus.
-  EN: Dawn: the map now has its own cool early-morning colours with pink sunlight on the buildings, and no longer looks almost like night.
+- Regen auf der Karte: Die Tropfen haben jetzt die Farbe von Wasser, tagsüber blassblau und nachts tiefblau.
+  EN: Rain on the map: the drops now have the colour of water, pale blue by day and deep blue at night.
+- Android Auto: Liegt eine andere App über der Karte, arbeitet das Handy deutlich weniger, und die Karte läuft beim Zurückkehren sofort flüssig.
+  EN: Android Auto: with another app over the map, the phone does much less work, and the map is smooth straight away when you go back to it.
+- Weniger Akkuverbrauch: Die App weckt das Handy nicht mehr ständig, während du eine andere App nutzt, und die Streckenleiste wird nur noch neu gezeichnet, wenn sich ihr Pfeil bewegt.
+  EN: Battery: the app no longer keeps waking the phone while you use another app, and the route bar is only drawn again when its arrow moves.
+- Flüssigere Fahrt: Karte und Abbiegekarte machen beim Fahren weniger unnötige Arbeit, das hilft vor allem langsameren Geräten.
+  EN: Smoother driving: the map and the turn card do less needless work as you drive, which helps slower devices most.
+
+### Fixed
+- Lange Strecken: Die Suche nach einer schnelleren Route hält den Bildschirm nicht mehr kurz an.
+  EN: Long trips: looking for a faster route no longer freezes the screen for a moment.
+- Android Auto: Nach dem Abstecken lief der Teil für das Autodisplay im Hintergrund weiter und verbrauchte Akku. Jetzt hört er ganz auf.
+  EN: Android Auto: after unplugging, the car screen's part of the app carried on in the background and used battery. It now stops completely.
 
 ## 1.0.246 — 2026-10-28
 

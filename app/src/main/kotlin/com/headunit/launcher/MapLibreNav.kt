@@ -297,7 +297,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         map.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && !byCode) { byHand = true; nav.onUserGesture?.invoke() }
         }
-        map.addOnCameraIdleListener { handDone(); nav.cameraIdleOnMirror() }
+        // (nav.cameraIdleOnMirror is the map's own to call, once it has been still for a moment, #736)
+        map.addOnCameraIdleListener { handDone() }
         // (this map's camera is the app's camera: what the Mapbox map did when its own camera moved happens from here now)
         map.addOnCameraMoveListener { nav.cameraMovedOnMirror() }
         // (while a finger moves the map, the Mapbox camera keeps up, so the car picture and the road name move with it)

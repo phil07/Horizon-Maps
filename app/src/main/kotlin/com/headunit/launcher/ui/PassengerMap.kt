@@ -110,6 +110,10 @@ private class PlainMap(ctx: android.content.Context, private val nav: MapBinding
             // (a second map beside the car's: 30 a second is even enough, and spares the phone)
             try { view.setMaximumFps(30) } catch (e: Throwable) { softFail(e) }
             layers = MapLibreNav(m).also { it.wire(nav, ctx.resources.displayMetrics.density); nav.mirror = it }
+            // (the map says it has stopped after every single move: passed on once it has been still for a moment)
+            val still = Runnable { if (!closed) nav.cameraIdleOnMirror() }
+            m.addOnCameraMoveStartedListener { box.removeCallbacks(still) }
+            m.addOnCameraIdleListener { box.removeCallbacks(still); box.postDelayed(still, 200L) }
             load()
             box.post { try { nav.placeLocator() } catch (e: Throwable) { softFail(e) } }
         }

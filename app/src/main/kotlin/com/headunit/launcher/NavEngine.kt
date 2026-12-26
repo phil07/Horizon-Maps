@@ -1035,13 +1035,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     fun shutdown() {
+        // (first: the glide runs on the screen's own refresh, not in the scope cancelled below, so it has to be told, #734)
+        closed = true
         RouteSync.unregister(this)
         VehicleProfiles.listeners.remove(carSwitch)
         onToast = null
         // (Android Auto's engine: the phone's takes over again, instead of asking the one that has ended)
         if (EvWidget.staleCheck === staleReading) EvWidget.staleCheck = null
         stopLocation(); simJob?.cancel(); tts?.shutdown(); try { clearVia() } catch (e: Exception) { }
-        // everything this engine had running (its timers, lookups and the map glide) stops with it: the car screen makes a new
+        // everything this engine had running (its timers and lookups) stops with it: the car screen makes a new
         // engine each time the phone is plugged in, and the old one must not keep going in the background
         try { scope.coroutineContext[Job]?.cancel() } catch (e: Exception) { }
         try { toneGen?.release() } catch (e: Exception) { }; toneGen = null
@@ -5866,18 +5868,24 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         ((cur + angDiff(tgt, cur) * (1.0 - Math.exp(-dt / tau))) % 360.0 + 360.0) % 360.0
 
     private var glideRunning = false
+    /** This engine has been shut down (Android Auto unplugged): its glide ends, and isn't started again. */
+    @Volatile private var closed = false
     /** The app is on screen (set by the activity): in the background the per-frame work drops right down. */
     @Volatile var appVisible = true
         set(v) { field = v; if (!isCar) BgLog.foreground = v; syncCompass() }
     /** The settings are over the map, which is resting: the arrow and camera aren't sent to it (the first frame back catches up). */
     @Volatile var mapCovered = false
+    /** Android Auto: another app fills the car's screen, so there's no map to move. Guidance, the voice and the trip carry on. */
+    @Volatile var carMapGone = false
+    /** Somebody can see the map. (Not [appVisible] alone: on the car's engine that also decides when a parked trip ends by itself.) */
+    private val seen: Boolean get() = appVisible && !carMapGone
     private var gLastNs = 0L
     private var gGuideAt = 0L
     private var gFullAt = 0L
 
     /** Runs the glide once per screen refresh (vsync), so the arrow and camera advance in step with what is actually drawn. */
     private fun ensureGlide() {
-        if (glideRunning) return
+        if (closed || glideRunning) return
         glideRunning = true
         gLastNs = 0L
         val ch = android.view.Choreographer.getInstance()
@@ -5886,7 +5894,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             override fun doFrame(frameTimeNanos: Long) {
                 // another app in front and no route to follow: nothing to move, so the loop stops instead of waking the phone at
                 // every screen refresh while you use other apps (battery). The next GPS fix starts it again
-                if (!appVisible && !isCar && route == null && simMode == 0) { glideRunning = false; return }
+                if (closed || (!appVisible && !isCar && route == null && simMode == 0)) { glideRunning = false; return }
                 val before = PerfStats.ticks
                 val t0 = System.nanoTime()
                 try { glideTick(frameTimeNanos) } catch (e: Exception) { android.util.Log.w("NavEngine", "glide failed", e) }
@@ -5896,7 +5904,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }
                 lastFrame = frameTimeNanos
                 // (behind another app: ten times a second is plenty, instead of at every screen refresh, stingone #463)
-                if (appVisible) ch.postFrameCallback(this) else ch.postFrameCallbackDelayed(this, 100L)
+                if (seen) ch.postFrameCallback(this)
+                // (the driver's display takes its position from here, so a little quicker while that is on)
+                else ch.postFrameCallbackDelayed(this, if (isCar && com.headunit.launcher.car.ClusterLink.showing) 50L else 100L)
             }
         })
     }
@@ -6025,19 +6035,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (isCar) updateCool()
         }
         // with another app in front (guidance carrying on in the background) a few updates a second is plenty: nobody sees the map
-        val fps = if (appVisible) glideFps else 5
+        val fps = if (seen) glideFps else 5
         // update on a steady beat of whole screen frames (every frame at 60, every 2nd at 30, ...), so the map draws at perfectly even
         // intervals; skipping by elapsed time drifted against the screen's own timing and gave an uneven, slightly jumpy motion
-        if (appVisible && frameNs - vsyncLastNs in 1..100_000_000L) vsyncNs = vsyncNs * 0.9 + (frameNs - vsyncLastNs) * 0.1
+        if (seen && frameNs - vsyncLastNs in 1..100_000_000L) vsyncNs = vsyncNs * 0.9 + (frameNs - vsyncLastNs) * 0.1
         vsyncLastNs = frameNs
         val every = Math.round(1e9 / fps / vsyncNs).toInt().coerceIn(1, 4)
-        if (++frameCount % (if (appVisible) every else 1) != 0L) return
+        if (++frameCount % (if (seen) every else 1) != 0L) return
         PerfStats.ticks++
         // the flowing light only while you're driving the route (in the overview it kept the map redrawing while tiles loaded)
         // (standing still, the flowing light and the blinking pause too: they kept the map drawing at every red light, stingone #463)
         val standing = gSpeed < 0.3 && mSpeed < 0.5
         map.setStill(standing)
-        if (following && !previewing && appVisible && !standing) map.flowFrame()
+        if (following && !previewing && seen && !standing) map.flowFrame()
         autoPace(frameNs)
         val now = android.os.SystemClock.elapsedRealtime()
         val dt = if (gLastNs == 0L) 0.016 else ((frameNs - gLastNs) / 1e9).coerceIn(0.002, 0.1)
@@ -6122,9 +6132,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val gp = gPos ?: return
         // (with the app behind another one nobody sees the map: it isn't asked to draw, which kept the GPU busy for nothing in the
         // background, stingone #463. The first frame back in front catches up)
-        if (appVisible && !mapCovered) map.setMe(gp, gHead, 0)
+        if (seen && !mapCovered) map.setMe(gp, gHead, 0)
         if (glideOnRoute && r != null && !previewing) {
-            if (appVisible && now - gDoneAt >= (if (following) 350L else 1500L)) { gDoneAt = now; updateDone(r, gProg) }
+            if (seen && now - gDoneAt >= (if (following) 350L else 1500L)) { gDoneAt = now; updateDone(r, gProg) }
         } else if (doneShown) { map.setDone(emptyList()); doneShown = false }
 
         // guidance (distance to the next turn, lane info, spoken prompts) follows the glided position, a few times a second
@@ -6175,7 +6185,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val maxStep = (if (camCatchUp || byCompass) 140.0 else 32.0 * max(1, simMode)) * dt
         camB = ((camB + step.coerceIn(-maxStep, maxStep)) % 360.0 + 360.0) % 360.0
         }
-        if (!appVisible || mapCovered) { lastCamSet = null; return }
+        if (!seen || mapCovered) { lastCamSet = null; return }
         // nothing has moved (parked, or waiting at lights): don't ask the map to draw the same picture again,
         // which lets it sit idle instead of redrawing every frame (a big saving in heat and battery)
         val lc = lastCamSet
@@ -8198,20 +8208,20 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (rs.size < 2) return@launch
                 // (you're on a road these routes don't know: they begin somewhere else, so there's nothing to switch to)
                 if (NavigationPolicy.startsElsewhere(startGap(f.pos, rs), f.speed)) return@launch
-                // how much of each candidate runs along the road we are already following
-                fun overlap(r: Route): Double {
-                    val s = r.pts.filterIndexed { i, _ -> i % 10 == 0 }
-                    if (s.isEmpty()) return 0.0
-                    return s.count { p -> ahead.any { Geo.dist(p, it) < 40.0 } }.toDouble() / s.size
-                }
-                val same = rs.maxByOrNull { overlap(it) } ?: return@launch
+                // how much of each candidate runs along the road we are already following (off the main thread: two long routes are a lot of
+                // points to compare, #735)
+                val share = withContext(Dispatchers.Default) { val road = RoadGrid(ahead); rs.map { road.shareOf(it.pts) } }
+                if (route !== cur) return@launch
+                val sameAt = rs.indices.maxByOrNull { share[it] } ?: return@launch
+                val same = rs[sameAt]
                 // (Prefer main roads: a quicker way through small roads isn't offered, or it would undo the choice, #402)
                 val mainOnly = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false)
                 fun allowed(r: Route) = !mainOnly || !MainRoadPolicy.clearlyMoreMinor(r.minorM, same.minorM)
+                val differ = rs.filterIndexed { i, r -> i != sameAt && share[i] < 0.8 && allowed(r) }
                 try { refreshTraffic(cur, same) } catch (e: Exception) { }
                 if (live) {
                     // live comparison: every other way stays on the map in grey with how it compares, to tap any time
-                    val others = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.take(2)
+                    val others = differ.take(2)
                     val list = withContext(Dispatchers.Default) { altsFor(cur, same, others, curProgress) }
                     if (route !== cur) return@launch
                     liveAlts = list
@@ -8230,7 +8240,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                     return@launch
                 }
-                val best = rs.filter { it !== same && overlap(it) < 0.8 && allowed(it) }.minByOrNull { it.time } ?: return@launch
+                val best = differ.minByOrNull { it.time } ?: return@launch
                 val saved = ((same.time - best.time) / 60.0).toInt()
                 if (saved >= 3 && best.time < same.time * 0.95) {
                     if (autoReroute(cur, best, saved)) return@launch
