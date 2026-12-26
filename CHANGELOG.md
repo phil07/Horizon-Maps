@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Mit 3D-Gebäuden läuft die Karte flüssiger, vor allem in großen Städten: Nur Gebäude, die auf dem Bildschirm zu sehen sind, werden gezeichnet.
-  EN: The map moves more freely with 3D buildings, especially in big cities: only the buildings on the screen are drawn.
+- Die Orte auf der Karte kosten weniger Rechenleistung, dadurch bewegt sie sich in Innenstädten flüssiger.
+  EN: The places on the map take less work to draw, so it moves more freely in city centres.
 
 ## 1.0.246 — 2026-10-28
 
