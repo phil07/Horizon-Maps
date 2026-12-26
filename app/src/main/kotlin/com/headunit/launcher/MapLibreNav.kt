@@ -387,7 +387,15 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
 
     override fun scrollBy(dx: Float, dy: Float) {
         if (elsewhere { scrollBy(dx, dy) }) return
-        try { map.cancelTransitions(); map.scrollBy(dx, dy) } catch (e: Throwable) { }
+        // (through moveTo, not the map's own scrollBy: that one never says the camera moved, so while the map was dragged on Android Auto
+        // the car picture and the road name stayed where they were on the screen, CroniX-Business #742)
+        try {
+            val at = map.cameraPosition.target ?: return
+            val px = map.projection.toScreenLocation(at)
+            val to = map.projection.fromScreenLocation(android.graphics.PointF(px.x - dx, px.y - dy))
+            if (to.latitude.isNaN() || to.longitude.isNaN()) return
+            moveTo(to.latitude, to.longitude, null, null, null, null, Float.NaN, Float.NaN, 0L, null)
+        } catch (e: Throwable) { }
     }
 
     override fun visibleBounds(): DoubleArray? {
@@ -471,7 +479,7 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     private fun pushTraffic() {
         try { src("nav-sev")?.setGeoJson(sevJson?.takeIf { route.size >= 2 } ?: "{\"type\":\"FeatureCollection\",\"features\":[]}") } catch (e: Throwable) { }
     }
-    // ---- the road names along the route are left off the map (they sat on top of the route line and hid it) ----
+    // ---- the road names along the route go beside the line (they sat on top of it and hid it) ----
     private var routeNames: Set<String> = emptySet()
     override fun routeNames(names: Set<String>) {
         if (elsewhere { routeNames(names) }) return
@@ -482,13 +490,16 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         val l = st?.getLayer("road-label") as? SymbolLayer ?: return
         try {
             val has = org.json.JSONArray().put("has").put("name")
+            var beside = org.json.JSONArray().put("==").put(org.json.JSONArray().put("get").put("name")).put(MapExtras.NO_NAME)
             val f = if (routeNames.isEmpty()) has else {
                 val name = org.json.JSONArray("[\"coalesce\",[\"get\",\"name:en\"],[\"get\",\"name:latin\"],[\"get\",\"name\"]]")
                 val list = org.json.JSONArray(); for (n in routeNames) list.put(n)
                 // (shown unless the name is one of the route's)
+                beside = org.json.JSONArray().put("all").put(has).put(org.json.JSONArray().put("match").put(name).put(list).put(true).put(false))
                 org.json.JSONArray().put("all").put(has).put(org.json.JSONArray().put("match").put(name).put(list).put(false).put(true))
             }
             l.setFilter(Expression.raw(f.toString()))
+            (st?.getLayer(MapExtras.ROUTE_NAMES) as? SymbolLayer)?.setFilter(Expression.raw(beside.toString()))
         } catch (e: Throwable) { }
     }
 

@@ -388,7 +388,7 @@ The things most people look for first.
 **Sizes on the car screen**
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the Overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
-
+- **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
 
 ## Performance
 *Smoothness on slower head units, demo*

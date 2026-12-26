@@ -274,6 +274,8 @@ internal fun DockSpeed(engine: NavEngine) {
     val swap = lim != null && show && engine.prefs.b(PreferenceKeys.SPEED_SWAP, false)
     // (Settings › Android Auto › Speed-limit sign size: the car screen's own size for the sign)
     val sk = if (shownCar(engine)) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
+    // (Android Auto: no "km/h" under it, so the number can be bigger, fahadfadi #743)
+    val bare = shownCar(engine)
     // (your speed turned off: the sign on its own, with nothing behind it)
     if (!show) { SpeedLimitSign(engine, 66.dp * sk); return }
     if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).dockCapsule().padding(start = 7.dp, end = if (show) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
@@ -281,15 +283,15 @@ internal fun DockSpeed(engine: NavEngine) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 76.dp else 58.dp) * sk)
         // (as wide as three figures always, so the capsule doesn't change size as you speed up)
         if (show) Column(Modifier.widthIn(min = if (swap) 34.dp else 48.dp).padding(start = if (lim == null) 13.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (swap) 21.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 22.sp else 32.sp)
-            Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
+            Text(num, color = col, fontSize = if (bare) (if (swap) 27.sp else 40.sp) else if (swap) 21.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (bare) (if (swap) 28.sp else 42.sp) else if (swap) 22.sp else 32.sp)
+            if (!bare) Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
         }
     } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).dockCapsule().padding(start = 7.dp, end = 7.dp, top = if (lim != null) 7.dp else 16.dp, bottom = if (show) 16.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 82.dp else 66.dp) * sk)
         if (show) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (swap) 23.sp else if (num.length >= 3) 30.sp else 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 24.sp else 38.sp)
-            Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
+            Text(num, color = col, fontSize = if (bare) (if (swap) 29.sp else if (num.length >= 3) 37.sp else 44.sp) else if (swap) 23.sp else if (num.length >= 3) 30.sp else 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (bare) (if (swap) 30.sp else 46.sp) else if (swap) 24.sp else 38.sp)
+            if (!bare) Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
         }
     }
 }
@@ -666,12 +668,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
  */
 @Composable
 internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit)?, below: Boolean, media: Boolean, screenH: Dp, resultsMax: Dp,
-                      onPicked: () -> Unit, onOffline: () -> Unit, focusSearch: () -> Unit, onMap: () -> Unit, onSettings: () -> Unit) {
+                      onPicked: () -> Unit, onOffline: () -> Unit, focusSearch: () -> Unit, onMap: () -> Unit, onSettings: () -> Unit,
+                      /** Out of the search, back to Home and Work (the handle and a swipe down, while you type). */
+                      onLeave: () -> Unit = {}) {
     // (typing in the search bar at the top: nothing to show down here)
     if (bar == null && !below) return
     val c = LocalVw.current
     var open by engine::homeSheetOpen
     val cruising = engine.cruising
+    val leave by androidx.compose.runtime.rememberUpdatedState(onLeave)
     // "saved" or "more": what's folded out over the button row
     var part by remember { mutableStateOf("") }
     // (driving off, or moving the map, folds it)
@@ -692,10 +697,10 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
     val dens = LocalDensity.current; val ime = WindowInsets.ime
     val imeUp by remember(ime, dens) { derivedStateOf { ime.getBottom(dens) > 0 } }
     Column(Modifier.fillMaxWidth().panel(12.dp, Look.SheetShape, c.surface)
-        .pointerInput(cruising) {
+        .pointerInput(cruising, below) {
             var dragged = 0f
             detectVerticalDragGestures(onDragStart = { dragged = 0f }, onDragEnd = {
-                if (dragged < -40f && !cruising) { engine.homeTucked = false; open = true } else if (dragged > 40f) { open = false; part = "" }
+                if (!below) { if (dragged > 40f) leave() } else if (dragged < -40f && !cruising) { engine.homeTucked = false; open = true } else if (dragged > 40f) { open = false; part = "" }
             }) { ch, dy: Float -> ch.consume(); dragged += dy }
         }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -706,7 +711,7 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
         Column(Modifier.fillMaxWidth().then(if (imeUp) Modifier.padding(bottom = 12.dp) else Modifier.footRoom(12.dp))
             .padding(start = 16.dp, end = 16.dp, top = if (bar != null) 0.dp else 12.dp)) {
         if (bar != null) {
-            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (part.isNotEmpty()) part = "" else { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(20.dp).clickable { if (!below) leave() else if (part.isNotEmpty()) part = "" else { engine.homeTucked = false; open = !open } }, contentAlignment = Alignment.Center) {
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
             }
             if (engine.results.isNotEmpty()) Box(Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp)) { ImmResults(engine, q, flat = true, onPicked = onPicked) }

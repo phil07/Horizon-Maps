@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -835,10 +836,10 @@ object MapLibreEngine {
                 if (far is String) pt.put("line-color", JSONArray().put("interpolate").put(JSONArray().put("linear")).put(JSONArray().put("zoom"))
                     .put(14.8).put(far).put(15.6).put(LaneShapes.surface(dark)))
             }
-            // fewer labels, as Mapbox's 3D view has: street names only close in, spaced out; district names only from further out
+            // fewer labels, as Mapbox's 3D view has: street names from town zoom in, spaced out (#733); district names only from further out
             when (l.optString("id")) {
                 // street names in spaced capitals, as on the Mapbox map
-                "road-label" -> { l.put("minzoom", 15.5); l.getJSONObject("layout").put("symbol-spacing", 520).put("text-padding", 14).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
+                "road-label" -> { l.put("minzoom", 14.3); l.getJSONObject("layout").put("symbol-spacing", 300).put("text-padding", 8).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
                 // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
                 "poi-r1" -> { for (x in MapExtras.poiLayers(l, dark)) out.put(x); continue }
@@ -975,7 +976,16 @@ object MapLibreEngine {
         overlay = remember { LandmarkLayer(ctx) { n -> listed[0] = n; android.os.Handler(android.os.Looper.getMainLooper()).post { onStatus(line()) } }.also { it.showShadows = showShadows; it.pxRatio = pixelRatio } }
         val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
         // (day and night: the landmarks' and our own buildings' colours follow the map's)
-        LaunchedEffect(dark, dusk, dawn, theme?.key) { overlay.setLook(dark, theme?.fn(landmarkTint(dark, dawn)) ?: landmarkTint(dark, dawn)); overlay.setBuildingColours(themed(buildingSet(dark, dusk, dawn), theme)) }
+        // The ground's colours come with a new map style, which takes a moment to load; the 3D buildings' colours and light are ours and change at
+        // once, so under a bridge the buildings went dark on a daylight map (joebGer19, #745). They wait for the ground: [groundIs] is the
+        // style it has now (null until the first), [newest] the one asked for. 4 seconds at most.
+        val groundIs = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        val newest = remember { arrayOf<Any>("", dark) }
+        suspend fun awaitGround() {
+            if (groundIs.value == null) return
+            kotlinx.coroutines.withTimeoutOrNull(4_000L) { androidx.compose.runtime.snapshotFlow { groundIs.value }.first { it == newest[0] } }
+        }
+        LaunchedEffect(dark, dusk, dawn, theme?.key) { awaitGround(); overlay.setLook(dark, theme?.fn(landmarkTint(dark, dawn)) ?: landmarkTint(dark, dawn)); overlay.setBuildingColours(themed(buildingSet(dark, dusk, dawn), theme)) }
         // (Settings > Light & 3D: how see-through the 3D buildings are)
         LaunchedEffect(buildingSee) { overlay.buildingSee = buildingSee.coerceIn(0, 85) / 100f; view.getMapAsync { m -> try { m.triggerRepaint() } catch (e: Throwable) { } } }
         LaunchedEffect(roofs) { overlay.buildings.setSloped(roofs) }
@@ -1041,13 +1051,13 @@ object MapLibreEngine {
         val lightShown = remember { arrayOf<FloatArray?>(null) }
         LaunchedEffect(light) {
             val l = light ?: return@LaunchedEffect
+            awaitGround()
             overlay.setLight(l, lightShown[0] != null); lightShown[0] = l
         }
         // the style the map has (null until the first is set): a new one (the map switching between its day and night colours) is set on
         // the same map, and the layers this screen adds are added to it again
         val styleShown = remember { arrayOf<String?>(null) }
         // (the newest style and colours, for the map's first style: they may change while the map is still starting)
-        val newest = remember { arrayOf<Any>(styleJson, dark) }
         newest[0] = styleJson; newest[1] = dark
         fun loadStyle(map: MapLibreMap, json: String, dk: Boolean) {
             if (styleShown[0] != null) { pinsSet = ""; smallOn = true; numsOn = true }
@@ -1060,6 +1070,7 @@ object MapLibreEngine {
             navLayers[0]?.detach()
             map.setStyle(Style.Builder().fromJson(json)) { st ->
                 if (styleShown[0] != json) return@setStyle
+                groundIs.value = json
                 if (trafficHidden.value) showTraffic(st, false)
                 applyLayerOpts(st, layerOpts.value, dk || dusk)
                 applyPoi(st)

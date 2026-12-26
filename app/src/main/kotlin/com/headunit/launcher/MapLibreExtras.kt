@@ -89,7 +89,21 @@ object MapExtras {
         val fuel = all.filter { id(it) == "poi-r1-fuel" }
         val rest = all.filter { id(it) != "road-label" && id(it) != "poi-r1-fuel" }
         val at = rest.indexOfLast { id(it).startsWith("poi-") }.let { if (it < 0) rest.indexOfLast { l -> id(l) == "housenumber" } else it } + 1
-        return JSONArray(rest.take(at) + names + fuel + rest.drop(at))
+        // (and last of all the names of the roads you follow, beside the route line)
+        val route = all.filter { id(it) == "road-label" }.map { routeNameLayer(it) }
+        return JSONArray(rest.take(at) + names + fuel + rest.drop(at) + route)
+    }
+
+    /** The names of the roads on the route: written beside the line, not on it. */
+    const val ROUTE_NAMES = "road-label-route"
+    /** A name no road has: the layer shows nothing. */
+    const val NO_NAME = "~"
+    /** The layer for them, made from the street names' own ([names]) so it keeps the theme's colours. Shows nothing until a route is set. */
+    fun routeNameLayer(names: JSONObject): JSONObject {
+        val l = JSONObject(names.toString()).put("id", ROUTE_NAMES).put("filter", a("==", a("get", "name"), NO_NAME))
+        // (further from the middle of the road as the line gets wider close in)
+        l.getJSONObject("layout").put("symbol-spacing", 400).put("text-offset", a("interpolate", a("linear"), a("zoom"), 14, a("literal", a(0, 1.35)), 17, a("literal", a(0, 1.7)), 20, a("literal", a(0, 3.2))))
+        return l
     }
 
     /**
@@ -107,10 +121,10 @@ object MapExtras {
                     a("all", a(">=", a("zoom"), 13), a("match", cls, a("secondary", "tertiary"), true, false)))))
             .put("layout", JSONObject()
                 .put("symbol-placement", "line")
-                // (a road comes in many short pieces, each one getting its own badge, and a dual road in two: so far apart along a road, and
-                // with a wide clear space round each badge that other badges keep out of, which leaves about one per road on screen)
-                .put("symbol-spacing", 900)
-                .put("icon-padding", a("interpolate", a("linear"), a("zoom"), 10, 70, 16, 110))
+                // (a road comes in many short pieces, each one getting its own badge, and a dual road in two, so there's some clear space
+                // round each. It was 110 wide with none near a tile's edge, which left most roads with no number at all, desko1973 #733)
+                .put("symbol-spacing", 350)
+                .put("icon-padding", a("interpolate", a("linear"), a("zoom"), 10, 10, 16, 36))
                 .put("text-field", a("get", "ref"))
                 .put("text-font", a("Noto Sans Bold"))
                 .put("text-size", a("interpolate", a("linear"), a("zoom"), 10, 10, 16, 12))
@@ -118,7 +132,7 @@ object MapExtras {
                 .put("icon-rotation-alignment", "viewport").put("icon-pitch-alignment", "viewport")
                 .put("icon-image", a("match", cls, "motorway", SHIELD_BLUE, main, SHIELD_GREEN, SHIELD_WHITE))
                 .put("icon-text-fit", "both").put("icon-text-fit-padding", a(2, 5, 2, 5))
-                .put("text-padding", 6).put("symbol-avoid-edges", true))
+                .put("text-padding", 6).put("symbol-avoid-edges", false))
             .put("paint", JSONObject().put("text-color", a("match", cls, "motorway", "#FFFFFF", main, "#FFD200", "#111111")))
     }
 

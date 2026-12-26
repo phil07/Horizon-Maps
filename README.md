@@ -46,7 +46,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
-- **Routes that go all the way:** where TomTom doesn't know the last road, or has it as closed, OpenStreetMap adds the last stretch
+- **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
@@ -131,7 +131,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
-- **Routen bis vor die Tür:** Kennt TomTom die letzte Straße nicht oder hält sie für gesperrt, ergänzt OpenStreetMap das letzte Stück
+- **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden

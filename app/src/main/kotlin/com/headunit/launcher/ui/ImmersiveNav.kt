@@ -526,6 +526,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         val leaveSearch = { searchLeft = true; searchIn = false; focus.asked = false; focusManager.clearFocus(); if (q.isEmpty()) searchOpen = false }
         val exitSearch: () -> Unit = { q = ""; engine.results = emptyList(); leaveSearch() }
         BackHandler(enabled = searchIn || q.isNotEmpty() && engine.results.isNotEmpty()) { exitSearch() }
+        val typingUp = typingNow(searchIn) { leaveSearch() }
         val imeNow = WindowInsets.ime; val imeDens = LocalDensity.current
         if (searchFocused) {
             LaunchedEffect(imeNow, imeDens) {
@@ -1181,8 +1182,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                     .onGloballyPositioned { if (engine.results.isEmpty()) report(1, it.boundsInParent()) }) {
                     DockHome(engine, q, bar = if (searchAtBottom) searchBar else null,
                         // (with the search bar at the top: until the keyboard is up, so this card, with Settings in it, is never lost to a mere focus)
-                        below = homeSheetUp && !(searchIn && (searchAtBottom || imeDp > 0.dp)) && !(searchAtBottom && q.isNotEmpty() && engine.results.isNotEmpty()), media = mediaIn, screenH = screenH,
-                        resultsMax = (screenH - imeDp - 150.dp).coerceAtLeast(140.dp), onPicked = { q = "" }, onOffline = offline, focusSearch = toSearch,
+                        below = homeSheetUp && !(searchIn && (if (searchAtBottom) typingUp else imeDp > 0.dp)) && !(searchAtBottom && q.isNotEmpty() && engine.results.isNotEmpty()), media = mediaIn, screenH = screenH,
+                        resultsMax = (screenH - imeDp - 150.dp).coerceAtLeast(140.dp), onPicked = { q = "" }, onOffline = offline, focusSearch = toSearch, onLeave = exitSearch,
                         onMap = { quickReportOpen = false; sheet = true }, onSettings = { sheet = false; onSettings() })
                 }
             } else if (routeSheet) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().onSizeChanged { tripPx = it.height; tripWPx = it.width }
@@ -2555,7 +2556,7 @@ internal fun ImmTurnCard(
                 val p = m.measure(cs.copy(minWidth = 0)); val up = under.roundToPx()
                 layout(p.width, (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
             }.panel(6.dp, RoundedCornerShape(24.dp), TealDeep).padding(start = 16.dp, end = 20.dp, top = under + 7.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (rb) 36.dp else 27.dp) * arrowK).centredArrow(t.thenManeuver, null), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise,
+            ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) (if (rb) 44.dp else 38.dp) else if (rb) 36.dp else 27.dp) * arrowK).centredArrow(t.thenManeuver, null), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise,
                 exitNumber = if (rb) t.thenExit else 0, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
             BadgedLine(if (rb) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
         }

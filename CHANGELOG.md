@@ -1,16 +1,20 @@
 ## Unreleased
 
-### New
-- Offline-Karten enthalten jetzt die Fahrspuren: Spurhinweise und die Spuren auf der Karte funktionieren dort auch ohne Netz. Lade dein Gebiet dafür einmal neu herunter.
-  EN: Offline areas now include the lanes, so lane guidance and the lanes on the map work there without a signal. Download your area again to add them.
-
 ### Improved
-- Fahrspuren in Städten: Sind an Kreuzungen, Ampeln und Kreisverkehren keine Pfeile eingetragen, zeigt die App die äußere Spur für deine Abbiegung und lässt Busspuren weg.
-  EN: Lanes in towns: at junctions, traffic lights and roundabouts with no arrows mapped, the app shows the outside lane for your turn and leaves out bus lanes.
+- Android Auto: Die Abbiegekarte bleibt groß, auch wenn das Abbiegen noch weit weg ist (Einstellungen › Android Auto). Der Pfeil für das übernächste Abbiegen und dein Tempo sind größer, und die Knöpfe der Fahrtkarte stehen in einer Zeile, wenn sie passen.
+  EN: Android Auto: the turn card stays full size when the turn is far away (Settings › Android Auto), the arrow for the turn after and your speed are bigger, and the trip card's buttons share one line when they fit.
+- Android Auto: Zeitangaben an anderen Routen und Tempolimit-Schilder auf der Route sind deutlich größer.
+  EN: Android Auto: the time labels on other routes and the speed limit signs on your route are much bigger.
+- Straßennamen und Straßennummern: Sie erscheinen schon aus größerer Entfernung und an mehr Straßen. Der Name deiner Straße steht jetzt neben der Routenlinie.
+  EN: Street names and road numbers show from further out and on more roads. The name of the road you're following is now beside the route line.
 
 ### Fixed
-- Kreisverkehre auf Offline-Routen: Der Pfeil zeigt jetzt dorthin, wo du wirklich ausfährst. Bisher zeigte er bei der ersten Ausfahrt nach links.
-  EN: Roundabouts on offline routes: the arrow now points the way you really leave. The first exit was shown going left.
+- Routen aus der heruntergeladenen Karte: Endet dein Gebiet kurz vor dem Ziel, etwa an einer Landesgrenze, ergänzt die App das letzte Stück oder plant neu, statt zu früh die Ankunft zu melden.
+  EN: Routes from a downloaded map: when the area ends just before your destination, over a border say, the app adds the last stretch or plans again instead of saying you've arrived.
+- Android Auto: Verschiebst du die Karte, bleibt dein Auto an seiner echten Position. Die 3D-Gebäude werden nicht mehr vor der Karte dunkel, und eine kurze Brücke schaltet am Tag nicht mehr auf Nacht um.
+  EN: Android Auto: when you drag the map, your car stays at its real position. The 3D buildings no longer go dark before the map does, and a short bridge in daylight no longer turns the map dark.
+- Zuhause und Arbeit: Sie kommen zurück, sobald die Tastatur weg ist, und die Tastatur öffnet sich nicht mehr von selbst.
+  EN: Home and Work come back whenever the keyboard isn't up, and the keyboard no longer opens by itself.
 
 ## 1.0.246 — 2026-10-28
 

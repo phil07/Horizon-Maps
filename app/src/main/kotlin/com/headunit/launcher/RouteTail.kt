@@ -3,12 +3,14 @@ package com.headunit.launcher
 import android.content.Context
 
 /**
- * The last stretch of an online route that stops well short of the destination. TomTom doesn't know every road, or takes one for closed,
- * and then ends its route on the nearest road it does know: a kilometre from the house in the original's #731. The rest is planned on
+ * The last stretch of a route that stops well short of the destination: a downloaded area that ends just before it, over a border say (the
+ * original's #731, a kilometre from the house), or an online route to a road TomTom doesn't know or takes for closed. The rest is planned on
  * OpenStreetMap's roads, on the device, and put on the end, so the route goes all the way.
  */
 internal object RouteTail {
-    /** An online route may end this far (in metres) from the destination: big car parks, stations and farms are that far from a road. */
+    /** Further than this it isn't the last stretch but a good part of the trip: planned again as a whole instead. */
+    const val FAR = 8000.0
+    /** A route may end this far (in metres) from the destination: big car parks, stations and farms are that far from a road. */
     const val GAP = 150.0
     /** How far back along the route a better place to leave it is looked for. */
     private const val BACK = 4000.0
@@ -90,7 +92,13 @@ internal object RouteTail {
 
     /** [r], with its missing end added when there is one and OpenStreetMap has a way. Fetches if it must: background threads only. */
     fun complete(ctx: Context, r: Route, to: LL, online: Boolean): Route {
-        val gap = gap(r, to) ?: return r
+        val gap = gap(r, to)?.takeIf { it < FAR } ?: return r
+        // (planning the stretch says whether that one ended short, not this route)
+        val short = OfflineRouter.endsShort
+        return try { completed(ctx, r, to, gap, online) } finally { OfflineRouter.endsShort = short }
+    }
+
+    private fun completed(ctx: Context, r: Route, to: LL, gap: Double, online: Boolean): Route {
         val end = r.pts.last()
         val on = plan(ctx, end, to, -1.0, online)?.takeIf { good(it, to, gap) } ?: return r
         // (the route is left a little before its end, going the right way, so the turn there is announced too; when the way on turns back
