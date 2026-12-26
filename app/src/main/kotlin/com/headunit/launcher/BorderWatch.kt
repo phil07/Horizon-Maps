@@ -20,7 +20,7 @@ internal class BorderWatch(private val n: NavEngine) {
     var hereToll by mutableStateOf<Double?>(null); private set
     /** Norway's toll stations on the chosen route, from its road authority. */
     var norway by mutableStateOf<NorwayRoads.Total?>(null); private set
-    /** The motorway tolls of Japan or Taiwan on the chosen route, worked out from the published rates. */
+    /** The motorway tolls of Japan, Taiwan or South Korea on the chosen route, worked out from the published rates. */
     var asia by mutableStateOf<AsiaTolls.Total?>(null); private set
 
     private var lookedAt: Route? = null

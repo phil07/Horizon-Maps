@@ -3,7 +3,7 @@ package com.headunit.launcher
 import android.content.Context
 
 /**
- * Europe's weather warning areas (assets/warnareas.txt, made by tools/warn_areas.py from MeteoAlarm's list): most countries only name the
+ * Europe's and Japan's weather warning areas (assets/warnareas.txt, made by tools/warn_areas.py from MeteoAlarm's and JMA's lists): most countries only name the
  * area's code in their warnings, so its outline has to be known here.
  */
 internal object WarnAreas {
@@ -16,10 +16,13 @@ internal object WarnAreas {
     private var land = ""; private var kept: List<Area> = emptyList()
 
     /** The codes of the areas in [country] ("IT") that [line] goes through, in every way they're written. Blocking. */
+    fun along(ctx: Context, country: String, line: List<LL>): Set<String> = codes(areas(ctx, country), line)
+
+    /** All areas of [country]. Japan's have their name in English and in Japanese where the others have more codes. Blocking. */
     @Synchronized
-    fun along(ctx: Context, country: String, line: List<LL>): Set<String> {
+    fun areas(ctx: Context, country: String): List<Area> {
         if (land != country) { kept = ctx.assets.open("warnareas.txt").bufferedReader().useLines { read(it, country) }; land = country }
-        return codes(kept, line)
+        return kept
     }
 
     fun codes(areas: List<Area>, line: List<LL>): Set<String> = areas.filter { a -> line.any { it in a } }.flatMap { it.also + it.code }.toSet()

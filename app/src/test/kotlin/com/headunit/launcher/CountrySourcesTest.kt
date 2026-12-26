@@ -110,4 +110,17 @@ class CountrySourcesTest {
         assertEquals(1, m.size); assertEquals(listOf("Estacion Hipodromo", "22.95", "", "26.5"), m[0].second.toList())
         assertEquals("$22.95", fmtFuelPrice(2295.0, EuFuel.unit("MX"))); assertEquals("Rael", MoreFuel.title("RAEL S DE RL DE CV"))
     }
+
+    @Test fun japansWarnings() {
+        val now = java.time.Instant.parse("2026-12-26T12:00:00Z").toEpochMilli()
+        fun x(at: String, vararg k: Pair<String, String>) = """{"reportDatetime":"$at","warning":{"class10Items":[{"areaCode":"340020","kinds":[${k.joinToString(",") { (c, s) -> "{\"code\":\"$c\",\"status\":\"$s\"}" }},{"status":"発表警報・注意報はなし"}]}]}}"""
+        // heavy snow and a danger warning for landslides; not one that has ended, an advisory, or waves
+        val l = WeatherSources.parseJma("[" + x("2026-12-26T14:32:00+09:00", "06" to "継続", "05" to "解除", "12" to "発表") + "," + x("2026-12-20T14:32:00+09:00", "49" to "発表", "07" to "継続") + "]", now)
+        assertEquals(listOf(3, 4), l.map { it.w.level }); assertTrue(l.all { it.code == "340020" && it.w.current(now, 1L) })
+        // a file nobody renews any more
+        assertTrue(WeatherSources.parseJma("[" + x("2026-05-28T10:16:00+09:00", "06" to "継続") + "]", now).isEmpty())
+        val jp = java.io.File("src/main/assets/warnareas.txt").useLines { WarnAreas.read(it, "JP") }
+        val tokyo = jp.single { LL(35.68, 139.76) in it }
+        assertEquals("JP130010", tokyo.code); assertEquals("東京都", tokyo.also[1])
+    }
 }

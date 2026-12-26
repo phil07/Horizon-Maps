@@ -9,7 +9,7 @@ import java.time.ZoneId
 class TollPart(val off: Double, val end: Double, val names: String)
 
 /**
- * What the motorways of Japan and Taiwan cost, worked out on the device from the operators' published rates (the "distance" part of
+ * What the motorways of Japan, Taiwan and South Korea cost, worked out on the device from the operators' published rates (the "distance" part of
  * assets/tolls.json), as nobody gives the prices away for free. An estimate: without discounts at night, at weekends or on holidays.
  */
 internal object AsiaTolls {
@@ -18,10 +18,11 @@ internal object AsiaTolls {
 
     private val JAPAN = MapBox(24.0, 122.9, 46.0, 146.0)
     private val TAIWAN = MapBox(21.8, 119.9, 25.4, 122.1)
-    // (Korea's south-east lies in Japan's box)
-    private val KOREA = MapBox(34.75, 124.0, 39.0, 129.7)
+    private val KOREA = MapBox(33.9, 124.5, 38.7, 129.65)
+    /** Japan's island next to Korea. */
+    private val TSUSHIMA = MapBox(33.9, 129.1, 34.75, 129.65)
 
-    fun country(p: LL): String? = when { p in TAIWAN -> "TW"; p in JAPAN && p !in KOREA -> "JP"; else -> null }
+    fun country(p: LL): String? = when { p in TAIWAN -> "TW"; p in KOREA && p !in TSUSHIMA -> "KR"; p in JAPAN -> "JP"; else -> null }
 
     /** A toll section cut where the road changes, so each part has its own road's name. */
     fun cut(off: Double, end: Double, steps: List<Step>): List<TollPart> {
@@ -137,7 +138,49 @@ internal object AsiaTolls {
         return if (km < 1.0) null else Total("TW", Math.round(maxOf(0.0, sum)).toDouble())
     }
 
-    // ---- both ----
+    // ---- South Korea ----
+
+    /** An expressway by its name, or by nothing but its number. */
+    private val KR_ROAD = Regex("고속도로|고속국도|인천대교|Expressway|\\bAH1\\b", RegexOption.IGNORE_CASE)
+    private val KR_NUMBERS = setOf(1, 10, 12, 14, 15, 16, 17, 20, 25, 27, 29, 30, 32, 35, 37, 40, 45, 50, 52, 55, 60, 65, 100, 102, 104, 105, 110, 120, 130, 151, 153, 171, 251, 253, 300, 301, 400, 451, 500, 551, 600, 700)
+    /** The Gyeongbu Expressway inside Seoul's toll gate, which is free. */
+    private val KR_FREE = MapBox(37.355, 126.98, 37.56, 127.12)
+    private val GYEONGBU = Regex("경부|Gyeongbu|\\bAH1\\b|^1$", RegexOption.IGNORE_CASE)
+    /** Round Seoul and down to Daejeon most have six lanes or more, which cost more a kilometre. */
+    private val KR_WIDE = MapBox(36.30, 126.4, 37.95, 127.65)
+    private val KR_PRIVATE = Regex("논산천안|천안논산|Cheonan", RegexOption.IGNORE_CASE)
+    private val KR_AIRPORT = Regex("인천국제공항|Incheon.*Airport", RegexOption.IGNORE_CASE); private val KR_BRIDGE = Regex("인천대교|Incheon.*Bridge", RegexOption.IGNORE_CASE)
+
+    private fun korean(names: String) = KR_ROAD.containsMatchIn(names) || names.split(" / ").all { it.trim().toIntOrNull() in KR_NUMBERS }
+
+    fun korea(r: Route, parts: List<TollPart>, o: JSONObject): Total? {
+        if (Vehicle.motorbike) return null   // (not allowed there)
+        val w = Vehicle.weightT10
+        val rate = o.getDouble(if (!Vehicle.lorry) "km" else if (w <= 55) "km_2" else if (w <= 160) "km_3" else if (w <= 250) "km_4" else "km_5")
+        val k = rate / o.getDouble("km")
+        var sum = 0.0; var run = 0.0; var on = false; var lastEnd = -1e9; var airport = 0.0; var bridge = false
+        fun close() { if (run >= 1.0) sum += o.getDouble("fixed") + run * rate; run = 0.0 }
+        for (p in parts) {
+            on = if (p.names.isBlank()) on && p.end - p.off < 2000.0 else korean(p.names)
+            if (!on) continue
+            if (KR_BRIDGE.containsMatchIn(p.names)) { bridge = true; lastEnd = p.end; continue }
+            if (KR_AIRPORT.containsMatchIn(p.names)) { airport += (p.end - p.off) / 1000.0; lastEnd = p.end; continue }
+            if (p.off - lastEnd > 3000.0) close()
+            var off = p.off
+            while (off < p.end) {
+                val step = minOf(STEP, p.end - off); val at = r.at(off + step / 2); off += step
+                if (at in KR_FREE && GYEONGBU.containsMatchIn(p.names)) continue
+                run += step / 1000.0 * (if (KR_PRIVATE.containsMatchIn(p.names)) o.getDouble("private") else if (at in KR_WIDE) o.getDouble("wide") else 1.0)
+            }
+            lastEnd = p.end
+        }
+        close()
+        if (airport > 20.0) sum += o.getDouble("airport") * k else if (airport >= 1.0) sum += o.getDouble("fixed") + airport * rate
+        if (bridge) sum += o.getDouble("incheon_bridge") * k
+        return if (sum <= 0.0) null else Total("KR", Math.round(sum / 100.0) * 100.0)
+    }
+
+    // ---- all ----
 
     private const val STEP = 200.0
 
@@ -147,9 +190,9 @@ internal object AsiaTolls {
         if (parts.isEmpty() || r.pts.size < 2) return null
         val cc = country(r.pts.first()) ?: return null
         return try {
-            val day = LocalDate.now(ZoneId.of(if (cc == "JP") "Asia/Tokyo" else "Asia/Taipei"))
+            val day = LocalDate.now(ZoneId.of(when (cc) { "JP" -> "Asia/Tokyo"; "KR" -> "Asia/Seoul"; else -> "Asia/Taipei" }))
             val o = TollPrices.distance(ctx, cc, day) ?: return null
-            if (cc == "JP") japan(r, parts, o, day) else taiwan(parts, o)
+            when (cc) { "JP" -> japan(r, parts, o, day); "KR" -> korea(r, parts, o); else -> taiwan(parts, o) }
         } catch (e: Exception) { softFail(e); null }
     }
 
@@ -157,6 +200,7 @@ internal object AsiaTolls {
         val sum = String.format(L.locale, "%,.0f", t.amount)
         return if (t.cc == "JP") Lang.t("Maut in Japan: ca. $sum Yen mit ETC", "Tolls in Japan: about $sum yen with ETC") +
             (if (t.city) Lang.t(" (bar auf Stadtautobahnen mehr)", " (more in cash on city expressways)") else "")
+        else if (t.cc == "KR") Lang.t("Maut in Südkorea: ca. $sum Won", "Tolls in South Korea: about $sum won")
         else if (t.amount <= 0.0) Lang.t("Maut in Taiwan: keine, wenn du heute höchstens 20 km Autobahn fährst", "Tolls in Taiwan: none if you drive 20 km of freeway at most today")
         else Lang.t("Maut in Taiwan: ca. $sum NT$", "Tolls in Taiwan: about NT$$sum")
     }

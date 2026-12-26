@@ -37,13 +37,14 @@ internal data class WeatherWarning(val id: String, val event: String, val level:
 
 /** Official warnings by country. Each source is asked for the areas a line crosses, and throws when it can't be reached. */
 internal object WeatherSources {
-    fun covers(cc: String) = cc == "DE" || cc == "AT" || cc == "US" || cc == "CA" || cc in FEEDS || cc in BY_CODE
+    fun covers(cc: String) = cc == "DE" || cc == "AT" || cc == "US" || cc == "CA" || cc == "JP" || cc in FEEDS || cc in BY_CODE
 
     fun along(ctx: android.content.Context, line: List<LL>, cc: String): List<WeatherWarning> = when (cc) {
         "DE" -> dwd(line)
         "AT" -> geoSphere(line)
         "US" -> unitedStates(line)
         "CA" -> canada(line)
+        "JP" -> japan(ctx, line)
         in BY_CODE -> byCode(ctx, cc, line)
         in FROM_YELLOW -> meteoAlarm(FEEDS.getValue(cc), line)
         // (these come in English or their own language only: "WIND")
@@ -134,6 +135,47 @@ internal object WeatherSources {
         WeatherWarning("ca-" + p.optString("alert_code") + "|" + p.optString("event_end_datetime"), event, if (p.optString("risk_colour_en") == "red") 4 else 3, name,
             time(p.optString("validity_datetime")), time(p.optString("event_end_datetime").ifEmpty { p.optString("expiration_datetime") })) to rings
     }
+
+    // ---- Japan: Japan Meteorological Agency, by region ----
+
+    private const val JMA = "https://www.jma.go.jp/bosai/warning/data/r8/map.json"
+    private var jma: List<Coded> = emptyList(); private var jmaAt = 0L
+
+    /** (One file for all of Japan, the same for everyone: read every ten minutes, also after a failure.) */
+    @Synchronized
+    private fun japan(ctx: android.content.Context, line: List<LL>): List<WeatherWarning> {
+        val now = System.currentTimeMillis()
+        if (now - jmaAt !in 0..590_000L) { jmaAt = now; jma = emptyList(); jma = parseJma(Http.text(JMA, readMs = 20_000, what = "JMA"), now) }
+        if (jma.isEmpty()) return emptyList()
+        val here = WarnAreas.areas(ctx, "JP").filter { a -> line.any { it in a } }
+        return here.flatMap { a -> jma.filter { "JP" + it.code == a.code }.map { it.w.copy(area = (if (L.lang == "ja") a.also.getOrNull(1) else a.also.firstOrNull()).orEmpty()) } }
+    }
+
+    /** The warnings in force, by region code. Not the advisories (out somewhere every day), nor those for waves and tides. */
+    fun parseJma(body: String, now: Long): List<Coded> {
+        val all = objects(JSONArray(body))
+        // (they stopped renewing an older file without a word: one with nothing from the last two days isn't believed)
+        if (all.none { now - time(it.optString("reportDatetime")) < 2 * 86_400_000L }) return emptyList()
+        return all.flatMap { x ->
+            objects(x.optJSONObject("warning")?.optJSONArray("class10Items")).flatMap { a ->
+                objects(a.optJSONArray("kinds")).filter { it.optString("status") != "解除" }.mapNotNull { k ->
+                    val (event, level) = jmaKind(k.optString("code")) ?: return@mapNotNull null
+                    val code = a.optString("areaCode")
+                    Coded(code, WeatherWarning("jp-" + k.optString("code") + "|" + code + "|" + x.optString("reportDatetime").take(10), event, level, "", 0L, 0L))
+                }
+            }
+        }
+    }
+
+    /** What a code means and how bad it is: a warning (3), or a danger or emergency warning (4). */
+    private fun jmaKind(code: String): Pair<String, Int>? = when (code) {
+        "03", "43", "33" -> Lang.t("Starkregen", "Heavy rain")
+        "09", "49", "39" -> Lang.t("Erdrutschgefahr", "Danger of landslides")
+        "05", "35" -> Lang.t("Sturm", "Storm")
+        "02", "32" -> Lang.t("Schneesturm", "Snowstorm")
+        "06", "36" -> Lang.t("Starker Schneefall", "Heavy snow")
+        else -> null
+    }?.let { it to if (code[0] == '0') 3 else 4 }
 
     // ---- Europe: Meteoalarm. These countries only name their areas' codes, see [WarnAreas] ----
 

@@ -1078,7 +1078,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, com.headunit.launcher.Lang.t("Katastrophen- und Hochwasserwarnungen", "Disaster and flood warnings"), PreferenceKeys.CIVIL_WARN, true,
             com.headunit.launcher.Lang.t("Amtliche Warnungen in Deutschland auf der Strecke der nächsten Stunde, etwa Großbrand, Gefahrstoffe oder Hochwasser", "Official warnings in Germany on the way of the next hour, such as big fires, hazardous substances or floods"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Unwetterwarnungen", "Severe weather warnings"), PreferenceKeys.WEATHER_WARN, true,
-            com.headunit.launcher.Lang.t("Amtliche Warnungen für die nächste Stunde der Route: fast ganz Europa, USA, Kanada und Israel", "Official warnings for the next hour of the route: nearly all of Europe, the USA, Canada and Israel"))
+            com.headunit.launcher.Lang.t("Amtliche Warnungen für die nächste Stunde der Route: fast ganz Europa, USA, Kanada, Japan und Israel", "Official warnings for the next hour of the route: nearly all of Europe, the USA, Canada, Japan and Israel"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Unfallschwerpunkte", "Accident black spots"), PreferenceKeys.ACCIDENT_SPOTS, true,
             com.headunit.launcher.Lang.t("Kurzer Hinweis ohne Ansage vor Stellen in Deutschland, an denen es in 3 Jahren mehrere schwere Unfälle gab. Auf dem Motorrad zählen auch Motorradunfälle", "A short note without a voice before places in Germany with several serious accidents in 3 years. On a motorcycle, motorcycle accidents count too"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Brückenöffnungen", "Bridge openings"), PreferenceKeys.BRIDGES, true,

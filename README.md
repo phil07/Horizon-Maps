@@ -39,12 +39,12 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Norway's own road data:** posted speed limits and speed cameras from the road authority
 - **Accident black spots in Germany:** a short note before places with several serious accidents in three years
 - **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
-- **Official warnings** along your route: severe weather in nearly all of Europe, the USA and Canada, and in Germany floods, big fires and hazardous substances too
+- **Official warnings** along your route: severe weather in nearly all of Europe, the USA, Canada and Japan, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan and Taiwan about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
 - **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
@@ -123,12 +123,12 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Norwegens eigene Straßendaten:** ausgeschilderte Tempolimits und Blitzer von der Straßenbehörde
 - **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren
 - **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
-- **Amtliche Warnungen** entlang deiner Route: Unwetter in fast ganz Europa, den USA und Kanada und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
+- **Amtliche Warnungen** entlang deiner Route: Unwetter in fast ganz Europa, den USA, Kanada und Japan und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan und Taiwan ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
 - **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
@@ -288,7 +288,7 @@ No account, no ads and no tracking. The original project runs a small server for
 | Terrain Tiles (Amazon Web Services) | Squares about 12 km across: along your route for electric cars, or the area of the map you're looking at with Hill shading on | Hills for the battery estimate, hill shading |
 | Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |
 | Fuel price services (each country has its own) | The area you're searching | Fuel prices |
-| Weather services (Deutscher Wetterdienst, GeoSphere Austria, National Weather Service, Environment Canada, Meteoalarm) | Rounded points along the next hour of your route (Meteoalarm: nothing about you) | Severe weather warnings (can be switched off) |
+| Weather services (Deutscher Wetterdienst, GeoSphere Austria, National Weather Service, Environment Canada, Meteoalarm, Japan Meteorological Agency) | Rounded points along the next hour of your route (Meteoalarm and Japan: nothing about you) | Severe weather warnings (can be switched off) |
 | Federal warning portal (warnung.bund.de) | Nothing about you | Disaster and flood warnings in Germany (can be switched off) |
 | Wikipedia (only when you look for sights) | A point near you, or up to four along your route | Sights |
 | Pegelonline (WSV) | Which river gauge is asked for, when one is near a place you open | Water levels (can be switched off) |

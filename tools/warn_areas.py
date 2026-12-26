@@ -1,7 +1,8 @@
-"""The outlines of Europe's weather warning areas for the app: MeteoAlarm's own list (EMMA_ID), with fewer points.
+"""The outlines of Europe's and Japan's weather warning areas for the app: MeteoAlarm's own list (EMMA_ID), with fewer points.
 
-usage: warn_areas.py MeteoAlarm_Geocodes_<date>.json MeteoAlarm_Geocodes-Aliases_<date>.csv app/src/main/assets/warnareas.txt
-(both from gitlab.com/meteoalarm-pm-group/documents). Made by hand when MeteoAlarm brings out a new list, about twice a year.
+usage: warn_areas.py MeteoAlarm_Geocodes_<date>.json MeteoAlarm_Geocodes-Aliases_<date>.csv app/src/main/assets/warnareas.txt class10s.json
+(the first two from gitlab.com/meteoalarm-pm-group/documents). Made by hand when MeteoAlarm brings out a new list, about twice a year;
+Japan's from www.jma.go.jp/bosai/common/const/geojson/class10s.json, with the regions' names in English and Japanese as their "codes").
 Each line: code, the codes some countries use instead, and the rings: points in 1/100 degree, latitude and longitude, each as the
 difference to the point before. Countries with a source of their own, or that send outlines with their warnings, are left out.
 """
@@ -57,7 +58,25 @@ def ring(coords):
     return " ".join(s)
 
 
-def main(geo, aliases, out):
+def japan(path):
+    lines = []
+    parts = {}
+    for f in json.load(open(path, encoding="utf-8"))["features"]:
+        p, g = f["properties"], f["geometry"]
+        # (small islands are in there a second time, drawn thicker and without an English name)
+        if "enName" not in p or not g:
+            continue
+        polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        parts.setdefault((p["code"], p["enName"], p["name"]), []).extend(r for r in (ring(q[0]) for q in polys) if r)
+    for (code, en, ja), rings in parts.items():
+        if rings:
+            lines.append("|".join(["JP" + code, en.replace(",", " ") + "," + ja, ";".join(rings)]))
+    if len(lines) < 120:
+        sys.exit("only %d regions of Japan: not written" % len(lines))
+    return lines
+
+
+def main(geo, aliases, out, jma):
     other = {}
     with open(aliases, encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -74,9 +93,11 @@ def main(geo, aliases, out):
             lines.append("|".join([p["code"], ",".join(other.get(p["code"], [])), ";".join(rings)]))
     if len(lines) < 1000:
         sys.exit("only %d areas: not written" % len(lines))
+    lines += japan(jma)
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(sorted(lines)) + "\n")
     print(len(lines), "areas")
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])

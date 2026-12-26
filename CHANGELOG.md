@@ -1,8 +1,10 @@
 ## Unreleased
 
 ### New
-- Maut in Japan und Taiwan: Die Routenauswahl zeigt, was die Autobahnen auf der Strecke ungefähr kosten, ohne Schlüssel. In Japan zählen auch Stadtautobahnen, die Tokyo Bay Aqua-Line und die Brücken nach Shikoku mit. Rabatte sind nicht eingerechnet.
-  EN: Tolls in Japan and Taiwan: the route choice shows about what the motorways on the way cost, with no key. In Japan that includes the city expressways, the Tokyo Bay Aqua-Line and the bridges to Shikoku. Discounts aren't counted.
+- Maut in Südkorea: Die Routenauswahl zeigt auch dort, was die Autobahnen ungefähr kosten, ohne Schlüssel und ohne Rabatte.
+  EN: Tolls in South Korea: the route choice shows about what the motorways cost there too, with no key and without discounts.
+- Unwetterwarnungen in Japan: amtliche Warnungen vor Starkregen, Erdrutschen, Sturm und Schnee entlang deiner Route.
+  EN: Severe weather warnings in Japan: official warnings of heavy rain, landslides, storms and snow along your route.
 
 ## 1.0.246 — 2026-10-28
 

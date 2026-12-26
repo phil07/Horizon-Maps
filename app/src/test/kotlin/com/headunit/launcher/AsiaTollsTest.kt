@@ -59,10 +59,27 @@ class AsiaTollsTest {
         assertEquals(120.0, nt(Triple(0.0, 100.0, "國道1號"))!!, 0.0)
     }
 
-    @Test fun onlyInJapanAndTaiwan() {
+    @Test fun southKorea() {
+        val kr = list.distance("KR", day)!!
+        fun won(r: Route) = AsiaTolls.korea(r, r.tollParts, kr)?.amount
+        // 100 km with four lanes: 900 + 100 x 44.3, to the nearest 100
+        assertEquals(5300.0, won(road(LL(35.5, 127.8), 100.0, Triple(0.0, 100.0, "35 / 통영대전고속도로")))!!, 0.0)
+        // only a number is enough for an expressway, a town road isn't one
+        assertEquals(5300.0, won(road(LL(35.5, 127.8), 110.0, Triple(0.0, 100.0, "55"), Triple(100.0, 104.0, "33 / 가야고가도로")))!!, 0.0)
+        // the airport road and the bridge cost the same however far, and Seoul's stretch before the toll gate nothing
+        assertEquals(3200.0, won(road(LL(37.55, 126.45), 26.0, Triple(0.0, 26.0, "130 / 인천국제공항고속도로")))!!, 0.0)
+        assertEquals(2000.0, won(road(LL(37.42, 126.5), 20.0, Triple(0.0, 18.0, "110 / 인천대교고속도로")))!!, 0.0)
+        assertNull(won(road(LL(37.46, 127.0), 8.0, Triple(0.0, 8.0, "1 / 경부고속도로"))))
+        Vehicle.lorry = true; Vehicle.weightT10 = 440
+        assertEquals(8300.0, won(road(LL(35.5, 127.8), 100.0, Triple(0.0, 100.0, "35 / 통영대전고속도로")))!!, 0.0)
+    }
+
+    @Test fun whichCountry() {
         assertEquals("JP", AsiaTolls.country(tokyo)); assertEquals("JP", AsiaTolls.country(LL(33.59, 130.4))); assertEquals("JP", AsiaTolls.country(LL(26.2, 127.7)))
         assertEquals("TW", AsiaTolls.country(LL(25.04, 121.5)))
-        for (p in listOf(LL(35.18, 129.08), LL(37.5, 127.0), LL(48.1, 11.6), LL(24.48, 118.09))) assertNull(AsiaTolls.country(p))
+        for (p in listOf(LL(35.18, 129.08), LL(37.5, 127.0), LL(34.8, 127.7))) assertEquals("KR", AsiaTolls.country(p))
+        assertEquals("JP", AsiaTolls.country(LL(34.4, 129.3)))
+        for (p in listOf(LL(48.1, 11.6), LL(24.48, 118.09))) assertNull(AsiaTolls.country(p))
     }
 
     @Test fun aTollSectionIsCutWhereTheRoadChanges() {

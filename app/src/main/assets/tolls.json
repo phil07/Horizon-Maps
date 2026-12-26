@@ -18,11 +18,12 @@
     "A 11 Karawanken": [{"from": "2026-01-01", "price": 9.00}, {"from": "2027-01-01", "price": 9.30}],
     "S 16 Arlberg": [{"from": "2026-01-01", "price": 13.00}, {"from": "2027-01-01", "price": 13.50}]
   },
-  "distance_about": "Japan (Yen, Pkw mit ETC): km und km_dense vor Steuer, far: ab km x zaehlt jeder km nur noch y; bridges: Aufschlag vor Steuer, aus den Preistabellen von JB Honshi zurueckgerechnet. Taiwan (NT$ je km). Quellen: driveplaza.com (kanetsu_feecalculation.pdf), shutoko.jp/ss/2026ryoukin-kaitei/faq, hanshin-exp.co.jp, nagoya-expressway.or.jp, fk-tosikou.or.jp, jb-honshi.co.jp, freeway.gov.tw. Geprueft 2026-12-26.",
+  "distance_about": "Japan (Yen, Pkw mit ETC): km und km_dense vor Steuer, far: ab km x zaehlt jeder km nur noch y; bridges: Aufschlag vor Steuer, aus den Preistabellen von JB Honshi zurueckgerechnet. Taiwan (NT$ je km). Suedkorea (Won): wide und private sind an amtlichen Preisen ab Seoul (data.go.kr 15043728) abgeglichen, airport und incheon_bridge feste Preise. Quellen: ex.co.kr, incheonbridge.com, driveplaza.com (kanetsu_feecalculation.pdf), shutoko.jp/ss/2026ryoukin-kaitei/faq, hanshin-exp.co.jp, nagoya-expressway.or.jp, fk-tosikou.or.jp, jb-honshi.co.jp, freeway.gov.tw. Geprueft 2026-12-26.",
   "distance": {
     "JP": [{"from": "2026-10-01", "tax": 1.1, "fixed": 150, "km": 24.6, "km_dense": 29.52, "far": [[100, 0.75], [200, 0.7]],
       "bridges": {"akashi": 399, "naruto": 303, "seto": 1032, "shimanami_km": 18}, "aqualine": 800, "fukuoka": 630, "kitakyushu": 520,
       "tokyo": {"km": 32.472, "min": 300, "max_km": 55, "km_big": 29.52, "big_until": "2027-07-01"}, "osaka": {"km": 29.52, "min": 300, "max_km": 55}, "nagoya": {"km": 29.52, "min": 0, "max_km": 55}}],
-    "TW": [{"from": "2014-01-01", "car": 1.2, "big": 1.5, "trailer": 1.8, "free_km": 20, "far_km": 200, "far_share": 0.75}]
+    "TW": [{"from": "2014-01-01", "car": 1.2, "big": 1.5, "trailer": 1.8, "free_km": 20, "far_km": 200, "far_share": 0.75}],
+    "KR": [{"from": "2015-12-29", "fixed": 900, "km": 44.3, "km_2": 45.2, "km_3": 47.0, "km_4": 62.9, "km_5": 74.4, "wide": 1.23, "private": 1.35, "airport": 3200, "incheon_bridge": 2000}]
   }
 }
