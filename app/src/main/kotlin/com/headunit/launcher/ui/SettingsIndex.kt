@@ -170,7 +170,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Big speed limit sign", "Swaps them round: the limit sign big, your speed small beside it", "Speedometer", 20),
     SettingRef("Speed limit and speedometer size", "", "Speedometer", 20),
     SettingRef("Upcoming speed limits", "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away", "Speed limits", 20),
-    SettingRef("Show them by the speedometer too", "Kommende Limits am Tacho, Tempowechsel, nur auf der Route, speed change", "Speed limits", 20),
+    SettingRef("Also show by your speed", "Kommende Limits am Tacho, Tempowechsel, nur auf der Route, speed change", "Speed limits", 20),
     SettingRef("Show estimated limits", "Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess", "Speed limits", 20),
     SettingRef("Show speed limits", "Off hides the speed limit sign, the warnings for going over it and the limit signs on the map", "Speed limits", 20),
     SettingRef("Limits reported by drivers", "Tempolimit melden, gemeldete Limits, Fahrer, Schild falsch", "Speed limits", 20),

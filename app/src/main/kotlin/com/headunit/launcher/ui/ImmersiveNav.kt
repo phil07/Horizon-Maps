@@ -2403,7 +2403,7 @@ internal fun ImmTurnCard(
         // than the middle of the card, so the room above and below it is balanced (desko1973, #448)
         // (Horizon: with nothing else under the writing and the turn still far off, no space is kept for it, as it was an empty strip; the
         // card grows by that much when the bar starts)
-        val noBar = dock && !slim && frac <= 0f && t.lanes == null && t.laneAdvice == null
+        val noBar = dock && frac <= 0f && (slim || t.lanes == null && t.laneAdvice == null)
         val barSpace = if (noBar) 0.dp else 5.dp * padK.coerceAtMost(1f) + 4.dp + 9.dp * padK.coerceIn(0.5f, 1.2f)
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {

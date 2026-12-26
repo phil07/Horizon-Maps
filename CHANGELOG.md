@@ -1,14 +1,10 @@
 ## Unreleased
 
-### New
-- Gesperrte Straßen sind auf der Verkehrskarte jetzt schwarz-weiß gestrichelt, mit einem Einfahrt-verboten-Schild. Bisher sahen sie aus wie stehender Verkehr.
-  EN: Closed roads on the traffic map are now dashed black and white, with a no-entry sign. They used to look like standing traffic.
-- Kommende Tempolimits lassen sich am Tacho ausblenden, die Schilder auf der Route bleiben: Einstellungen › Tempolimits › Auch am Tacho anzeigen.
-  EN: Coming speed limits can be hidden by the speedometer while the signs on the route stay: Settings › Speed limits › Show them by the speedometer too.
-
 ### Improved
-- Abbiegekarte: Ausfahrtnummer und Ziele stehen jetzt auch da, wenn die Ausfahrt noch weit weg ist.
-  EN: Turn card: the exit number and where it goes now show while the exit is still far off too.
+- Gesperrte Abschnitte sind jetzt auch auf deiner Route schwarz-weiß gestrichelt, nicht nur auf der Verkehrskarte.
+  EN: Closed stretches are now dashed black and white on your route too, not only on the traffic map.
+- Der Schalter für kommende Tempolimits am Tacho ist jetzt in allen Sprachen der App übersetzt und heißt „Auch neben dem Tempo zeigen“.
+  EN: The switch for coming speed limits by the speedometer is now translated into all of the app's languages and is called "Also show by your speed".
 
 ## 1.0.246 — 2026-10-28
 

@@ -204,7 +204,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Lane guidance on the turn card and on the map, plus a lane sign over the road at junctions
 - The turn card gives the places on an exit sign a line of their own when they don't fit beside the road
 - While an exit is still far off, the slim turn card already has its number and where it goes
-- Closed roads on the traffic map dashed black and white with a no-entry sign, so they don't look like standing traffic
+- Closed roads on the traffic map and on your route dashed black and white with a no-entry sign, so they don't look like standing traffic
 - Coming speed limits by the speedometer and on the route, or only as signs on the route
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)

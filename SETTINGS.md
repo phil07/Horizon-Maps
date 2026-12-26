@@ -213,6 +213,7 @@ The things most people look for first.
 - **Say when the limit changes** and **How** (chime, voice or both; voice only to start with); a new limit is said only when it's lower than the one before, unless **Also when it goes up** is on).
 - **Pop-up when the limit changes**: the banner with the new limit (off to start with). Off leaves just the sign by your speedometer.
 - **Upcoming speed limits**: the next limit on your route, on the map and as a small sign with its distance, from about half a mile away, and up to two more when they come less than half a mile apart, each with its sign on the map.
+- **Also show by your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Cameras**

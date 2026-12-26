@@ -998,8 +998,7 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
             com.headunit.launcher.Lang.t("Zählen beim Tempolimit mit. Tippe auf das Tempolimit-Schild, um das richtige Limit zu melden. Der Server dieser App erfährt dafür das Gebiet um dich (etwa 10 km) und den Ort deiner Meldungen, nicht wer du bist",
                 "Count towards the speed limit shown. Tap the speed limit sign to report the right limit. For that this app's server learns the area around you (about 10 km) and where your reports were made, not who you are"))
         SToggle(prefs, L.t("Upcoming speed limits"), PreferenceKeys.NEXT_LIMIT, true, L.t("The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away"))
-        if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) SToggle(prefs, Lang.t("Auch am Tacho anzeigen", "Show them by the speedometer too"), PreferenceKeys.NEXT_LIMIT_CARD, true,
-            Lang.t("Aus: Die kommenden Limits stehen nur als Schilder auf der Route", "Off: the coming limits are only signs on the route"))
+        if (prefs.b(PreferenceKeys.NEXT_LIMIT, true)) SToggle(prefs, L.t("Also show by your speed"), PreferenceKeys.NEXT_LIMIT_CARD, true, L.t("The next limit small beside your speed as well. Off shows it only as a sign on the route"))
         SToggle(prefs, L.t("Show estimated limits"), "limitest", false, L.t("Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess"))
     }
     SGroup(L.t("Over the limit")) {

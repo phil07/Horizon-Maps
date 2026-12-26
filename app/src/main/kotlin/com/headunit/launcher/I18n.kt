@@ -878,6 +878,7 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nGlassRain.rows(code))
         for (code in m.keys) addOwn(m, code, I18nFixMap.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNoLive.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nNextLimit.rows(code))
         for (code in m.keys) addOwn(m, code, I18nYards.rows(code))
         for (code in m.keys) addOwn(m, code, I18nHeavy.rows(code))
         for (code in m.keys) addOwn(m, code, I18nAdvice.rows(code))
