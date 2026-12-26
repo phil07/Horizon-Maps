@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Der Regen auf der Karte sieht echter aus: mehr und kürzere Tropfen in weichem Grau. Auf schnellen Handys verzerrt jeder Tropfen auch die Karte dahinter wie echtes Wasser. Das lässt sich in den Einstellungen unter „Wetter“ mit „Gläserne Regentropfen“ ein- und ausschalten.
-  EN: Rain on the map looks more like rain: more drops, shorter and in a softer grey. On fast phones each drop also bends the map behind it, like real water. Turn it on or off in Settings, Weather, Glassy raindrops.
+- Regen auf der Karte: Die Tropfen sind größer, fallen in die Karte hinein und verzerren sie nur noch sanft.
+  EN: Rain on the map: the drops are bigger, fall away into the map and only bend it gently.
 
 ## 1.0.246 — 2026-10-28
 
