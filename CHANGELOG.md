@@ -1,16 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Regen auf der Karte: viele feine, durchsichtige Streifen, nah und fern, die nahen fallen am schnellsten.
-  EN: Rain on the map: lots of fine, see-through streaks, near and far, the close ones falling fastest.
-
-### Fixed
-- Routen bis vor die Tür: Hört die Route von TomTom weit vor dem Ziel auf, weil TomTom die Straße nicht kennt oder für gesperrt hält, kommt das letzte Stück jetzt aus OpenStreetMap. Die App sagt dir, wenn das so ist.
-  EN: Routes all the way: when TomTom's route stops well short of the destination, because it doesn't know the road or has it as closed, the last stretch now comes from OpenStreetMap. The app tells you when it does.
-- Straßennamen auf der Karte: In Städten verdrängten Läden und andere Orte fast alle Straßennamen und Straßennummern. Die Namen haben jetzt Vorrang, Tankstellen und Ladesäulen bleiben sichtbar.
-  EN: Street names on the map: in towns, shops and other places pushed out nearly all street names and road numbers. The names now come first, and petrol stations and chargers stay visible.
-- Android Auto: Mit dem Nahbild der Fahrspuren standen die Spuren kurz vor dem Abbiegen doppelt da.
-  EN: Android Auto: with the lane close-up picture, the lanes showed twice shortly before a turn.
+- Regen auf der Karte: Jeder Tropfen fällt mit eigener Neigung und Länge, so verbinden sie sich nicht mehr zu Linien.
+  EN: Rain on the map: each drop falls at its own slant and length, so they no longer join up into lines.
 
 ## 1.0.246 — 2026-10-28
 
