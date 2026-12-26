@@ -1,8 +1,16 @@
 ## Unreleased
 
+### New
+- Offline-Karten enthalten jetzt die Fahrspuren: Spurhinweise und die Spuren auf der Karte funktionieren dort auch ohne Netz. Lade dein Gebiet dafür einmal neu herunter.
+  EN: Offline areas now include the lanes, so lane guidance and the lanes on the map work there without a signal. Download your area again to add them.
+
 ### Improved
-- Fahrspuren an Autobahnausfahrten: Sind auf der Karte keine Pfeile eingetragen, zeigt die App die richtigen Spuren jetzt anhand der Anzahl der Spuren.
-  EN: Lanes at motorway exits: where the arrows aren't mapped, the app now works out the right lanes from how many there are.
+- Fahrspuren in Städten: Sind an Kreuzungen, Ampeln und Kreisverkehren keine Pfeile eingetragen, zeigt die App die äußere Spur für deine Abbiegung und lässt Busspuren weg.
+  EN: Lanes in towns: at junctions, traffic lights and roundabouts with no arrows mapped, the app shows the outside lane for your turn and leaves out bus lanes.
+
+### Fixed
+- Kreisverkehre auf Offline-Routen: Der Pfeil zeigt jetzt dorthin, wo du wirklich ausfährst. Bisher zeigte er bei der ersten Ausfahrt nach links.
+  EN: Roundabouts on offline routes: the arrow now points the way you really leave. The first exit was shown going left.
 
 ## 1.0.246 — 2026-10-28
 

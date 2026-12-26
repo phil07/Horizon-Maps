@@ -275,6 +275,8 @@ object OfflineRouter {
             if (!fetch(d, extras, name, progress) && (extras == base || !fetch(d, base, name, progress)))
                 progress(L.t("No {0} yet: {1} will be looked up online", name, if (name == "limits.bin") L.t("speed limits") else L.t("speed cameras")))
         }
+        // the area's lanes, for lane guidance and the lanes on the map without a signal
+        LanePack.download(d, progress)
         // the extra 3D buildings of the area (the rest is here already, and works without them)
         ExtraBuildings.download(d, progress)
         invalidate()
@@ -1224,17 +1226,27 @@ object OfflineRouter {
             val names = listOf("street_names", "begin_street_names").flatMap { k -> m.optJSONArray(k)?.let { x -> (0 until x.length()).map { x.optString(it) } }.orEmpty() }
             if (b > a) TollPart(cum[a], cum[b], names.distinct().joinToString(" / ")) else null
         }
-        for ((base, m) in mans) {
+        for ((at, bm) in mans.withIndex()) {
+            val (base, m) = bm
             val exits = m.optInt("roundabout_exit_count", 0)
-            val man = manText(m.optInt("type", 0), exits) ?: continue
+            var man = manText(m.optInt("type", 0), exits) ?: continue
             val gi = (base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)
+            // (a roundabout's way out from its shape: the first exit is on the right where they drive on the right)
+            var turn = 0.0
+            if (man.startsWith("ROUNDABOUT")) mans.getOrNull(at + 1)?.let { (b2, x) ->
+                if (x.optInt("type", 0) != 27) return@let
+                turn = Geo.roundTurn(pts, gi, (b2 + x.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1))
+                if (turn != 0.0) man = Geo.roundName(turn)
+            }
             val names = m.optJSONArray("street_names")
             val all = if (names == null) emptyList() else (0 until names.length()).map { names.optString(it) }
             val street = RoadRefs.street(all.firstOrNull().orEmpty(), all.drop(1).filter { RoadRefs.isRef(it) }, cc)
             val sign = m.optJSONObject("sign")
             val exitNo = sign?.optJSONArray("exit_number_elements")?.optJSONObject(0)?.optString("text").orEmpty()
             val toward = sign?.optJSONArray("exit_toward_elements")?.optJSONObject(0)?.optString("text").orEmpty()
-            steps += Step(cum[gi], man, street, m.optString("instruction"), if (man.startsWith("ROUNDABOUT")) exits else 0, exitNo, toward)
+            steps += Step(cum[gi], man, street, m.optString("instruction"), if (man.startsWith("ROUNDABOUT")) exits else 0, exitNo, toward, rbTurn = turn,
+                // (the exit drawn at its real angle, as on TomTom's routes)
+                rbIn = if (turn != 0.0) 0.0 else -1.0, rbOut = if (turn != 0.0) (turn + 360.0) % 360.0 else -1.0)
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0

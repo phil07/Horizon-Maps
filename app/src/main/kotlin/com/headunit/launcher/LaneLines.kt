@@ -16,6 +16,7 @@ object LaneLines {
     private const val SQ_LAT = 0.02
     private const val SQ_LON = 0.03
     private const val KEEP_MS = 30L * 24 * 3600_000L
+    private const val DAY_MS = 24 * 3600_000L
     // (how far round the map's middle, and how far ahead when it is tilted, the map is given lanes: metres)
     private const val KEEP_M = 1300.0
     private const val KEEP_AHEAD = 2400.0
@@ -109,6 +110,15 @@ object LaneLines {
         return LaneShapes.exitLanesAt(ways, lat, lon, heading, shared)
     }
 
+    /** Your side's lanes at a place, for a turn there (see [LaneShapes.sideLanesAt]). Not for the main thread. */
+    internal fun sideLanesAt(lat: Double, lon: Double, heading: Double): LaneShapes.SideLanes? {
+        val s = sq(lat, lon)
+        val ways = synchronized(squares) { squares[name(s[0], s[1])] } ?: return null
+        return LaneShapes.sideLanesAt(ways, lat, lon, heading)
+    }
+    /** Squares saved before the roads had their lanes each way ([LaneShapes.Way.more]): shown, and fetched again after a day. */
+    private val early = HashSet<String>()
+
     private fun round(ctx: Context, lat: Double, lon: Double, dir: Int, onReady: (String) -> Unit) {
         val s = sq(lat, lon)
         // the middle square first, then the eight round it, then (tilted) two rows of three further on the way the map faces
@@ -131,7 +141,9 @@ object LaneLines {
         for (n in names) if (!has(n)) {
             val f = file(ctx, n)
             if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP_MS) {
-                try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w; bigRoads.remove(n) }; fromDisk++ } catch (e: Exception) { }
+                try { val w = LaneShapes.load(f.readText()); synchronized(squares) { squares[n] = w; bigRoads.remove(n) }; fromDisk++
+                    if (!Net.offline && System.currentTimeMillis() - f.lastModified() > DAY_MS && w.any { !it.point && !it.round } && w.none { it.more.isNotEmpty() }) early += n
+                } catch (e: Exception) { }
             }
         }
         // the area the map is given lanes for: about 1.3 km round the middle, and (tilted) as much again about 2.4 km ahead. (All the
@@ -165,7 +177,8 @@ object LaneLines {
         }
         show()
         // then fetch what's missing (not again soon after a failure)
-        val missing = need.filter { !has(name(it[0], it[1])) }
+        val missing = need.filter { val n = name(it[0], it[1]); !has(n) || n in early }
+        early.clear()       // (tried once: they do as they are)
         if (missing.isEmpty()) { failures = 0; note = "lanes: ready, $counts" + (if (fromDisk > 0) " ($fromDisk squares from the device's copy)" else ""); return }
         if (android.os.SystemClock.elapsedRealtime() < nextTry) return
         // (the nine round the middle in one go: a stretch of motorway with no lane count mapped takes it from the stretches either side,
@@ -183,6 +196,8 @@ object LaneLines {
                 show()
                 note = "lanes: ready, $counts, from $from"
             } catch (e: Exception) {
+                // (those that did come, from a downloaded area, are shown all the same)
+                try { show() } catch (e2: Exception) { }
                 failures++
                 val wait = 30_000L * Math.min(failures, 3)
                 nextTry = android.os.SystemClock.elapsedRealtime() + wait
@@ -221,7 +236,7 @@ object LaneLines {
         // the app's own storage first: quick, and it doesn't depend on the free servers
         try {
             val got = LaneFiles.fetch(ctx, g)
-            if (got.second.isNotEmpty()) { keepBlocks(ctx, g, got.first, got.second); from = "Horizon's files" }
+            if (got.second.isNotEmpty()) { keepBlocks(ctx, g, got.first, got.second); from = "Horizon's files or a downloaded area" }
             // (only the squares it has nothing for are asked elsewhere)
             g = g.filter { val b = LaneFiles.blockOf(it); (b[0] to b[1]) !in got.second }
             if (g.isEmpty()) return
