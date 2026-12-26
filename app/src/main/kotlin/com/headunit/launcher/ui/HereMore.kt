@@ -147,15 +147,23 @@ private fun BlockDialog(engine: NavEngine, h: NavEngine.HereCard, onClose: () ->
     LookDialogButtons(Lang.t("Sperren", "Shut off"), { onClose(); engine.here = null; engine.blockRoad(h.place.pos, h.road, days) }, others = listOf(L.t("Cancel") to onClose))
 }
 
+private const val TOMTOM_FIX = "https://www.tomtom.com/mapshare/tools"
+private fun web(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+/** Whether anything here can open a web page (some head units have no browser). */
+private fun opens(ctx: android.content.Context, url: String) = web(url).resolveActivity(ctx.packageManager) != null
+
 @Composable
 private fun NoteDialog(engine: NavEngine, p: Place, onClose: () -> Unit) = Box22(onClose) {
-    val c = LocalVw.current; val scope = rememberCoroutineScope()
+    val c = LocalVw.current; val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }
     LookDialogTitle(Lang.t("Kartenfehler melden", "Report a map mistake"), Icons.Rounded.EditLocationAlt)
     Text(Lang.t("Geht an die Freiwilligen von OpenStreetMap, die diese Karte zeichnen. Der Hinweis ist öffentlich, mit dieser Stelle und ohne deinen Namen. Schreib nichts Persönliches hinein. Staus und Baustellen von heute gehören nicht hierher.",
         "Goes to the volunteers of OpenStreetMap who draw this map. The note is public, with this spot and without your name. Don't write anything personal. Today's jams and roadworks don't belong here."), color = c.text, fontSize = 14.sp)
     OutlinedTextField(text, { text = it.take(OsmNote.MAX) }, Modifier.fillMaxWidth(), minLines = 3, textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 15.sp),
         placeholder = { Text(Lang.t("Zum Beispiel: Hier ist jetzt Einbahnstraße Richtung Bahnhof", "For example: this is a one-way street towards the station now"), color = c.sub, fontSize = 14.sp) })
+    // (a wrong route planned with your key comes from TomTom's own map: told there, on its own page)
+    val tomtom = engine.hasKey && remember { opens(ctx, TOMTOM_FIX) }
+    if (tomtom) Text(L.t("Routes with your API key use TomTom's own map, so tell TomTom about a wrong route. You need a free TomTom account."), color = c.sub, fontSize = 13.sp)
     if (failed) Text(Lang.t("Der Hinweis kam nicht an. Versuche es später noch einmal.", "The note didn't get through. Try again later."), color = Bad, fontSize = 14.sp)
     LookDialogButtons(if (busy) Lang.t("Wird gesendet …", "Sending …") else Lang.t("Öffentlich senden", "Send publicly"), {
         busy = true; failed = false
@@ -164,5 +172,7 @@ private fun NoteDialog(engine: NavEngine, p: Place, onClose: () -> Unit) = Box22
             busy = false
             if (id == null) failed = true else { onClose(); engine.toast(Lang.t("Danke. Dein Hinweis steht auf openstreetmap.org/note/$id", "Thank you. Your note is at openstreetmap.org/note/$id"), 7000) }
         }
-    }, enabled = !busy && text.trim().length >= 10, others = listOf(L.t("Cancel") to onClose))
+    }, enabled = !busy && text.trim().length >= 10, others = listOfNotNull(
+        if (tomtom) L.t("Tell TomTom") to { onClose(); try { ctx.startActivity(web(TOMTOM_FIX).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: android.content.ActivityNotFoundException) { softFail(e) } } else null,
+        L.t("Cancel") to onClose))
 }

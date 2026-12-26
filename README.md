@@ -62,8 +62,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Webcams on the Brenner motorway** (A22) in the route options, while you're standing
 - **Roads you shut off yourself:** hold on a road and your routes keep off it, for a day, some months or for good
 - **Plus codes** in the search, also short ones with a town, worked out on the device
-- **Report map mistakes** to OpenStreetMap straight from the map, with no account
-- **Arrows along one-way streets** on the map, and the number of a motorway exit also where the route comes without it
+- **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
+- **The number of a motorway exit** also where the route comes without it
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Arrival times that learn your own pace**, on the device only
 
@@ -146,8 +146,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Webcams an der Brennerautobahn** (A22) in den Routenoptionen, solange du stehst
 - **Straßen selbst sperren:** Halte auf eine Straße, und deine Routen meiden sie, für einen Tag, ein paar Monate oder dauerhaft
 - **Plus Codes** in der Suche, auch kurze mit Ortsnamen, direkt auf dem Gerät ausgerechnet
-- **Kartenfehler melden:** direkt von der Karte an OpenStreetMap, ohne Konto
-- **Pfeile in Einbahnstraßen** auf der Karte, und die Nummer der Ausfahrt auch dann, wenn die Route sie nicht mitbringt
+- **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
+- **Nummer der Ausfahrt** auch dann, wenn die Route sie nicht mitbringt
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
 
