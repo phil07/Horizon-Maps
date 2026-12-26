@@ -101,17 +101,17 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
-    // (dawn uses the evening map's lighter, bluer ground too, so it doesn't look just like night; its buildings keep the night colours)
-    val lighterGround = dusk || mode == MapLight.DAWN
-    val online = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
+    // (dawn has its own: a dusky rose, between night and day)
+    val dawn = mode == MapLight.DAWN
+    val online = remember(dark, dusk, dawn) { OsmStyle.json(dark, dusk, dawn) }
     // the colour theme (Settings › Map colours; Custom: its starting theme with your own colours, day or night)
     val colours = prefs.mapColours()
     val themeId = colours.base
     val ownJson = if (!colours.custom) "" else if (mode == MapLight.NIGHT || mode == MapLight.DUSK) colours.night else colours.day
     val tint = prefs.s(com.headunit.launcher.PreferenceKeys.CAR_TINT, "#8A5AD0")
     val tintK = prefs.i(com.headunit.launcher.PreferenceKeys.CAR_TINT_STR, 40)
-    val theme = remember(themeId, ownJson, tint, tintK, dark, lighterGround) {
-        MapLibreEngine.themeFor(themeId, dark, lighterGround, com.headunit.launcher.CustomLook.parse(ownJson).colours, tint, tintK)
+    val theme = remember(themeId, ownJson, tint, tintK, dark, dusk, dawn) {
+        MapLibreEngine.themeFor(themeId, dark, dusk, com.headunit.launcher.CustomLook.parse(ownJson).colours, tint, tintK, dawn)
     }
     // with no signal (or in Offline mode, or with "Downloaded" chosen) the map comes from the downloaded area instead, where it covers
     // the map: checked every 10 seconds on a work thread, and the style only changes when the answer does
@@ -147,7 +147,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     // map, which is shown when there's no signal for the photos
     val sat = if (prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null) rememberSatLook(engine) else null
     Box(modifier) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, pixelRatio = pixelRatio,
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 16.0, null, dark, light, trafficKey, nav = engine.map, duskLook = dusk, dawnLook = dawn, pixelRatio = pixelRatio,
             sat = sat,
             // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
             // line itself shows the slow and stopped stretches)
@@ -239,14 +239,14 @@ fun MapLibreSpikeScreen(engine: NavEngine) {
     val dark = MapLight.darkMap(mode)
     // (at dusk the map's own evening colours: a lighter, bluer ground and lighter roads, as Mapbox's dusk)
     val dusk = mode == MapLight.DUSK
-    val lighterGround = dusk || mode == MapLight.DAWN
-    val style = remember(dark, lighterGround) { OsmStyle.json(dark, lighterGround) }
+    val dawn = mode == MapLight.DAWN
+    val style = remember(dark, dusk, dawn) { OsmStyle.json(dark, dusk, dawn) }
     // (live traffic colours need the user's own TomTom key; none entered: no traffic)
     val trafficKey = remember { engine.prefs.s(com.headunit.launcher.PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") } }
     var status by remember { mutableStateOf("") }
     // (the trees are drawn by the map's landmark layer, gathered round wherever the map is)
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light, trafficKey, duskLook = dusk) { status = it }
+        MapLibreEngine.Map(Modifier.fillMaxSize(), style, lat, lon, 17.0, null, dark, light, trafficKey, duskLook = dusk, dawnLook = dawn) { status = it }
         // (tap the box to fold the details away or bring them back; folded by default, as the details cover a lot of the map)
         var showDetails by remember { mutableStateOf(false) }
         Box(

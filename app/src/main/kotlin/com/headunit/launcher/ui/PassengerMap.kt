@@ -51,11 +51,11 @@ internal fun PassengerMap(engine: NavEngine, modifier: Modifier) {
     val ctx = LocalContext.current
     val prefs = engine.prefs
     val mode = when (engine.map.lightShown.value) { "day" -> MapLight.DAY; "dawn" -> MapLight.DAWN; "dusk" -> MapLight.DUSK; else -> MapLight.NIGHT }
-    val dark = MapLight.darkMap(mode); val lighter = mode == MapLight.DUSK || mode == MapLight.DAWN
+    val dark = MapLight.darkMap(mode); val dusk = mode == MapLight.DUSK; val dawn = mode == MapLight.DAWN
     val key = prefs.s(PreferenceKeys.API_KEY, "").trim().takeIf { it.isNotEmpty() && !it.startsWith("YOUR_") && prefs.b(PreferenceKeys.TRAFFIC, true) &&
         engine.walk == null && !(engine.previewing && engine.tripMode != "drive") && !(prefs.b(PreferenceKeys.ROUTETRAFFICONLY, false) && engine.route != null && !engine.previewing) }
     val heavy = prefs.b(PreferenceKeys.TRAFFIC_HEAVY, false)
-    val style = remember(dark, lighter, key, heavy) { flatStyle(OsmStyle.json(dark, lighter), key, dark, heavy) }
+    val style = remember(dark, dusk, dawn, key, heavy) { flatStyle(OsmStyle.json(dark, dusk, dawn), key, dark, heavy) }
     val held = remember { PlainMap(ctx, engine.map) }
     LaunchedEffect(style) { held.setStyle(style) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -1,12 +1,10 @@
 ## Unreleased
 
-### New
-- Spritpreise in Dänemark, Kroatien, Island, Moldau und Québec, ohne Schlüssel: in der Tankliste, in der Suche, auf der Route und in Android Auto.
-  EN: Fuel prices in Denmark, Croatia, Iceland, Moldova and Québec, with no key: in the fuel list, the search, along the route and in Android Auto.
-
 ### Improved
-- Regen auf der Karte: kleinere, schlanke, gleichmäßige Tropfen, und er bleibt nicht mehr stehen, wenn die Karte stillsteht.
-  EN: Rain on the map: smaller, slim, even drops, and it no longer pauses when the map is still.
+- Regen auf der Karte: weiche, durchsichtige Tropfen, die die Karte dahinter verzerren, in der Ferne klein und langsam, nah groß und schnell. Sehr langsame Geräte zeigen einfache graue Tropfen. Der Schalter für gläserne Tropfen entfällt.
+  EN: Rain on the map: soft, see-through drops that bend the map behind them, small and slow far off, big and quick close to you. Very slow devices show simple grey drops. The Glassy raindrops switch is gone.
+- Morgendämmerung: Die Karte hat jetzt eigene kühle Morgenfarben mit rosa Sonnenlicht auf den Gebäuden und sieht nicht mehr fast wie die Nacht aus.
+  EN: Dawn: the map now has its own cool early-morning colours with pink sunlight on the buildings, and no longer looks almost like night.
 
 ## 1.0.246 — 2026-10-28
 
