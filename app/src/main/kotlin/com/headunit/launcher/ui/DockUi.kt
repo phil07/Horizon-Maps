@@ -260,6 +260,9 @@ internal fun DockZoomRow(engine: NavEngine) {
 /** How the speed capsule lies: 0 upright (landscape), 1 along the bottom left, 2 along the bottom right (an upright screen). */
 internal val LocalDockSpeed = staticCompositionLocalOf { 0 }
 
+/** The speed sits at the left edge of the phone's screen: what stands above it (the battery, the clock, the next limit) lines up on the left with it. */
+internal val LocalSpeedLeft = staticCompositionLocalOf { false }
+
 @Composable
 internal fun DockSpeed(engine: NavEngine) {
     val c = LocalVw.current

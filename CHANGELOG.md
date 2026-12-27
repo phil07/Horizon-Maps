@@ -1,12 +1,8 @@
 ## Unreleased
 
-### New
-- Japan: Mit TomTom-Schlüssel plant die App dort jetzt über TomToms neueren Dienst, mit Live-Verkehr und Straßennamen in lateinischer Schrift, soweit vorhanden. Klappt das mit deinem Schlüssel nicht, plant sie wie bisher auf den Straßen von OpenStreetMap.
-  EN: Japan: with a TomTom key, trips there are now planned with TomTom's newer service, with live traffic and road names in Latin letters where there are any. If that doesn't work with your key, they are planned on OpenStreetMap's roads as before.
-
-### Fixed
-- Routen zu einem Flughafen führen jetzt zuverlässig zur Straße vor dem Terminal, beim Parkplatz und Eingang. Bisher konnten sie auf der falschen Seite der Landebahn enden. Das geht für über 3400 Flughäfen und auch ohne Empfang.
-  EN: Routes to an airport now reliably go to the road in front of the terminal, by the car park and entrance. They could end on the wrong side of the runway before. This works for more than 3,400 airports, also with no signal.
+### Improved
+- Tempolimit und Geschwindigkeit stehen am Handy jetzt linksbündig unter dem Akkustand, wenn sie links auf der Karte sitzen.
+  EN: On the phone, the speed limit and your speed now line up with the left edge of the battery level when they sit on the left of the map.
 
 ## 1.0.246 — 2026-10-28
 

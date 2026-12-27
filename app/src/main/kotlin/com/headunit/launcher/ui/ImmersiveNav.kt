@@ -1137,7 +1137,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val baseSpeedDensity = LocalDensity.current
             // (sized by Settings > Screen & sizes > Speed limit and speedometer size, inside ImmSpeed)
             val speedSize = 1f
-            CompositionLocalProvider(LocalDensity provides Density(baseSpeedDensity.density * speedSize, baseSpeedDensity.fontScale), LocalDockSpeed provides (if (!c.dock || !narrow) 0 else if (dockSpeedLeft) 1 else 2)) { ImmSpeed(engine) }
+            CompositionLocalProvider(LocalDensity provides Density(baseSpeedDensity.density * speedSize, baseSpeedDensity.fontScale), LocalDockSpeed provides (if (!c.dock || !narrow) 0 else if (dockSpeedLeft) 1 else 2),
+                LocalSpeedLeft provides (if (c.dock && narrow || routeSheet) speedAtEff == "left" else if (speedOnCardSide) speedAt == "left" else mir)) { ImmSpeed(engine) }
         }
         // (for the road name pill along the bottom: how much room the speedometer takes in its corner, #421)
         val speedCorner = if (!previewing && !altFocus && !hudOff && !walkUp && (routeSheet || speedOnCardSide || (speedPos != "top" && speedPos != "middle")))
@@ -1949,8 +1950,9 @@ internal fun ImmSpeed(engine: NavEngine) {
     }
     val atTop = LocalSpeedAtTop.current
     val ringSign = engine.prefs.b(PreferenceKeys.SPEEDRING, true) && shownLimit(engine) != null && engine.prefs.b(PreferenceKeys.MAPSPEED, true) && !LocalVw.current.dock
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
-        if (!atTop) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) { extras() }
+    val edge = if (LocalSpeedLeft.current) Alignment.Start else Alignment.End
+    Column(horizontalAlignment = edge, verticalArrangement = Arrangement.spacedBy(if (ringSign && !atTop) 26.dp else 6.dp)) {
+        if (!atTop) Column(horizontalAlignment = edge, verticalArrangement = Arrangement.spacedBy(6.dp)) { extras() }
         ImmSpeedOnly(engine)
         if (atTop) extras()
     }
@@ -2072,7 +2074,7 @@ private fun SpeedWithNext(engine: NavEngine) {
     // sign on the car screen leaves room for two)
     val later = shownLater(engine).let { if (ls > 1.2f) it.take(1) else it }
     if (later.isNotEmpty() && c.dock && LocalDockSpeed.current == 0 && !atTop) { LimitsBeside(engine, nx, later, k, ls); return }
-    Column(horizontalAlignment = if (LocalDockSpeed.current == 1) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign) 26.dp else 6.dp)) {
+    Column(horizontalAlignment = if (LocalDockSpeed.current == 1 || LocalSpeedLeft.current) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(if (ringSign) 26.dp else 6.dp)) {
         if (atTop) SpeedBlock(engine)
         CompositionLocalProvider(LocalDensity provides Density(dNext.density * ls, dNext.fontScale)) { if (later.isNotEmpty()) LimitsRow(engine, nx, later, k) else Row(
             Modifier.panel(6.dp, RoundedCornerShape(20.dp), c.surface).padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
@@ -4139,7 +4141,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (upright || tripAt == (if (awayStart) "left" else "right")) tripTop else 16.dp)
                             }) {
                             // (the car screen sizes it from outside, as the car screen does; the phone's size is applied inside)
-                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
+                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalSpeedLeft provides (!car && speedAt == "left"), LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
                         }
                         // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
                         // at 100%), so it's turned into this preview's units the same way
