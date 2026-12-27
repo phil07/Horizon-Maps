@@ -63,6 +63,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Webcams on the Brenner motorway** (A22) in the route options, while you're standing
 - **Roads you shut off yourself:** hold on a road and your routes keep off it, for a day, some months or for good
 - **Plus codes** in the search, also short ones with a town, worked out on the device
+- **Search by kind with pins on the map:** type or say “gym near me” or “Apotheke”, confirm, and the nearest places show as numbered pins with a list. On a route it looks along the road ahead. Over 60 kinds of place, in English and German, with or without a key
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
 - **The number of a motorway exit** also where the route comes without it
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
@@ -148,6 +149,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Webcams an der Brennerautobahn** (A22) in den Routenoptionen, solange du stehst
 - **Straßen selbst sperren:** Halte auf eine Straße, und deine Routen meiden sie, für einen Tag, ein paar Monate oder dauerhaft
 - **Plus Codes** in der Suche, auch kurze mit Ortsnamen, direkt auf dem Gerät ausgerechnet
+- **Suche nach der Art mit Punkten auf der Karte:** „Fitnessstudio in der Nähe“ oder „Apotheke“ tippen oder sagen, bestätigen, und die nächsten Orte erscheinen als nummerierte Punkte mit Liste. Auf einer Route wird die Strecke vor dir abgesucht. Über 60 Arten von Orten, auf Deutsch und Englisch, mit oder ohne Schlüssel
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
 - **Nummer der Ausfahrt** auch dann, wenn die Route sie nicht mitbringt
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind

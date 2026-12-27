@@ -2861,7 +2861,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         private set
 
     /** The petrol stations round [near], with their prices. Those that take longer (Spain's and Italy's first list of the day) join the list once they're in. */
-    private suspend fun fuelShops(kind: PoiSearch.Kind, key: String?, near: LL): List<Place> {
+    private suspend fun fuelShops(kind: PoiKinds.Kind, key: String?, near: LL): List<Place> {
         val gen = searchGen
         fuelTags = emptyMap()
         val prices = scope.async(Dispatchers.IO) { try { pricedNear(near, 10_000.0) } catch (e: Exception) { softFail(e); emptyList() } }
@@ -2944,6 +2944,24 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
         return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
+    }
+
+    /**
+     * The keyboard's search key, or a spoken search: a kind of place ("Apotheke", "gym near me") opens as the round buttons do, a list with
+     * numbered pins on the map (true); anything else, and with no signal, is the ordinary [search] (false). On a route it looks along the
+     * road ahead, unless you asked for what's near you.
+     */
+    fun submitSearch(q: String): Boolean {
+        val kind = PoiSearch.kindOf(q)
+        val near = fix?.pos ?: map.center()
+        // (choosing Home or Work, and a saved place called just that, need the ordinary list)
+        if (kind == null || near == null || pendingSave != null || !online() || places.searchLocal(q, near).any { it.name.equals(q.trim(), true) }) { search(q); return false }
+        ++searchGen
+        searchJob?.cancel()
+        results = emptyList()
+        nearbySort = if (route != null) "detour" else "near"
+        loadNearby(kind.nearby, false, aroundMe = PoiKinds.asked(q).near)
+        return true
     }
 
     fun search(q: String, typed: Boolean = false) {
@@ -3171,7 +3189,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * route with the time each adds, and a list by least detour, soonest along the way, or nearest to you. From TomTom's
      * along-route search (with the real detour times), or without a TomTom key the usual search round points along the route.
      */
-    fun openStopSearch(q: String, title: String? = null, category: Boolean = false) {
+    internal fun openStopSearch(q: String, title: String? = null, category: Boolean = false, kind: PoiKinds.Kind? = null) {
+        // a kind of place typed or said ("Apotheke", "gym") looks for that kind, not for places called so
+        if (!category) PoiSearch.kindOf(q)?.let { k ->
+            if (k.nearby == "charging") openStopSearch("EV charging station", L.t("Charger"), true)
+            else openStopSearch(k.tomtom ?: k.label, k.label, true, k)
+            return
+        }
         val r = route ?: return
         if (dest == null || q.isBlank()) return
         val chargers = category && q == "EV charging station"
@@ -3193,7 +3217,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             fun chargerKey(p: Place) = String.format(Locale.US, "%.5f,%.5f", p.pos.lat, p.pos.lon)
             val found: List<Pair<Place, Int>> = withContext(Dispatchers.IO) {
                 val all = ArrayList<Pair<Place, Int>>()
-                if (hasKey && online()) {
+                if (hasKey && online() && (kind == null || kind.tomtom != null)) {
                     // TomTom returns at most 20 places per request. Split long routes so its result cap
                     // cannot hide chargers (or a selected provider) farther along the journey.
                     val chunks = ArrayList<List<LL>>()
@@ -3224,7 +3248,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                 }
                 if (all.isEmpty()) {
-                    try { findPlaces(q).forEach { all += it to -1 } } catch (e: Exception) { }
+                    try {
+                        if (kind != null) osmAlong(kind.nearby, RouteExtras.line(r, prog, prog + 150_000.0, 1500.0, 60), 2000).forEach { all += it.place to -1 }
+                        else findPlaces(q).forEach { all += it to -1 }
+                    } catch (e: Exception) { softFail(e) }
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t
@@ -5277,18 +5304,20 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      */
     fun addBestStop(kind: String) { loadNearby(kind, false, pickBest = true) }
 
-    fun loadNearby(kind: String, nearDest: Boolean, pickBest: Boolean = false) {
+    fun loadNearby(kind: String, nearDest: Boolean, pickBest: Boolean = false, aroundMe: Boolean = false) {
         if (kind == "places" || kind == "tracks" || kind.startsWith("places:") || kind.startsWith("tracks:")) { listMine(kind); return }
         val centre = (if (nearDest) dest?.pos else null) ?: fix?.pos ?: map.center() ?: run { toast(L.t("No position yet")); return }
         val origin = fix?.pos ?: centre
         val rt = route
-        val alongRoute = rt != null && !nearDest && kind != "parking"
+        val alongRoute = rt != null && !nearDest && !aroundMe && kind != "parking"
+        // (a kind of place typed into the search, rather than one of the round buttons)
+        val typedKind = PoiKinds.ofNearby(kind)
         val progress = if (rt != null && !previewing) curProgress else 0.0
         // chargers: how far off the route to look (Settings › Your electric car › Charger detour, #343): minutes of detour, 0 = as before
         val evDetour = if (kind == "charging" && alongRoute) prefs.i(PreferenceKeys.EV_DETOUR_MIN, 0) else 0
         val evOffM = if (evDetour > 0) (evDetour - 1) * 330.0 else 0.0
         // (services are miles apart: a 6 km circle found none, or only an apartment block, #446)
-        val radius = if (nearDest) 900 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "groceries") 5000 else if (kind == "services") 30_000 else 6000
+        val radius = if (nearDest) 900 else if (typedKind != null) 10_000 else if (kind == "parking") 2000 else if (kind == "toilets" || kind == "coffee") 3000 else if (kind == "groceries") 5000 else if (kind == "services") 30_000 else 6000
         val fuelType = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (Fuel Finder has no E85 prices, and its station list would show every station rather than ones selling it)
         val fuelLive = kind == "fuel" && FuelFinder.configured(prefs) && fuelType != "E85" && fuelType != "LPG"
@@ -5412,7 +5441,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                         } else osmNearby(osmKind, centre, 15_000).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                     }
                     // TomTom's place search first (quick, and it knows the detour time along a route); OpenStreetMap if that fails
-                    if (hasOnline && online()) {
+                    if (hasOnline && online() && (typedKind == null || typedKind.tomtom != null)) {
                         val tt = try {
                             if (alongRoute && rt != null && provider == "tomtom") {
                                 val line = RouteExtras.line(rt, progress, progress + 80_000.0, 600.0, 140)
@@ -5428,12 +5457,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                     if (alongRoute && rt != null) {
                         val line = RouteExtras.line(rt, progress, progress + 60_000.0, 1500.0, 45)
-                        val raw = osmAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else 900)
+                        val raw = osmAlong(kind, line, if (evOffM > 900.0) evOffM.toInt() else if (kind == "services") 400 else if (typedKind != null) 2000 else 900)
                         raw.mapNotNull { n ->
-                            val pr = RouteExtras.project(rt, n.place.pos, maxOf(1200.0, evOffM), progress) ?: return@mapNotNull null
+                            val pr = RouteExtras.project(rt, n.place.pos, maxOf(if (typedKind != null) 2300.0 else 1200.0, evOffM), progress) ?: return@mapNotNull null
                             if (pr.first < progress - 100) null else n.copy(dist = pr.first - progress, detourMin = detour(pr.second), ahead = true)
                         }
-                    } else osmNearby(kind, centre, radius).map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
+                    // (a zoo or an airport can be further away than the next chemist's)
+                    } else osmNearby(kind, centre, radius).ifEmpty { if (typedKind != null) osmNearby(kind, centre, 50_000) else emptyList() }
+                        .map { it.copy(dist = Geo.dist(origin, it.place.pos)) }
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }

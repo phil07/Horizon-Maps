@@ -327,16 +327,18 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var sheet by remember { mutableStateOf(false) }
     var quickReportOpen by remember { mutableStateOf(false) }
     // voice: "take me to…", "share my ETA", "avoid this road", "mute"… anything else is searched for
+    // (a kind of place opens its own list with pins on the map, so the search box is empty again)
+    fun find(words: String) { q = if (engine.submitSearch(words)) "" else words }
     val voice = rememberVoiceInput(L.t("Say a destination or a command")) { said ->
         when (val r = engine.handleVoice(said)) {
-            null -> { q = said; engine.search(said) }
+            null -> find(said)
             "share" -> shareEta()
             "" -> {}
             else -> if (r.startsWith("stop:")) {
                 val w = r.removePrefix("stop:")
                 // (a stop on the way, while there is a way)
-                if (engine.route != null && engine.dest != null) engine.openStopSearch(w) else { q = w; engine.search(w) }
-            } else if (r.startsWith("search:")) { val w = r.removePrefix("search:"); q = w; engine.search(w) }
+                if (engine.route != null && engine.dest != null) engine.openStopSearch(w) else find(w)
+            } else if (r.startsWith("search:")) find(r.removePrefix("search:"))
         }
     }
     val typingLocked by remember { derivedStateOf { (engine.fix?.speed ?: 0.0) > 3.0 && engine.prefs.b(PreferenceKeys.DRIVELOCK, false) } }
@@ -868,7 +870,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             enter = fadeIn(tween(160)) + androidx.compose.animation.scaleIn(tween(200), initialScale = 0.94f), exit = fadeOut(tween(130))) {
             Box(Modifier.width(minOf(410.dp, screenW * 0.6f)).panel(12.dp, Look.PanelShape, c.surface).padding(12.dp)) { DockTiles(dockTiles()) }
         }
-        if (c.dock) { } else if (!previewing && !sheetOpenUp) {
+        // (on an upright screen a list of places on the way takes the whole width: the buttons lay over its ✕ and its Add buttons)
+        if (c.dock) { } else if (!previewing && !sheetOpenUp && !(narrow && engine.nearbyKind != null && !nearbySheet)) {
             val buttonBaseDensity = LocalDensity.current
             // just two buttons on the map: the compass and map options. 3D / 2D and sound are at the top of map options, voice and sound
             // are on the trip card while navigating, Settings is beside these when you're not (and in map options' header when you are)
@@ -3002,7 +3005,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { engine.search(q) }),
+            keyboardActions = KeyboardActions(onSearch = { if (engine.submitSearch(q)) onExit() }),
             shape = shape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = back, unfocusedContainerColor = back, disabledContainerColor = back,

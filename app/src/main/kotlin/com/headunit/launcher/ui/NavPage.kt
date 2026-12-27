@@ -749,7 +749,7 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "lpg" -> Icons.Rounded.PropaneTank
     "places" -> Icons.Rounded.Bookmarks
     "tracks" -> Icons.Rounded.Route
-    else -> Icons.Rounded.LocalParking
+    else -> if (com.headunit.launcher.PoiKinds.ofNearby(kind) != null) Icons.Rounded.Place else Icons.Rounded.LocalParking
 }
 
 private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
@@ -758,7 +758,7 @@ private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contai
     "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"
     "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights")
     "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals")
-    "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> L.t("Car parks")
+    "places" -> L.t("Your places"); "tracks" -> L.t("Your tracks"); else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.label ?: L.t("Car parks")
 }
 
 /**
@@ -772,7 +772,7 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
     val c = LocalVw.current
     val adding = engine.stopMode || engine.route != null
     val along = engine.nearby.any { it.ahead }
-    val title = (if (adding) L.t("Add a stop: ") else "") + if (along) L.t("{0} ahead", nearbyTitle(engine.nearbyKind)) else nearbyTitle(engine.nearbyKind)
+    val title = (if (adding) L.t("Add a stop: ") else "") + if (along) nearbyTitle(engine.nearbyKind).let { n -> if (L.lang == "de") "$n voraus" else L.t("{0} ahead", n) } else nearbyTitle(engine.nearbyKind)
     val hasPrices = engine.nearby.any { it.price != null }
     // (whose prices they are: it said Fuel Finder, the British service, in every country)
     val fuelSource = if (engine.nearby.any { it.price != null && it.unit != "p" }) com.headunit.launcher.Lang.t("Preise: ", "Prices: ") + com.headunit.launcher.EuFuel.source(engine.detectedCountry) else L.t("Prices: Fuel Finder (gov.uk)")
