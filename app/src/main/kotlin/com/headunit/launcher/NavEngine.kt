@@ -570,7 +570,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** Counts searches: each new one makes the one before it stale, so it stops instead of finishing lookups nobody will see. */
     @Volatile private var searchGen = 0L
 
-    private fun netGeocode(country: String, q: String, near: LL?, typed: Boolean = false, gen: Long = -1L): List<Place> {
+    private fun netGeocode(country: String, q: String, near: LL?, typed: Boolean = false, gen: Long = -1L): List<Place> =
+        SearchTidy.japan(ctx, netPlaces(country, q, near, typed, gen))
+
+    private fun netPlaces(country: String, q: String, near: LL?, typed: Boolean, gen: Long): List<Place> {
         // (gen -1: a search that isn't replaced by typing, a voice command or a route to a named place, so it's never stale)
         val stale = { gen >= 0 && gen != searchGen }
         if (hasKey && refusedKey != apiKey) {
@@ -2858,7 +2861,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val key = apiKey.takeIf { hasKey && refusedKey != apiKey }
         // (not part of the search that asks: that one needn't wait for a slow answer to end)
         if (FuelSearch.isFuel(q)) return scope.async { fuelShops(kind!!, key, near) }
-        return scope.async(Dispatchers.IO) { if (kind != null) PoiSearch.ofKind(kind, key, near) else PoiSearch.named(q, key, near) }
+        return scope.async(Dispatchers.IO) { SearchTidy.japan(ctx, if (kind != null) PoiSearch.ofKind(kind, key, near) else PoiSearch.named(q, key, near)) }
     }
 
     /** The prices of the petrol stations last searched for, by place ([FuelSearch]). */
@@ -2921,7 +2924,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // come before the street or shop down the road (TheDMAl #327). Gently, so a place asked for by its town still comes first
         fun farBy(p: Place): Int { val km = d(p) / 1000.0; return when { near == null || km < 30 -> 0; km < 150 -> 3; km < 500 -> 6; else -> 10 } }
         val rest = all.filter { !strong(it.first) }.sortedBy { if (it.second < 1000) it.second + farBy(it.first) else it.second }
-        return (top + rest).map { it.first }.take(15)
+        return SearchTidy.distinct((top + rest).map { it.first }, near).take(15)
     }
 
     /**

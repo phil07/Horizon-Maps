@@ -1,8 +1,10 @@
 ## Unreleased
 
-### Improved
-- Tempolimit und Geschwindigkeit stehen am Handy jetzt linksbündig unter dem Akkustand, wenn sie links auf der Karte sitzen.
-  EN: On the phone, the speed limit and your speed now line up with the left edge of the battery level when they sit on the left of the map.
+### Fixed
+- Die Suche zeigt denselben Flughafen oder Ort nicht mehr doppelt an.
+  EN: Search no longer lists the same airport or town twice.
+- In Japan steht unter den Treffern jetzt die richtige Präfektur statt einer weit entfernten Stadt (Kushiro: „Hokkaido, Japan“ statt „Sapporo“).
+  EN: In Japan, search results now show the right prefecture instead of a city far away (Kushiro: "Hokkaido, Japan" instead of "Sapporo").
 
 ## 1.0.246 — 2026-10-28
 
