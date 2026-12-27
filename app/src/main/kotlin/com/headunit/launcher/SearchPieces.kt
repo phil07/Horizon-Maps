@@ -267,6 +267,43 @@ object SearchPieces {
         return synchronized(reading) { read(files.map { db(it) ?: return null }) }
     }
 
+    /**
+     * The shops, businesses and sights within [km] of [at] (for the map, see [ExtraPlaces]), from the OpenStreetMap squares there, fetching those
+     * not on the device. Empty where there are no files; null when they couldn't be read now.
+     */
+    internal fun places(ctx: Context, at: LL, km: Double): List<ExtraPlaces.Row>? {
+        if (base.isEmpty()) return emptyList()
+        val files = ArrayList<File>(); var all = true
+        synchronized(fetching) {
+            val free = !Net.offline && now() >= retryAt
+            try {
+                val a = areas(ctx, free) ?: return null
+                for (x in around(a, at, "")) {
+                    if (free) refresh(ctx, x.id)
+                    val ix = current(ctx, x.id) ?: continue
+                    for (p in near(ix, at, km, PER_SEARCH)) {
+                        if (!p.osm) continue
+                        val f = File(dir(ctx, ix), "${p.name}-osm.sqlite")
+                        if (!f.exists()) { if (!free) { all = false; continue }; get("${ix.area}/${ix.built}/${p.name}-osm.gz", f) }
+                        files += f
+                    }
+                }
+            } catch (e: Exception) { if (e is Gone) stale(ctx); retryAt = now() + 60_000L; return null }
+            if (files.isEmpty()) return if (all) emptyList() else null
+            trim(ctx)
+        }
+        val dLat = km / 110.574; val dLon = km / (111.32 * Math.cos(Math.toRadians(at.lat)).coerceAtLeast(0.1))
+        fun e5(x: Double) = Math.round(x * 1e5).toString()
+        val out = ArrayList<ExtraPlaces.Row>()
+        for (f in files) synchronized(reading) {
+            db(f)?.rawQuery("SELECT cat, name, lat, lon FROM place WHERE kind = 6 AND lat BETWEEN CAST(? AS INTEGER) AND CAST(? AS INTEGER) AND lon BETWEEN CAST(? AS INTEGER) AND CAST(? AS INTEGER)",
+                arrayOf(e5(at.lat - dLat), e5(at.lat + dLat), e5(at.lon - dLon), e5(at.lon + dLon)))?.use { c ->
+                while (c.moveToNext()) out += ExtraPlaces.Row(c.getString(0) ?: "", c.getString(1) ?: "", c.getInt(2) / 1e5, c.getInt(3) / 1e5)
+            }
+        }
+        return out
+    }
+
     private fun now() = android.os.SystemClock.elapsedRealtime()
     private fun root(ctx: Context) = File(ctx.cacheDir, "searchareas").apply { if (mkdirs()) File(ctx.cacheDir, "searchpieces").deleteRecursively() }
     private fun dir(ctx: Context, ix: Index) = File(root(ctx), "${ix.area}/${ix.built}").apply { mkdirs() }

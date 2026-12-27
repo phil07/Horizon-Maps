@@ -2216,9 +2216,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile private var poiPark = false
 
     /** Which kinds of place get their own icon on the map. */
-    fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
+    fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean, more: Boolean) {
         // (the MapLibre map: its own car park setting)
-        try { MapLibreEngine.setPoiKinds(fuel, ev, park) } catch (e: Throwable) { }
+        try { MapLibreEngine.setPoiKinds(fuel, ev, park, more) } catch (e: Throwable) { }
         if (fuel == poiFuel && ev == poiEv && park == poiPark) return
         poiFuel = fuel; poiEv = ev; poiPark = park
         main0.post {

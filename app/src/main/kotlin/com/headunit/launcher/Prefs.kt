@@ -240,6 +240,7 @@ internal object PreferenceKeys {
     const val POI_FUEL = "poifuel"
     const val POI_EV = "poiev"
     const val POI_PARK = "poipark"
+    const val POI_MORE = "poimore"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
     const val DATASNOOZE = "datasnooze"

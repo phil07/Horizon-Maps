@@ -1,12 +1,8 @@
 ## Unreleased
 
-### Improved
-- Der schmale Fahrtbalken zeigt jetzt auch Blitzer (rot) sowie Baustellen und Störungen (gelb) als kleine Punkte, am Handy und in Android Auto.
-  EN: The slim route bar now also shows cameras (red) and roadworks and incidents (amber) as small dots, on the phone and in Android Auto.
-
-### Fixed
-- Ampeln auf der Karte zeigen an Kreuzungen in die richtige Richtung: zum Verkehr, für den sie gelten.
-  EN: Traffic lights on the map face the right way at junctions: towards the traffic they are for.
+### New
+- Mehr Orte auf der Karte, wenn du nah heranzoomst: Autovermietungen, Carsharing, Waschanlagen, Fahrschulen, Fitnessstudios, Saunen, Fachgeschäfte und mehr. Abschaltbar unter Einstellungen › Auf der Karte › Weitere Orte.
+  EN: More places on the map once you zoom in close: car rental, car sharing, car washes, driving schools, gyms, saunas, special shops and more. Can be switched off in Settings › On the map › More places.
 
 ## 1.0.246 — 2026-10-28
 

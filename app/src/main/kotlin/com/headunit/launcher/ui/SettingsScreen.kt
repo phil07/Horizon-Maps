@@ -595,6 +595,9 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
+        SToggle(prefs, com.headunit.launcher.Lang.t("Weitere Orte", "More places"), PreferenceKeys.POI_MORE, true,
+            com.headunit.launcher.Lang.t("Autovermietungen, Carsharing, Waschanlagen, Fitnessstudios, Fachgeschäfte und mehr, wenn du nah heranzoomst. Auf einer Route ruhen sie. Lädt je Gegend einmal etwa 0,1 bis 1 MB",
+                "Car rental, car sharing, car washes, gyms, special shops and more, once you zoom in close. They rest on a route. Downloads about 0.1 to 1 MB once for each area"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Pegelstände", "Water levels"), PreferenceKeys.WATER_LEVELS, true,
             com.headunit.launcher.Lang.t("Wasserstand großer Flüsse in Deutschland auf der Ortskarte, wenn ein Pegel in der Nähe ist", "The level of big rivers in Germany on a place's card, when a gauge is close by"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Bewertungen", "Reviews"), PreferenceKeys.RATINGS, true,

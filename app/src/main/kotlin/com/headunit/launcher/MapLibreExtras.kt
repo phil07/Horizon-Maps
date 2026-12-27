@@ -203,12 +203,14 @@ object MapExtras {
         "park" to listOf("park", "garden", "playground", "pitch", "golf", "zoo", "campsite", "dog_park", "nature_reserve", "picnic_site"),
         "health" to listOf("hospital", "doctors", "dentist", "pharmacy", "veterinary", "clinic"),
         "edu" to listOf("school", "college", "university", "kindergarten", "library"),
-        "travel" to listOf("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi"),
-        "fun" to listOf("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports"),
+        "travel" to listOf("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi",
+            "car_rental", "car_sharing", "car_wash", "car_repair"),
+        "fun" to listOf("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports",
+            "sauna", "event", "karaoke", "arcade"),
     )
     /** Places with a find button of their own are in that button's colour: petrol stations red, chargers green, car parks blue, food orange, groceries light green. */
     private val POI_OWN = listOf("fuel", "charging_station", "parking", "grocery", "supermarket")
-    private val POI_OTHER = listOf("place_of_worship", "police", "fire_station", "toilets", "town_hall", "information", "office", "cemetery", "x")
+    private val POI_OTHER = listOf("place_of_worship", "police", "fire_station", "toilets", "town_hall", "information", "office", "cemetery", "exchange", "x")
     /** The names of all of [poiIcon]'s pictures for one look, to make before the map asks. */
     fun poiIconNames(dark: Boolean): List<String> { val d = if (dark) "d" else "l"
         return POI_KINDS.flatMap { (k, l) -> l.map { "hzp|$d|$k|$it" } } + POI_OTHER.map { "hzp|$d|other|$it" } }
@@ -221,6 +223,23 @@ object MapExtras {
     fun poiLayers(l: JSONObject, dark: Boolean): List<JSONObject> = POI_STEPS.map { (id, from) ->
         JSONObject(l.toString()).put("id", id).put("minzoom", from).also { restylePoi(it, dark) } }
     private val POI_STEPS = listOf("poi-r1" to 16.0, "poi-r1-15" to 15.0, "poi-r1-park" to 15.0, "poi-r1-14" to 14.0, "poi-r1-fuel" to 13.0)
+
+    /** The layers for [ExtraPlaces], looking just like the map's own places ([l]: its "poi-r1"). */
+    private fun extraPoiLayers(l: JSONObject, dark: Boolean): List<JSONObject> = ExtraPlaces.STEPS.map { (id, from) ->
+        JSONObject(l.toString()).put("id", id).put("minzoom", from).also {
+            restylePoi(it, dark); poiBase.remove(id)
+            it.put("source", ExtraPlaces.SOURCE).put("filter", a("==", a("get", "from"), from)); it.remove("source-layer")
+            it.getJSONObject("layout").put("visibility", if (extraShown()) "visible" else "none")
+            // (car hire firms stand side by side at an airport: all of them shown, not every second one)
+            if (from == 15) it.getJSONObject("layout").put("icon-padding", 1).put("icon-allow-overlap", a("step", a("zoom"), false, 16.5, true))
+        } }
+    /** The map's own places with the extra ones: car hire above the ordinary shops (so it gets the room first), the rest under them. */
+    fun withExtra(l: JSONObject, dark: Boolean): List<JSONObject> {
+        val own = poiLayers(l, dark); val x = extraPoiLayers(l, dark)
+        return x.dropLast(1) + own.first() + x.last() + own.drop(1)
+    }
+    /** (On a route they rest, as most of the map's places do.) */
+    fun extraShown() = ExtraPlaces.on && !quiet
 
     fun restylePoi(l: JSONObject, dark: Boolean) {
         val lay = l.optJSONObject("layout") ?: return
@@ -318,6 +337,15 @@ object MapExtras {
             "airport" -> I.LocalAirport
             "ferry_terminal", "harbor" -> I.DirectionsBoat
             "taxi" -> I.LocalTaxi
+            "car_rental" -> I.CarRental
+            "car_sharing" -> I.DirectionsCar
+            "car_wash" -> I.LocalCarWash
+            "car_repair" -> I.CarRepair
+            "sauna" -> I.HotTub
+            "event" -> I.Celebration
+            "karaoke" -> I.Mic
+            "arcade" -> I.SportsEsports
+            "exchange" -> I.CurrencyExchange
             "lodging" -> I.Hotel
             "museum" -> I.Museum
             "theatre" -> I.TheaterComedy

@@ -116,6 +116,7 @@ The things most people look for first.
 
 **Map buttons**: which buttons show on the map (Compass, Report (the orange warning button under zoom), and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
 
+- **More places**: car rental, car sharing, car washes, driving schools, gyms, saunas, special shops and other places the map's own data leaves out, once you zoom in close. They rest on a route. About 0.1 to 1 MB is downloaded once for each area (on by default).
 - **Water levels**: the level of big rivers in Germany on a place's card, when a gauge is within 4 km (on by default).
 
 ## Your arrow & route line

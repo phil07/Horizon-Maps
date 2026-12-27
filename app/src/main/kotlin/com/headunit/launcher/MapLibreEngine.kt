@@ -102,9 +102,9 @@ object MapLibreEngine {
      * Settings › Places on the map: petrol stations and chargers (named or not) from zoom 13, and with Car parks the public car
      * parks (see PublicParking) from zoom 15; off, only close in. Applied to the map as it is.
      */
-    fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean) {
-        if (park == MapExtras.parkingAll && fuel == MapExtras.fuelAll && ev == MapExtras.evAll) return
-        MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
+    fun setPoiKinds(fuel: Boolean, ev: Boolean, park: Boolean, more: Boolean) {
+        if (park == MapExtras.parkingAll && fuel == MapExtras.fuelAll && ev == MapExtras.evAll && more == ExtraPlaces.on) return
+        ExtraPlaces.on = more; MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
         poiVersion.intValue++
     }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
@@ -115,6 +115,7 @@ object MapLibreEngine {
         try {
             for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)
                 ?.setFilter(Expression.raw(MapExtras.poiFilter(base, MapExtras.parkingAll).toString()))
+            for ((id, _) in ExtraPlaces.STEPS) st.getLayer(id)?.setProperties(PropertyFactory.visibility(if (MapExtras.extraShown()) "visible" else "none"))
         } catch (e: Throwable) { }
     }
 
@@ -701,6 +702,14 @@ object MapLibreEngine {
 
     /** The lane data each map style in use was last given. Main thread. */
     private val lanesIn = java.util.WeakHashMap<Style, String>()
+    private val placesIn = java.util.WeakHashMap<Style, String>()
+    /** The newest [ExtraPlaces] given to this map, if it hasn't got them yet. Main thread. */
+    private fun givePlaces(st: Style) {
+        val d = ExtraPlaces.data ?: return
+        if (placesIn[st] === d) return
+        (st.getSourceAs<GeoJsonSource>(ExtraPlaces.SOURCE) ?: return).setGeoJson(d); placesIn[st] = d
+    }
+
     private fun giveLanes(st: Style, data: String) {
         val src = st.getSourceAs<GeoJsonSource>(LaneLines.SOURCE) ?: return
         PerfStats.timed("lanes to the map") { src.setGeoJson(data) }; lanesIn[st] = data
@@ -842,7 +851,7 @@ object MapLibreEngine {
                 "road-label" -> { l.put("minzoom", 14.3); l.getJSONObject("layout").put("symbol-spacing", 300).put("text-padding", 8).put("text-transform", "uppercase").put("text-letter-spacing", 0.12) }
                 // shops and places with coloured circle icons, from zoom 15, as on the Mapbox map
                 // (petrol stations and chargers from zoom 13, the rest closer in, the most useful first: see MapExtras.poiFilter)
-                "poi-r1" -> { for (x in MapExtras.poiLayers(l, dark)) out.put(x); continue }
+                "poi-r1" -> { for (x in MapExtras.withExtra(l, dark)) out.put(x); continue }
                 "poi-r7" -> { l.put("minzoom", 18.0); MapExtras.restylePoi(l, dark) }
                 "place-village", "place-small" -> { l.put("maxzoom", 15.0); l.optJSONObject("paint")?.put("text-opacity", 0.85) }
             }
@@ -901,6 +910,7 @@ object MapLibreEngine {
         // (the lanes: less simplified and cut into finer tiles than the map does by default, so their lines stay smooth close in)
         j.getJSONObject("sources").put(LaneLines.SOURCE, JSONObject().put("type", "geojson").put("tolerance", 0.15).put("maxzoom", 19)
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
+        j.getJSONObject("sources").put(ExtraPlaces.SOURCE, JSONObject().put("type", "geojson").put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         j.getJSONObject("sources").put("scenery", JSONObject().put("type", "geojson")
             .put("data", JSONObject("{\"type\":\"FeatureCollection\",\"features\":[]}")))
         val get = { k: String -> org.json.JSONArray().put("get").put(k) }
@@ -1237,9 +1247,12 @@ object MapLibreEngine {
                     } catch (e: Throwable) { lastStatus = "lanes: ${e.javaClass.simpleName}" } } }
                     Unit
                 }
+                val placesReady = { main.post { map.getStyle { st -> try { givePlaces(st) } catch (e: Throwable) { lastStatus = "places: ${e.javaClass.simpleName}" } } }; Unit }
                 val lanes = { moving: Boolean -> map.cameraPosition.let { cp -> cp.target?.let { t ->
                     LaneLines.want(c, t.latitude, t.longitude, cp.zoom, moving, lanesReady, cp.bearing, cp.tilt)
                     standardLanes(map, t.latitude, t.longitude, cp.zoom)
+                    ExtraPlaces.want(c, t.latitude, t.longitude, cp.zoom, placesReady)
+                    if (cp.zoom >= 14.8) map.style?.let { givePlaces(it) }
                 } }; Unit }
                 map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
