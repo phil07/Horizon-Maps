@@ -567,6 +567,7 @@ object TomTomRest {
     }
 
     fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false): List<Route> {
+        if (!TomTomCover.all(listOf(from, to) + via)) throw IOException("TomTom has no roads there")
         val rects = avoidRects
         avoidDropped = false
         departApplied = false
