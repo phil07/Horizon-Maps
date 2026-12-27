@@ -2771,12 +2771,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pts = OfflineRouter.lamps(ctx, c.lat - dLat, c.lon - dLon, c.lat + dLat, c.lon + dLon, file = "signals.tsv", maxTiles = 64)
         val onRoute = signalKept
         val out = ArrayList<Feature>()
+        // (no footpaths or drives: a light beside a crossing would be turned along the footpath)
+        val roads = if (pts.isEmpty()) emptyList() else roadInfo.filter { it.cls !in NO_LIGHTS && it.pts.any { q -> Math.abs(q.latitude() - c.lat) < 2 * dLat && Math.abs(q.longitude() - c.lon) < 2 * dLon } }
+            .map { rp -> SignalFacing.Road(DoubleArray(rp.pts.size * 2) { i -> rp.pts[i / 2].let { if (i % 2 == 0) it.latitude() else it.longitude() } }, rp.oneway == true) }
         for (q in pts.sortedBy { Geo.dist(LL(it[0], it[1]), c) }) {
             val p = LL(q[0], q[1])
             if (onRoute.any { Geo.dist(it, p) < 30.0 }) continue
             // (the road isn't known when the map hasn't shown it close up yet: the light then stands where it's mapped, facing north)
-            // (turned to face you: the map's road may be drawn the other way, and you then saw the back of the light)
-            val dir = roadDirAt(p)?.let { d -> val from = me?.let { Geo.bearing(it, p) }; if (from != null && Math.abs(((from - d) % 360.0 + 540.0) % 360.0 - 180.0) > 90.0) (d + 180.0) % 360.0 else d }
+            val dir = SignalFacing.offRoute(p, roads, me)
             val at = if (dir != null) kerb(p, dir, 4.5) else p
             out += Furniture.point(at.lat, at.lon, dir ?: 0.0)
             if (out.size >= 60) break
@@ -2784,26 +2786,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return out
     }
 
-    /** The direction of the road at [p] (within 15 m), from the roads last read off the map, or null. */
-    private fun roadDirAt(p: LL): Double? {
-        val k = Math.cos(Math.toRadians(p.lat)) * 111320.0; val k2 = 110574.0
-        var bd = 15.0; var dir: Double? = null
-        for (rp in roadInfo) {
-            val pts = rp.pts
-            for (i in 0 until pts.size - 1) {
-                val ax = (pts[i].longitude() - p.lon) * k; val ay = (pts[i].latitude() - p.lat) * k2
-                val bx = (pts[i + 1].longitude() - p.lon) * k; val by = (pts[i + 1].latitude() - p.lat) * k2
-                if ((ax > bd && bx > bd) || (ax < -bd && bx < -bd) || (ay > bd && by > bd) || (ay < -bd && by < -bd)) continue
-                val dx = bx - ax; val dy = by - ay
-                val l2 = dx * dx + dy * dy
-                if (l2 < 0.01) continue
-                val t = (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
-                val d = Math.hypot(ax + dx * t, ay + dy * t)
-                if (d < bd) { bd = d; dir = Math.toDegrees(Math.atan2(dx, dy)) }
-            }
-        }
-        return dir
-    }
+    private val NO_LIGHTS = setOf("path", "pedestrian", "service", "track", "rail", "ferry", "transit")
 
     /** The way a mapped lamp's arm points: towards the nearest street within 25 m (else north). */
     private fun armTowardsRoad(lat: Double, lon: Double, roads: List<List<Point>>): Double {
@@ -2944,7 +2927,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val k = cellKey(p.lat, p.lon)
             for (dy in -1..1) for (dx in -1..1) routeCells[k + dy * 1000003L + dx]?.let { segs.addAll(it) }
             val kx = Math.cos(Math.toRadians(p.lat)) * 111320.0; val ky = 110574.0
-            var bd = 18.0; var bo = -1.0; var bi = -1
+            var bd = 18.0; var bo = -1.0
             for (i in segs) {
                 val ax = (r[i].lon - p.lon) * kx; val ay = (r[i].lat - p.lat) * ky
                 val bx = (r[i + 1].lon - p.lon) * kx; val by = (r[i + 1].lat - p.lat) * ky
@@ -2952,9 +2935,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 val l2 = dx * dx + dy * dy
                 val t = if (l2 > 0) (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0) else 0.0
                 val d = Math.hypot(ax + dx * t, ay + dy * t)
-                if (d < bd) { bd = d; bo = cum[i] + (cum[i + 1] - cum[i]) * t; bi = i }
+                if (d < bd) { bd = d; bo = cum[i] + (cum[i + 1] - cum[i]) * t }
             }
-            if (bo >= 0) { placed += bo to p; signalHeading[p] = Geo.bearing(r[bi], r[bi + 1]) }
+            if (bo >= 0) { placed += bo to p; SignalFacing.onRoute(r, cum, bo)?.let { signalHeading[p] = it } }
         }
         placed.sortBy { it.first }
         val keep = ArrayList<Feature>()

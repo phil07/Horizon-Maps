@@ -42,6 +42,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Official warnings** along your route: severe weather in nearly all of Europe, the USA, Canada and Japan, and in Germany floods, big fires and hazardous substances too
 - **Your own speed cameras:** add a fixed camera the map doesn't have
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
+- **Cameras, roadworks and incidents on the slim route bar** as small dots, on the phone and in Android Auto (the original shows them on the full-size bar only)
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
@@ -65,6 +66,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Plus codes** in the search, also short ones with a town, worked out on the device
 - **Routes in countries TomTom doesn't cover** (Japan, China, North and South Korea, the Palestinian territories, Western Sahara, Svalbard) on OpenStreetMap's roads, also with a TomTom key; in Japan with live traffic from TomTom's newer service where the key allows it. Trips to an airport end in front of the terminal, not at the runway
 - **Tidier search results:** the same airport or town is listed only once, and places in Japan show the prefecture they are really in
+- **Traffic lights on the map that face their own traffic** at junctions, also on the other carriageway and on side roads
 - **Search by kind with pins on the map:** type or say “gym near me” or “Apotheke”, confirm, and the nearest places show as numbered pins with a list. On a route it looks along the road ahead. Over 60 kinds of place, in English and German, with or without a key
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
 - **The number of a motorway exit** also where the route comes without it
@@ -130,6 +132,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Amtliche Warnungen** entlang deiner Route: Unwetter in fast ganz Europa, den USA, Kanada und Japan und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
 - **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
+- **Blitzer, Baustellen und Störungen auf dem schmalen Fahrtbalken** als kleine Punkte, am Handy und in Android Auto (im Original nur auf dem großen Balken)
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
@@ -153,6 +156,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Plus Codes** in der Suche, auch kurze mit Ortsnamen, direkt auf dem Gerät ausgerechnet
 - **Routen in Ländern, die TomTom nicht unterstützt** (Japan, China, Nord- und Südkorea, palästinensische Gebiete, Westsahara, Spitzbergen) auf den Straßen von OpenStreetMap, auch mit TomTom-Schlüssel; in Japan mit Live-Verkehr über TomToms neueren Dienst, wenn der Schlüssel ihn erlaubt. Fahrten zum Flughafen enden vor dem Terminal statt an der Landebahn
 - **Aufgeräumte Suche:** derselbe Flughafen oder Ort steht nur einmal in der Liste, und bei Zielen in Japan steht die richtige Präfektur
+- **Ampeln auf der Karte, die zu ihrem Verkehr zeigen,** auch auf der Gegenfahrbahn und in Seitenstraßen
 - **Suche nach der Art mit Punkten auf der Karte:** „Fitnessstudio in der Nähe“ oder „Apotheke“ tippen oder sagen, bestätigen, und die nächsten Orte erscheinen als nummerierte Punkte mit Liste. Auf einer Route wird die Strecke vor dir abgesucht. Über 60 Arten von Orten, auf Deutsch und Englisch, mit oder ohne Schlüssel
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
 - **Nummer der Ausfahrt** auch dann, wenn die Route sie nicht mitbringt

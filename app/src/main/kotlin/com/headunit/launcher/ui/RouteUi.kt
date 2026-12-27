@@ -195,12 +195,14 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
     // [thin]: the slimmer bar on the car screen (smaller markers, a thinner track and a smaller arrow)
     // (the locator is drawn large for the map; shrunk to the arrow's size in halves here, once, so its edges stay smooth: shrunk in
     // one go while drawing, from 384 px to about 60, it came out jagged)
-    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, and your stops
+    // [line]: the Horizon theme's, just a thin line with the map's own arrow where you are, your stops, and a small dot for each camera,
+    // average speed check, roadworks and incident (it had none of those, so on a clear road it looked empty: original #750)
     if (line) {
         val rest = c.tile
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.roundToPx() }
         val me = remember(theme, px, c.dark, engine.map.locatorNight) { shrinkSmooth(engine.map.locatorBitmap(), px).asImageBitmap() }
         val stops = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "stop" }.map { it.off }.sorted() }
+        val dots = remember(engine.barEvents) { engine.barEvents.filter { it.kind == "camera" || it.kind == "avg" || it.kind == "works" || it.kind == "incident" }.sortedBy { it.off } }
         val pen = rememberTextMeasurer()
         val nums = remember(stops.size, pen) { List(stops.size) { pen.measure("${it + 1}", TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)) } }
         Canvas(modifier.height(28.dp).onSizeChanged { wide = it.width }) {
@@ -217,6 +219,14 @@ fun RouteBar(engine: NavEngine, modifier: Modifier = Modifier, thin: Boolean = f
                     // (clear road stays the plain colour of the line, so slow traffic stands out)
                     if (v > 0.35f) drawRect(if (v <= 1f) Warn else androidx.compose.ui.graphics.lerp(Warn, Bad, (v - 1f).coerceAtMost(1f)), Offset(b * bw, y0), Size(bw + 0.6f, th))
                 }
+            }
+            // cameras and average speed checks red, roadworks and incidents amber (of several in one spot only the first)
+            val dr = 4.5.dp.toPx(); var lastX = -100f
+            for (e in dots) {
+                val x = ((base + (1f - base) * (e.off / len).coerceIn(0.0, 1.0).toFloat()) * size.width).coerceIn(dr, size.width - dr)
+                if (x - lastX < dr * 1.6f) continue
+                lastX = x
+                drawCircle(Color.White, dr, Offset(x, size.height / 2f)); drawCircle(barColor(e.kind), dr - 1.5.dp.toPx(), Offset(x, size.height / 2f))
             }
             // your stops, numbered as they are on the map (under the arrow, so it passes over them)
             for ((i, off) in stops.withIndex()) {

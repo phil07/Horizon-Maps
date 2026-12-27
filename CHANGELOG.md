@@ -1,10 +1,12 @@
 ## Unreleased
 
+### Improved
+- Der schmale Fahrtbalken zeigt jetzt auch Blitzer (rot) sowie Baustellen und Störungen (gelb) als kleine Punkte, am Handy und in Android Auto.
+  EN: The slim route bar now also shows cameras (red) and roadworks and incidents (amber) as small dots, on the phone and in Android Auto.
+
 ### Fixed
-- Die Suche zeigt denselben Flughafen oder Ort nicht mehr doppelt an.
-  EN: Search no longer lists the same airport or town twice.
-- In Japan steht unter den Treffern jetzt die richtige Präfektur statt einer weit entfernten Stadt (Kushiro: „Hokkaido, Japan“ statt „Sapporo“).
-  EN: In Japan, search results now show the right prefecture instead of a city far away (Kushiro: "Hokkaido, Japan" instead of "Sapporo").
+- Ampeln auf der Karte zeigen an Kreuzungen in die richtige Richtung: zum Verkehr, für den sie gelten.
+  EN: Traffic lights on the map face the right way at junctions: towards the traffic they are for.
 
 ## 1.0.246 — 2026-10-28
 
