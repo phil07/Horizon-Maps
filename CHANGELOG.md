@@ -1,22 +1,10 @@
 ## Unreleased
 
-### New
-- Eigene Blitzer und jetzt auch Messabschnitte: beim Vorbeifahren über „Melden“ oder durch Tippen auf die Karte eintragen, mit überwachter Seite und Tempolimit. Deine bisher eingetragenen Blitzer bleiben erhalten. Einstellungen › Warnungen › Meine Blitzer und Zonen.
-  EN: Your own speed cameras and now speed-check zones too: add them with Report as you pass, or by tapping the map, with the side they watch and their limit. Cameras you added before are kept. Settings › Alerts › My cameras and zones.
-- Ein echter Himmel: Ab etwa 70° Neigung siehst du blauen Himmel und Wolken passend zum Wetter, auch abends und nachts.
-  EN: A real sky: tilt the map to about 70° or more to see blue sky and clouds that match the weather, in the evening and at night too.
-- Die Karte lässt sich bis 80° neigen (bisher 65°), und der Abstand hinter dem Auto ist einstellbar, auch in Android Auto.
-  EN: The map can be tilted up to 80° (65° before), and the distance behind the car can be set, on Android Auto too.
-
-### Improved
-- Der Fahrtbalken ist wieder blau und zeigt Blitzer, Baustellen, Raststätten und das Ziel als kleine Symbole.
-  EN: The route bar is blue again and shows cameras, roadworks, services and the finish as small signs.
-- Hausnummern in der Kartenmitte auch bei geneigter Karte, wenn du nah heranzoomst und keine Route läuft.
-  EN: House numbers near the middle of a tilted map too, close in with no route.
-- Auf großen Bildschirmen im Auto sind Texte, Karten und Knöpfe automatisch größer. Fenster überdecken sich nicht mehr.
-  EN: On large head units, text, cards and buttons are sized up automatically. Panels no longer overlap.
-- Android Auto: Die Knöpfe der Fahrtkarte bleiben in einer Zeile, und Wörter werden auf kleinen Bildschirmen nicht mehr abgeschnitten.
-  EN: Android Auto: the trip card's buttons stay on one line, and words are no longer cut short on small screens.
+### Fixed
+- Die Zugangsdaten für den britischen Spritpreisdienst „Fuel Finder“ werden jetzt wie alle anderen Schlüssel verschlüsselt gespeichert und stehen nicht mehr lesbar im Backup. Hast du sie eingetragen und ein Backup weitergegeben, lass dir dort neue ausstellen.
+  EN: The access details for the UK's Fuel Finder price service are now stored encrypted like every other key, and are no longer readable in a backup. If you entered them and shared a backup, get new ones from the service.
+- Die Karte beendet beim Schließen jetzt auch das Laden von Bäumen und Wahrzeichen im Hintergrund.
+  EN: Closing the map now also stops trees and landmarks loading in the background.
 
 ## 1.0.246 — 2026-10-28
 

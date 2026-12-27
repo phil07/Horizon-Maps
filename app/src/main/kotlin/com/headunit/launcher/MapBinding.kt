@@ -350,6 +350,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { lightHandler.removeCallbacksAndMessages(null) } catch (e: Throwable) { }
         try { lampExec.shutdownNow() } catch (e: Throwable) { }
         try { signalExec.shutdownNow() } catch (e: Throwable) { }
+        try { sceneryExec.shutdownNow() } catch (e: Throwable) { }
         for (c in subs) try { c.cancel() } catch (e: Throwable) { }
         subs.clear()
         for (c in pendingQueries) try { c.cancel() } catch (e: Throwable) { }
@@ -2482,7 +2483,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun sceneryChanged() { sceneryCentre = null; main0.post { refreshScenery(true) } }
 
     private fun refreshScenery(force: Boolean = false) {
-        if (!sceneryOn || sceneryBusy) return
+        if (destroyed || !sceneryOn || sceneryBusy) return
         val st = style ?: return
         if (!st.styleSourceExists("dl-trees")) return
         val wantTrees = treesOn; val wantLms = landmarksOn && buildings3d
@@ -4711,7 +4712,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     // (never throws: asking a style that's being replaced by a newer one is an error in the map engine, and these are called from
     // posted jobs that can run just as the map reloads; that was a crash in the old map engine)
-    private fun src(id: String): GeoJsonSource? = try { style?.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null }
+    // (none once the map is gone: work that finishes late then changes nothing)
+    private fun src(id: String): GeoJsonSource? = if (destroyed) null else try { style?.getSourceAs<GeoJsonSource>(id) } catch (e: Throwable) { null }
 
     /** The route line's stretch moved into the lane you need before a junction (from the road's line, back onto it), or empty. */
     private var routeShift: List<LL> = emptyList()

@@ -842,13 +842,13 @@ class Prefs(ctx: Context) {
     /** The keys [KeyBackup] keeps: not the sign-in at the car maker, which works on one device only. */
     internal val keyNames: Set<String> get() = SEALED_KEYS - NOT_BACKED_UP
 
-    private companion object {
-        val LOCK = Any()
+    internal companion object {
+        private val LOCK = Any()
         /** Kept in the small, often-written file (see spOften). */
-        val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
+        private val OFTEN_KEYS = setOf(PreferenceKeys.RESUME)
         /** Stored encrypted on the device ([SecretBox]); the app reads them as plain text. */
         val SEALED_KEYS = setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
-            PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET,
+            PreferenceKeys.NSW_FUEL_KEY, PreferenceKeys.NSW_FUEL_SECRET, PreferenceKeys.FFID, PreferenceKeys.FFSECRET,
             // (keys of the app from before, for the features that come back one by one)
             PreferenceKeys.HERE_KEY, PreferenceKeys.ESRI_KEY, PreferenceKeys.MAPTILER_KEY, PreferenceKeys.MAPILLARY_KEY, PreferenceKeys.TANKERKOENIG_KEY, PreferenceKeys.OCM_KEY, PreferenceKeys.SYNC_PASS, PreferenceKeys.BACKUP_PASS,
             PreferenceKeys.CLOUD_SECRET, PreferenceKeys.CLOUD_VCC, PreferenceKeys.CLOUD_ACCESS, PreferenceKeys.CLOUD_REFRESH, PreferenceKeys.CLOUD_VERIFIER,
@@ -859,7 +859,7 @@ class Prefs(ctx: Context) {
             // (what only holds for this phone, now)
             PreferenceKeys.CAR_BT_DEVICES, PreferenceKeys.CAR_BT_LAST, PreferenceKeys.VEH_PENDING, PreferenceKeys.VEH_IGNORED, PreferenceKeys.PARK_UNTIL, PreferenceKeys.TRIP_DEVICE, PreferenceKeys.LIMIT_DEVICE)
         /** What this app starts with where the code it's built on starts differently (until you choose yourself). */
-        val OWN_DEFAULTS = mapOf(
+        private val OWN_DEFAULTS = mapOf(
             // (in Germany a camera warning may not be on by itself while driving, and the other warnings are asked for, not given)
             "cameras" to "false", "limitchange" to "false", "speedwarn" to "false", "schools" to "false", "bumps" to "false",
             "stopsigns" to "false", "wrongway" to "false", "railford" to "false", "breakremind" to "false", "parkprompt" to "false",
@@ -870,8 +870,11 @@ class Prefs(ctx: Context) {
         val SECRET_KEYS = SEALED_KEYS + setOf("mbtoken", PreferenceKeys.API_KEY, PreferenceKeys.GOOGLE_API_KEY, PreferenceKeys.METOFFICE_KEY,
             // (the random ID for shared reports: two phones restored from one backup shouldn't look like one phone to the server)
             PreferenceKeys.SHARED_INSTALL, PreferenceKeys.SHARED_SENT)
-        var RAW: HashMap<String, String>? = null
-        val STATES = HashMap<String, MutableState<String?>>()
+        private var RAW: HashMap<String, String>? = null
+        private val STATES = HashMap<String, MutableState<String?>>()
+
+        /** The settings a plain-text backup may hold: no keys, passwords or sign-ins. */
+        fun forBackup(all: Map<String, String>): Map<String, String> = all.filterKeys { it !in NOT_BACKED_UP && it !in SECRET_KEYS }
     }
 
     private fun state(k: String): MutableState<String?> = synchronized(LOCK) { states.getOrPut(k) { mutableStateOf(raw[k]) } }
@@ -890,7 +893,7 @@ class Prefs(ctx: Context) {
      */
     fun exportJson(): String = synchronized(LOCK) {
         val o = JSONObject()
-        raw.forEach { (k, v) -> if (k !in NOT_BACKED_UP && k !in SECRET_KEYS) o.put(k, v) }
+        forBackup(raw).forEach { (k, v) -> o.put(k, v) }
         o.toString(2)
     }
 
