@@ -40,9 +40,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Accident black spots in Germany:** a short note before places with several serious accidents in three years
 - **School holidays:** no school warnings while they're on, and speed limits "except in the school holidays" read as they're meant
 - **Official warnings** along your route: severe weather in nearly all of Europe, the USA, Canada and Japan, and in Germany floods, big fires and hazardous substances too
-- **Your own speed cameras:** add a fixed camera the map doesn't have
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
-- **Cameras, roadworks and incidents on the slim route bar** as small dots, on the phone and in Android Auto (the original shows them on the full-size bar only)
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
@@ -131,9 +129,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren
 - **Schulferien:** keine Schulwarnungen in den Ferien, und Tempolimits „außer in den Schulferien“ werden richtig gelesen
 - **Amtliche Warnungen** entlang deiner Route: Unwetter in fast ganz Europa, den USA, Kanada und Japan und in Deutschland auch Hochwasser, Großbrände und Gefahrstoffe
-- **Eigene Blitzer:** Fehlt ein fester Blitzer auf der Karte, trägst du ihn selbst ein
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
-- **Blitzer, Baustellen und Störungen auf dem schmalen Fahrtbalken** als kleine Punkte, am Handy und in Android Auto (im Original nur auf dem großen Balken)
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
@@ -221,6 +217,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Closed roads on the traffic map and on your route dashed black and white with a no-entry sign, so they don't look like standing traffic
 - Coming speed limits by the speedometer and on the route, or only as signs on the route
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
+- Your own speed cameras and speed-check zones, saved on your device only
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive, or rerouting by itself with an announcement and a way back
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries

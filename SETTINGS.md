@@ -51,6 +51,7 @@ The things most people look for first.
 - **Map source**: *OpenStreetMap* (the free map, drawn in Horizon colours) or *TomTom* (TomTom's map in Horizon colours, needs a TomTom key).
 - **Satellite** (not in the free Google Play edition): satellite pictures instead of the drawn map.
 - **Default zoom**: your zoom when not on a route. Or zoom with + and − on the map and tap *Make this my default*.
+- **Distance behind the car**: *Further*, *Usual*, *Closer* or *Closest*: how closely the map follows you on a route. It still comes in for turns and lanes.
 - **Auto zoom**: zooms out at speed and in at junctions. Off keeps one steady zoom, which + and − still change.
 - **Footpaths and trails**: turn off for a cleaner driving map.
 - **HD roads**: lane markings, turn arrows and 3D overpasses where the map has them. *Automatic* is on in the UK only, as in some countries they hide ordinary streets.
@@ -64,7 +65,7 @@ The things most people look for first.
 - **Sun in its real place**: light and shadows come from where the sun really is right now (and the moon at night).
 
 **Map view**
-- **Tilt on a wide screen** / **on a tall screen** / **on Android Auto**: how steep the 3D view is on each kind of screen. Higher shows further ahead (more for a slow unit to draw).
+- **Tilt on a wide screen** / **on a tall screen** / **on Android Auto**: how steep the 3D view is on each kind of screen, 30° to 80°. The sky shows from about 70°. Higher shows further ahead (more for a slow unit to draw).
 - **Flatten the map to 2D at turns**: the view eases down to a flat map at junctions and roundabouts, then tilts back up.
 - **Tilt with speed**: flatter when slow, a longer view at speed.
 - **Traffic overview when stopped**: after 30 seconds stopped, the map pulls back to a top-down view of the traffic round you.
@@ -76,6 +77,7 @@ The things most people look for first.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
 - **Seasonal decorations** (with trees on): snow, lights and presents at Christmas (1 to 31 December; Santa may fly past at night until Christmas Day), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves, and pumpkins at Halloween (16 October to 1 November).
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
+- **Sky that matches the weather**: blue sky and clouds above the horizon, grey when it's overcast or raining, with evening and night clouds too. You see it once the map is tilted about 70° or more. Off: the plain sky.
 
 - **Night sky in 3D**: twinkling stars above the horizon after dark.
 
@@ -219,6 +221,7 @@ The things most people look for first.
 **Cameras**
 - **Speed cameras**: spoken and on-screen warnings. **How** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way).
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
+- **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
 - **Average speed checks**: shows your average against the limit.
 
 **Hazards**

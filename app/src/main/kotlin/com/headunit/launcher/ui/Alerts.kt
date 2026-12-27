@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -73,6 +74,7 @@ import com.headunit.launcher.NavEngine
 
 internal fun alertColor(kind: String): Color = when (kind) {
     "camera", "limit", "avg", "wrongway", "wrongdriver" -> Bad
+    "mycam" -> Color(com.headunit.launcher.MyCamArt.DARK)
     "plan", "border", "holiday" -> NavBlue
     "rain" -> NavBlue
     "zone" -> Good
@@ -81,7 +83,7 @@ internal fun alertColor(kind: String): Color = when (kind) {
 }
 
 private fun alertLabel(kind: String): String = when (kind) {
-    "camera" -> L.t("SPEED CAMERA")
+    "camera", "mycam" -> L.t("SPEED CAMERA")
     "limit" -> L.t("SPEED LIMIT")
     "incident" -> L.t("HAZARD AHEAD")
     "jam" -> L.t("Traffic jam").uppercase(L.locale)
@@ -246,6 +248,8 @@ fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
                     }
                 }
             }
+            "mycam" -> androidx.compose.foundation.Image(androidx.compose.runtime.remember(a.text) {
+                com.headunit.launcher.MyCamArt.disc(a.text == L.t("Your speed-check zone"), 120).asImageBitmap() }, null, Modifier.fillMaxSize())
             "camera", "incident", "jam", "report", "avg", "wrongdriver", "rescuelane" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width

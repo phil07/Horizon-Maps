@@ -39,7 +39,9 @@ import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Factory
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalHospital
@@ -201,6 +203,13 @@ internal fun HereCardView(engine: NavEngine, h: NavEngine.HereCard, maxH: androi
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.EvStation, "ABRP", c.text) { com.headunit.launcher.Abrp.open(engine, h.place) }
                 if (!driving && engine.isEv) RoundAction(Icons.Rounded.DirectionsCar, com.headunit.launcher.Lang.t("Ans Auto", "To the car"), c.text) { com.headunit.launcher.CarApp.send(ctx, h.place) }
                 if (!driving) RoundAction(Icons.Rounded.MyLocation, L.t("Start here"), c.text) { engine.hereStartFrom() }
+                if (!engine.isCar && engine.myCamsOn()) {
+                    RoundAction(Icons.Rounded.CameraAlt, L.t("Add camera"), Color(com.headunit.launcher.MyCamArt.TEAL)) { engine.addMyCameraAt(h.place.pos) }
+                    RoundAction(Icons.Rounded.Straighten, L.t(if (engine.zoneStart == null) "Start zone" else "End zone here"), Color(com.headunit.launcher.MyCamArt.TEAL)) {
+                        val start = engine.zoneStart == null
+                        engine.markZone(h.place.pos); if (start) engine.here = null
+                    }
+                }
             }
             // (a row of their own: at the end of the one above they'd be off the edge of a phone's screen)
             HereMoreActions(engine, h, dropped)

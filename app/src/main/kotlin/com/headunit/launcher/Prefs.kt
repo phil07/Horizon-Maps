@@ -187,6 +187,8 @@ internal object PreferenceKeys {
     const val JUNCTION_VIEW = "junctionview"
     /** How close the lane view and junction close-up come in: "-1" further, "0" usual, "1" closer, "2" closest (#415). */
     const val JUNCTION_ZOOM = "junctionzoom"
+    /** How closely the map follows you on a route: -1 further, 0 usual, 1 closer, 2 closest. */
+    const val ROUTE_ZOOM = "routezoom"
     /** Keeps the map close behind you, lane markings showing, the whole way on a route, not just near junctions (karthikeyansr-lgtm #573). Off by default. */
     const val CLOSE_VIEW = "closeview"
     const val PERFORMANCE_METER = "perfmeter"
@@ -223,6 +225,9 @@ internal object PreferenceKeys {
     const val BRIGHT = "bright"
     const val BUMPS = "bumps"
     const val CAMBANOBEY = "cambanobey"
+    /** Your own cameras and speed-check zones ([MyCams]): the list, and whether they're shown and warned about. */
+    const val MY_CAM_LIST = "mycamlist"
+    const val MY_CAMS = "mycams"
     /** Countries whose "camera alerts are off here" message has already been shown (comma-separated codes): it's said once, ever. */
     const val CAMBAN_SEEN = "cambanseen"
     const val CARSCALE = "carscale"
@@ -533,7 +538,7 @@ internal object PreferenceKeys {
     const val LORRY_ADR = "lorryadr"
     /** Keep off the streets closed to studded tyres (StuddedBans.kt, original #673). */
     const val AVOID_STUDDED = "avoidstudded"
-    /** Fixed speed cameras you added yourself (OwnCameras.kt, original #630). */
+    /** Fixed speed cameras you added yourself, as they were kept before [MY_CAM_LIST] (they move there: MyCams.load). */
     const val OWN_CAMERAS = "owncameras"
     /** The language of the spoken directions: "" the app's, or a code of [L.supported] (original #672). */
     const val VOICE_LANG = "voicelang"
@@ -591,6 +596,8 @@ internal object PreferenceKeys {
     /** Settings > Speed display > Big speed limit sign: the limit sign big where the speedometer was, your speed small beside it (ole1993). */
     const val SPEED_SWAP = "speedswap"
     const val SPEEDTILT = "speedtilt"
+    /** Blue sky, clouds and grey days above the horizon, by the weather. */
+    const val SKY_CLOUDS = "skyclouds"
     const val SPEEDWARN = "speedwarn"
     const val STARTPOS = "startpos"
     const val SYSDARKSEEN = "sysdarkseen"

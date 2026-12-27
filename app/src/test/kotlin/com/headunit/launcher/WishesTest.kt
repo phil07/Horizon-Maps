@@ -51,10 +51,10 @@ class WishesTest {
         } finally { Vehicle.lorry = false; Vehicle.adrTunnel = "" }
     }
 
-    @Test fun ownCamerasAreKeptAsWritten() {
-        val l = OwnCameras.parse(OwnCameras.write(listOf(OwnCameras.Cam(LL(50.1, 8.2), 91.4, 5L), OwnCameras.Cam(LL(-1.5, 3.0), null, 6L))))
-        assertEquals(listOf(91.0, null), l.map { it.dir }); assertEquals(listOf(5L, 6L), l.map { it.t }); assertEquals(LL(50.1, 8.2), l[0].pos)
-        assertTrue(OwnCameras.parse("").isEmpty()); assertTrue(OwnCameras.parse("x,y,,1;3").isEmpty())
+    @Test fun olderOwnCamerasMoveToTheNewList() {
+        val l = MyCams.older("50.1,8.2,91,5;-1.5,3.0,,6;x,y,,1;3")
+        assertEquals(listOf(5L, 6L), l.map { it.id }); assertEquals(listOf(91.0, -1.0), l.map { it.dir }); assertEquals(listOf(MyCams.MINE, MyCams.BOTH), l.map { it.side })
+        assertEquals(LL(50.1, 8.2), l[0].pos); assertTrue(MyCams.older("").isEmpty()); assertEquals(l, MyCams.parse(MyCams.write(l)))
     }
 
     @Test fun waypointsBecomeStopsInTheOrderOfTheTrack() {
