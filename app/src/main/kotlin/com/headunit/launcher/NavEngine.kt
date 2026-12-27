@@ -460,8 +460,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Some online service can plan routes and search. */
     val hasOnline: Boolean get() = provider.isNotEmpty()
-    /** TomTom can plan a trip through [stops]: there is a key, and it has the roads there ([TomTomCover]). */
-    private fun onlineRoutes(stops: List<LL>): Boolean = hasOnline && TomTomCover.all(stops)
+    /** TomTom can plan a trip through [stops]: there is a key, and it has the roads there ([TomTomCover]), or its newer service has. */
+    private fun onlineRoutes(stops: List<LL>): Boolean = hasOnline && (TomTomCover.all(stops) || newerRoutes(stops))
+    /** The trip is one for TomTom's newer service: in Japan, with a connection, and it hasn't just failed ([OrbisRoutes]). */
+    private fun newerRoutes(stops: List<LL>): Boolean = hasOnline && OrbisRoutes.serves(apiKey, stops) && online()
     /** A route was asked for with no TomTom key and nothing downloaded: the app offers the box for the key. (Screen state.) */
     var askTomTomKey by mutableStateOf(false)
 
@@ -2077,6 +2079,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // what Android Auto checks before listing the app (Play as installer, the system installer as initiating)
             appendLine("Install record: ${Updater.installRecord(ctx)}")
             if (lastPlanTiming.isNotBlank()) appendLine("Last route planned in: $lastPlanTiming")
+            if (OrbisRoutes.lastError.isNotBlank()) appendLine("TomTom's newer route service (Japan): ${OrbisRoutes.lastError}")
             try { (if (isCar) this@NavEngine else com.headunit.launcher.car.ClusterLink.engine)?.carScreenLine()?.takeIf { it.isNotBlank() }?.let { appendLine("Car screen: $it") } } catch (e: Throwable) { }
             if (limitInfo.isNotBlank()) appendLine("Speed limit last shown: $limitInfo")
             if (limDetails.isNotBlank()) appendLine("Speed limit sources, last asked: $limDetails")
@@ -3654,7 +3657,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     suspend fun findTours(w: TourWish): List<Tour> {
         val start = startFrom?.pos ?: fix?.pos ?: return emptyList()
         syncRoutePrefs(start, start)
-        val online = onlineRoutes(listOf(start)) && online()
+        val online = hasOnline && TomTomCover.has(start) && online()
         if (!online && !canPlan()) return emptyList()
         val asked = System.currentTimeMillis()
         fun one(i: Int, way: Pair<Double, Boolean>): Tour? = try {
@@ -3853,7 +3856,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (to.web.startsWith("gpx:")) return to.pos
         val key = streetKey(to)
         streetFound[key]?.let { return it }
-        if (!to.onStreet && AirportEnds.isAirport(to)) return if (online()) (AirportEnds.terminal(to.pos) ?: to.pos).also { streetFound[key] = it } else to.pos
+        AirportEnds.front(ctx, to)?.let { streetFound[key] = it; return it }
         val street = streetName(to) ?: return to.pos
         val map = StreetEnds.around(ctx, to.pos)
         val own = map?.let { StreetEnds.on(to.pos, street, it.named) }
@@ -3893,7 +3896,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      */
     private fun prefetchStreets(list: List<Place>) {
         streetPrefetch?.cancel()
-        val todo = list.filter { (it.addressKey.isNotEmpty() || !it.onStreet && AirportEnds.isAirport(it)) && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
+        val todo = list.filter { it.addressKey.isNotEmpty() && !it.web.startsWith("gpx:") && !streetFound.containsKey(streetKey(it)) }.take(2)
         if (todo.isEmpty()) return
         streetPrefetch = scope.launch(Dispatchers.IO) {
             delay(700)
@@ -3948,7 +3951,6 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             try {
                 val departMs = if (departInMin > 0) System.currentTimeMillis() + departInMin * 60_000L else 0L
                 var usedOffline = false
-                val airport = !to.onStreet && AirportEnds.isAirport(to)
                 // a house address: the route ends on the street the house is on, not whichever road is nearest the middle of its plot
                 // (3 s at most: the lookup could take 10 s or more when the map server was slow, and the route waited for it. If
                 // it's slow, the route goes to the address as found and the lookup finishes by itself in the background)
@@ -3959,7 +3961,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val lookVia = scope.async(Dispatchers.IO) { stops0.map { v -> if (charge.planned.any { it.n.place.pos == v.pos }) return@map v; val at = try { streetTarget(v) } catch (e: Exception) { v.pos }; if (at == v.pos) v else v.copy(pos = at) } }
                 // (a planned charging stop stays on its charger: the charging plan knows it by its position)
                 // (usually already looked up while the search results showed, or on the device; 2.5 s at most for all of it otherwise)
-                val until = t0 + (if (airport) 7000L else 2500L)
+                val until = t0 + 2500L
                 suspend fun <T> soon(d: kotlinx.coroutines.Deferred<T>): T? = if (d.isCompleted) d.await() else
                     kotlinx.coroutines.withTimeoutOrNull((until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L)) { d.await() }
                 val target = soon(look) ?: to.pos
@@ -3967,6 +3969,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 soon(lookVia)?.let { if (it != stops0 && plan == planGen && via === stops0) via = it }
                 val t1 = android.os.SystemClock.elapsedRealtime()
                 var rs = withContext(Dispatchers.IO) {
+                    // (Japan: TomTom's newer service, with live traffic; when that doesn't work, OpenStreetMap's roads just below)
+                    if (newerRoutes(listOf(from, target) + routeVia())) try { return@withContext fullRoutes(from, target, true, departMs, routeVia(), simple = true) }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { softFail(e) }
                     // no key and not in a downloaded area: the roads this trip needs, from the app's own storage
                     roadRoutes(from, target, routeVia(), -1.0, to.name, !startNow) { plan == planGen }?.let { usedOffline = true; return@withContext it }
                     val haveOffline = OfflineRouter.installed(ctx)
@@ -3996,8 +4001,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
                 // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
                 // when the online routes should have answered and didn't)
-                else if (usedOffline && hasOnline && online() && !onlineRoutes(listOf(from, target) + routeVia())) toast(Lang.t("Route aus OpenStreetMap, ohne Verkehr: TomTom hat hier keine brauchbaren Straßen",
-                    "Route from OpenStreetMap, without traffic: TomTom has no proper roads here"), 6000)
+                else if (usedOffline && hasOnline && online() && !onlineRoutes(listOf(from, target) + routeVia())) toast(Lang.t("Route aus OpenStreetMap, ohne Live-Verkehr: Von TomTom gibt es hier keine brauchbare Route",
+                    "Route from OpenStreetMap, without live traffic: TomTom has no proper route here"), 6000)
                 else if (usedOffline && (hasOnline || !online())) toast(L.t("Offline route: no traffic or live data"), 4000)
                 // (the online route stopped short: say where its end comes from, or that it doesn't get there)
                 else if (rs[0].tail > 0 && !usedOffline) toast(Lang.t("Letztes Stück (${Geo.fmtDist(rs[0].tail, imperial)}) aus OpenStreetMap: TomTom kennt die Straße nicht oder hält sie für gesperrt",
@@ -4033,7 +4038,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
                 turn = null; eta = null; routeFracBase = progressBase.coerceIn(0f, 1f); routeFrac = routeFracBase
                 // (an airport's own point is out on the runway: the pin is at the terminal the route goes to)
-                map.setDest(if (airport) target else to.pos)
+                map.setDest(if (Geo.dist(target, to.pos) > 250.0 && AirportEnds.front(ctx, to) == target) target else to.pos)
                 drawRoutes()
                 following = false
                 previewing = true
@@ -4392,6 +4397,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (Prefer main roads: a reroute asks for the other ways too and keeps to main roads like a new route does; asking for the
         // quickest alone sent you back through the side streets as soon as you missed a turn, #402)
         val alts = prefs.b(PreferenceKeys.PREFER_MAIN_ROADS, false) && viaPts.isEmpty()
+        if (newerRoutes(listOf(from, to) + viaPts)) try { return@withContext mainRoadsFirst(fullRoutes(from, to, alts, 0L, viaPts, hd, true)).take(1) to false }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { softFail(e) }
         roadReroute(from, to, viaPts, hd)?.let { return@withContext it to true }
         val haveOffline = OfflineRouter.installed(ctx)
         if (haveOffline && (!onlineRoutes(listOf(from, to) + viaPts) || !online())) return@withContext offlineRoutes(from, to, viaPts, hd) to true
@@ -9448,7 +9455,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val viaPts = routeVia()
         scope.launch {
             val leave = withContext(Dispatchers.IO) {
-                try { if (onlineRoutes(listOf(from, d.pos)) && online()) TomTomRest.departureFor(apiKey, from, d.pos, viaPts, arriveMs) else null } catch (e: Exception) { null }
+                try { if (hasOnline && TomTomCover.all(listOf(from, d.pos)) && online()) TomTomRest.departureFor(apiKey, from, d.pos, viaPts, arriveMs) else null } catch (e: Exception) { null }
             } ?: (arriveMs - ((r?.time ?: 1800.0) * 1000).toLong() - 5 * 60_000L)
             val p = PlannedTrip(d, arriveMs, leave)
             planned = p
@@ -9483,7 +9490,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (!refreshed && now > p.leaveBy - 35 * 60_000L && hasKey && online()) {
                     refreshed = true
                     val from = fix?.pos
-                    if (from != null && onlineRoutes(listOf(from, p.dest.pos))) {
+                    if (from != null && TomTomCover.all(listOf(from, p.dest.pos))) {
                         val l = withContext(Dispatchers.IO) { try { TomTomRest.departureFor(apiKey, from, p.dest.pos, emptyList(), p.arriveBy) } catch (e: Exception) { null } }
                         if (l != null && planned === p) { planned = PlannedTrip(p.dest, p.arriveBy, l); savePlanned() }
                     }

@@ -39,6 +39,10 @@ internal object TomTomCover {
     /** Whether TomTom can plan a trip through all of [stops]. */
     fun all(stops: List<LL>): Boolean = stops.all { has(it) }
 
+    /** In Japan TomTom's newer route service has the roads and the live traffic ([OrbisRoutes]). */
+    fun japan(p: LL): Boolean = !has(p) && (p.lat in 34.75..45.6 && p.lon in 131.5..146.0 || p.lat in 30.5..34.75 && p.lon in 128.9..146.0 ||
+        p.lat in 32.4..33.5 && p.lon in 128.3..128.9 || p.lat in 24.0..30.5 && p.lon in 122.8..131.5 || p.lat in 24.0..30.5 && p.lon in 140.0..143.0)
+
     // (from Natural Earth's borders, public domain, by tools/tomtom_cover.py: each outline's corners in hundredths of a degree, as steps north and east)
     private const val OUTLINES = "3288 12855 5 10 -1 20 10 1 23 16 3 11 -6 10 24 16 5 31 5 4 6 -16 10 -5 17 3 10 8 1 12 -8 14 -18 5 -11 -6 11 23 2 15 20 13 10 22 1 14 25 -1 19 16 4 38 " +
         "19 23 11 26 30 39 44 53 12 44 -1 18 -7 9 3 55 3 22 9 25 3 43 9 30 -6 20 -17 6 2 31 10 17 22 -4 20 9 13 11 13 20 34 30 15 4 28 -2 26 17 17 54 -5 15 -12 " +
@@ -108,30 +112,4 @@ internal object TomTomCover {
         "-67 13 -167 | 7822 2008 -10 -77 -85 -92 -12 -60 -74 -56 -13 -57 74 -255 92 -72 23 -98 -24 -46 25 -94 36 -59 39 -16 27 41 57 -29 31 31 2 392 -38 91 62 " +
         "65 -16 145 47 58 -13 75 26 77 -39 240 28 20 10 67 -27 62 16 70 -20 259 -49 59 -34 -17 -52 -164 -22 -172 20 -259 -57 112 -4 93 -31 33 -28 142 -41 -14 " +
         "-37 -145 -14 -105 24 -38 -3 -132 36 -26 31 22 | 7835 2668 27 -52 41 8 -17 102 -38 -5 | 7411 1931 14 -70 42 -5 5 88 -33 13"
-}
-
-/**
- * Where a trip to an airport should end. Its place in the map is its middle, on the runway as often as not, and the nearest road to that
- * can be on the far side of the airfield: the route goes to the terminal instead.
- */
-internal object AirportEnds {
-    private val word = Regex("airport|flughafen|aéroport|aeroport|aeropuerto|aeroporto|luchthaven|lufthavn|flygplats|lentoasema|lotnisko|letiště|letisko|repülőtér|havalimanı|havaalanı|аэропорт|аеропорт|αεροδρ|空港|机场|機場|공항",
-        RegexOption.IGNORE_CASE)
-    // (a hotel or a street called after the airport is where it says)
-    private val other = Regex("hotel|parking|parkplatz|parkhaus|straße|strasse|street|road|avenue|station|bahnhof|terminal|ホテル|駐車|駅", RegexOption.IGNORE_CASE)
-
-    fun isAirport(p: Place): Boolean = word.containsMatchIn(p.name) && !other.containsMatchIn(p.name)
-
-    /** The terminal to go to from [terminals], or null when [at] is already as good as at one (or there is none). */
-    fun pick(at: LL, terminals: List<LL>): LL? = terminals.minByOrNull { Geo.dist(it, at) }?.takeIf { Geo.dist(it, at) > NEAR }
-    private const val NEAR = 400.0
-
-    /** The terminal of the airport at [at], from OpenStreetMap; null: stay with [at]. Network work. */
-    fun terminal(at: LL): LL? {
-        val els = Overpass.run("[out:json][timeout:8];nwr(around:4000,${at.lat},${at.lon})[\"aeroway\"=\"terminal\"];out center 30;", 3000, 6000, 2)
-        return pick(at, (0 until els.length()).mapNotNull { i ->
-            val e = els.optJSONObject(i) ?: return@mapNotNull null
-            if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon")) else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) }
-        })
-    }
 }

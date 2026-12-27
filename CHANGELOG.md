@@ -1,10 +1,12 @@
 ## Unreleased
 
+### New
+- Japan: Mit TomTom-Schlüssel plant die App dort jetzt über TomToms neueren Dienst, mit Live-Verkehr und Straßennamen in lateinischer Schrift, soweit vorhanden. Klappt das mit deinem Schlüssel nicht, plant sie wie bisher auf den Straßen von OpenStreetMap.
+  EN: Japan: with a TomTom key, trips there are now planned with TomTom's newer service, with live traffic and road names in Latin letters where there are any. If that doesn't work with your key, they are planned on OpenStreetMap's roads as before.
+
 ### Fixed
-- In Ländern, die TomTom nicht unterstützt (Japan, China, Nord- und Südkorea, palästinensische Gebiete, Westsahara und Spitzbergen), konnten Routen mit TomTom-Schlüssel quer über Häuser verlaufen und weit vor dem Ziel enden. Sie werden jetzt auf den Straßen von OpenStreetMap geplant, auch zu Fuß und mit dem Rad, ohne Live-Verkehr.
-  EN: In countries TomTom doesn't cover (Japan, China, North and South Korea, the Palestinian territories, Western Sahara and Svalbard), routes with a TomTom key could run across houses and end far from the destination. They are now planned on OpenStreetMap's roads, on foot and by bike too, without live traffic.
-- Routen zu einem Flughafen enden jetzt am Terminal statt an der Straße, die der Landebahn am nächsten liegt.
-  EN: Routes to an airport now end at the terminal instead of the road nearest to the runway.
+- Routen zu einem Flughafen führen jetzt zuverlässig zur Straße vor dem Terminal, beim Parkplatz und Eingang. Bisher konnten sie auf der falschen Seite der Landebahn enden. Das geht für über 3400 Flughäfen und auch ohne Empfang.
+  EN: Routes to an airport now reliably go to the road in front of the terminal, by the car park and entrance. They could end on the wrong side of the runway before. This works for more than 3,400 airports, also with no signal.
 
 ## 1.0.246 — 2026-10-28
 

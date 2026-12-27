@@ -21,12 +21,22 @@ class TomTomCoverTest {
         assertFalse(TomTomCover.all(listOf(LL(25.03, 121.57), LL(26.21, 127.68)))); assertTrue(TomTomCover.all(emptyList()))
     }
 
+    @Test fun whereTheNewerServiceHas() {
+        for ((n, p) in mapOf("Kushiro" to LL(42.99, 144.38), "Tokyo" to LL(35.68, 139.77), "Fukuoka" to LL(33.59, 130.40), "Tsushima" to LL(34.20, 129.29), "Goto" to LL(32.70, 128.84), "Naha" to LL(26.21, 127.68), "Nemuro" to LL(43.33, 145.58)))
+            assertTrue(n, TomTomCover.japan(p))
+        for ((n, p) in mapOf("Busan" to LL(35.18, 129.08), "Pohang" to LL(36.02, 129.36), "Ulleung" to LL(37.48, 130.90), "Seoul" to LL(37.57, 126.98), "Vladivostok" to LL(43.12, 131.89), "Beijing" to LL(39.91, 116.40), "Ulm" to LL(48.40, 9.99)))
+            assertFalse(n, TomTomCover.japan(p))
+    }
+
     @Test fun theTerminalNotTheRunway() {
-        fun p(n: String) = Place(n, "", LL(43.0410, 144.1930))
-        for (n in listOf("Kushiro Airport", "釧路空港", "Flughafen München", "Aéroport de Nice")) assertTrue(n, AirportEnds.isAirport(p(n)))
-        for (n in listOf("Airport Hotel", "Flughafenstraße 3", "Terminal 2, Flughafen München", "Kushiro Station", "Flughafen Parkplatz P1")) assertFalse(n, AirportEnds.isAirport(p(n)))
-        val at = LL(43.0410, 144.1930); val terminal = LL(43.0451614, 144.1961671)
-        assertEquals(terminal, AirportEnds.pick(at, listOf(LL(43.07, 144.21), terminal)))
-        assertNull("already there", AirportEnds.pick(LL(43.0445, 144.1955), listOf(terminal))); assertNull(AirportEnds.pick(at, emptyList()))
+        val all = java.io.File("src/main/assets/airports.txt").useLines { AirportEnds.parse(it) }
+        assertTrue(all.size > 3000)
+        fun p(n: String, at: LL = LL(43.0410, 144.1930)) = Place(n, "", at)
+        // Kushiro: the road before the terminal, by the car park
+        for (n in listOf("Kushiro Airport", "釧路空港", "Kushiro")) { val f = AirportEnds.front(p(n), all)!!; assertEquals(n, 0.0, Geo.dist(f, LL(43.0458, 144.1966)), 30.0) }
+        assertNull("at the terminal already", AirportEnds.front(p("Kushiro Airport", LL(43.0453, 144.1964)), all))
+        for (n in listOf("Airport Hotel", "Flughafenstraße 3", "Flughafen Parkplatz P1")) assertNull(n, AirportEnds.front(p(n), all))
+        assertNull("a farm by the airfield", AirportEnds.front(p("Suzuki", LL(43.0360, 144.1890)), all))
+        assertNull("no airport there", AirportEnds.front(p("Airport Café", LL(48.40, 9.99)), all))
     }
 }

@@ -567,7 +567,9 @@ object TomTomRest {
     }
 
     fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false): List<Route> {
-        if (!TomTomCover.all(listOf(from, to) + via)) throw IOException("TomTom has no roads there")
+        val stops = listOf(from, to) + via
+        if (OrbisRoutes.serves(key, stops)) return newer(key, from, to, alternatives, departAtMs, via, headingDeg, quick)
+        if (!TomTomCover.all(stops)) throw IOException("TomTom has no roads there")
         val rects = avoidRects
         avoidDropped = false
         departApplied = false
@@ -593,6 +595,24 @@ object TomTomRest {
             avoidDropped = rects.isNotEmpty()
             r
         }
+    }
+
+    /** The same from TomTom's newer service ([OrbisRoutes]). When that doesn't work it is left alone for a while, and this throws. */
+    private fun newer(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> {
+        avoidDropped = false; departApplied = false
+        val at = if (departAtMs > 0) java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(departAtMs)) else ""
+        val lang = if (L.lang == "ja") "ja-JP" else "en-GB"
+        fun ask(off: List<String>, others: Int): List<Route> {
+            val answer = Http.text(OrbisRoutes.URL, "POST", OrbisRoutes.body(from, to, via, others, at, headingDeg, off, avoidRects, routeType), "application/json",
+                mapOf("TomTom-Api-Key" to key, "Attributes" to "routes", "Attributes-Exclude" to "routes.instructions.message", "Accept-Language" to lang),
+                connectMs = if (quick) 8000 else 15000, readMs = if (quick) 12000 else 25000, what = "TomTom", errors = { code, text -> httpError(code, text) })
+            val arr = JSONObject(answer).optJSONArray("routes") ?: JSONArray()
+            return (0 until arr.length()).map { parse(OrbisRoutes.older(arr.getJSONObject(it))) }.onEach { OrbisRoutes.check(it, from, to); it.vignette = null }
+        }
+        val got = try { ask(avoid, if (alternatives) 2 else 0).ifEmpty { throw IOException("no route") }.also { OrbisRoutes.worked() } }
+            catch (e: Exception) { OrbisRoutes.failed(key, e); throw if (e is IOException) e else IOException("unreadable answer", e) }
+        departApplied = at.isNotEmpty()
+        return withNoToll(got, !quick) { ask(avoid + "tollRoads", 0) }
     }
 
     /**
@@ -980,7 +1000,7 @@ object TomTomRest {
         if (o.has("longitude")) o.getDouble("longitude") else if (o.has("lon")) o.getDouble("lon") else o.getDouble("lng"),
     )
 
-    private fun parse(r: JSONObject): Route {
+    internal fun parse(r: JSONObject): Route {
         val pts = ArrayList<LL>()
         val legs = r.optJSONArray("legs") ?: JSONArray()
         for (i in 0 until legs.length()) {
