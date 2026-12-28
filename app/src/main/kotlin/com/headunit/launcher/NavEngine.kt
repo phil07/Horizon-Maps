@@ -7686,8 +7686,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
-    /** The answer to "Share your reports with other drivers?" (also the switch in Settings). */
-    fun setShareReports(yes: Boolean) {
+    /** The answer to "Share your reports with other drivers?" (also the switch in Settings); [partner]: with Pusula Maps as well. */
+    fun setShareReports(yes: Boolean, partner: Boolean? = null) {
+        if (partner != null) prefs.put(PreferenceKeys.SHARED_PARTNER, if (partner) "yes" else "no")
         prefs.put(PreferenceKeys.SHARED_SEND, if (yes) "yes" else "no")
         askShare = false
         val w = shareWaiting; shareWaiting = null

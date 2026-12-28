@@ -96,7 +96,6 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### ↔️ What only the original has
 - **Horizon Maps Plus,** the paid subscription in its Google Play version, which brings online routes and traffic with no key of your own
-- **Sharing your reports with Pusula Maps,** another navigation app (switched off in the original too for now). Pusula's reports, once the original's server sends them, are marked as such
 - **Its test of its own live traffic,** worked out from buses and motorway signs around Southampton
 
 Everything else new in the original is brought over regularly.
@@ -186,7 +185,6 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### ↔️ Was nur das Original hat
 - **Horizon Maps Plus,** das kostenpflichtige Abo der Google-Play-Version, das Online-Routen und Verkehr ohne eigenen Schlüssel bringt
-- **Deine Meldungen mit Pusula Maps teilen,** einer anderen Navi-App (auch im Original noch ausgeschaltet). Meldungen von Pusula sind gekennzeichnet, sobald der Server des Originals sie schickt
 - **Den Test eines eigenen Live-Verkehrs,** berechnet aus Bussen und Autobahnschildern rund um Southampton
 
 Alles andere Neue aus dem Original wird regelmäßig übernommen.

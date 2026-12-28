@@ -1,12 +1,8 @@
 ## Unreleased
 
 ### New
-- Vollbild am Handy: Quer gehalten können Karten und Knöpfe jetzt bis an den Rand rücken. Schalte dafür in den Einstellungen unter Bildschirm „Im Querformat die Kamera freihalten“ aus.
-  EN: Full screen on a phone: held sideways, the cards and buttons can go right to the edge. Turn off Settings › Screen & theme › Keep clear of the camera when sideways.
-
-### Improved
-- Meldungen anderer Fahrer: Beim Antippen steht jetzt „Von Horizon“, damit klar ist, aus welcher App sie kommen.
-  EN: Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from.
+- Meldungen auch mit Pusula Maps teilen: Sobald der Austausch mit dieser Navi-App startet, fragt die App dich einmal im Stand, ob auch deren Fahrer deine Meldungen sehen dürfen. Ohne dein Ja wird nichts dorthin weitergegeben. Bis dahin ändert sich nichts.
+  EN: Share reports with Pusula Maps too: once the swap with this navigation app starts, the app asks you once, while parked, whether its drivers may see your reports as well. Nothing is passed on there without your yes. Until then nothing changes.
 
 ## 1.0.246 — 2026-10-28
 

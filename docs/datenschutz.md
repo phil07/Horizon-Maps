@@ -1,6 +1,6 @@
 # Datenschutzerklärung für Horizon Nav
 
-Stand: 25. Dezember 2026
+Stand: 28. Dezember 2026
 
 
 ## Verantwortlicher
@@ -134,6 +134,7 @@ Der Meldungs-Server wird vom Entwickler des Originalprojekts betrieben, nicht vo
 
 - **Meldungen anderer sehen (Standard: an):** Die App fragt den Server nach dem Gebiet, das die Karte zeigt, und nach der Strecke vor dir, in einem groben Raster von etwa 10 km.
 - **Eigene Meldungen teilen (nur wenn du zustimmst):** Gesendet werden Art, Ort, Fahrtrichtung und eine zufällige Kennung, die auf deinem Gerät erzeugt wird. Mit derselben Kennung werden Antworten wie „Noch da“ oder „Weg“ gesendet. In den Einstellungen kannst du eine neue Kennung erzeugen. Der Server speichert sie nur verschlüsselt in einer Form, die täglich wechselt.
+- **Weitergabe an Pusula Maps (nur wenn du extra zustimmst):** Das Originalprojekt plant, Meldungen mit Pusula Maps auszutauschen, einer anderen Navi-App eines anderen Entwicklers. Solange sein Server das nicht einschaltet, wird nichts weitergegeben und die App fragt nicht danach. Danach gehen nur Meldungen an Pusula Maps, für die du zugestimmt hast: Art, Ort, Fahrtrichtung (falls bekannt), Zeitpunkt, Ablaufzeit, wie viele Fahrer „Noch da“ oder „Weg“ gemeldet haben, und eine Nummer nur für diese Meldung. Nicht weitergegeben werden deine zufällige Kennung, Name, E-Mail, IP-Adresse, Route und Geschwindigkeit. Ausschalten kannst du es jederzeit unter Einstellungen > Warnungen > Meldungen anderer Fahrer; das gilt für alle Meldungen danach. Meldungen von Pusula-Fahrern können auch auf deiner Karte erscheinen. Die App selbst verbindet sich nie mit Pusula Maps, nur die beiden Server tauschen sich aus.
 - **Löschung:** Meldungen werden gelöscht, wenn sie ablaufen (je nach Art nach unter einer Stunde bis zu einigen Tagen), Antworten nach 15 Tagen.
 
 Sehen und Teilen schaltest du unter Einstellungen > Warnungen ab. Sind beide aus, baut die App dafür keine Verbindung zum Server auf.
