@@ -8206,7 +8206,23 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             startFrom = p
             onPosition(Fix(p.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
         }
-        if (previewing) dest?.let { startRoute(it, departMin, keepVia = true) }
+        if (previewing) dest?.let { holdMode(); startRoute(it, departMin, keepVia = true) }
+    }
+
+    /** Another destination picked on the route choice: same start, stops and leaving time, and the routes are worked out again. */
+    fun planTo(p: Place) {
+        if (!previewing || dest?.let { Geo.dist(it.pos, p.pos) < 1.0 } == true) return
+        holdMode()
+        stopTrackDrive()
+        // (a stop you now end at is no longer a stop on the way)
+        via = via.filter { Geo.dist(it.pos, p.pos) > 60.0 }
+        startRoute(p, departMin, keepVia = true)
+    }
+
+    /** The walk or cycle route on the choice goes between the old places: back to Drive, waiting for a tap. So do charging stops: planned afresh. */
+    private fun holdMode() {
+        if (tripMode != "drive") { resetTripMode(); voiceHold = true }
+        val own = charge.ownStops(); charge.reset(); via = own
     }
 
     fun hereStartFrom() {
@@ -10161,8 +10177,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         // finding things
         val kind = when {
-            has("fuel", "petrol", "diesel", "filling station", "gas station") -> "fuel"
-            has("charg") -> "charging"; has("toilet", "loo", "bathroom") -> "toilets"; has("coffee", "cafe", "café") -> "coffee"
+            has("fuel", "petrol", "diesel", "filling station", "gas station", "find gas", "need gas", "nearest gas", "cheap gas", "cheapest gas") -> "fuel"
+            has("charg") -> "charging"; has("toilet", "loo", "bathroom", "restroom") -> "toilets"; has("coffee", "cafe", "café") -> "coffee"
             has("food", "eat", "restaurant", "hungry") -> "food"; has("services", "rest stop", "rest area") -> "services"
             has("parking", "car park", "somewhere to park") -> "parking"; else -> null
         }
@@ -10176,7 +10192,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         // route preferences
         if (has("avoid toll")) { prefs.put(PreferenceKeys.AVOID_TOLL, true); say("Avoiding toll roads"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
-        if (has("avoid motorway")) { prefs.put(PreferenceKeys.AVOID_MOTORWAY, true); say("Avoiding motorways"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
+        if (has("avoid motorway", "avoid highway", "avoid freeway", "avoid the motorway", "avoid the highway", "avoid the freeway")) { prefs.put(PreferenceKeys.AVOID_MOTORWAY, true); say("Avoiding motorways"); dest?.let { startRoute(it, departMin, true, startNow = route != null && !previewing) }; return "" }
         if (has("avoid this road", "avoid the road")) { if (route != null) { say("Looking for a way round"); avoidRoadAhead() } else say("There's no route to change"); return "" }
         // trip info
         if (has("eta", "arrive", "how long", "how far", "time left", "when will i")) {

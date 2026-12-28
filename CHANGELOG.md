@@ -1,18 +1,18 @@
 ## Unreleased
 
 ### New
-- Route planen: Startest du die Planung von einer anderen Adresse aus, wählst du jetzt Tag und Uhrzeit und wirst zur Abfahrt erinnert, auch wenn die App geschlossen ist. Du kannst beliebig viele Fahrten planen oder eine Route ohne Zeit speichern. Mit Demo-Route kannst du sie vorher abspielen.
-  EN: Schedule a route: when you plan from another address, you can now pick a day and time and are reminded when it's time to leave, even with the app closed. Plan as many trips as you like, or save one without a time. Demo route plays it through first.
+- Ziel bei der Routenauswahl ändern: Tippe auf das Ziel und wähle eine andere Adresse oder einen gespeicherten Ort. Start, Zwischenstopps und Abfahrtszeit bleiben, Ladestopps werden neu geplant.
+  EN: Change the destination while choosing a route: tap it to pick another address or saved place. Your start, stops and leaving time stay, and charging stops are planned again.
+- Amerikanisches Englisch: „English (US)“ unter Einstellungen › Allgemein › Sprache, auf dem Bildschirm und in den Ansagen.
+  EN: American English: pick English (US) in Settings › General › Language for traffic circle, highway, gas and more, on screen and in the voice. Phones set to US English in the US get it by themselves.
 
 ### Improved
-- Ankunft um: Tag und Uhrzeit wählst du jetzt durch Wischen, und mehrere Fahrten können gleichzeitig geplant sein. Die nächste steht direkt unter der Suchleiste.
-  EN: Arrive by: pick the day and time by swiping, and plan several trips at once. The next one shows right under the search bar.
+- Die Suche in den Einstellungen findet auch amerikanische Wörter wie „highway“.
+  EN: Settings search finds settings by their American names too, and you can say "avoid highways".
 
 ### Fixed
-- Routenlinie: Der gefahrene Teil ist von Anfang an grau, und an den weißen Abbiegepfeilen blitzt in Kurven kein Blau mehr hervor.
-  EN: Route line: the part you've driven is grey from its very start, and no blue shows inside the bend of the white turn arrows.
-- Android Auto: Die Frage zum Teilen deiner Meldungen wird auf kleinen Displays nicht mehr von der Ankunftskarte verdeckt.
-  EN: Android Auto: on small screens the arrival card no longer covers the question about sharing your reports.
+- Route planen: Das Fenster springt nicht mehr, während du die Uhrzeit drehst.
+  EN: Scheduling a route: the panel no longer jumps while you spin the time.
 
 ## 1.0.246 — 2026-10-28
 

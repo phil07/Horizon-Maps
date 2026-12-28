@@ -24,7 +24,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 The things most people look for first.
 
 **Language**
-- **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. **Missing your language?** asks for it on GitHub.
+- **Language**: the whole app, directions and Android Auto. *Phone's language* uses English when the phone's isn't one of these. English comes as *English (UK)* and *English (US)*; a US English phone in the US gets the American one by itself. **Missing your language?** asks for it on GitHub.
 
 **Units**
 - **Distance and speed** (miles or km), **Clock** (12 / 24-hour, or follow the device), **Temperature**.
