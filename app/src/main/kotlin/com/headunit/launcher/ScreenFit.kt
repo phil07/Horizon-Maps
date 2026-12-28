@@ -310,6 +310,18 @@ internal object ScreenFit {
     }
 
     /**
+     * Whether the free part of a car screen [width] wide shrank because Android Auto's own buttons came up: from [oldTop]/[oldRight] to
+     * [top]/[right], in pixels. Much more than their column gone on the right is its music or phone panel sliding in instead, which was
+     * taken for the buttons, so the speed sat well in from the panel for a while each time (original's #767). Half the screen gone is
+     * split screen, which is laid out afresh and may well bring the buttons up.
+     */
+    fun buttonsCameUp(width: Int, oldTop: Int, oldRight: Int, top: Int, right: Int, aaPx: Float): Boolean {
+        if (top > oldTop + 8) return true
+        val lost = oldRight - right
+        return lost > 8 && !(aaPx > 0f && lost > AA_BUTTONS * 1.35f * aaPx && lost < width * 0.4f)
+    }
+
+    /**
      * How far from the top the cards start on a tall car screen, in pixels, given the top of the free part it reports ([top]). Android Auto keeps
      * a row free for its buttons and often goes on doing so after they have hidden: then ([up] false) the cards move up into it.
      */

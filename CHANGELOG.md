@@ -1,8 +1,8 @@
 ## Unreleased
 
-### New
-- Meldungen auch mit Pusula Maps teilen: Sobald der Austausch mit dieser Navi-App startet, fragt die App dich einmal im Stand, ob auch deren Fahrer deine Meldungen sehen dürfen. Ohne dein Ja wird nichts dorthin weitergegeben. Bis dahin ändert sich nichts.
-  EN: Share reports with Pusula Maps too: once the swap with this navigation app starts, the app asks you once, while parked, whether its drivers may see your reports as well. Nothing is passed on there without your yes. Until then nothing changes.
+### Fixed
+- Android Auto: Blendet sich rechts das Musik- oder Telefonfenster ein, bleibt die Tempoanzeige direkt daneben. Bisher rückte sie jedes Mal für einige Sekunden zu weit in die Karte.
+  EN: Android Auto: when the music or phone panel slides in on the right, the speed stays right beside it. It used to sit too far into the map for a few seconds each time.
 
 ## 1.0.246 — 2026-10-28
 

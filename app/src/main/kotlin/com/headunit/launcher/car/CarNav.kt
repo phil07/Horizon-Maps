@@ -716,7 +716,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         // (less of the map free at the top or on the right: Android Auto's buttons came up, with or without a touch)
-        lastVisible?.let { if (visibleArea.top > it.top + 8 || visibleArea.right < it.right - 8) com.headunit.launcher.ui.CarButtons.cameUp() }
+        lastVisible?.let { if (com.headunit.launcher.ScreenFit.buttonsCameUp(width, it.top, it.right, visibleArea.top, visibleArea.right, currentDpi / 160f)) com.headunit.launcher.ui.CarButtons.cameUp() }
         lastVisible = Rect(visibleArea)
         // (in the log, for working out layouts on a head unit or the Desktop Head Unit)
         android.util.Log.i("CarNav", "visible area ${visibleArea.toShortString()} of ${width}x$height at $currentDpi dpi")
