@@ -1737,6 +1737,7 @@ private fun ScreenSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Full screen"), PreferenceKeys.FULLSCREEN, true, L.t("Hides the status and navigation bars. Turn off if your head unit has its own bar (climate, home button) that the map covers"))
         if (prefs.b(PreferenceKeys.FULLSCREEN, true)) SToggle(prefs, Lang.t("Statusleiste über der Karte", "Status bar over the map"), PreferenceKeys.STATUS_BAR, false,
             Lang.t("Uhr, Akku und Empfang bleiben im Vollbild sichtbar, durchsichtig über der Karte", "The clock, battery and signal stay in full screen, see-through over the map"))
+        SToggle(prefs, L.t("Keep clear of the camera when sideways"), PreferenceKeys.KEEP_CAMERA, true, L.t("Turn off to let the buttons and cards use the edge where the camera is. It may cover part of one"))
         SToggle(prefs, L.t("Keep the screen on"), "keepon", true)
         SToggle(prefs, L.t("Keep the screen on without a route"), PreferenceKeys.KEEPON_NOROUTE, false, L.t("On a phone the screen stays on only while you navigate. Turn this on to keep it on while you just watch the map and traffic. Uses more battery"))
     }

@@ -1,12 +1,12 @@
 ## Unreleased
 
-### Improved
-- Kompass: Die Karte dreht jetzt genauso schnell nach Norden wie in deine Blickrichtung, und zwar sofort beim Antippen.
-  EN: Compass: the map now turns to north as quickly as it turns the way you face, and starts the moment you tap.
+### New
+- Vollbild am Handy: Quer gehalten können Karten und Knöpfe jetzt bis an den Rand rücken. Schalte dafür in den Einstellungen unter Bildschirm „Im Querformat die Kamera freihalten“ aus.
+  EN: Full screen on a phone: held sideways, the cards and buttons can go right to the edge. Turn off Settings › Screen & theme › Keep clear of the camera when sideways.
 
-### Fixed
-- Kompass: Beim Antippen zucken Karte und Nadel nicht mehr kurz.
-  EN: Compass: the map and the needle no longer twitch when you tap it.
+### Improved
+- Meldungen anderer Fahrer: Beim Antippen steht jetzt „Von Horizon“, damit klar ist, aus welcher App sie kommen.
+  EN: Other drivers' reports: tap one on the map and it now says "From Horizon", so it's clear which app it came from.
 
 ## 1.0.246 — 2026-10-28
 

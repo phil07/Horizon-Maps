@@ -364,6 +364,7 @@ The things most people look for first.
 
 **Screen**
 - **Full screen**: hides the status and navigation bars. Turn off if your head unit's own bar (climate, home button) gets covered.
+- **Keep clear of the camera when sideways**: on by default. Off lets the buttons and cards over the map use the edge where the camera is, so it may cover part of one.
 - **Brightness**: how bright the screen is, like the phone's own slider. 100% leaves it to the system.
 - **Dim the screen at night**: half as bright at night. With Brightness at 100% and auto-brightness on, it's left to the phone.
 - **Keep the screen on**, and **Keep the screen on without a route** (on a phone it otherwise stays on only while you navigate).

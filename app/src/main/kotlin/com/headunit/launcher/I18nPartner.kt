@@ -1,8 +1,11 @@
 package com.headunit.launcher
 
-/** Where a report comes from when another app's drivers made it (Pusula Maps, through the report server). */
+/** Which app a report comes from: Horizon, or Pusula Maps (through the report server). */
 internal object I18nPartner {
-    fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { listOf("From Pusula Maps · {0}" to it) }.orEmpty()
+    fun rows(code: String): List<Pair<String, String>> = WORDS[code]?.let { listOf("From Pusula Maps · {0}" to it, "From Horizon · {0}" to fromUs(code, it)) }.orEmpty()
+
+    /** Our own drivers' reports, worded just as the other app's are. */
+    private fun fromUs(code: String, theirs: String): String = if (code == "fr" || code == "ca") "D'Horizon · {0}" else theirs.replace("Pusula Maps", "Horizon")
 
     private val WORDS = mapOf(
         "nl" to "Van Pusula Maps · {0}",

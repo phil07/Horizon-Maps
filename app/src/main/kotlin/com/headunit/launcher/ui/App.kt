@@ -22,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.statusBars
@@ -364,6 +366,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // own in its place when asked to, see PassengerMap; the cards and buttons stay)
                 val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
                 val covered = settings && !PipUi.on
+                androidx.compose.runtime.SideEffect { CameraStrip.used = CameraStrip.wanted(prefs.b(PreferenceKeys.KEEP_CAMERA, true), overMap = setupDone && !settings) }
                 val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
                     !(settings && MapLibreTest.open) && MapLibreTest.previews == 0
                 androidx.compose.runtime.SideEffect { engine.mapCovered = covered && mapOpen }
@@ -553,6 +556,15 @@ internal object NotchUi { var reach by androidx.compose.runtime.mutableStateOf(f
 /** Set by MainActivity while the status bar is kept over a full-screen map (Settings › Screen, original #686). */
 internal object StatusBarUi { var over by androidx.compose.runtime.mutableStateOf(false) }
 
+/**
+ * Set by [App] while the cards and buttons use the camera's strip at the side too: Settings › "Keep clear of the camera when sideways"
+ * switched off, and only over the map. A page to read (settings, the first set-up) stays clear of it.
+ */
+internal object CameraStrip {
+    var used by androidx.compose.runtime.mutableStateOf(false)
+    fun wanted(keep: Boolean, overMap: Boolean): Boolean = !keep && overMap
+}
+
 /** What the cards keep clear of in full screen, and the map runs on under: the camera notch, and the status bar when it is kept. */
 @Composable
 private fun clearInsets(): WindowInsets = if (StatusBarUi.over) notchInsets().union(WindowInsets.statusBars) else notchInsets()
@@ -573,8 +585,11 @@ internal fun StatusBarInk(dark: Boolean) {
  * by itself, and the last gap from full screen would stay (a second black strip when Full screen was switched off).
  */
 @Composable
-private fun notchInsets(): WindowInsets =
-    if (android.os.Build.VERSION.SDK_INT >= 35 || NotchUi.reach) WindowInsets.displayCutout else WindowInsets(0, 0, 0, 0)
+private fun notchInsets(): WindowInsets {
+    if (android.os.Build.VERSION.SDK_INT < 35 && !NotchUi.reach) return WindowInsets(0, 0, 0, 0)
+    // (a notch at the side is used then; one at the top stays clear, or it would hide the turn)
+    return if (CameraStrip.used) WindowInsets.displayCutout.only(WindowInsetsSides.Vertical) else WindowInsets.displayCutout
+}
 
 /**
  * Lets the map run under the camera notch in full screen: the screen's contents are kept clear of the notch, and this stretches the
