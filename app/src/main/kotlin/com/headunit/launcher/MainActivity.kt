@@ -347,6 +347,17 @@ class MainActivity : ComponentActivity() {
         }
         // "mute", "report an accident", "avoid tolls" said to Gemini or Google Assistant: for the car's screen when it's connected
         if (i?.data?.scheme == VoiceActions.SCHEME) { i.dataString?.let { VoiceActions.run(RouteSync.car() ?: engine, it) }; return }
+        // the reminder of a scheduled trip, tapped: its route
+        if (i?.action == PlannedReminder.ACTION_OPEN) {
+            engine.plannedOpening = true
+            lifecycleScope.launch {
+                var n = 0
+                while (engine.fix == null && n < 20) { kotlinx.coroutines.delay(500); n++ }
+                if (engine.route == null || engine.previewing) engine.startPlanned()
+                engine.plannedOpening = false
+            }
+            return
+        }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true

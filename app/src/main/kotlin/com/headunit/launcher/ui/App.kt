@@ -374,6 +374,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                     MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
                 }
+                if (setupDone && !carOn) PlannedAsk(engine)
                 if (!setupDone) {
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {

@@ -33,7 +33,7 @@ import com.headunit.launcher.SharedReportSync
 @Composable
 internal fun ShareReportsCard(engine: NavEngine, car: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(24.dp)
-    Column(modifier.widthIn(max = 600.dp).clip(shape).background(Color(0xFF121922)).border(1.dp, Color(0xFF2A3440), shape)
+    Column(modifier.widthIn(max = 600.dp).then(if (car) Modifier.carTap(CarTaps.ASK_CARD) { } else Modifier).clip(shape).background(Color(0xFF121922)).border(1.dp, Color(0xFF2A3440), shape)
         .padding(horizontal = if (car) 20.dp else 28.dp, vertical = if (car) 18.dp else 26.dp), verticalArrangement = Arrangement.spacedBy(if (car) 10.dp else 14.dp)) {
         Text(L.t("Share your reports with other drivers?"), color = Color.White, fontSize = if (car) 20.sp else 26.sp, fontWeight = FontWeight.Bold, lineHeight = if (car) 25.sp else 31.sp)
         Text(L.t("Your report would show on other Horizon drivers' maps, and theirs on yours."), color = Color(0xFFC9D3DE), fontSize = if (car) 15.sp else 17.sp, lineHeight = if (car) 20.sp else 24.sp)
@@ -45,7 +45,7 @@ internal fun ShareReportsCard(engine: NavEngine, car: Boolean, modifier: Modifie
                 val tap: () -> Unit = { engine.setShareReports(yes) }
                 Box(Modifier.weight(1f).height(if (car) 56.dp else 64.dp).clip(bs).background(if (yes) Color(0xFF4DA3FF) else Color(0xFF243140))
                     .then(if (yes) Modifier else Modifier.border(1.5.dp, Color(0xFF5B6B7C), bs))
-                    .then(if (car) Modifier.carTap(if (yes) "share-yes" else "share-no") { tap() } else Modifier.clickable(onClick = tap)),
+                    .then(if (car) Modifier.carTap(if (yes) "ask-yes" else "ask-no") { tap() } else Modifier.clickable(onClick = tap)),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
                     Text(L.t(if (yes) "Share" else "Keep on this unit"), color = if (yes) Color(0xFF06121F) else Color.White,
                         fontSize = if (car) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

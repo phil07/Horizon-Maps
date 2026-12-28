@@ -76,6 +76,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth
 - **A map for your passenger:** the phone can show its own map while Android Auto shows one too
 - **Car parks with free spaces** on the map (Germany and nearby cities, Luxembourg, Ghent and South Tyrol), and a parking timer that reminds you in time for the walk back
+- **The reminder of a planned trip survives a restart** of the phone
 - **Park and ride:** car parks outside the town on your way in, with the bus or train from there and when you arrive
 - **Street photo and reviews of a place** from open sources (Panoramax, Mangrove), where there are any
 - **Windscreen display:** the next turn, speed and limit mirrored, for the phone lying under the windscreen at night
@@ -95,6 +96,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### ↔️ What only the original has
 - **Horizon Maps Plus,** the paid subscription in its Google Play version, which brings online routes and traffic with no key of your own
+- **Sharing your reports with Pusula Maps,** another navigation app (switched off in the original too for now). Pusula's reports, once the original's server sends them, are marked as such
 - **Its test of its own live traffic,** worked out from buses and motorway signs around Southampton
 
 Everything else new in the original is brought over regularly.
@@ -164,6 +166,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos
 - **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte, Luxemburg, Gent und Südtirol) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
+- **Die Erinnerung an eine geplante Fahrt übersteht einen Neustart** des Handys
 - **Park+Ride:** Parkplätze vor der Stadt auf deinem Weg, mit Bus oder Bahn ab dort und deiner Ankunftszeit
 - **Straßenfoto und Bewertungen zu einem Ort** aus offenen Quellen (Panoramax, Mangrove), sofern es dort welche gibt
 - **Anzeige für die Windschutzscheibe:** nächste Abbiegung, Tempo und Limit gespiegelt, wenn das Handy nachts unter der Scheibe liegt
@@ -183,6 +186,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### ↔️ Was nur das Original hat
 - **Horizon Maps Plus,** das kostenpflichtige Abo der Google-Play-Version, das Online-Routen und Verkehr ohne eigenen Schlüssel bringt
+- **Deine Meldungen mit Pusula Maps teilen,** einer anderen Navi-App (auch im Original noch ausgeschaltet). Meldungen von Pusula sind gekennzeichnet, sobald der Server des Originals sie schickt
 - **Den Test eines eigenen Live-Verkehrs,** berechnet aus Bussen und Autobahnschildern rund um Southampton
 
 Alles andere Neue aus dem Original wird regelmäßig übernommen.
@@ -234,6 +238,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Full Android Auto support, with the same map page as the app, and search and reports from the car screen
 - Cards on the driver's far side and the speed next to the driver on Android Auto, for left- and right-hand drive (or pick the side yourself)
 - Save a trip on the phone for Android Auto: the car screen offers it the next time it connects
+- Schedule a route planned from another address: a reminder when it's time to leave, even with the app closed, and a demo of it first
 - Start a route from any address, saved or recent place
 - Round car screens (a Mini's, for example): the cards, the speed and your arrow stay inside the circle
 - The map on your driver's display (the screen behind the steering wheel), on cars whose Android Auto offers it

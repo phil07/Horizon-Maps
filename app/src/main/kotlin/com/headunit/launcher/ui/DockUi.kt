@@ -540,9 +540,11 @@ internal fun DockInside(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalVw provides flat, content = content)
 }
 
-/** The trip saved for Android Auto, just under the search bar; nothing, with no gap, when there's none. */
+/** The trip planned for later and the one saved for Android Auto, just under the search bar; nothing, with no gap, when there's none. */
 @Composable
 private fun SavedTripSlot(engine: NavEngine, modifier: Modifier) {
+    // (a trip planned for later too: it was only in the recent places, which start folded)
+    if (!engine.cruising && engine.planned != null) Box(modifier) { DockInside { PlannedCard(engine) } }
     if (engine.cruising || engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isBlank() || com.headunit.launcher.SavedTrip.get(engine.prefs) == null) return
     Box(modifier) { DockInside { SavedTripCard(engine) } }
 }
@@ -555,7 +557,7 @@ private fun DockUpdate(engine: NavEngine, folded: Boolean, modifier: Modifier) {
     }
 }
 
-/** Notices (a planned trip, the parked car, updates...) and the recent places, under the search bar. */
+/** Notices (the parked car, updates...) and the recent places, under the search bar. */
 @Composable
 internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? = null) {
     DockInside {
@@ -564,7 +566,6 @@ internal fun DockRecents(engine: NavEngine, maxH: Dp, onOffline: (() -> Unit)? =
             NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {}, notices = buildList<@Composable () -> Unit> {
                 // (first in the list while it's open; with the list folded it's just under the search bar: see [DockUpdate])
                 add { AppUpdateCard(engine) }
-                add { PlannedCard(engine) }
                 add { ParkedCard(engine) }
                 add { DepartureNudge(engine) }
                 add { SheetGlance(engine) }

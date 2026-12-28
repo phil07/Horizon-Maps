@@ -25,7 +25,7 @@
     <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
     <!-- the widgets of the car makers' apps, for the electric car's battery level (the Google Play build names those apps instead) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
-    <!-- the parking time and its reminder go on after the phone restarts -->
+    <!-- the parking time, its reminder and a planned trip's reminder go on after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- which car the phone connected to, and where you parked when it disconnected (asked for in Settings) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -207,6 +207,15 @@
             android:name=".NavService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- the reminder of a trip made with "Schedule route" -->
+        <receiver
+            android:name=".PlannedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
             <!-- Android Auto: the car connects to this when the phone is plugged in -->
         <service
             android:name=".car.CarNavService"

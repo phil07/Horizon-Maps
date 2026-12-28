@@ -346,7 +346,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private val sessionAvoid = ArrayList<Pair<LL, LL>>()
 
     /** A trip planned with "arrive by": where, when to be there, and when to leave (kept until it starts or is cancelled). */
-    class PlannedTrip(val dest: Place, val arriveBy: Long, val leaveBy: Long)
+    class PlannedTrip(val dest: Place, val arriveBy: Long, val leaveBy: Long,
+                      /** The stops and the road picked, and the name of the place it was planned from ("": where you are). */
+                      val stops: List<Place> = emptyList(), val road: String = "", val from: String = "") {
+        /** Planned with "Schedule route": only a time to leave. */
+        val scheduled: Boolean get() = arriveBy <= 0L
+        /** When it's too late to be any use, and goes. */
+        val until: Long get() = if (scheduled) leaveBy + PlannedReminder.KEEP_MS else arriveBy
+    }
+    /** It's time to leave on the planned trip: the question on the phone's screen. */
+    var plannedAsk by mutableStateOf(false)
+    /** Its notification has just been tapped, and its route opens as soon as there is a position: no second reminder meanwhile. */
+    var plannedOpening = false
     var planned by mutableStateOf<PlannedTrip?>(null)
     private var plannedJob: Job? = null
     /** A good place to fill up on a long trip (cheapest around the middle of the route, or the quickest detour). */
@@ -861,9 +872,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (following && !previewing && !stoppedOverview && chain == null) map.setTilt(if (tilt3d) 55.0 else 0.0)
         }
         try {
-            val o = org.json.JSONObject(prefs.s(PreferenceKeys.PLANNED, "{}"))
-            if (o.has("la") && o.optLong("a") > System.currentTimeMillis())
-                planned = PlannedTrip(Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo"))), o.getLong("a"), o.getLong("l"))
+            planned = PlannedReminder.read(prefs.s(PreferenceKeys.PLANNED, "{}"))?.takeIf { it.until > System.currentTimeMillis() }
+            // (a phone that has been restarted has forgotten its reminder)
+            planned?.let { PlannedReminder.arm(ctx, it) }
         } catch (e: Exception) { }
         if (planned != null) watchPlanned()
         // the world's speed cameras: read straight away, downloaded once and refreshed every two weeks (tried again while there's no signal)
@@ -1726,8 +1737,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun handleLocationInner(l: Location, first: Boolean) {
         // a spot chosen with "Start from here" stands in for you until you're really on the move
-        if (startFrom != null && simMode == 0) {
-            if (l.hasSpeed() && l.speed > 4f) { startFrom = null; realFix = null }
+        // (while a demo of it plays too, or the demo would end where you really are)
+        if (startFrom != null) {
+            if (simMode == 0 && l.hasSpeed() && l.speed > 4f) { startFrom = null; realFix = null }
             else { realFix = Fix(LL(l.latitude, l.longitude), realFix?.heading ?: 0.0, 0.0, 0.0, l.accuracy.toDouble()); return }
         }
         run {
@@ -4058,6 +4070,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (the stops you chose: the charging is planned afresh, for the battery of the day)
         SavedTrip.save(prefs, d, charge.ownStops(), route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty())
         endRoute()
+        clearStartFrom()
         toast(L.t("Saved for Android Auto") + ": " + d.name, 3500)
     }
 
@@ -4229,7 +4242,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 waitingFor = null; waitJob?.cancel()
                 // changing stops while already driving carries straight on, without the route options in between
                 // (and Settings › My routes › Start on it: straight onto your own route)
-                if (startNow || (mineRs.isNotEmpty() && myMode == "start")) beginNavigation(atOnce = startNow)
+                if (startNow || (mineRs.isNotEmpty() && myMode == "start" && startFrom == null)) beginNavigation(atOnce = startNow)
             } catch (e: Exception) {
                 if (plan != planGen) return@launch
                 if (e is RoadPieces.Stopped) { cancelWaiting(); return@launch }
@@ -4405,24 +4418,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
         if (!atOnce && charge.holdStart()) return
         voiceHold = false; savedOffer = false
-        dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
+        // (trying out a route planned from somewhere else: nothing about it is a real trip)
+        val trying = demoPlan
+        if (!trying) dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
         map.stopFly()
         previewing = false
-        route?.let { holidays.start(it) }
+        if (!trying) route?.let { holidays.start(it) }
         // where this trip started, for "Route back" when you arrive
         tripFrom = fix?.pos
         pace.start(route, tripFrom, dest?.pos)
         // the other screen (phone or car) follows onto the same trip
-        dest?.let { d -> try { RouteSync.started(this, d, via, charge.planned) } catch (e: Exception) { } }
+        if (!trying) dest?.let { d -> try { RouteSync.started(this, d, via, charge.planned) } catch (e: Exception) { } }
         said.clear(); lastIdx = 0; initialRouteSnapPending = true; zoomOffset = 0.0
         navStartMs = System.currentTimeMillis(); navStartDist = tripDist; ev.evSinceNav = 0.0
         try { evReview.begin() } catch (e: Exception) { softFail(e) }
         try { startDriven() } catch (e: Exception) { }
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
-        dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
+        if (!trying) dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
         following = true
         // Settings › Satellite photos: the photos along this route, kept on the phone
-        route?.let { r -> SatTileCache.routeStarted(ctx, prefs, r.pts, ::onWifi) }
+        if (!trying) route?.let { r -> SatTileCache.routeStarted(ctx, prefs, r.pts, ::onWifi) }
         // (on a motorcycle rain matters sooner)
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= (if (Vehicle.motorbike) 40 else 70) }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
@@ -4763,7 +4778,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         shortRoute = false; shortTries = 0; shortStopAt = 0L
         demoNext = false
         // (only a trip under way: cancelling a route choice leaves the other screen's trip alone)
-        if (route != null && !previewing) try { RouteSync.ended(this) } catch (e: Exception) { }
+        if (route != null && !previewing && !demoPlan) try { RouteSync.ended(this) } catch (e: Exception) { }
         itineraryOpen = false
         cancelWaiting()
         map.stopFly()
@@ -7760,7 +7775,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val min = ((sec - r.created) / 60L).toInt().coerceAtLeast(0)
         val ago = when { min < 1 -> L.t("just now"); min < 60 -> L.t("{0} min ago", min); else -> L.t("{0} h ago", min / 60) }
-        val from = if (r.source == "user") L.t("From another driver · {0}", ago) else ago
+        val from = when (r.source) { "user" -> L.t("From another driver · {0}", ago); "pusula" -> L.t("From Pusula Maps · {0}", ago); else -> ago }
         // (shown 9 s rather than 5, to leave time for the buttons; a report you've already voted on gets none)
         raiseAlert(if (kind == "mobilecam") "camera" else if (kind == "traffic") "jam" else "report", text, 9000, force = true,
             voteId = if (r.id in sharedVoted) "" else r.id, sub = from)
@@ -9833,26 +9848,56 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
-    fun cancelPlanned() { planned = null; savePlanned(); plannedJob?.cancel() }
+    /** "Schedule route", for a trip planned from somewhere else (or for later): kept with its stops and road until [leaveMs]. */
+    fun schedulePlanned(leaveMs: Long) {
+        val d = dest ?: return
+        val p = PlannedTrip(d, 0L, leaveMs, charge.ownStops(), route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty(), startFrom?.name.orEmpty())
+        planned = p
+        savePlanned()
+        PlannedReminder.arm(ctx, p)
+        if (previewing) endRoute()
+        clearStartFrom()
+        toast(L.t("Planned for {0}. I'll remind you.", PlannedReminder.time(leaveMs)), 4000)
+        watchPlanned()
+    }
 
-    /** Starts the planned trip now. */
-    fun startPlanned() { val p = planned ?: return; cancelPlanned(); startRoute(p.dest) }
+    /** "Save without a time": among your saved routes, and back to the map. */
+    fun savePlan() {
+        if (!routeIsSaved()) toggleSaveRoute() else toast(L.t("Route saved: {0}", dest?.name ?: ""), 2500)
+        if (previewing) endRoute()
+        clearStartFrom()
+    }
+
+    fun cancelPlanned() { planned = null; plannedAsk = false; savePlanned(); plannedJob?.cancel(); try { PlannedReminder.cancel(ctx) } catch (e: Exception) { } }
+
+    /** Starts the planned trip now: its route choice, from where you are, with its stops and the way picked. */
+    fun startPlanned() {
+        val p = planned ?: return
+        cancelPlanned()
+        clearStartFrom()
+        if (p.stops.isEmpty() && p.road.isBlank()) startRoute(p.dest)
+        else { charge.reset(); via = p.stops; startRoute(p.dest, keepVia = true, preferVia = p.road) }
+    }
 
     private fun savePlanned() {
         val p = planned
-        prefs.put(PreferenceKeys.PLANNED, if (p == null) "{}" else org.json.JSONObject().put("n", p.dest.name).put("s", p.dest.sub).put("la", p.dest.pos.lat).put("lo", p.dest.pos.lon).put("a", p.arriveBy).put("l", p.leaveBy).toString())
+        prefs.put(PreferenceKeys.PLANNED, if (p == null) "{}" else PlannedReminder.write(p))
     }
 
     /** Checks the planned trip twice a minute: refreshes the leave time with live traffic half an hour before, and gives the reminders. */
     private fun watchPlanned() {
         plannedJob?.cancel()
         plannedJob = scope.launch {
-            var warned10 = false; var warned0 = false; var refreshed = false
+            var warned0 = false; var refreshed = false
+            // (planned for a few minutes from now: "leave in 10 minutes" would be wrong)
+            var warned10 = planned?.let { it.leaveBy - System.currentTimeMillis() < 9 * 60_000L } == true
             while (true) {
                 val p = planned ?: break
                 val now = System.currentTimeMillis()
-                if (now > p.arriveBy) { cancelPlanned(); break }
-                if (!refreshed && now > p.leaveBy - 35 * 60_000L && hasKey && online()) {
+                // (cancelled or started on the other screen)
+                if (prefs.s(PreferenceKeys.PLANNED, "{}").length < 5) { planned = null; plannedAsk = false; break }
+                if (now > p.until) { cancelPlanned(); break }
+                if (!p.scheduled && !refreshed && now > p.leaveBy - 35 * 60_000L && hasKey && online()) {
                     refreshed = true
                     val from = fix?.pos
                     if (from != null && TomTomCover.all(listOf(from, p.dest.pos))) {
@@ -9861,7 +9906,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                 }
                 val cur = planned ?: break
-                val busyDriving = route != null && !previewing
+                val busyDriving = route != null && !previewing || plannedOpening
                 if (!busyDriving && !warned10 && now >= cur.leaveBy - 10 * 60_000L && now < cur.leaveBy) {
                     warned10 = true
                     raiseAlert("plan", L.t("Leave in 10 minutes for {0}", cur.dest.name), 7000)
@@ -9872,6 +9917,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
                     raiseAlert("plan", L.t("Time to leave for {0}", cur.dest.name), 8000)
                     speak(L.spoken { L.t("It's time to leave for {0}", cur.dest.name) }, true)
+                    if (cur.scheduled && !isCar) { plannedAsk = true; if (!appVisible) PlannedReminder.show(ctx, cur) }
                 }
                 delay(30_000)
             }
@@ -10891,6 +10937,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var demoNext by mutableStateOf(false)
     fun toggleDemoNext() { demoNext = !demoNext }
 
+    /** A demo of a route planned from somewhere else is playing: it ends back on the route choice. */
+    private var demoPlan = false
+
+    /** "Demo route", on a route planned from another start: plays it straight away. */
+    fun demoRoute() {
+        if (!previewing || route == null || busy) return
+        demoPlan = true; demoNext = true
+        // (at once: held back for the charging stops, it would begin later as a real trip)
+        beginNavigation(atOnce = true)
+        if (simMode == 0) { demoPlan = false; demoNext = false }
+    }
+
     /** Demo drive: jumps to about 250 m before the next turn (the one after, when you're already that close). */
     fun skipTurn() {
         val r = route ?: return
@@ -10923,6 +10981,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         simJob = scope.launch {
             while (true) {
                 val cur = route ?: break
+                // (it stops short of the end, so it goes back to the route choice and not to the arrival screen)
+                if (demoPlan && simDist >= cur.len - 90.0) break
                 // the position moves by exactly the speed it reports, so the arrow glide never sees a gap it has to jump to close
                 // (the old demo moved 16 m a second while claiming 7 m/s near a turn, which the glide "corrected" with a jump halfway round the roundabout)
                 val td = turn?.dist ?: 1000.0
@@ -10981,6 +11041,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // Re-run the normal position pipeline so route progress and guidance are rebuilt
             // from the restored real fix and the pre-demo matcher baseline.
             onPosition(real, true)
+        }
+        if (demoPlan) {
+            demoPlan = false
+            // back to choosing, with the same stops, time and road (not when the trip itself has just ended)
+            val d = dest
+            if (d != null && route != null && startFrom != null) startRoute(d, departMin, keepVia = true, preferVia = route?.let { com.headunit.launcher.ui.viaOf(it) }.orEmpty())
         }
     }
 
