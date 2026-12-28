@@ -415,11 +415,13 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // a split-screen tile): "short" keeps the essentials and one row of shortcuts; "tile" (split screen) only the turn, a
         // one-line trip strip and the speed. Text stays its normal size: the layout gets simpler instead of smaller. Picked in
         // ScreenFit, where it's checked against real car screens
+        // (a round screen, #763: the free part is smaller than the screen there without being a split screen)
+        val round = com.headunit.launcher.ScreenFit.round(wPx.toInt(), hPx.toInt(), engine.prefs.s(PreferenceKeys.CAR_ROUND, "auto"))
         val lay = com.headunit.launcher.ScreenFit.carLayout(layoutW.value, layoutH.value, maxWidth.value, maxHeight.value)
         val portrait = lay.portrait
         // a tall car screen with room to spare: one column of full-size cards down the left, all the same width, and the speed in the other
         // corner. (It had the small screens' cards pulled out across the whole width)
-        val tall = portrait && !lay.small && layoutW >= 560.dp && !(a != null && a.width() < with(dens) { maxWidth.toPx() } * 0.75f)
+        val tall = portrait && !lay.small && layoutW >= 560.dp && !(a != null && !round && a.width() < with(dens) { maxWidth.toPx() } * 0.75f)
         val compact = lay.compact && !tall
         // (on a big one the cards grow with it, words and all, instead of only getting wider)
         val tallK = if (tall) (maxWidth.value * sizeScale.coerceAtLeast(1f) / 760f).coerceIn(1f, 1.25f) else 1f
@@ -428,7 +430,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val short = lay.short
         val small = lay.small
         // Android Auto's split screen: the surface stays full size and only the tile's part of it is visible
-        val splitView = a != null && a.width() < wPx * 0.75f
+        val splitView = a != null && !round && a.width() < wPx * 0.75f
         // A short car screen is laid out as the app on a phone held sideways: the trip card bottom left with the route bar (the
         // figures stay on one line under it, without their labels: those were too much on a small screen) and the speed bottom
         // right. Only a tile or split screen, with no room, keeps the bare strip with the speed beside it
@@ -456,7 +458,8 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         val edge = if (portrait && layoutW >= 600.dp) 10.dp else (8f + 16f * ((layoutW.value - 600f) / 450f).coerceIn(0f, 1f)).dp
         val left = insL + edge
         // Wide screens: level with Android Auto's buttons (top right); narrow/tall screens: below them.
-        val topTarget = if (portrait) insT + edge else insT.coerceAtMost(12.dp) + edge
+        val topTarget = if (portrait || round) insT + edge
+            else with(dens) { com.headunit.launcher.ScreenFit.wideTop((a?.top ?: 0).toFloat(), LocalAaDpPx.current, 12.dp.toPx()).toDp() } + edge
         // On tall screens Android Auto's buttons hide after a few seconds and the cards move up smoothly.
         val top by androidx.compose.animation.core.animateDpAsState(topTarget, tween(300), label = "carTop")
         // (Android Auto's own buttons don't grow with Overall size, so the room kept for them is taken back out of it)
@@ -540,15 +543,16 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             uiAsleep = false
             if (hideAfter > 0 && engine.route == null) { kotlinx.coroutines.delay(hideAfter * 1000L); uiAsleep = true }
         }
-        // (the Google Play edition: no search bar and place chips over the map; Search is in Android Auto's row of buttons)
-        val mapUiOn = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
+        // (the Google Play edition: only the search bar, with no place chips under it, and it makes way for Android Auto's panels)
+        val mapUiOn = !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open) && engine.prefs.b(PreferenceKeys.CAR_MAPUI, true)
         // Settings › Places & trips › Search as a button, on the car screen too (GitHub #586): with no route, a small round search button
         // in place of the bar and the chips under it. It stays up when the rest would fold away (Hide them after); Search bar and places
         // on the map off still leaves the map clear
         val searchBtnCar = mapUiOn && engine.prefs.b(PreferenceKeys.SEARCH_BUTTON, false)
         val mapUi = mapUiOn && !(uiAsleep && !CarSearch.open) && !searchBtnCar
         // (the sound button when not navigating can be left off: Settings > Android Auto)
-        val soundBtn = engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
+        // (in the Google Play edition it's in Android Auto's row of buttons)
+        val soundBtn = !carDrivingOnly && engine.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)
         // (whether there's a turn, and whether its card is slim, are read here; the turn itself, which changes every few metres, only in
         // the card, so the rest of the car screen isn't redrawn several times a second)
         val hasTurn by remember { derivedStateOf { engine.turn != null } }
@@ -723,7 +727,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // Places (★) in Android Auto's own buttons has Search, Home, Work and the rest, wass0035 #222)
         // a trip paused by a stop on the way (or stopped a few minutes ago): "Carry on to …", which starts by itself after 10 seconds
         // unless "Not now" is tapped, as Waze does (pc4096). It takes the search bar's place while it's up
-        val resumeTo = if (engine.route == null && !arriving && !covered && !placesOpen && !engine.busy) engine.resume else null
+        val resumeTo = if (engine.route == null && !arriving && !covered && !placesOpen && !engine.busy && !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open)) engine.resume else null
         if (resumeTo != null) Column(Modifier.padding(start = left, top = top).width(topW).onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
             .panel(10.dp, Look.CardShape, c.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
             val left10 = remember(resumeTo) { androidx.compose.animation.core.Animatable(1f) }
@@ -779,6 +783,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     Text(L.t("Where to?"), color = c.sub, fontSize = 18.sp * barK.coerceIn(0.8f, 1.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 12.dp * barK))
                 }
+                if (!carDrivingOnly) {
                 val open = engine.prefs.b(PreferenceKeys.QUICKLIST, true)
                 // (the fold arrow and the microphone are sized by the bar: at a lower bar height they used to stand taller than it)
                 val fold = minOf(44.dp * barK, barH)
@@ -789,9 +794,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 Box(Modifier.size(mic).clip(carShape(mic)).background(c.accent).carTap("search-mic") { actions.voiceSearch() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, null, tint = Color.White, modifier = Modifier.size(mic * 0.52f))
                 }
+                }
             } }
             // (folded away, with everything in it, by the arrow in the bar)
-            if (engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !tile) {
+            if (!carDrivingOnly && engine.prefs.b(PreferenceKeys.QUICKLIST, true) && !tile) {
                 if (short) CarChipsCompact(engine, actions) { bar(true) } else Box(Modifier.onSizeChanged { chipsPx = it.height }) { CarChips(engine, actions, chipsBudget) { bar(true) } }
             } else bar(false)
         } }

@@ -21,7 +21,9 @@ internal class ChargeStopsScreen(carContext: CarContext, private val holder: Car
 
     private fun stop(): EvStop? = at?.let { p -> holder.engine?.charge?.planned?.firstOrNull { it.n.place.pos == p.pos } }
 
-    override fun onGetTemplate(): Template {
+    override fun onGetTemplate(): Template = CarPanel.beside(this, holder, list())
+
+    private fun list(): ListTemplate {
         val e = holder.engine; val s = stop()
         val b = ListTemplate.Builder().setHeaderAction(Action.BACK)
             .setTitle(if (at == null) Lang.t("Ladestopps", "Charging stops") else Lang.t("Statt ", "Instead of ") + at.name)

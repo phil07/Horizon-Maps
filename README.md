@@ -234,6 +234,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 
 ### 📱 Phone and car
 - Full Android Auto support, with the same map page as the app, and search and reports from the car screen
+- Round car screens (a Mini's, for example): the cards, the speed and your arrow stay inside the circle
 - The map on your driver's display (the screen behind the steering wheel), on cars whose Android Auto offers it
 - The next turn in the notification, for car launchers and smartwatches that show navigation notifications
 - Send a destination from your phone to the head unit

@@ -1,16 +1,14 @@
 ## Unreleased
 
 ### New
-- Tanken, Laden, Essen, Kaffee und Parken öffnen in Android Auto als Karte unten links (GitHub-Version): mit Entfernung, Umweg und Preis oder freien Ladesäulen. Antippen fügt einen Stopp hinzu, das nächste Abbiegen bleibt sichtbar.
-  EN: Fuel, charging, food, coffee and parking open as a card at the bottom left in Android Auto (GitHub version), with the distance, the detour and the price or free chargers. Tap one to add it as a stop; your next turn stays in view.
-- Häuser und Wahrzeichen, die deine Route verdecken, werden durchsichtig.
-  EN: Buildings and landmarks that hide your route turn see-through.
+- Runde Autodisplays in Android Auto (zum Beispiel im Mini): Karten, Tempo und dein Pfeil bleiben im Kreis. Von Hand wählbar unter Einstellungen › Android Auto › Rundes Display.
+  EN: Round car screens in Android Auto (a Mini's, for example): the cards, the speed and your arrow stay inside the circle. Settings › Android Auto › Round screen turns it on or off by hand.
+- Google-Play-Version in Android Auto: Suchleiste auf der Karte, und Einstellungen, Meldungen und Orte öffnen neben der Karte statt darüber (mit einem neueren Android Auto).
+  EN: Google Play version in Android Auto: a search bar on the map, and settings, reports and places open beside the map instead of over it (on a recent Android Auto).
 
 ### Improved
-- Android Auto auf hohen Bildschirmen: größere Karten in einer Spalte links, das Tempo unten rechts.
-  EN: Android Auto on tall screens: bigger cards in one column on the left, the speed at the bottom right.
-- Straßennamen stehen nicht mehr auf der Routenlinie, und die Schilder der anderen Routen verdecken in Android Auto weder deinen Pfeil noch die Abbiegekarte.
-  EN: Street names no longer sit on the route line, and in Android Auto the labels on other routes stay off your arrow and the turn card.
+- Google-Play-Version in Android Auto: Notruf, Tempolimit melden, Ankunft teilen und Ladestopps liegen ebenfalls neben der Karte.
+  EN: Google Play version in Android Auto: emergency, reporting the speed limit, sharing your arrival and charging stops are beside the map too.
 
 ## 1.0.246 — 2026-10-28
 
