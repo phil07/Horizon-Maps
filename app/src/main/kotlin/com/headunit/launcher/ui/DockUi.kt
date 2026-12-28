@@ -271,31 +271,58 @@ internal fun DockSpeed(engine: NavEngine) {
     if (lim == null && !show) return
     val k = if (engine.imperial) 2.23694 else 3.6
     val num = "${Math.round((shownSpeed(engine) ?: 0.0) * k)}"
-    val unit = if (engine.imperial) "mph" else "km/h"
     val col = speedTint(engine) ?: c.text
     // (Settings › Speed display › Big speed limit sign: the sign bigger and your speed smaller)
     val swap = lim != null && show && engine.prefs.b(PreferenceKeys.SPEED_SWAP, false)
     // (Settings › Android Auto › Speed-limit sign size: the car screen's own size for the sign)
     val sk = if (shownCar(engine)) engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f
-    // (Android Auto: no "km/h" under it, so the number can be bigger, fahadfadi #743)
-    val bare = shownCar(engine)
+    // (no "mph" or "km/h" under it: the limit sign beside it is in the same unit, and the number can be bigger, fahadfadi #743)
+    // (Settings › Speed display › Speedometer ring: your speed in a ring that fills towards the limit)
+    val ring = engine.prefs.b(PreferenceKeys.SPEEDRING, true)
     // (your speed turned off: the sign on its own, with nothing behind it)
     if (!show) { SpeedLimitSign(engine, 66.dp * sk); return }
-    if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).dockCapsule().padding(start = 7.dp, end = if (show) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
+    if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).dockCapsule().padding(start = 7.dp, end = if (show && !ring) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 76.dp else 58.dp) * sk)
         // (as wide as three figures always, so the capsule doesn't change size as you speed up)
-        if (show) Column(Modifier.widthIn(min = if (swap) 34.dp else 48.dp).padding(start = if (lim == null) 13.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (bare) (if (swap) 27.sp else 40.sp) else if (swap) 21.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (bare) (if (swap) 28.sp else 42.sp) else if (swap) 22.sp else 32.sp)
-            if (!bare) Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
+        if (show && ring) DockRing(engine, num, col, if (swap) 58.dp else 60.dp)
+        else if (show) Column(Modifier.widthIn(min = if (swap) 34.dp else 48.dp).padding(start = if (lim == null) 13.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(num, color = col, fontSize = if (swap) 27.sp else 40.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 28.sp else 42.sp)
         }
-    } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).dockCapsule().padding(start = 7.dp, end = 7.dp, top = if (lim != null) 7.dp else 16.dp, bottom = if (show) 16.dp else 7.dp),
+    } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).dockCapsule().padding(start = 7.dp, end = 7.dp, top = if (lim != null || ring) 7.dp else 16.dp, bottom = if (show && !ring) 16.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 82.dp else 66.dp) * sk)
-        if (show) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (bare) (if (swap) 29.sp else if (num.length >= 3) 37.sp else 44.sp) else if (swap) 23.sp else if (num.length >= 3) 30.sp else 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (bare) (if (swap) 30.sp else 46.sp) else if (swap) 24.sp else 38.sp)
-            if (!bare) Text(unit, color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, lineHeight = 14.sp)
+        if (show && ring) DockRing(engine, num, col, if (swap) 62.dp else 66.dp)
+        else if (show) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(num, color = col, fontSize = if (swap) 29.sp else if (num.length >= 3) 37.sp else 44.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 30.sp else 46.sp)
         }
+    }
+}
+
+/** Your speed in a ring that fills towards the limit (full at 20% over it, or at 70 mph where there is none) and warms to amber, then red. */
+@Composable
+private fun DockRing(engine: NavEngine, num: String, col: Color, d: Dp) {
+    val c = LocalVw.current
+    val lim = shownLimit(engine)
+    val full = if (lim != null && lim > 0) lim * 1.2 else 31.3
+    val part = androidx.compose.animation.core.animateFloatAsState(((shownSpeed(engine) ?: 0.0) / full).toFloat().coerceIn(0f, 1f), tween(350), label = "ring")
+    val tint = speedTint(engine)
+    val arc = androidx.compose.animation.animateColorAsState(if (tint == null) c.accent else if (tint == Bad) Bad else Warn, tween(400), label = "ringCol")
+    val back = c.text.copy(alpha = 0.13f); val mark = c.text.copy(alpha = 0.75f)
+    Box(Modifier.size(d), contentAlignment = Alignment.Center) {
+        // (the speed is read only while drawing, so the ring moving redraws just this)
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val w = 6.dp.toPx(); val r = size.minDimension / 2f - w / 2f - 1.dp.toPx()
+            val tl = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r); val box = androidx.compose.ui.geometry.Size(r * 2f, r * 2f)
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawArc(back, 135f, 270f, false, tl, box, style = line)
+            if (part.value > 0.005f) drawArc(arc.value, 135f, 270f * part.value, false, tl, box, style = line)
+            if (lim != null && lim > 0) rotate(135f + 270f / 1.2f) {
+                drawLine(mark, androidx.compose.ui.geometry.Offset(center.x + r - w / 2f, center.y), androidx.compose.ui.geometry.Offset(center.x + r + w / 2f, center.y), 2.dp.toPx())
+            }
+        }
+        // (no "mph" or "km/h" under it: the limit sign beside it is in the same unit, and the number can be bigger)
+        Text(num, color = col, fontSize = if (num.length >= 3) 24.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 32.sp)
     }
 }
 
@@ -303,7 +330,7 @@ internal fun DockSpeed(engine: NavEngine) {
 
 /** The figures alone (Android Auto's trip card has them too, with its own buttons). */
 @Composable
-internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int, noLive: Boolean = false) {
+internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: Int, noLive: Boolean = false, car: Boolean = false) {
     val c = LocalVw.current
     val icons = tripIcons()
     Column {
@@ -316,17 +343,18 @@ internal fun DockFigures(arrive: String, time: String, dist: String, delayMin: I
         val figure = @Composable { Text(left, color = if (noLive) c.text else delayTint(delayMin, c.surface), fontSize = big, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 38.sp) }
         if (icons) FigureIcon(TripIcon.LEFT, L.t("time left"), 24.dp) { figure() } else figure()
         // (no green when nothing knows how the roads are. Kept to a width, so a long wording never pushes the arrival time off)
-        if (noLive) Row(Modifier.widthIn(max = 121.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (noLive) Row(Modifier.widthIn(max = if (car) 132.dp else 121.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.CloudOff, null, tint = c.sub, modifier = Modifier.size(14.dp))
             val words = L.t("No live traffic")
-            Text(words, color = c.sub, fontSize = if (words.length > 15) 11.sp else 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
-        } else if (!icons || delayMin >= 1) Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = 14.sp,
+            Text(words, color = c.sub, fontSize = if (words.length > 15) (if (car) 12.sp else 11.sp) else if (car) 14.sp else 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        } else if (!icons || delayMin >= 1) Text(if (delayMin >= 1) L.t("+{0} min traffic", delayMin) else L.t("time left"), color = if (delayMin >= 1) delayTint(delayMin, c.surface) else c.sub, fontSize = if (car) 16.sp else 14.sp,
             fontWeight = if (delayMin >= 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false)
     }
     Column {
-        // (a 12-hour clock, "2:12 PM", is a little smaller so it fits)
-        val at = @Composable { Text(arrive, color = c.text, fontSize = if (arrive.length > 5) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-        val far = @Composable { Text(dist, color = c.sub, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp)) }
+        // (a 12-hour clock, "2:12 PM", is a little smaller so it fits; a car screen is read from further away than a phone, #758)
+        val big = if (arrive.length > 5) (if (car) 19.sp else 17.sp) else if (car) 23.sp else 20.sp
+        val at = @Composable { Text(arrive, color = c.text, fontSize = big, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+        val far = @Composable { Text(dist, color = c.sub, fontSize = big, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp)) }
         if (icons) { FigureIcon(TripIcon.ARRIVE, L.t("arrival"), 18.dp) { at() }; FigureIcon(TripIcon.DIST, L.t("to go"), 18.dp) { far() } } else { at(); far() }
     }
 }
@@ -374,8 +402,8 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                 // (Android Auto: the speed limit sign follows Speed-limit sign size, like the one beside your speed)
                 AlertSign(a, 38.dp * (if (car && a.kind == "limit") engine.prefs.i(PreferenceKeys.CAR_LIMIT_SIZE, 100).coerceIn(80, 170) / 100f else 1f), onStrip = true)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text(a.text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
-                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(a.text, color = ink, fontSize = if (car) 19.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (car) 22.sp else 20.sp)
+                    if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = if (car) 16.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // (under the words on the car screen: the strip beside the search card can be narrow)
                     if ((a.kind == "camera" || a.kind == "mycam") && car) AlertDist(engine, ink)
                 }

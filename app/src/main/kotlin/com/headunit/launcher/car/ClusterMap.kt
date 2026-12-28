@@ -8,6 +8,9 @@ import android.graphics.Path
 import android.graphics.Rect
 import com.headunit.launcher.LL
 import com.headunit.launcher.OsmStyle
+import com.headunit.launcher.PreferenceKeys
+import com.headunit.launcher.Prefs
+import com.headunit.launcher.RouteNight
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -39,11 +42,12 @@ class ClusterMap(ctx: Context) {
     private var route: List<LL> = emptyList()
     private var me: LL? = null
     private var meBearing = 0.0
-    private var arrowScale = 1f
+    private var arrowDp = 56f
     private var started = false
     /** The part of the display the car's own pictures leave free (left, top, right, bottom, in pixels). */
     @Volatile var viewInset: Rect? = null
-    private val arrow: Bitmap = arrowBitmap((48 * ctx.resources.displayMetrics.density).toInt().coerceIn(48, 160))
+    /** Your arrow or car from above, pointing up (a plain arrow until the main screen's own has been drawn). */
+    private var arrow: Bitmap = arrowBitmap(160)
 
     init {
         MapLibre.getInstance(ctx.applicationContext)
@@ -76,19 +80,21 @@ class ClusterMap(ctx: Context) {
             // (flat: the style's 3D buildings off, the lightest map to draw)
             for (id in listOf("building-3d", "building-extrusion")) try { st.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.NONE)) } catch (e: Throwable) { }
             try {
+                val look = if (n) Prefs(mapView.context).s(PreferenceKeys.ROUTE_NIGHT, "bright") else ""
+                val (line, edge) = RouteNight.colours(look, "#2E7CF6", if (n) "#D4F4FF" else "#FFFFFF")
                 st.addSource(GeoJsonSource("cl-route"))
                 st.addSource(GeoJsonSource("cl-me", GeoJsonOptions().withSynchronousUpdate(true)))
                 st.addImage("cl-arrow", arrow)
                 st.addLayer(LineLayer("cl-route-case", "cl-route").withProperties(
-                    PropertyFactory.lineColor(if (n) "#D4F4FF" else "#FFFFFF"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineColor(edge), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(11f)))
                 st.addLayer(LineLayer("cl-route-line", "cl-route").withProperties(
-                    PropertyFactory.lineColor("#2E7CF6"), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineColor(line), PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineWidth(7f)))
                 st.addLayer(SymbolLayer("cl-me-arrow", "cl-me").withProperties(
                     PropertyFactory.iconImage("cl-arrow"), PropertyFactory.iconRotate(org.maplibre.android.style.expressions.Expression.get("h")),
                     PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-                    PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(arrowScale)))
+                    PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconSize(iconSize())))
             } catch (e: Throwable) { }
             style = st
             pushRoute(); pushMe()
@@ -105,11 +111,17 @@ class ClusterMap(ctx: Context) {
         } catch (e: Throwable) { }
     }
 
-    fun setArrowScale(s: Float) {
-        if (s == arrowScale) return
-        arrowScale = s
-        try { style?.getLayer("cl-me-arrow")?.setProperties(PropertyFactory.iconSize(s)) } catch (e: Throwable) { }
+    /** Your arrow's picture, and how wide it is on the display (in dp). */
+    fun setArrow(b: Bitmap) {
+        arrow = b
+        try { style?.addImage("cl-arrow", b) } catch (e: Throwable) { }
+        size()
     }
+    fun setArrowSize(dp: Float) { if (dp != arrowDp) { arrowDp = dp; size() } }
+    private fun size() { try { style?.getLayer("cl-me-arrow")?.setProperties(PropertyFactory.iconSize(iconSize())) } catch (e: Throwable) { } }
+    // (the map library divides a picture by its density mark, which is the phone's own unless told: on a sharp phone the arrow came out
+    // a third of the size it was meant to be on the driver's display)
+    private fun iconSize(): Float = arrowDp * (arrow.density.coerceAtLeast(1) / 160f) / arrow.width.coerceAtLeast(1)
 
     fun setMe(p: LL, bearing: Double) { me = p; meBearing = bearing; pushMe() }
     private fun pushMe() {

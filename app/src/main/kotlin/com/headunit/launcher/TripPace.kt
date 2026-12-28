@@ -6,7 +6,8 @@ import java.util.Locale
 /**
  * Your own pace in the arrival time. Two things are learned, on the device only:
  *  - the trip: how long the same trip at the same time of day took you before, against what the route said ([JourneyTimes]), and
- *  - for every other trip your general pace, measured on stretches without a hold-up.
+ *  - for every other trip your general pace, measured on stretches without a hold-up. Once [YourPace] knows it by kind of road it is in
+ *    the route's own time already; what was kept here from before only counts until then, never on top.
  * The live traffic always stays in: only what the route service gets wrong about you is put right.
  */
 internal class TripPace(private val n: NavEngine) {
@@ -15,6 +16,8 @@ internal class TripPace(private val n: NavEngine) {
     private var live = false
     private var usable = false
     private var stops = false
+    /** Your pace is in the route's time ([YourPace]), or isn't wanted (Settings > Learn my usual pace off). */
+    private var inRoute = false
 
     private var on: Route? = null
     private var lastProg = 0.0
@@ -28,11 +31,13 @@ internal class TripPace(private val n: NavEngine) {
         usable = r != null && n.simMode == 0
         if (r == null) return
         live = r.from.isNotBlank()
-        base = if (live) r.time else r.baseTime
+        val said = said(r)
+        inRoute = Math.abs(said - r.time) > 1.0 || !learning()
+        base = if (live) said else r.baseTime
         stops = n.via.isNotEmpty()
         val known = if (from != null && to != null && !stops) try { JourneyTimes.learnedFactor(n.ctx, from, to, System.currentTimeMillis(), live) } catch (e: Exception) { softFail(e); null } else null
         // (an offline route already has the trip's learned time in it, see [JourneyTimes.adjust])
-        learned = known?.let { if (live) it.coerceIn(TRIP_MIN, TRIP_MAX) else 1.0 }
+        learned = known?.let { if (live) it.coerceIn(TRIP_MIN, TRIP_MAX) * (if (r.time > 0) said / r.time else 1.0) else 1.0 }
     }
 
     /**
@@ -69,17 +74,22 @@ internal class TripPace(private val n: NavEngine) {
 
     /** The trip is over: its pace goes into what's kept ([learn]: not on a phone that only follows the car). */
     fun done(learn: Boolean) {
-        if (learn && usable && pred >= 300.0) n.prefs.put(PreferenceKeys.ETA_PACE, String.format(Locale.US, "%.3f", (kept() * 0.6 + real / pred * 0.4).coerceIn(MIN, MAX)))
+        if (learn && usable && !inRoute && pred >= 300.0) n.prefs.put(PreferenceKeys.ETA_PACE, String.format(Locale.US, "%.3f", (kept() * 0.6 + real / pred * 0.4).coerceIn(MIN, MAX)))
         clear()
     }
 
-    fun forget() { real = 0.0; pred = 0.0; learned = null; n.prefs.put(PreferenceKeys.ETA_PACE, ""); JourneyTimes.clear(n.ctx) }
+    private fun learning() = n.prefs.b(PreferenceKeys.LEARN_PACE, true)
 
-    private fun kept(): Double = (n.prefs.s(PreferenceKeys.ETA_PACE, "").toDoubleOrNull() ?: 1.0).coerceIn(MIN, MAX)
+    fun forget() { real = 0.0; pred = 0.0; learned = null; n.prefs.put(PreferenceKeys.ETA_PACE, ""); JourneyTimes.clear(n.ctx); try { YourPace.forget(n.ctx) } catch (e: Exception) { softFail(e) } }
 
-    private fun clear() { on = null; real = 0.0; pred = 0.0; learned = null; base = 0.0; usable = false; stops = false }
+    private fun kept(): Double = if (inRoute) 1.0 else (n.prefs.s(PreferenceKeys.ETA_PACE, "").toDoubleOrNull() ?: 1.0).coerceIn(MIN, MAX)
+
+    private fun clear() { on = null; real = 0.0; pred = 0.0; learned = null; base = 0.0; usable = false; stops = false; inRoute = !learning() }
 
     companion object {
+        /** The whole time the route service gave [r], before your own pace was put in. */
+        internal fun said(r: Route): Double = r.clock?.let { it.at(r.len) } ?: r.time
+
         private const val MIN = 0.85
         private const val MAX = 1.15
         private const val TRIP_MIN = 0.8

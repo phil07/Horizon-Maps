@@ -254,6 +254,7 @@ object OfflineRouter {
         File(d, "bounds.txt").delete(); boundsCache.remove(id); invalidate()
         for (name in listOf("valhalla.json", "admins.sqlite")) if (!fetch(d, base, name, progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", name))
         if (!fetchJoined(d, base, "tiles.tar", progress)) throw java.io.IOException(L.t("Required offline map file {0} could not be downloaded", "tiles.tar"))
+        DriveSide.area(d)
         // the offline search files, from the app's own storage, for the same area (named like its pack: "pack-france"). When they all
         // arrive, the older search lists aren't downloaded, and any from before are removed: they would only take up space
         val searchFiles = SearchFiles.download(d, base.substringAfterLast('/'), progress)
@@ -813,6 +814,7 @@ object OfflineRouter {
         try { cur?.close() } catch (e: Exception) { }
         val e = com.valhalla.valhalla.Valhalla(deviceConfig(d))
         engine = e; engineStamp = stamp
+        DriveSide.check(d)
         return e
     }
 
@@ -892,7 +894,7 @@ object OfflineRouter {
         if (r.pts.isNotEmpty() && Geo.dist(r.pts.last(), to) > OfflineRouteCoveragePolicy.SHORT_M) endsShort = true
         if (endsShort) {
             val steps = r.steps.filterNot { it.maneuver.startsWith("ARRIVE") }
-            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev).also { it.tollParts = r.tollParts })
+            return listOf(Route(r.pts, r.cum, steps, r.len, r.time, r.delay, r.lanes, r.sev).also { it.tollParts = r.tollParts; it.clock = r.clock })
         }
         return rs
     }
@@ -1226,8 +1228,12 @@ object OfflineRouter {
             val names = listOf("street_names", "begin_street_names").flatMap { k -> m.optJSONArray(k)?.let { x -> (0 until x.length()).map { x.optString(it) } }.orEmpty() }
             if (b > a) TollPart(cum[a], cum[b], names.distinct().joinToString(" / ")) else null
         }
+        val marks = ArrayList<Pair<Double, Double>>()
+        var soFar = 0.0
         for ((at, bm) in mans.withIndex()) {
             val (base, m) = bm
+            marks += cum[(base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)] to soFar
+            soFar += m.optDouble("time", 0.0)
             val exits = m.optInt("roundabout_exit_count", 0)
             var man = manText(m.optInt("type", 0), exits) ?: continue
             val gi = (base + m.optInt("begin_shape_index", 0)).coerceIn(0, pts.size - 1)
@@ -1250,6 +1256,7 @@ object OfflineRouter {
         }
         val sum = trip.optJSONObject("summary")
         val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), sum?.optDouble("time", 0.0) ?: 0.0, 0.0).also { it.tollParts = tolls }
+        val time = sum?.optDouble("time", 0.0) ?: 0.0
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), time, 0.0).also { it.tollParts = tolls; it.clock = YourPace.clock(marks, it.len, time, false) }
     }
 }

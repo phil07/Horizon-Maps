@@ -6,6 +6,8 @@ import com.headunit.launcher.setColours
 import com.headunit.launcher.neon
 import com.headunit.launcher.ui.drawManeuver
 import androidx.compose.ui.graphics.asImageBitmap
+import com.headunit.launcher.AddressSpots
+import com.headunit.launcher.ContactPlaces
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.carSpeedSpot
 import com.headunit.launcher.mapWeather
@@ -704,6 +706,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
+        // (less of the map free at the top or on the right: Android Auto's buttons came up, with or without a touch)
+        lastVisible?.let { if (visibleArea.top > it.top + 8 || visibleArea.right < it.right - 8) com.headunit.launcher.ui.CarButtons.cameUp() }
         lastVisible = Rect(visibleArea)
         // (in the log, for working out layouts on a head unit or the Desktop Head Unit)
         android.util.Log.i("CarNav", "visible area ${visibleArea.toShortString()} of ${width}x$height at $currentDpi dpi")
@@ -749,6 +753,7 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     override fun onStableAreaChanged(stableArea: Rect) {
         android.util.Log.i("CarNav", "stable area ${stableArea.toShortString()} of ${width}x$height, visible ${lastVisible?.toShortString()}")
         if (stableArea.isEmpty) return
+        com.headunit.launcher.ui.CarButtons.stableRight = stableArea.right
         val v = lastVisible
         val inside = v != null && Rect(v).apply { inset(-8, -8) }.contains(stableArea)
         if (!inside) {
@@ -1101,24 +1106,11 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         private var arrowCache: Pair<String, android.graphics.Bitmap>? = null
 
         /** The turn card's arrow (ui/Components.kt drawManeuver) drawn into a picture for Android Auto; null if it can't be. */
-        private fun arrowPicture(t: TurnInfo, clockwise: Boolean): android.graphics.Bitmap? = try {
-            val m = t.maneuver.uppercase()
-            val rb = m.startsWith("ROUNDABOUT")
-            val ea = if (rb) com.headunit.launcher.ui.roundaboutTurn(t.rbIn, t.rbOut) else Float.NaN
-            val num = if (rb) t.exit else 0
-            val sides = if (rb) com.headunit.launcher.ui.roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides
-            val key = "$m|$num|${if (ea.isNaN()) "-" else Math.round(ea / 5f).toString()}|$clockwise|${sides?.joinToString(",") { Math.round(it / 10.0).toString() }}"
-            arrowCache?.takeIf { it.first == key }?.second ?: run {
-                val px = 144
-                val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-                androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
-                    androidx.compose.ui.graphics.Canvas(bmp.asImageBitmap()), androidx.compose.ui.geometry.Size(px.toFloat(), px.toFloat())) {
-                    drawManeuver(t.maneuver, com.headunit.launcher.Geo.maneuverAngle(t.maneuver), androidx.compose.ui.graphics.Color.White, clockwise, ea, num, sides)
-                }
-                arrowCache = key to bmp
-                bmp
-            }
-        } catch (e: Throwable) { null }
+        private fun arrowPicture(t: TurnInfo, clockwise: Boolean): android.graphics.Bitmap? {
+            val key = com.headunit.launcher.TurnPicture.key(t, clockwise)
+            arrowCache?.takeIf { it.first == key }?.let { return it.second }
+            return com.headunit.launcher.TurnPicture.draw(t, clockwise, 144)?.also { arrowCache = key to it }
+        }
 
         /** The last lanes picture (the same junction is sent many times on the approach). */
         private var lanesCache: Pair<String, android.graphics.Bitmap>? = null
@@ -1619,9 +1611,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             // what's in the search box hasn't been searched for (see [ask]): searched now
             if (e != null && query.length >= 3 && query != asked && !typedPending) ask(query)
             if (autoGo) {
-                if (e != null && r !== before && r.isNotEmpty()) {
+                // (someone in your contacts only when it's their whole name: "London" isn't Jack London's house)
+                val p = r.firstOrNull { !ContactPlaces.isContact(it) || AddressSpots.words(it.name) == AddressSpots.words(asked) }
+                if (e != null && r !== before && p != null) {
                     autoGo = false
-                    val p = r.first()
                     val asking = mode == "ask" && e.driving()
                     go(e, p)
                     if (!asking) try { androidx.car.app.CarToast.makeText(carContext, L.t("Going to {0}", p.name), androidx.car.app.CarToast.LENGTH_LONG).show() } catch (x: Exception) { }
@@ -1702,7 +1695,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 .setImage(rowIcon(carContext, R.drawable.ic_car_route, 0xFF4C8DFF.toInt()))
                 .setOnClickListener { e?.openStopSearch(q); screenManager.push(CarChainScreen(carContext, holder)) }.build())
         }
-        if (chainN >= 2 && !onRoute) {
+        val kind = if (query.length >= 2 && !onRoute) e?.typedKind(query.trim()) else null
+        if (kind != null) list.addItem(Row.Builder().setTitle(com.headunit.launcher.PlaceWords.title(kind) ?: L.t("Nearby")).addText(L.t("See them all on the map"))
+            .setImage(rowIcon(carContext, R.drawable.ic_car_pin, 0xFF4C8DFF.toInt())).setOnClickListener { screenManager.push(NearbyScreen(carContext, holder, kind)) }.build())
+        else if (chainN >= 2 && !onRoute) {
             val first = shown.firstOrNull { Logos.norm(it.name).startsWith(Logos.norm(query)) }
             val r = Row.Builder().setTitle(L.t("See all {0} locations", chainN)).addText(L.t(if (e?.imperial == true) "Within 10 miles" else "Within 15 km"))
                 .setImage(first?.let { logoIcon(it) } ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFF4C8DFF.toInt()))
@@ -1730,7 +1726,7 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
             }
         }
         // (not the last search's places under the new words while this one is on its way)
-        if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
+        if (query.length >= 3 && !waiting) for (p in shown.take((limit - (if (onRoute || kind != null || chainN >= 2) 1 else 0)).coerceIn(1, 12))) {
             // the shop's logo (once it's been loaded) or a red pin, the name, and how far it is with the address under it
             val r = Row.Builder().setTitle(p.name).setImage(logoIcon(p) ?: rowIcon(carContext, R.drawable.ic_car_pin, 0xFFEA4335.toInt()))
             // (a petrol station: its price first)
@@ -1754,7 +1750,10 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
                 android.util.Log.i("CarNav", "search: submitted \"$searchText\"")
                 typingNow = false
                 query = searchText
-                if (searchText.length >= 2) ask(searchText)
+                // (a kind of place, "gym" or "pharmacy near me": its list, near you or along the route)
+                val kind = if (searchText.length >= 2) holder.engine?.typedFor(searchText) else null
+                if (kind != null) { handler.removeCallbacks(typed); typedPending = false; asked = searchText; screenManager.push(NearbyScreen(carContext, holder, kind)) }
+                else if (searchText.length >= 2) ask(searchText)
             }
         }).setHeaderAction(Action.BACK).setSearchHint(L.t("Search for a place")).setInitialSearchText(query)
             .setShowKeyboardByDefault(keyboard && (query.isEmpty() || typingNow))
@@ -1800,7 +1799,7 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         })
     }
 
-    private val title = if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.label ?: "Nearby" })
+    private val title = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.label ?: "Nearby" })
     private val iconRes = when (kind) { "fuel" -> R.drawable.ic_car_fuel; "charging" -> R.drawable.ic_car_charging; "food" -> R.drawable.ic_car_food; "coffee" -> R.drawable.ic_car_coffee; "parking" -> R.drawable.ic_car_parking; else -> R.drawable.ic_car_pin }
     private val tint = when (kind) { "fuel" -> 0xFFEA4335.toInt(); "charging" -> 0xFF34A853.toInt(); "food" -> 0xFFF29900.toInt(); "coffee" -> 0xFFA56BFF.toInt(); else -> 0xFF4C8DFF.toInt() }
 
@@ -1960,6 +1959,10 @@ class CarSettingsScreen(carContext: CarContext, private val holder: CarHolder, p
             rows += Row.Builder().setTitle(L.t("Driver's display text size"))
                 .addText(L.t(when (ct) { -1 -> "Smaller"; 1 -> "Larger"; 2 -> "Largest"; else -> "Normal" }) + L.t(" · tap to change"))
                 .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_TEXT, when (ct) { 0 -> 1; 1 -> 2; 2 -> -1; else -> 0 }); invalidate() }.build()
+            val ca = prefs.i(PreferenceKeys.CLUSTER_ARROW, 100).coerceIn(50, 200)
+            rows += Row.Builder().setTitle(L.t("Driver's display arrow size"))
+                .addText("$ca%" + L.t(" · tap to change"))
+                .setOnClickListener { prefs.put(PreferenceKeys.CLUSTER_ARROW, if (ca >= 200) 50 else (ca / 25 * 25 + 25).coerceAtMost(200)); invalidate() }.build()
             // where the turn card sits on the driver's display, clear of the car's own pictures: each tap moves it a quarter down (#566)
             val cp = prefs.i(PreferenceKeys.CLUSTER_CARD_POS, 0).coerceIn(0, 100)
             rows += Row.Builder().setTitle(L.t("Driver's display card"))

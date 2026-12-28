@@ -61,6 +61,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.AddLocationAlt
@@ -328,7 +329,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var quickReportOpen by remember { mutableStateOf(false) }
     // voice: "take me to…", "share my ETA", "avoid this road", "mute"… anything else is searched for
     // (a kind of place opens its own list with pins on the map, so the search box is empty again)
-    fun find(words: String) { q = if (engine.submitSearch(words)) "" else words }
+    fun find(words: String) { q = words; if (!engine.openTyped(words)) engine.search(words) }
     val voice = rememberVoiceInput(L.t("Say a destination or a command")) { said ->
         when (val r = engine.handleVoice(said)) {
             null -> find(said)
@@ -355,8 +356,15 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         if (engine.results.isNotEmpty() && q.isNotEmpty() && !searchFocused && !searchLeft && !typingLocked && android.os.SystemClock.uptimeMillis() - focusLostAt < 1200L)
             focus.enter()
     }
+    // (the words a list of places was asked for with stay in the box while it's open: emptied with it, and changing them closes it)
+    var listFor by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(engine.nearbyFor) {
+        if (engine.nearbyFor.isNotEmpty()) listFor = engine.nearbyFor
+        else { if (listFor.isNotEmpty() && q == listFor) q = ""; listFor = "" }
+    }
     LaunchedEffect(q) {
-        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
+        if (engine.nearbyFor.isNotEmpty()) { if (q == engine.nearbyFor) return@LaunchedEffect; listFor = ""; engine.clearNearby(back = q.isEmpty()) }
+        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
     }
     // text shared from another app goes into the search box
     LaunchedEffect(engine.externalQuery) { engine.externalQuery?.let { q = it; engine.externalQuery = null } }
@@ -561,11 +569,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, dock = if (searchAtBottom) 2 else 1,
                     // (in the card along the bottom its handle, and a swipe, open and fold the recent places)
                     showFold = !searchAtBottom,
-                    typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                    typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onDone = { leaveSearch() }, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                     foldOpen = open, onFold = { engine.homeTucked = false; if (narrow) engine.homeSheetOpen = !open else landOpen = !open })
             } else
             ImmSearch(engine, q, { q = it }, typingLocked, focus, voice, showFold = !sheetMode,
-                typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
+                typing = searchIn, onEnter = { searchIn = true; searchLeft = false }, onExit = exitSearch, onDone = { leaveSearch() }, onFocus = { f -> searchFocused = f; if (!f) searchIn = false; if (!f) focusLostAt = android.os.SystemClock.uptimeMillis(); if (f && !narrow) { landOpen = true; engine.homeTucked = false } },
                 foldOpen = if (narrow) null else landOpen && !engine.homeTucked,
                 onFold = if (narrow) null else ({ if (landOpen && !engine.homeTucked) landOpen = false else { landOpen = true; engine.homeTucked = false } }))
         }
@@ -2167,8 +2175,9 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
         if (lim != null) SpeedLimitSign(engine, if (swap) 54.dp else 48.dp)
         // (the same width with or without the sign, so the pill doesn't change size as the figures do)
         if (show) Column(Modifier.widthIn(min = if (swap) 38.dp else 48.dp).padding(horizontal = if (lim != null) 6.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${Math.round((shownSpeed(engine) ?: 0.0) * k)}", color = speedTint(engine) ?: c.text, fontSize = if (swap) 16.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            // (the number alone, as big as the pill has room for: with the unit under it, it was half the size and hard to read at a glance, #758)
+            val num = "${Math.round((shownSpeed(engine) ?: 0.0) * k)}"
+            Text(num, color = speedTint(engine) ?: c.text, fontSize = if (swap) 24.sp else if (num.length >= 3) 30.sp else 35.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         // the next limit on the route, in the same pill after a thin line: a smaller sign with how far it is under it
         val nx = shownNext(engine)
@@ -2177,7 +2186,7 @@ private fun SpeedPill(engine: NavEngine, show: Boolean, k: Double) {
             Column(Modifier.padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 val num = "${(Math.round(nx.first * k / 5.0) * 5)}"
                 LimitSignFace(num.toInt(), engine.limitSignStyle, if (engine.limitSignStyle != "round") 34.dp else 30.dp)
-                Text(Geo.fmtDist(nx.second, engine.imperial), color = c.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(Geo.fmtDist(nx.second, engine.imperial), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -2391,7 +2400,7 @@ internal fun ImmTurnCard(
     val (teal0, deep0) = turnCardPair(engine)
     val Teal by androidx.compose.animation.animateColorAsState(teal0, androidx.compose.animation.core.tween(900), label = "cardTop")
     val TealDeep by androidx.compose.animation.animateColorAsState(deep0, androidx.compose.animation.core.tween(900), label = "cardDeep")
-    val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || t.tag.startsWith("Exit") || t.exitNo.isNotBlank())
+    val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || Geo.isExit(t.maneuver) || t.exitNo.isNotBlank())
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
     val exitLabel = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) } ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) }
@@ -2516,7 +2525,7 @@ internal fun ImmTurnCard(
                 Box(Modifier.size(48.dp * arrowK).clip(RoundedCornerShape(12.dp)).background(rowBg), contentAlignment = Alignment.Center) {
                     ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(32.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 }
-                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = if (engine.isCar) 15.sp else 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
             }
         }
         // (the blue "EXIT" strip that used to sit here is gone: the exit's number badge beside the road name already says it, and its
@@ -2552,7 +2561,7 @@ internal fun ImmTurnCard(
                 // (bigger on the car screen, where it was hard to see on a small head unit, fahadfadi #589; both follow Turn arrow size)
                 if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 48.dp else 42.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 40.dp else 28.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
+                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
                     // on the car screen a long street name wraps onto a second line before it's cut short (fjunakovic, #248)
                     maxLines = if (car) 2 else 1)
             }
@@ -2713,7 +2722,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
                     rows.forEachIndexed { i, row ->
                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(c.line))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ManeuverArrow(row.maneuver, Geo.maneuverAngle(row.maneuver), Modifier.size(24.dp), roundaboutExit = row.exit, roundaboutClockwise = engine.roundaboutClockwise, color = c.text)
+                            ManeuverArrow(row.maneuver, Geo.maneuverAngle(row.maneuver), Modifier.size(24.dp), roundaboutExit = row.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = row.exitAngle, exitNumber = row.exit, sides = row.sides, color = c.text)
                             Text(row.text, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 12.dp).weight(1f))
                             Text(Geo.fmtDist(row.dist, engine.imperial), color = c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
@@ -2977,7 +2986,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
 
 @Composable
 private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locked: Boolean, focus: SearchGate, voice: () -> Unit, onSettings: (() -> Unit)? = null, showFold: Boolean = true, onFocus: (Boolean) -> Unit = {},
-    typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {},
+    typing: Boolean = false, onEnter: () -> Unit = {}, onExit: () -> Unit = {}, onDone: () -> Unit = {},
     foldOpen: Boolean? = null, onFold: (() -> Unit)? = null,
     /** Horizon: a bar of its own colour inside a card: 1 the card at the top (with the weather in it), 2 the bottom one. */
     dock: Int = 0) { TextSides {
@@ -3023,7 +3032,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { if (engine.submitSearch(q)) onExit() }),
+            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q) }),
             shape = shape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = back, unfocusedContainerColor = back, disabledContainerColor = back,
@@ -3057,18 +3066,23 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
     val shape = Look.CardShape
     val here = engine.fix?.pos
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
-    val chainN = remember(engine.results, q) { if (q.trim().length >= 2) engine.chainCount(q.trim()) else 0 }
+    // (a kind of place, "gym" or "pharmacy near me": that whole list on the map instead)
+    val kind = remember(q) { engine.typedKind(q) }
+    val name = remember(q) { com.headunit.launcher.PlaceWords.withoutNear(q) ?: q.trim() }
+    val chainN = remember(engine.results, name) { if (kind == null && name.length >= 2) engine.chainCount(name) else 0 }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).then(if (flat) Modifier else Modifier.panel(10.dp, shape, c.surface)).padding(vertical = 6.dp)) {
         // (petrol stations with prices: all of them, cheapest first, in the Fuel button's own list)
         val tags = engine.fuelTags.takeIf { t -> t.isNotEmpty() && engine.results.any { it.pos in t } }.orEmpty()
         if (tags.isNotEmpty()) item { CheapestFuelRow { kb?.hide(); focus.clearFocus(); onPicked(); engine.results = emptyList(); engine.nearbySort = "cheap"; engine.loadNearby("fuel", false) } }
-        else if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, q.trim(), chainN) { } }
+        else if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, name, chainN) { } }
+        if (tags.isEmpty() && kind != null && engine.results.isNotEmpty()) item { SeeKindRow(engine, q, kind) { kb?.hide(); focus.clearFocus() } }
         items(engine.results) { p ->
             Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a GPX track (GitHub #162): its pink route mark; otherwise the shop's own logo where there is one
                 if (p.web.startsWith("gpx:")) Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFD4537E).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Route, null, tint = Color(0xFFD4537E), modifier = Modifier.size(22.dp))
                 }
+                else if (com.headunit.launcher.ContactPlaces.isContact(p)) ContactInitial(p.name, 42.dp)
                 else PlaceLogo(p, 42.dp) {
                     Box(Modifier.size(42.dp).clip(CircleShape).background(c.tile), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Place, null, tint = Color(0xFFEA4335), modifier = Modifier.size(22.dp))
@@ -3527,17 +3541,17 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
         if (resume) ResumeCard(engine)
         // predictive destination with the live journey time (checked again every few minutes while the map is idle)
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
-        val pr = engine.prediction?.takeIf { engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }
+        val pr = engine.prediction?.takeIf { it.begin > 0L || engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }
         if (pr != null) Row(
             Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, Teal).clickable { engine.startRoute(pr.place) }.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(when (pr.title) { "Home" -> Icons.Rounded.Home; "Work" -> Icons.Rounded.Work; else -> Icons.Rounded.History }, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(if (pr.begin > 0L) Icons.Rounded.CalendarMonth else when (pr.title) { "Home" -> Icons.Rounded.Home; "Work" -> Icons.Rounded.Work; else -> Icons.Rounded.History }, null, tint = Color.White, modifier = Modifier.size(26.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(listOfNotNull(L.t(pr.title), if (pr.mins >= 0) Geo.fmtDur(pr.mins * 60.0) else null, L.t(pr.note).ifBlank { null }).joinToString(" · "),
+                Text(if (pr.begin > 0L) eventTitle(pr) else listOfNotNull(L.t(pr.title), if (pr.mins >= 0) Geo.fmtDur(pr.mins * 60.0) else null, L.t(pr.note).ifBlank { null }).joinToString(" · "),
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val arrive = if (pr.mins >= 0) L.t("Arrive about ") + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + pr.mins * 60_000L) else pr.place.sub
-                Text(if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (pr.begin > 0L) eventLine(pr) else if (pr.delayMin >= 3) L.t("{0} · +{1} min delays", arrive, pr.delayMin) else arrive, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(L.t("Go"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
@@ -3668,7 +3682,7 @@ private fun ItineraryCard(engine: NavEngine) {
                 Column(Modifier.fillMaxWidth().background(if (sel) Color.White.copy(alpha = 0.10f) else Color.Transparent)
                     .clickable { touched++; picked = row.index; engine.previewTurn(row) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ManeuverArrow(row.maneuver, Geo.maneuverAngle(row.maneuver), Modifier.size(30.dp), roundaboutExit = row.exit, roundaboutClockwise = engine.roundaboutClockwise)
+                        ManeuverArrow(row.maneuver, Geo.maneuverAngle(row.maneuver), Modifier.size(30.dp), roundaboutExit = row.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = row.exitAngle, exitNumber = row.exit, sides = row.sides)
                         Column(Modifier.padding(start = 14.dp).weight(1f)) {
                             Text(row.text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(row.tag.ifBlank { null }, L.t("Arrive") + " " + row.arrive).joinToString(" · "), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1)
@@ -3796,7 +3810,7 @@ internal fun FixedSides(content: @Composable () -> Unit) {
 /** The place names on a junction's sign ("M27: Southampton, Portsmouth" gives "Southampton, Portsmouth"), without road numbers,
  *  junction numbers or the road you're turning onto; "" when there are none. */
 internal fun junctionSignPlaces(sign: String, street: String): String {
-    if (sign.isBlank()) return ""
+    if (sign.isBlank() || sign.trim() == street) return ""
     val refRx = Regex("\\b[A-Z]{1,3}[0-9]{1,4}\\b(?:\\(M\\))?")
     return refRx.replace(sign, " ").split(',', ';', ':', '/')
         .map { it.trim().trim('-', '–').trim() }

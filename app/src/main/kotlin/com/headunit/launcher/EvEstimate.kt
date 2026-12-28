@@ -516,7 +516,7 @@ internal class EvEstimate(private val n: NavEngine) {
         val out = ArrayList<Pair<String, String>>()
         out += Lang.t("Tempo gegenüber Limit", "Speed against the limit") to String.format(Locale.getDefault(), "%+.0f %%", (evStyle() - 1.0) * 100)
         out += Lang.t("Tempo ohne Limit", "Speed with no limit") to "${Math.round(evFreeKmh())} km/h"
-        out += Lang.t("Fahrzeit gegenüber der Route", "Driving time against the route's") to String.format(Locale.getDefault(), "%+.0f %%", (n.pace.pace() - 1.0) * 100)
+        out += Lang.t("Fahrzeit gegenüber der Route", "Driving time against the route's") to String.format(Locale.getDefault(), "%+.0f %%", ((YourPace.overall(n.ctx) ?: n.pace.pace()) - 1.0) * 100)
         if (isEv) {
             out += Lang.t("Verbrauch Stadt / Land / Autobahn", "Use town / country / motorway") to l.joinToString(" / ") { String.format(Locale.getDefault(), "%+.0f %%", (it - 1.0) * 100) }
         }

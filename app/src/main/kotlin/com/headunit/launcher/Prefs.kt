@@ -111,6 +111,7 @@ internal object PreferenceKeys {
     const val LIVE_ALTERNATIVES = "livealts"
     const val ALT_ROUTE_COLOUR = "altroutecolour"
     const val ROUTE_COLOUR = "routecolour"
+    const val ROUTE_NIGHT = "routenight"
     const val FASTER_ROUTE = "fasterroute"
     const val CAMERA_WARNINGS = "cameras"
     /** How speed cameras are warned about (#436): "both" (chime and voice), "voice", "chime" or "silent" (the screen only). */
@@ -241,6 +242,10 @@ internal object PreferenceKeys {
     const val CRUISE_HEADING = "cruise_heading"
     /** Where the road name goes while driving: "arrow" (under your arrow), "bottom" (a steady pill at the bottom) or "off" (#582). */
     const val ROAD_NAME_AT = "roadnameat"
+    /** The town or district on a second line under the road name ([Towns], #513). Off unless switched on. */
+    const val ROAD_AREA = "roadarea"
+    const val WELCOME = "welcome"
+    const val ALL_SETTINGS = "allsettings"
     /** Petrol stations, chargers and car parks as their own icons on the map, which stay on while driving (#577). */
     const val POI_FUEL = "poifuel"
     const val POI_EV = "poiev"
@@ -330,6 +335,7 @@ internal object PreferenceKeys {
     const val POLICE_WARN = "policewarn"
     const val POLICEREP = "policerep"
     const val PREDICT = "predict"
+    const val FIND_CONTACTS = "findcontacts"
     const val QUICKLIST = "quicklist"
     /** Turn card colour: green (usual), black, grey, navy, purple. */
     const val TURN_CARD_COLOUR = "turncardcolour"
@@ -376,6 +382,8 @@ internal object PreferenceKeys {
     const val ALPR_CAMS = "alprcams"
     /** The map on the driver's display (Android Auto's instrument cluster), on cars that offer it. */
     const val CLUSTER_MAP = "clustermap"
+    /** Your arrow's own size on the driver's display, in percent (it used to follow the car screen's Arrow size). */
+    const val CLUSTER_ARROW = "clusterarrow"
     /** Card positions: the turn card's side ("auto" follows the steering wheel side, "left", "right"). */
     const val CARDS_SIDE = "cardsside"
     /** Card positions: the trip card ("auto" under the turn card, "left", "centre", "right"). */
@@ -493,6 +501,8 @@ internal object PreferenceKeys {
     /** Top speed for arrival times (GitHub #134): the number, and whether it's in "mph" or "kmh"; 0 = off. */
     const val TOP_SPEED = "top_speed"
     const val TOP_SPEED_UNIT = "top_speed_unit"
+    /** Arrival times at the speed you usually drive ([YourPace]); off also forgets what was learned (Cirrus-Nova). */
+    const val LEARN_PACE = "learnpace"
     const val LORRY_HEIGHT = "lorryh"
     const val LORRY_WIDTH = "lorryw"
     const val LORRY_LENGTH = "lorryl"

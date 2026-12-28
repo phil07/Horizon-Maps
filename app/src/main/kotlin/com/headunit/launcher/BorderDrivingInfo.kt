@@ -40,6 +40,15 @@ internal data class BorderDrivingInfo(
         return listOf(L.t("Typical car limits (urban / rural / motorway): {0}. Emergency: {1}. Follow local signs; limits can vary by road, conditions and vehicle.", speed, help), currency, languages).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
+    /** The limits short enough for one line, "50 / 100 / 130 km/h", or "" when they don't fit in numbers. */
+    fun shortLimits(): String {
+        val s = limits.replace(Regex("\\s*\\([^)]*\\)"), "").substringBefore(';').replace("up to ", "").replace(" by day", "").replace("no motorways", "–").replace(Regex("\\bnone\\b"), "–").trim()
+        return if (unit.isBlank() || s.any { it.isLetter() } || s.none { it.isDigit() }) "" else "$s $unit"
+    }
+
+    /** The first emergency number, or "" when it isn't known. */
+    fun shortEmergency(): String = Regex("\\d+").find(emergency)?.value.orEmpty()
+
     companion object {
         /** The words between the figures, in German when the app is. */
         private val WORDS = listOf("none (130 recommended)" to "frei (Richtwert 130)", "up to " to "bis ", "in wet weather" to "bei Nässe", "by day" to "tagsüber", "at night" to "nachts",

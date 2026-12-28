@@ -50,12 +50,15 @@ val FAHRENHEIT_COUNTRIES = setOf("US", "PR", "VI", "GU", "AS", "MP", "LR", "BS",
 /** Countries where warning drivers about speed cameras isn't allowed (camera alerts switch off there unless you choose otherwise). */
 val CAMERA_BANNED = mapOf("FR" to "France", "DE" to "Germany", "CH" to "Switzerland")
 val KEEP_LEFT = setOf("GB", "IE", "IM", "GG", "JE", "MT", "CY", "AU", "NZ", "JP", "IN", "ZA", "HK", "MO", "SG", "MY", "TH", "ID", "KE", "TZ", "UG",
-    "ZM", "ZW", "BW", "NA", "MZ", "MW", "LS", "SZ", "PK", "BD", "LK", "NP", "BT", "JM", "TT", "BB", "BS", "GY", "SR", "FJ", "PG", "MU", "SC", "BN", "TL", "KY", "BM", "VG", "AG", "DM", "GD", "KN", "LC", "VC", "FK", "SH", "MV", "KI", "SB", "TO", "TV", "WS", "NR")
+    "ZM", "ZW", "BW", "NA", "MZ", "MW", "LS", "SZ", "PK", "BD", "LK", "NP", "BT", "JM", "TT", "BB", "BS", "GY", "SR", "FJ", "PG", "MU", "SC", "BN", "TL", "KY", "BM", "VG", "AG", "DM", "GD", "KN", "LC", "VC", "FK", "SH", "MV", "KI", "SB", "TO", "TV", "WS", "NR",
+    "AI", "MS", "TC", "VI", "CK", "NU", "TK", "NF", "CX", "CC")
 class AlertInfo(val kind: String, val text: String, val ms: Long = 5000,
     /** Another driver's report: its id, for the Still there / Gone buttons on the pop-up ("" for every other pop-up). */
     val voteId: String = "",
     /** A small line under the text ("From another driver · 12 min ago"), or "". */
-    val sub: String = "")
+    val sub: String = "",
+    /** The letters on its sign: "TX" when you cross into Texas, "" for a flag. */
+    val code: String = "")
 
 /** A lorry's limit ahead that it's over: [title] "Low bridge", the [sign] text ("4.1m"), how far, and the line under it. */
 class LorryWarn(val kind: String, val title: String, val sign: String, val dist: Double, val detail: String)
@@ -70,7 +73,8 @@ class LiveAlt(val route: Route, val diffMin: Int, val bubble: LL, val divergeOff
 /** Something in the next couple of miles for the hazard radar: what it is and how far away (m). */
 class RadarItem(val kind: String, val dist: Double, val label: String)
 /** "Work · 23 min · light traffic": where you are probably going now, with the live time. */
-class Prediction(val place: Place, val title: String, val mins: Int, val delayMin: Int, val note: String)
+/** [begin]: an appointment from your calendar, when it starts; [leaveBy]: when to set off for it (0: not known). */
+class Prediction(val place: Place, val title: String, val mins: Int, val delayMin: Int, val note: String, val begin: Long = 0L, val leaveBy: Long = 0L)
 class IncidentAhead(val label: String, val dist: Double, val delaySec: Int)
 class EtaInfo(val arrive: String, val dist: Double, val secs: Double, val delayMin: Int, /** No live traffic in it, so a clear road isn't known to be clear. */ val noLive: Boolean = false)
 /** A stop on the way: when you get there, how far it is along the route (m) and how long that takes (s). */

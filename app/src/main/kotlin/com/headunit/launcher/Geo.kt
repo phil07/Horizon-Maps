@@ -111,13 +111,16 @@ class Route(
     @Volatile var tail: Double = 0.0
     /** An offline route's own time before the usual-traffic estimate ([JourneyTimes]) was added; 0 for other routes. */
     @Volatile var baseTime: Double = 0.0
+    /** The service's own times along it, before [YourPace] and with its traffic in: what your driving is timed against. */
+    @Volatile var clock: YourPace.Clock? = null
 
     /** The point [off] metres along it. */
     fun at(off: Double): LL { val i = cum.binarySearch(off).let { if (it < 0) -it - 1 else it }; return pts[i.coerceIn(0, pts.size - 1)] }
 
-    /** The same route taking [secs] (no live traffic), with everything else kept. */
-    fun withTime(secs: Double): Route {
-        val n = Route(pts, cum, steps, len, secs, 0.0, lanes, sev)
+    /** The same route taking [secs], [late] of them in traffic, with everything else kept. */
+    fun withTime(secs: Double, late: Double = 0.0): Route {
+        val n = Route(pts, cum, steps, len, secs, late, lanes, sev)
+        n.clock = clock
         n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollParts = tollParts; n.noToll = noToll; n.vignette = vignette
         n.baseTime = if (baseTime > 0) baseTime else time; n.tail = tail
@@ -282,7 +285,23 @@ object Geo {
     fun stepTag(s: Step): String = when {
         s.maneuver.uppercase().startsWith("ROUNDABOUT") && s.roundExit > 0 -> L.t("{0} exit", ordinal(s.roundExit))
         s.exitNo.isNotBlank() -> L.t("Exit {0}", s.exitNo)
+        isExit(s.maneuver) -> L.t("Exit")
         else -> ""
+    }
+
+    fun isExit(maneuver: String): Boolean = maneuver.uppercase().let { it.startsWith("MOTORWAY_EXIT") || it == "TAKE_EXIT" }
+
+    private val roadNumber = Regex("\\b[A-Z]{1,3} ?[0-9]{1,4}\\b")
+
+    /**
+     * A motorway exit named as its sign has it. The route data names the road after the slip road, which can be half a kilometre on: the
+     * card said "Rondo Jana Głuszaka Dagaramy" at an exit signed Jasło (desko1973, #760). A road with a number, or one that's on the
+     * sign, keeps its name; with no sign the name goes, and the card says to take the exit.
+     */
+    fun exitNamed(s: Step): Step = when {
+        !isExit(s.maneuver) || roadNumber.containsMatchIn(s.street) || roadNumber.containsMatchIn(s.ref) -> s
+        s.street.isNotBlank() && s.sign.contains(s.street, true) -> s
+        else -> s.copy(street = s.sign.trim(), ref = "")
     }
 
     /** Angle in degrees (negative = left) used to draw the manoeuvre arrow. */
@@ -784,7 +803,7 @@ object TomTomRest {
     /** What to ask TomTom's search for each kind of place. */
     private fun poiQuery(kind: String) = when (kind) {
         "fuel" -> "petrol station"; "charging" -> "electric vehicle station"; "parking" -> "parking"
-        "food" -> "restaurant"; "coffee" -> "cafe"; "groceries" -> "supermarket"; "toilets" -> "toilet"; "services" -> "rest area"; else -> PoiKinds.ofNearby(kind)?.tomtom ?: kind
+        "food" -> "restaurant"; "coffee" -> "cafe"; "groceries" -> "supermarket"; "toilets" -> "toilet"; "services" -> "rest area"; else -> PoiKinds.ofNearby(kind)?.tomtom ?: PlaceWords.of(kind)?.tomtom ?: kind
     }
 
     private fun poiResult(x: JSONObject, kind: String, from: LL): Nearby? {
@@ -792,7 +811,7 @@ object TomTomRest {
         val p = LL(pos.getDouble("lat"), pos.getDouble("lon"))
         val poi = x.optJSONObject("poi")
         val addr = x.optJSONObject("address")
-        val name = poi?.optString("name")?.takeIf { it.isNotBlank() } ?: Overpass.kindLabel(kind)
+        val name = poi?.optString("name")?.takeIf { it.isNotBlank() } ?: PlaceWords.title(kind) ?: Overpass.kindLabel(kind)
         if (kind == "parking" && !PublicParking.nameOk(name)) return null
         val extra = ArrayList<String>()
         poi?.optJSONArray("brands")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() && !name.contains(it, true) }?.let { extra += it }
@@ -1152,7 +1171,11 @@ object TomTomRest {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
         val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollParts = tollParts.sortedBy { p -> p.off } }
+        val clock = YourPace.clock((0 until insArr.length()).mapNotNull {
+            val i = insArr.optJSONObject(it) ?: return@mapNotNull null
+            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) i.optDouble("routeOffsetInMeters") to i.optDouble("travelTimeInSeconds") else null
+        }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollParts = tollParts.sortedBy { p -> p.off } }
     }
 }
 

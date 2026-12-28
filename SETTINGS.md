@@ -15,6 +15,10 @@ Contents: [Basics](#basics) · [Map style](#map-style) · [Light & 3D](#light--3
 ---
 
 ## Basics
+
+Long pages open with their basics, and any setting you've changed. **More settings** at the bottom of the page opens the rest.
+
+- **Show all settings**: every page shows all of its settings straight away.
 *Language and units*
 
 The things most people look for first.
@@ -135,6 +139,7 @@ The things most people look for first.
 - **Keep the arrow to the side**: when the cards fold away, instead of moving to the middle.
 
 **Route line**
+- **Route line at night**: **Bright**, or **Softer** or **Dark** to take the glare off a dark map. Works with every colour; the day map stays the same.
 - Its colours, plus **3D flags** (a tall flag at your destination and smaller ones at stops), **Turn arrow on the route** (a white arrow through the next junction), **Chevrons along the route**, **Route ribbon** (a soft shadow under the line, and the route showing faintly through buildings) and **Flowing light along the route**.
 
 ## Routes
@@ -143,6 +148,7 @@ The things most people look for first.
 **Vehicle**
 - **Vehicle**: car, car with trailer, motorhome, motorcycle or lorry. A car with a trailer has the size and weight of both together and 80 or 100 km/h, without the bans for lorries. For it and a motorhome there are also *Warn about steep roads* (from 10%) and *Only free pitches*, *with power* and *with waste disposal*; for a lorry or motorhome over 3.5 t *Announce no overtaking for lorries*. For a motorhome, routes avoid bridges and roads that are too low, too narrow or too weak for its height, width, length, weight and axle weight, without the bans for lorries, and pitches, water & waste and LPG can be searched for. For a motorcycle, **Winding routes** goes for bends instead of the quickest way, rain and severe weather are announced earlier, and German Umweltzonen are left out. For a van or lorry, routes avoid low bridges, weight limits and lorry bans for your **Height** (including the load), **Width**, **Length**, **Weight**, **Axle weight** and **Hazardous goods** (avoids tunnels and roads closed to hazardous loads).
 - **Top speed for arrival times**: routes are timed no faster than this, for vans, lorries or towing.
+- **Learn my usual pace**: times how long clear roads really take you, and after about half an hour of driving adjusts arrival times to match. It stays on this device, and turning it off forgets it.
 
 **Avoid**
 - **Avoid toll roads**, or **Avoid tolls only in** chosen countries. **Offer a route without tolls** (on by default, not shown with Avoid toll roads on): when the fastest route uses toll roads, the route choice also has a "No tolls" route, with how much longer it takes. Routes with tolls are marked "Tolls". The routing services give where the tolls are, not what they cost.
@@ -172,7 +178,7 @@ The things most people look for first.
 - **Road signs on the turn card**: the road number and the exit number as small signs.
 - **Living turn card**: grows and glows as the turn gets close.
 - **Lane guidance on the turn card**, and **Lane guidance style**: a big lane picture before junctions with two or more lanes, or the small lane strip at every junction.
-- **Next turn on the turn card**: the turn after the next one, only when it comes straight after, or all the time. **Shown as** picks where.
+- **Next turn on the turn card**: the turn after the next one, only when it comes straight after, or all the time. **How the next turn shows** picks where.
 
 **Lanes and junctions**
 - **Lanes on the map**: your lanes lit on the road.
@@ -212,19 +218,20 @@ The things most people look for first.
 - **Speed alert sound**: the sound for going over, so it can't be mistaken for camera and hazard beeps.
 - **Speed alert in the background**: keeps the speed alert going while another app is in front, even with no route (uses more battery).
 - **Top speed alert**: a beep when you reach a speed you choose, whatever the limit. **Say "Slow down" at top speed** speaks only then.
-- **Say when the limit changes** and **How** (chime, voice or both; voice only to start with); a new limit is said only when it's lower than the one before, unless **Also when it goes up** is on).
+- **Say when the limit changes** and **How limit changes are said** (chime, voice or both; voice only to start with); a new limit is said only when it's lower than the one before, unless **Also say when the limit goes up** is on).
 - **Pop-up when the limit changes**: the banner with the new limit (off to start with). Off leaves just the sign by your speedometer.
 - **Upcoming speed limits**: the next limit on your route, on the map and as a small sign with its distance, from about half a mile away, and up to two more when they come less than half a mile apart, each with its sign on the map.
-- **Also show by your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
+- **Next limit beside your speed**: the next limit small beside your speed as well. Off shows it only as a sign on the route.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Cameras**
-- **Speed cameras**: spoken and on-screen warnings. **How** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way).
+- **Speed cameras**: spoken and on-screen warnings. **How cameras warn you** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way).
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
 - **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
 - **Average speed checks**: shows your average against the limit.
 
 **Hazards**
+- **Welcome to a new state or country**: a message when you cross into another state, region or country, with the usual speed limits and emergency number for a country. Said out loud too while navigating.
 - **Disaster and flood warnings**: official warnings in Germany on the way of the next hour (on by default).
 - **Other warnings as pop-ups**: off to start with, so only speed cameras, sharp bends, traffic jams and the wrong-way warning pop up, one at a time. On, schools, speed bumps, average speed checks, weather and the rest pop up too (they're still said or chimed either way).
 - **Roadworks and incidents**, and **Roadworks warnings** (off stops the roadworks warning line and voice; accidents and closures still warn).
@@ -269,6 +276,7 @@ The things most people look for first.
 *Road name, tunnels, media, locking*
 
 - **Road name when driving without a route**, and **Heading next to the road name** ("Heading E").
+- **Town or district after the road name**: on a second line under the road, for streets that run through more than one town. Off to begin with. It needs no key; the first time you drive in an area it needs a signal.
 - **Dim the map in tunnels**.
 - **Fewer buttons while driving**.
 - **Picture in picture**: on a phone, on a route, going to another app keeps the map, next turn and time left in a small window.
@@ -285,6 +293,9 @@ The things most people look for first.
 - **Favourites**: **Sort favourites**, rename, **Move every favourite to Your places**, **Remove every favourite**.
 
 **Under the search bar**
+
+**Contacts** (GitHub version; names stay on the device, only the address is looked up)
+- **Find contacts in search**: type a name to go to their saved address. Off until you switch it on. In the Google Play version, use Choose from contacts in Add a place instead.
 - **Search as a button**: with no route, a round search button in the corner instead of the search bar, so the arrow sits in the middle.
 - **Home button**, **Work button**, **Your places next to Home and Work** (the starred ones), **Recent places under the search bar**.
 

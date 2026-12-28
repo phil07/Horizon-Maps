@@ -44,6 +44,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalPharmacy
+import androidx.compose.material.icons.rounded.LocalHospital
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Hotel
+import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.BakeryDining
+import androidx.compose.material.icons.rounded.LocalPostOffice
+import androidx.compose.material.icons.rounded.LocalCarWash
+import androidx.compose.material.icons.rounded.CarRepair
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.LocalMovies
+import androidx.compose.material.icons.rounded.LocalMall
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.LocalPolice
+import androidx.compose.material.icons.rounded.LocalLibrary
+import androidx.compose.material.icons.rounded.Cabin
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -148,6 +167,21 @@ internal fun viaOf(r: com.headunit.launcher.Route): String {
     return best
 }
 
+/** Which of the routes to show: two the same (the same minutes, the same distance give or take 1%, the same way) are shown once. */
+internal fun routesToShow(rs: List<com.headunit.launcher.Route>): List<Int> = rs.indices.filter { j -> (0 until j).none { i ->
+    Math.round(rs[i].time / 60.0) == Math.round(rs[j].time / 60.0) && Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
+
+/** What route [i] is called in the route choice, in the app and on the car screen. "Shortest" only when it really is shorter (by 200 m
+ *  or 2%): the same distance as the fastest said nothing; the fastest that is also the shortest says both. */
+internal fun routeChoiceLabel(rs: List<com.headunit.launcher.Route>, i: Int): String {
+    val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
+    val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
+    val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
+    val r = rs[i]
+    return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
+        else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
+}
+
 /** Journey overview: route options plus a Start button that fills up and starts by itself after 5 s. */
 @Composable
 internal fun BoxScope.RoutePreview(engine: NavEngine) {
@@ -155,7 +189,6 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val rs = engine.routes.take(3)
     if (rs.isEmpty()) return
     val fastest = rs.indices.minByOrNull { rs[it].time } ?: 0
-    val shortest = rs.indices.minByOrNull { rs[it].len } ?: 0
     val progress = remember { Animatable(0f) }
     // planning an arrive-by trip (or having the picker open) stops the countdown: you are not leaving now
     var arriveBy by remember { mutableStateOf(false) }
@@ -346,19 +379,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val moreBtn: @Composable () -> Unit = {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
-    // two routes the same (the same minutes, the same distance give or take 1%, the same way): shown once
-    val shown = remember(rs) {
-        rs.indices.filter { j -> (0 until j).none { i -> Math.round(rs[i].time / 60.0) == Math.round(rs[j].time / 60.0) &&
-            Math.abs(rs[i].len - rs[j].len) <= rs[i].len * 0.01 && viaOf(rs[i]) == viaOf(rs[j]) } }
-    }
-    // "Shortest" only when it really is shorter (by 200 m or 2%): the same distance as the fastest said nothing; the fastest that is
-    // also the shortest says both
-    val shorter = shortest != fastest && rs[fastest].len - rs[shortest].len > maxOf(200.0, rs[fastest].len * 0.02)
-    fun routeLabel(i: Int): String {
-        val r = rs[i]
-        return if (r.mine.isNotBlank()) L.t("Your route") else if (i == fastest) (if (shortest == fastest && rs.size > 1) L.t("Fastest") + " · " + L.t("Shortest") else L.t("Fastest"))
-            else if (r.noToll) L.t("No tolls") else if (r.mainRoads) L.t("Main roads") else if (r.simpler) L.t("Simplest") else if (i == shortest && shorter) L.t("Shortest") else L.t("Alternative")
-    }
+    val shown = remember(rs) { routesToShow(rs) }
+    fun routeLabel(i: Int): String = routeChoiceLabel(rs, i)
     // one route's figures: the time, distance and arrival, the stops, the way or the traffic, tolls, fuel and lorry limits.
     // [compact]: a row in the upright panel, with the time and distance on one line
     val routeBody: @Composable (Int, Boolean) -> Unit = { i, compact ->
@@ -734,7 +756,7 @@ internal fun SaveMyRouteDialog(suggested: String, onSave: (String) -> Unit, onCl
     }
 }
 
-private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.ImageVector = when (kind?.substringBefore(':')) {
+internal fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.ImageVector = when (kind?.substringBefore(':')) {
     "fuel" -> Icons.Rounded.LocalGasStation
     "charging" -> Icons.Rounded.EvStation
     "food" -> Icons.Rounded.Restaurant
@@ -749,10 +771,31 @@ private fun nearbyIcon(kind: String?): androidx.compose.ui.graphics.vector.Image
     "lpg" -> Icons.Rounded.PropaneTank
     "places" -> Icons.Rounded.Bookmarks
     "tracks" -> Icons.Rounded.Route
-    else -> if (com.headunit.launcher.PoiKinds.ofNearby(kind) != null) Icons.Rounded.Place else Icons.Rounded.LocalParking
+    "parking" -> Icons.Rounded.LocalParking
+    "gym" -> Icons.Rounded.FitnessCenter
+    "pharmacy" -> Icons.Rounded.LocalPharmacy
+    "hospital", "doctor", "dentist" -> Icons.Rounded.LocalHospital
+    "atm" -> Icons.Rounded.LocalAtm
+    "bank" -> Icons.Rounded.AccountBalance
+    "hotel" -> Icons.Rounded.Hotel
+    "pub" -> Icons.Rounded.LocalBar
+    "bakery" -> Icons.Rounded.BakeryDining
+    "post" -> Icons.Rounded.LocalPostOffice
+    "carwash" -> Icons.Rounded.LocalCarWash
+    "repair" -> Icons.Rounded.CarRepair
+    "hair" -> Icons.Rounded.ContentCut
+    "cinema" -> Icons.Rounded.LocalMovies
+    "mall" -> Icons.Rounded.LocalMall
+    "park" -> Icons.Rounded.Park
+    "vet" -> Icons.Rounded.Pets
+    "police" -> Icons.Rounded.LocalPolice
+    "library" -> Icons.Rounded.LocalLibrary
+    "campsite" -> Icons.Rounded.Cabin
+    // (a kind of the app's own list: the picture of the same one here, where there is one)
+    else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.let { com.headunit.launcher.PlaceWords.kindOf(it.en, "en") }?.let { nearbyIcon(it) } ?: Icons.Rounded.Place
 }
 
-private fun nearbyTitle(kind: String?): String = if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
+internal fun nearbyTitle(kind: String?): String = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind != null && kind.contains(':')) kind.substringAfter(':') else when (kind) {
     "fuel" -> L.t("Fuel stations"); "charging" -> L.t("Charging points"); "food" -> L.t("Food"); "coffee" -> L.t("Coffee")
     "groceries" -> L.t("Groceries"); "toilets" -> L.t("Toilets"); "services" -> L.t("Services"); "lorrypark" -> L.t("Lorry parks")
     "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"
@@ -838,14 +881,14 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
                     else if (pinNo > 0 && engine.nearbyFitted && !picked) engine.selectNearby(idx)
                     else if (adding) engine.addStop(n.place) else engine.startRoute(n.place)
                 }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (pinNo > 0 && picked) c.accent else c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (pinNo > 0 && picked) Color(com.headunit.launcher.ListPin.PICKED) else c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                         // (numbered like its pin on the map)
                         if (pinNo > 0) Text(pinNo.toString(), color = if (picked) Color.White else c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         else Icon(if (n.place.web.startsWith("folder:")) Icons.Rounded.Folder else nearbyIcon(engine.nearbyKind), null, tint = c.accent, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(n.place.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val sub = listOfNotNull(n.extra.takeIf { it.isNotBlank() }, n.place.sub.takeIf { it.isNotBlank() && engine.nearbyKind == "fuel" }).joinToString(" · ")
+                        val sub = listOfNotNull(n.extra.takeIf { it.isNotBlank() }, n.place.sub.takeIf { it.isNotBlank() && (engine.nearbyKind == "fuel" || com.headunit.launcher.PlaceWords.title(engine.nearbyKind) != null) }).joinToString(" · ")
                         if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (n.price != null) Text(com.headunit.launcher.fmtFuelPrice(n.price, n.unit), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
@@ -1130,6 +1173,83 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float 
     }
 }
 
+/** The lanes' panel colour and the colour of the light on yours, from the turn card's colours. */
+internal fun laneGround(deep: Color) = androidx.compose.ui.graphics.lerp(deep, Color.Black, 0.42f)
+internal fun laneGlowOf(card: Color) = androidx.compose.ui.graphics.lerp(card, Color(0xFFB8FFF0), 0.62f)
+
+/** The Horizon theme's lanes, worked out once and drawn into any canvas: the turn card's, and the driver's display's picture. */
+internal class GlowLanes(sec: LaneSec, maneuver: String) {
+    private val n = sec.lanes.size
+    private val anyFollow = sec.lanes.any { it.follow != null }
+    private val actives = sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } }
+    private val arrows = sec.lanes.mapIndexed { i, lane ->
+        val list = lane.dirs.map { d ->
+            val hit = actives[i] && (if (anyFollow) d == lane.follow else laneMatches(d, maneuver))
+            hit to roadArrow(laneAngle(d), 1f, 1.25f)
+        }.sortedBy { it.first }
+        val mid = if (list.isEmpty()) 0f else (list.minOf { it.second.minX } + list.maxOf { it.second.maxX }) / 2f
+        list.map { (hit, ar) -> hit to ar.outline(0.095f).also { p -> var q = 0; while (q < p.size) { p[q] -= mid; q += 2 } } }
+    }
+
+    /** [glow]: the colour of the light on your lanes. [a]: how far they have faded in (0 to 1). */
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(glow: Color, a: Float) {
+        val lit = Color.White; val faint = Color.White
+        val w = size.width; val h = size.height
+        val cell = minOf(w * 0.94f / n, 124.dp.toPx())
+        val far = 0.8f
+        fun x(lane: Float, y: Float) = w / 2f + (lane - n / 2f) * cell * (far + (1f - far) * (y / h))
+        fun at(lane: Float, y: Float) = androidx.compose.ui.geometry.Offset(x(lane, y), y)
+        fun fade(col: Color, al: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(0f to col.copy(alpha = 0f), 0.45f to col.copy(alpha = al * 0.7f * a), 1f to col.copy(alpha = al * a))
+        // the beams: one for each run of lit lanes side by side
+        val edgeLit = BooleanArray(n + 1)
+        var from = -1
+        for (i in 0..n) {
+            val on = i < n && actives[i]
+            if (on && from < 0) from = i
+            if (!on && from >= 0) {
+                edgeLit[from] = true; edgeLit[i] = true
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(x(from.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), h), h); lineTo(x(from.toFloat(), h), h); close() }
+                drawPath(p, fade(glow, 0.42f))
+                from = -1
+            }
+        }
+        for (i in 0..n) {
+            val f = i.toFloat()
+            if (edgeLit[i]) {
+                drawLine(fade(glow, 0.16f), at(f, 0f), at(f, h), 12.dp.toPx())
+                drawLine(fade(glow, 0.28f), at(f, 0f), at(f, h), 6.dp.toPx())
+                drawLine(fade(glow, 1f), at(f, 0f), at(f, h), 2.2.dp.toPx())
+            } else if (i == 0 || i == n) drawLine(fade(faint, 0.4f), at(f, 0f), at(f, h), 2.dp.toPx())
+            else for (d in 0..3) {
+                val y0 = h * (0.1f + d * 0.25f)
+                drawLine(faint.copy(alpha = (0.12f + 0.09f * d) * a), at(f, y0), at(f, y0 + h * 0.13f), 2.dp.toPx())
+            }
+        }
+        // the arrows, standing on the lanes
+        val unit = minOf(h * 0.78f / 1.6f, cell * 0.9f)
+        val base = h * 0.89f
+        for (i in 0 until n) {
+            val quiet = androidx.compose.ui.graphics.Path(); val hot = androidx.compose.ui.graphics.Path()
+            for ((hit, pts) in arrows[i]) {
+                val p = if (hit) hot else quiet
+                var q = 0
+                while (q < pts.size) {
+                    val y = base - (pts[q + 1] - 0.4f) * unit
+                    val px = x(i + 0.5f, y) + pts[q] * unit
+                    if (q == 0) p.moveTo(px, y) else p.lineTo(px, y)
+                    q += 2
+                }
+                p.close()
+            }
+            if (!quiet.isEmpty) drawPath(quiet, faint.copy(alpha = (if (actives[i]) 0.42f else 0.34f) * a))
+            if (!hot.isEmpty) {
+                for ((sw, al) in LANE_HALO) drawPath(hot, glow.copy(alpha = al * a), style = androidx.compose.ui.graphics.drawscope.Stroke(sw.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(hot, lit.copy(alpha = a))
+            }
+        }
+    }
+}
+
 /**
  * The Horizon theme's lanes: a panel inside the turn card, in a deep shade of the card's own colour, by day too. The lanes run gently away
  * from you; yours is a beam of light with glowing edges and a solid arrow, the others are faint. [card] and [deep]: the turn card's colours.
@@ -1137,82 +1257,16 @@ internal fun LaneRoad(sec: LaneSec, maneuver: String, advice: String?, k: Float 
 @Composable
 internal fun LaneGlow(sec: LaneSec, maneuver: String, advice: String?, card: Color, deep: Color, k: Float = 1f,
     maxH: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
-    val anyFollow = sec.lanes.any { it.follow != null }
     val appear by androidx.compose.animation.core.animateFloatAsState(1f, androidx.compose.animation.core.tween(380), label = "lanesIn")
-    val n = sec.lanes.size
-    val ground = androidx.compose.ui.graphics.lerp(deep, Color.Black, 0.42f)
-    val glow = androidx.compose.ui.graphics.lerp(card, Color(0xFFB8FFF0), 0.62f)
-    val lit = Color.White; val faint = Color.White
+    val ground = laneGround(deep)
+    val glow = laneGlowOf(card)
     // the arrows' outlines are only worked out when the lanes change, not each time the distance does
-    val actives = remember(sec, maneuver) { sec.lanes.map { lane -> if (anyFollow) lane.follow != null else lane.dirs.any { laneMatches(it, maneuver) } } }
-    val arrows = remember(sec, maneuver) {
-        sec.lanes.mapIndexed { i, lane ->
-            val list = lane.dirs.map { d ->
-                val hit = actives[i] && (if (anyFollow) d == lane.follow else laneMatches(d, maneuver))
-                hit to roadArrow(laneAngle(d), 1f, 1.25f)
-            }.sortedBy { it.first }
-            val mid = if (list.isEmpty()) 0f else (list.minOf { it.second.minX } + list.maxOf { it.second.maxX }) / 2f
-            list.map { (hit, ar) -> hit to ar.outline(0.095f).also { p -> var q = 0; while (q < p.size) { p[q] -= mid; q += 2 } } }
-        }
-    }
+    val drawn = remember(sec, maneuver) { GlowLanes(sec, maneuver) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(20.dp)).background(ground), horizontalAlignment = Alignment.CenterHorizontally) {
         var ch = 88.dp * k
         if (maxH != androidx.compose.ui.unit.Dp.Unspecified) ch = ch.coerceAtMost(maxH)
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(ch)) {
-            val a = appear.coerceIn(0f, 1f)
-            val w = size.width; val h = size.height
-            val cell = minOf(w * 0.94f / n, 124.dp.toPx())
-            val far = 0.8f
-            fun x(lane: Float, y: Float) = w / 2f + (lane - n / 2f) * cell * (far + (1f - far) * (y / h))
-            fun at(lane: Float, y: Float) = androidx.compose.ui.geometry.Offset(x(lane, y), y)
-            fun fade(col: Color, al: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(0f to col.copy(alpha = 0f), 0.45f to col.copy(alpha = al * 0.7f * a), 1f to col.copy(alpha = al * a))
-            // the beams: one for each run of lit lanes side by side
-            val edgeLit = BooleanArray(n + 1)
-            var from = -1
-            for (i in 0..n) {
-                val on = i < n && actives[i]
-                if (on && from < 0) from = i
-                if (!on && from >= 0) {
-                    edgeLit[from] = true; edgeLit[i] = true
-                    val p = androidx.compose.ui.graphics.Path().apply { moveTo(x(from.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), 0f), 0f); lineTo(x(i.toFloat(), h), h); lineTo(x(from.toFloat(), h), h); close() }
-                    drawPath(p, fade(glow, 0.42f))
-                    from = -1
-                }
-            }
-            for (i in 0..n) {
-                val f = i.toFloat()
-                if (edgeLit[i]) {
-                    drawLine(fade(glow, 0.16f), at(f, 0f), at(f, h), 12.dp.toPx())
-                    drawLine(fade(glow, 0.28f), at(f, 0f), at(f, h), 6.dp.toPx())
-                    drawLine(fade(glow, 1f), at(f, 0f), at(f, h), 2.2.dp.toPx())
-                } else if (i == 0 || i == n) drawLine(fade(faint, 0.4f), at(f, 0f), at(f, h), 2.dp.toPx())
-                else for (d in 0..3) {
-                    val y0 = h * (0.1f + d * 0.25f)
-                    drawLine(faint.copy(alpha = (0.12f + 0.09f * d) * a), at(f, y0), at(f, y0 + h * 0.13f), 2.dp.toPx())
-                }
-            }
-            // the arrows, standing on the lanes
-            val unit = minOf(h * 0.78f / 1.6f, cell * 0.9f)
-            val base = h * 0.89f
-            for (i in 0 until n) {
-                val quiet = androidx.compose.ui.graphics.Path(); val hot = androidx.compose.ui.graphics.Path()
-                for ((hit, pts) in arrows[i]) {
-                    val p = if (hit) hot else quiet
-                    var q = 0
-                    while (q < pts.size) {
-                        val y = base - (pts[q + 1] - 0.4f) * unit
-                        val px = x(i + 0.5f, y) + pts[q] * unit
-                        if (q == 0) p.moveTo(px, y) else p.lineTo(px, y)
-                        q += 2
-                    }
-                    p.close()
-                }
-                if (!quiet.isEmpty) drawPath(quiet, faint.copy(alpha = (if (actives[i]) 0.42f else 0.34f) * a))
-                if (!hot.isEmpty) {
-                    for ((sw, al) in LANE_HALO) drawPath(hot, glow.copy(alpha = al * a), style = androidx.compose.ui.graphics.drawscope.Stroke(sw.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                    drawPath(hot, lit.copy(alpha = a))
-                }
-            }
+            with(drawn) { drawGlow(glow, appear.coerceIn(0f, 1f)) }
         }
         if (advice != null) Text(advice, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 7.dp))
@@ -1258,6 +1312,7 @@ internal fun LiveFuelLine(engine: NavEngine, modifier: Modifier = Modifier, colu
     val driven = Math.round(engine.drivenThisRoute / 100.0) * 100.0
     val cost = engine.fuelCostOf(driven) ?: return
     val c = LocalVw.current
+    val small = if (engine.isCar) 15.sp else 13.sp
     val ev = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
     val costText = L.t("{0} so far", formatMoney(engine.prefs, cost))
     val distanceText = L.t("{0} driven", Geo.fmtDist(driven, engine.imperial))
@@ -1266,16 +1321,16 @@ internal fun LiveFuelLine(engine: NavEngine, modifier: Modifier = Modifier, colu
             Box(Modifier.width(100.dp).height(1.dp).background(c.line))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
-                Text(costText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                Text(costText, color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = c.sub, modifier = Modifier.size(14.dp))
-                Text(distanceText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                Text(distanceText, color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
             }
         }
     } else Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(if (ev) Icons.Rounded.EvStation else Icons.Rounded.LocalGasStation, null, tint = c.sub, modifier = Modifier.size(14.dp))
-        Text("$costText · $distanceText", color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        Text("$costText · $distanceText", color = c.sub, fontSize = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
     }
 }
 

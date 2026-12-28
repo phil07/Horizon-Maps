@@ -755,7 +755,7 @@ object Overpass {
     private fun filtersOf(kind: String): List<String> = when (kind) {
         "lorrypark" -> listOf("[\"amenity\"=\"parking\"][\"hgv\"~\"^(designated|yes)$\"]", "[\"highway\"=\"services\"][\"hgv\"~\"^(designated|yes)$\"]",
             "[\"amenity\"=\"parking\"][\"parking\"=\"truck\"]")
-        else -> listOf(PoiKinds.ofNearby(kind)?.osm ?: oneFilter(kind))
+        else -> PoiKinds.ofNearby(kind)?.let { listOf(it.osm) } ?: PlaceWords.of(kind)?.let { k -> k.osm.map { (tag, v) -> "[\"$tag\"~\"^($v)$\"]" } } ?: listOf(oneFilter(kind))
     }
 
     /** The places a motorhome looks for: pitches and camp sites, waste and fresh water, LPG. */
@@ -800,7 +800,7 @@ object Overpass {
     fun kindLabel(kind: String): String = PoiKinds.ofNearby(kind)?.label ?: when (kind) {
         "fuel" -> "Fuel station"; "fuel_e85" -> "E85 station"; "fuel_lpg" -> "LPG station"; "charging" -> "Charging point"; "food" -> "Food"; "coffee" -> "Coffee"; "groceries" -> "Supermarket"
         "toilets" -> "Toilets"; "services", "services_mw" -> "Services"; "lorrypark" -> "Lorry park"
-        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG station"; "sights" -> Lang.t("Sehenswertes", "Sights"); "hospital" -> Lang.t("Krankenhaus", "Hospital"); else -> "Car park"
+        "camp" -> Lang.t("Stellplatz", "Motorhome pitch"); "dump" -> Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG station"; "sights" -> Lang.t("Sehenswertes", "Sights"); "hospital" -> Lang.t("Krankenhaus", "Hospital"); else -> PlaceWords.of(kind)?.title ?: "Car park"
     }
 
     /** kind: "fuel", "charging", "parking", "food", "coffee", "toilets" or "services". */
@@ -858,8 +858,10 @@ object Overpass {
             val pos = if (e.has("lat")) LL(e.getDouble("lat"), e.getDouble("lon"))
             else e.optJSONObject("center")?.let { LL(it.getDouble("lat"), it.getDouble("lon")) } ?: continue
             if (kind == "parking" && !PublicParking.isPublic { tags.optString(it) }) continue
-            val label = kindLabel(kind)
+            val label = PlaceWords.title(kind) ?: kindLabel(kind)
             val name = tags.optString("name").ifBlank { tags.optString("brand") }.ifBlank { tags.optString("operator") }.ifBlank { label }
+            // (a park or a gym nobody has named says nothing; a cash machine or a car wash is still one)
+            if (name == label && PlaceWords.of(kind) != null && kind != "atm" && kind != "carwash" && kind != "post") continue
             val extra = ArrayList<String>()
             var kw: Int? = null; var op: String? = null
             when (kind) {

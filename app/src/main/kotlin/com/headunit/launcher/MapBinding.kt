@@ -1142,6 +1142,23 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (newArrowLook()) arrowBitmapNew(if (im) 384 else 128, nightStyle, arrowOwnColour())
         else if (richRoute) arrowBitmapHorizon() else if (im) arrowBitmapImmersive() else arrowBitmap()
 
+    /** Your arrow, car or picture seen from straight above, pointing up, for the driver's display's flat map. Slow for a car: not on the main thread. */
+    fun fromAbove(night: Boolean): Bitmap {
+        val style = locatorStyle; val col = locatorColor
+        if (style == "car" && !(modelWanted && modelShape == "own")) {
+            // (only the middle: the picture has room round it for the car to turn)
+            val full = carSprite(col, 0.0, 0.0)
+            return Bitmap.createBitmap(full, 30, 30, full.width - 60, full.height - 60)
+        }
+        if (style == "custom") {
+            val o = col.split('|')
+            customImage(o.getOrNull(0) ?: "", o.getOrNull(3) != "0")?.let { val full = renderCustom(it, 0.0, 0.0, true, o.getOrNull(2) == "1"); return Bitmap.createBitmap(full, 40, 40, 220, 220) }
+        }
+        return arrowBitmapNew(256, night, if (style == "flat" || style == "arrow") arrowOwnColour() else null)
+    }
+    /** What [fromAbove] would draw: the same key, the same picture. */
+    fun fromAboveKey(night: Boolean): String = "$locatorStyle|$locatorColor|$carModel|$modelShape|$modelWanted|$night"
+
     /** The new locator in one picture (ring, soft shadow, outline and the coloured middle), [n] pixels square. Points up. */
     private fun arrowBitmapNew(n: Int, night: Boolean, own: Int? = null): Bitmap {
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
@@ -1831,6 +1848,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val sc = 0.8 + (beamSpeed.coerceIn(0.0, 31.0) / 31.0) * 0.5
             val l = len * sc + (ahead - start)
             val far = Furniture.offset(nose, h, l * 0.88)
+            // (you are behind the camera: no light in the sky either, #754)
+            if (camMap?.let { m -> m.pixelOf(p.lat, p.lon)?.let { m.inSky(it[1]) } } == true) { bv.clear(); return }
             val tipO = Furniture.offset(nose, h, l * 1.05); val tipI = Furniture.offset(nose, h, l)
             // (about half as wide as it was: the wide cone lit up the buildings either side, GitHub #152)
             val wO = l * 0.24; val wI = l * 0.19
@@ -6117,7 +6136,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val pt = try { pxFor(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
         // the road name: drawn at 2x and shown at half, its top a little below the locator (lower when the view is flatter)
         val rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-        if (roadName.isBlank() || rb == null || roadNameHidden) gone(roadView) else {
+        // (behind the camera: the map still gives a place on the screen, mirrored up into the sky, so nothing is drawn there, #754)
+        val behind = camMap?.inSky(pt.y) == true
+        if (roadName.isBlank() || rb == null || roadNameHidden || behind) gone(roadView) else {
             // (times the road name size from Settings > Display)
             val rw = (rb.width / 2 * roadNameScale).toInt(); val rh = (rb.height / 2 * roadNameScale).toInt()
             val rlp = roadView.layoutParams
@@ -6147,6 +6168,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (modelOn) { gone(v); moveModel(); mirrorArrow(false); return }
         if (locatorStyle == "flat" || bmp == null) { gone(v); mirrorArrow(true); return }
         mirrorArrow(false)
+        if (behind) { gone(v); return }
         // the same size the map gave the picture before: its pixels times the icon size
         val k = spriteSize()
         val w = Math.round(bmp.width * k); val h = Math.round(bmp.height * k)
@@ -6960,7 +6982,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
      */
     // ---- "See all locations" ----
     /** One branch on the map: where, its drive time (or distance), its logo if there is one, and whether it's the one picked. */
-    class ChainPin(val pos: LL, val label: String, val logo: Bitmap?, val selected: Boolean)
+    class ChainPin(val pos: LL, val label: String, val logo: Bitmap?, val selected: Boolean,
+        /** A place in a list, with its number inside a pin whose point is on the place (rather than a branch's logo with its time under it). */
+        val numbered: Boolean = false)
     private var chainPins: List<ChainPin> = emptyList()
     private var chainYou: LL? = null
     var onChainTap: ((Int) -> Unit)? = null
@@ -7144,7 +7168,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(empty()); return }
         val fs = ArrayList<Feature>()
         chainPins.forEachIndexed { i, p ->
-            val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.logo != null) "L" else "")
+            val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.numbered) "N" else if (p.logo != null) "L" else "")
             try { if (!st.hasStyleImage(id)) addImg(st, id, chainPinBitmap(p)) } catch (e: Throwable) { }
             val f = Feature.fromGeometry(Point.fromLngLat(p.pos.lon, p.pos.lat))
             f.addStringProperty("img", id); f.addNumberProperty("i", i); f.addNumberProperty("z", if (p.selected) 1 else 0)
@@ -7160,6 +7184,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** A branch's pin: its logo in a white circle (a blue ring and a blue time tag when picked), the drive time underneath. */
     private fun chainPinBitmap(p: ChainPin): Bitmap {
+        if (p.numbered) return ListPin.draw(p.label, p.selected, mapView.resources.displayMetrics)
         val dm = mapView.resources.displayMetrics
         val d = dm.density
         val r = (if (p.selected) 29f else 20f) * d
@@ -7232,7 +7257,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (px.size != chainPins.size) return null
         val r = 30.0 * mapView.resources.displayMetrics.density
         var best: Int? = null; var bd = r
-        px.forEachIndexed { i, p -> val dd = Math.hypot(p.x - sp.x, p.y - sp.y); if (dd < bd) { bd = dd; best = i } }
+        val d = mapView.resources.displayMetrics.density
+        // (a numbered pin stands on its place: the finger goes for its head)
+        px.forEachIndexed { i, p -> val dd = Math.hypot(p.x - sp.x, p.y - (if (chainPins[i].numbered) ListPin.head(chainPins[i].selected) * d else 0f) - sp.y); if (dd < bd) { bd = dd; best = i } }
         return best
     }
 
@@ -7408,11 +7435,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val m = mirror ?: return
         try {
             val day = !nightStyle; val im = theme == "immersive"; val own = customRouteCol()
-            val route = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
+            val route0 = own ?: if (richRoute) (if (day) "#2F6BF6" else "#2E8BFF")
                 else if (day) (if (ownLookMap() && hzFamily()) "#1E6FE0" else "#2A7BE4") else if (im) "#2FC4F5" else "#4CC9FF"
-            val case = (if (own != null && !satellite && own == MapThemes.route(colours, !day)) MapThemes.routeEdge(colours, !day) else null)
+            val case0 = (if (own != null && !satellite && own == MapThemes.route(colours, !day)) MapThemes.routeEdge(colours, !day) else null)
                 ?: if (richRoute && own == null) routeCaseRich(day)
                 else if (day) ROUTE_EDGE_DAY else if (im) "#D4F4FF" else "#eaf2ff"
+            // (Route line at night: toned down, for eyes used to the dark)
+            val (route, case) = if (day) route0 to case0 else RouteNight.colours(prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright"), route0, case0)
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
             // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
             val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
@@ -7677,6 +7706,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     fun zoomNow(): Double = try { camState().zoom } catch (e: Throwable) { Double.NaN }
+
+    /** The closest this map zooms in at [tilt], on the scale the app's own zooms are in. */
+    fun zoomLimit(tilt: Double): Double = zoomCap(tilt) - mirrorZoomShift
 
     fun zoomBy(delta: Double) {
         try {

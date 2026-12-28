@@ -19,6 +19,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 - **Android Auto (Navigation, Kartenfläche, Ladestand):** um die App im Auto anzuzeigen. Den Ladestand deines Elektroautos liest die App nur, wenn du das in Android Auto erlaubst, oder aus dem Widget deiner Auto-App (siehe unten). Bei einem Benziner oder Diesel liest sie auf dem gleichen Weg den Tankfüllstand für die Reichweitenwarnung. Beides bleibt auf dem Gerät.
 - **Bluetooth (freiwillig):** um zu erkennen, mit welchem Auto sich das Handy verbindet, und um dir beim Trennen die zuletzt bekannte Position als Parkplatz zu merken. Gespeichert werden Name und Bluetooth-Adresse des Autos; beides bleibt auf dem Gerät und steht nur in einer Sicherung, die du selbst erstellst. In den Einstellungen abschaltbar.
 - **Kalender (freiwillig):** nur wenn du „Termine als Ziel vorschlagen“ einschaltest. Die App liest die nächsten Termine auf dem Gerät, um einen mit Adresse als Ziel vorzuschlagen und dich ans Losfahren zu erinnern. Titel und Zeiten verlassen das Gerät nicht. Die Adresse geht an die Ortssuche (TomTom mit eigenem Schlüssel, sonst Photon und Nominatim), der gefundene Ort und deine zuletzt bekannte Position für die Fahrzeit an TomTom. In den Einstellungen abschaltbar.
+- **Kontakte (freiwillig, nur GitHub-Version):** nur wenn du „Kontakte in der Suche finden“ einschaltest. Die App liest Namen und Adressen deiner Kontakte auf dem Gerät, damit du nach Personen suchen kannst. In der Google-Play-Version kann sie deine Kontakte nicht lesen: Dort wählst du einen einzelnen Kontakt in der Liste deines Geräts aus. Die Namen sendet diese Funktion nirgendwohin. Die Adresse eines Kontakts, den du suchst oder auswählst, geht an die Ortssuche (TomTom mit eigenem Schlüssel, sonst die OpenStreetMap-Dienste). Wo die Adressen liegen, merkt sich die App auf dem Gerät und löscht es, wenn du die Funktion ausschaltest. Was du ins Suchfeld tippst, wird wie immer online gesucht.
 - **Start nach dem Einschalten:** damit eine laufende Parkzeit mit ihrer Erinnerung und, falls eingeschaltet, die Erinnerung an Termine einen Neustart des Handys überstehen.
 - **Installierte Apps sehen (nur GitHub-Version):** um die Widgets für den Ladestand aufzulisten. Die Liste verlässt das Gerät nicht.
 - **Mikrofon:** nur für die Sprachsuche, wenn du sie antippst. Die Sprache wandelt der Spracherkennungsdienst deines Geräts in Text um.
@@ -86,12 +87,17 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Mapillary (Meta, USA; nur mit eigenem Token) | Tempolimits von Schildern auf Straßenfotos | Kartenausschnitt von etwa 2 km um deine Position, dein Token |
 | DGT (Spanien) | Verkehrsmeldungen in Spanien | Nur der Abruf der Datei, ohne deine Position |
 | Meldungs-Server des Originalprojekts (Cloudflare Workers, Cloudflare Inc.) | Meldungen anderer Fahrer (Stau, Polizei, Unfall usw.) | Siehe Abschnitt „Geteilte Meldungen“ |
+| Dateispeicher des Originalprojekts (Cloudflare R2) (abschaltbar) | Begrüßung in einer neuen Region oder einem neuen Land; Ort hinter dem Straßennamen, falls eingeschaltet | Welche Dateien geladen werden (Felder von bis zu etwa 150 km); für alle gleich |
 | Dateispeicher des Originalprojekts (Cloudflare R2) | Fahrspuren, 3D-Wahrzeichen und Suchdateien für die Offline-Suche; kleine Suchdateien für weitere Orte auf der Karte (abschaltbar); ohne TomTom-Schlüssel auch kleine Such- und Straßendateien sowie Sperrungen und Baustellen in mehreren Ländern (etwa England, Frankreich und die Niederlande); zusätzliche 3D-Gebäude in Quadraten bis etwa 50 km; freie Ladesäulen; ab und zu die Listen der Umweltzonen und der Blitzer (für alle dieselben Dateien) | Welche Kartenteile, Wahrzeichen bzw. Gebiete geladen werden: Fahrspuren etwa 11 km, Ladesäulen und Sperrungen etwa 28 km groß, Straßendateien rund um Start und Ziel und entlang der Strecke. Damit ist ungefähr erkennbar, in welcher Gegend du bist oder planst; keine Suchbegriffe, Adressen oder Routen |
 | ntfy.sh (nur wenn du Handy und Radio koppelst) | Ziele vom Handy ans Radio senden | Das Ziel, verschlüsselt mit deinem Kopplungscode |
 | GitHub (GitHub Inc., USA) | Offline-Pakete (aus dem Originalprojekt), 3D-Wahrzeichen (Ersatz), Fahrzeugliste (Open EV Data), Preisliste für Vignetten, Streckenmaut und Autobahnmaut in Japan, Taiwan und Südkorea (gerechnet wird auf dem Gerät), Updates | Nur der Abruf der Dateien |
 | GeoNames | Ortsnamen für die Offline-Suche | Nur der Abruf der Dateien |
 
 Die Anbieter verarbeiten die Daten nach ihren eigenen Datenschutzbestimmungen. Einige sitzen in den USA; dorthin werden Daten dann auf Grundlage der jeweiligen Garantien des Anbieters (z. B. Standardvertragsklauseln, EU-US Data Privacy Framework) übermittelt.
+
+## Dein übliches Tempo
+
+Damit die Ankunftszeit stimmt, lernt die App, wie schnell du im Vergleich zur Zeit der Route fährst: einige Summen ohne Orte und ohne Datum. Sie bleiben auf dem Gerät und werden gelöscht, wenn du „Mein übliches Tempo lernen“ in den Einstellungen ausschaltest.
 
 ## Ladestand aus dem Widget
 

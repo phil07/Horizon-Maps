@@ -52,7 +52,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
 - **Cars with a trailer or caravan** as a vehicle of their own, with the size of both together and 80 or 100 km/h
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
-- **Appointments as destinations:** the next calendar entry with an address, and a note when it is time to leave
+- **Appointments as destinations:** the original shows the next appointment too; here a notification also says when it is time to leave, with the app closed
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
 - **Lorries:** ADR tunnel codes B to E for dangerous goods, and no-overtaking stretches over 3.5 t announced
 - **Rules for big vehicles:** how a motorhome over 3.5 t pays tolls abroad, driving bans and a driving time clock for lorries, free lorry bays at German motorways, side wind, car parks that are too low, and roads closed to motorcycles
@@ -66,11 +66,11 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Tidier search results:** the same airport or town is listed only once, and places in Japan show the prefecture they are really in
 - **More places on the map:** car rental, car sharing, car washes, gyms, special shops and other places the map's own data leaves out, without a key
 - **Traffic lights on the map that face their own traffic** at junctions, also on the other carriageway and on side roads
-- **Search by kind with pins on the map:** type or say “gym near me” or “Apotheke”, confirm, and the nearest places show as numbered pins with a list. On a route it looks along the road ahead. Over 60 kinds of place, in English and German, with or without a key
+- **More kinds in the search with pins on the map:** the original now has this too; here it knows over 60 kinds of place in English and German, from “parcel locker” to “ice cream”, and near me also means near you on a route
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
 - **The number of a motorway exit** also where the route comes without it
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
-- **Arrival times that learn your own pace**, on the device only
+- **Your own pace on familiar trips:** both apps learn how fast you usually drive; here a trip you have made before also goes by how long it took you then
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
@@ -141,7 +141,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
 - **Auto mit Anhänger oder Wohnwagen** als eigener Fahrzeugtyp, mit den Maßen des Gespanns und 80 oder 100 km/h
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
-- **Termine als Ziel:** der nächste Kalendereintrag mit Adresse und ein Hinweis, wann du losfahren solltest
+- **Termine als Ziel:** Den nächsten Termin zeigt auch das Original. Hier sagt dir zusätzlich eine Benachrichtigung, wann du losfahren solltest, auch wenn die App zu ist
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
 - **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut, dazu die Ansage von Überholverboten über 3,5 t
 - **Regeln für große Fahrzeuge:** womit ein Wohnmobil über 3,5 t im Ausland Maut zahlt, Fahrverbote und Lenkzeit-Uhr für Lkw, freie Lkw-Stellplätze an deutschen Autobahnen, Seitenwind, zu niedrige Parkhäuser und für Motorräder gesperrte Straßen
@@ -155,11 +155,11 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Aufgeräumte Suche:** derselbe Flughafen oder Ort steht nur einmal in der Liste, und bei Zielen in Japan steht die richtige Präfektur
 - **Mehr Orte auf der Karte:** Autovermietungen, Carsharing, Waschanlagen, Fitnessstudios, Fachgeschäfte und andere Orte, die in den Kartendaten fehlen, ohne Schlüssel
 - **Ampeln auf der Karte, die zu ihrem Verkehr zeigen,** auch auf der Gegenfahrbahn und in Seitenstraßen
-- **Suche nach der Art mit Punkten auf der Karte:** „Fitnessstudio in der Nähe“ oder „Apotheke“ tippen oder sagen, bestätigen, und die nächsten Orte erscheinen als nummerierte Punkte mit Liste. Auf einer Route wird die Strecke vor dir abgesucht. Über 60 Arten von Orten, auf Deutsch und Englisch, mit oder ohne Schlüssel
+- **Mehr Arten bei der Suche mit Punkten auf der Karte:** Das kann inzwischen auch das Original. Hier kennt sie über 60 Arten von Orten auf Deutsch und Englisch, von „Packstation“ bis „Eisdiele“, und „in der Nähe“ sucht auch auf einer Route rund um dich
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
 - **Nummer der Ausfahrt** auch dann, wenn die Route sie nicht mitbringt
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
-- **Ankunftszeiten, die dein eigenes Tempo lernen,** nur auf dem Gerät
+- **Dein eigenes Tempo auf bekannten Fahrten:** Wie schnell du üblicherweise fährst, lernen beide Apps. Hier zählt bei einer Fahrt, die du schon gemacht hast, zusätzlich, wie lange sie damals gedauert hat
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol

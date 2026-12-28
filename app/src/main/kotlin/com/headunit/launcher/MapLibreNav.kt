@@ -258,8 +258,8 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
         byCode = true
         try {
             map.cancelTransitions()
-            map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom)
-                .bearing(bearing).tilt(Math.min(tilt, tiltCap(zoom))).padding(padL, padT, padR, padB).build()))
+            // (made directly, not by MapLibre's builder: that cuts any tilt down to 60, so the 80 of the tilt settings never came, #759)
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(MapCamera.at(LatLng(lat, lon), zoom, Math.min(tilt, tiltCap(zoom)), bearing, doubleArrayOf(padL, padT, padR, padB))))
         } catch (e: Throwable) { } finally { byCode = false }
     }
 
@@ -355,10 +355,10 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
             if (lat != null && lon != null) b.target(LatLng(lat, lon))
             if (zoom != null) b.zoom(zoom)
             if (bearing != null) b.bearing(bearing)
-            if (tilt != null) b.tilt(tilt)
             if (pad != null && pad.size >= 4) b.padding(pad[0], pad[1], pad[2], pad[3])
+            // (the tilt put in directly: the builder cuts it down to 60, see camera())
             val cp = b.build()
-            val u = CameraUpdateFactory.newCameraPosition(if (cp.tilt > tiltCap(cp.zoom)) CameraPosition.Builder(cp).tilt(tiltCap(cp.zoom)).build() else cp)
+            val u = CameraUpdateFactory.newCameraPosition(MapCamera.at(cp.target, cp.zoom, Math.min(tilt ?: map.cameraPosition.tilt, tiltCap(cp.zoom)), cp.bearing, cp.padding))
             if (ms <= 0L) {
                 map.cancelTransitions()
                 map.moveCamera(u)
@@ -383,6 +383,14 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
     override fun pixelOf(lat: Double, lon: Double): FloatArray? {
         if (!onMain()) return null
         return try { val p = map.projection.toScreenLocation(LatLng(lat, lon)); floatArrayOf(p.x, p.y) } catch (e: Throwable) { null }
+    }
+
+    override fun inSky(y: Float): Boolean {
+        if (!onMain()) return false
+        return try {
+            val cp = map.cameraPosition; val h = map.height.toDouble(); val pd = cp.padding
+            h > 0.0 && y < horizonY(h, if (pd != null && pd.size >= 4) pd[1] - pd[3] else 0.0, cp.tilt)
+        } catch (e: Throwable) { false }
     }
 
     override fun scrollBy(dx: Float, dy: Float) {
@@ -689,6 +697,17 @@ internal class MapLibreNav(private val map: MapLibreMap) : NavMirror {
  * The most the map may tilt at [zoom]. On a [quick] phone only from town level out; on anything slower it already flattens from street level
  * out: far out, a steep view draws up to half as many map tiles again, all of them small and distant.
  */
+/** Where the horizon is, in pixels from the top of a map [height] high whose camera has [padY] more padding at the top than at the bottom. */
+internal fun horizonY(height: Double, padY: Double, tilt: Double): Double =
+    height / 2.0 + padY / 2.0 - 1.5 * height * Math.tan(Math.toRadians(90.0 - tilt))
+
+/** The closest the map zooms in: nearer than this the camera is lower than the roofs, and the buildings and the map came apart (#755). */
+internal const val MAX_ZOOM = 21.0
+
+/** The closest zoom at [tilt]: a little sooner past 60 degrees, so the camera never gets lower than it is at [MAX_ZOOM] and 60. */
+internal fun zoomCap(tilt: Double): Double =
+    if (tilt <= 60.0) MAX_ZOOM else MAX_ZOOM + Math.log(Math.cos(Math.toRadians(tilt.coerceAtMost(85.0))) / 0.5) / Math.log(2.0)
+
 internal fun tiltCap(zoom: Double, quick: Boolean): Double {
     val fast = if (zoom >= 13.5) 90.0 else if (zoom <= 9.0) 20.0 else 20.0 + (zoom - 9.0) / 4.5 * 60.0
     if (quick || zoom >= 14.5) return fast

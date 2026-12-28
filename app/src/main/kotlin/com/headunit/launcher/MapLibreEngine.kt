@@ -224,6 +224,8 @@ object MapLibreEngine {
     const val HILLS_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
     const val HILLS_CREDIT = "Terrain Tiles: © Mapzen and others (SRTM, GMTED2010, ETOPO1, NED and other open sources), on AWS Open Data"
 
+    /** The layers footpaths, cycle paths, tracks and squares are drawn with. */
+    private val PATHS = listOf("road-path-area", "road-path-casing", "road-path")
     /** Footpaths shown or not, light traffic in green or not, and hill shading on or off, on the map [st] as it is. */
     private fun showTraffic(st: Style, on: Boolean) {
         val v = PropertyFactory.visibility(if (on) "visible" else "none")
@@ -277,7 +279,7 @@ object MapLibreEngine {
     private class LayerOpts(val paths: Boolean, val green: Boolean, val hills: Boolean, val heavy: Boolean)
     private fun applyLayerOpts(st: Style, o: LayerOpts, night: Boolean) {
         val paths = o.paths; val green = o.green; val hills = o.hills
-        try { st.getLayer("road-path")?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
+        for (id in PATHS) try { st.getLayer(id)?.setProperties(PropertyFactory.visibility(if (paths) "visible" else "none")) } catch (e: Throwable) { }
         try {
             (st.getLayer("traffic") as? org.maplibre.android.style.layers.LineLayer)?.let { l ->
                 l.setFilter(if (green) Expression.literal(true) else Expression.raw(MapExtras.trafficShown(o.heavy)))
@@ -302,7 +304,7 @@ object MapLibreEngine {
                     PropertyFactory.hillshadeHighlightColor(arrayOf(if (night) "#55628C" else "#FFFFFF")))
                 l.maxZoom = 17f
                 // (satellite has no footpaths or buildings: its first roads instead, or the shading covered the route and the names)
-                val below = listOf("water-edge-soft", "water", "road-path", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
+                val below = listOf("water-edge-soft", "water", "road-path-area", "road-service", "road-minor", "building").firstOrNull { st.getLayer(it) != null }
                 if (below != null) st.addLayerBelow(l, below) else st.addLayer(l)
             } else if (!hills && has) st.removeLayer("hills")
         } catch (e: Throwable) { lastStatus += "; hills: ${e.javaClass.simpleName}" }
@@ -432,10 +434,20 @@ object MapLibreEngine {
         }
     }
 
+    /**
+     * The map's own 3D buildings shown or not. Hidden altogether while ours are drawn, not only emptied by their filter: MapLibre stops
+     * hiding the names above the horizon behind the sky (see LandmarkLayer.drawCap) as soon as a 3D layer lies under them, even an
+     * empty one, and the names of streets behind you hung in the sky (#753).
+     */
+    private fun showOwn(st: Style) {
+        try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !satShown && !mapsOwnOff) "visible" else "none")) } catch (e: Throwable) { }
+    }
+
     /** The map's building filter: its own, less the blocks under landmarks, less our own buildings' area. */
     private fun applyFilters(st: Style) {
         if (baseFilters.isEmpty()) for (id in groups) { val l = st.getLayer(id); baseFilters[id] = (l as? FillExtrusionLayer)?.filter }
         val off = mapsOwnOff
+        showOwn(st)
         // (MapLibre's "within" test only works on points and lines, never on building outlines, so the map's own buildings can't be
         // switched off area by area: once ours are drawn, theirs are off altogether; ours reach to the distance the map shows)
         fun both(old: Expression?, x: Expression?): Expression? = if (x == null) old else if (old == null) x else Expression.all(old, x)
@@ -611,6 +623,7 @@ object MapLibreEngine {
                 }
                 greensAt = doubleArrayOf(lat, lon)
                 overlay.setGreens(greens, roads)
+                overlay.farGreens(lat, lon)
             } catch (e: Throwable) { lastStatus = "greens: ${e.javaClass.simpleName}" } finally { roadBusy.set(false) }
         }
     }
@@ -685,7 +698,7 @@ object MapLibreEngine {
                 .apply { if (p.minZoom > 0) put("minzoom", p.minZoom) }
         }
         val layers = j.getJSONArray("layers"); val out = JSONArray()
-        val hidden = setOf("water", "waterway", "park", "aeroway-area", "aeroway-runway", "rail", "building", "building-3d", "scenery", "road-path", "road-tunnel")
+        val hidden = setOf("water", "waterway", "park", "aeroway-area", "aeroway-runway", "rail", "building", "building-3d", "scenery", "road-path", "road-path-area", "road-tunnel")
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i); val id = l.optString("id")
             if (id in hidden || id.startsWith("landuse-") || id.startsWith("landcover-") || id.contains("-casing")) continue
@@ -1127,6 +1140,8 @@ object MapLibreEngine {
                 try { LaneLines.data?.let { giveLanes(st, it) } } catch (e: Throwable) { lastStatus += "; lanes failed: ${e.javaClass.simpleName}" }
                 // (whether the map took all the lane layers: one it can't read is left out without a word)
                 try { lastStatus += "; lane layers ${st.layers.count { it.id.startsWith("lanes-") }} of 12" } catch (e: Throwable) { }
+                // (the 3D flags over the names: under them, a 3D layer puts the names behind you back in the sky, see showOwn)
+                try { st.getLayer("nav-flags-3d")?.let { if (st.removeLayer(it)) st.addLayer(it) } } catch (e: Throwable) { }
                 // your 3D car or arrow: a layer of its own at the very top, so it's over the route, its turn arrows and the labels
                 try {
                     if (LandmarkLayer.available && st.getLayer("landmarks-3d") != null) {
@@ -1287,6 +1302,11 @@ object MapLibreEngine {
                     ExtraPlaces.want(c, t.latitude, t.longitude, cp.zoom, placesReady)
                     if (cp.zoom >= 14.8) map.style?.let { givePlaces(it) }
                 } }; Unit }
+                // (how close it may zoom in, by the tilt: only told to the map when it changes)
+                var closest = -1.0
+                fun keepZoom() { val z = zoomCap(map.cameraPosition.tilt); if (Math.abs(z - closest) > 0.01) { closest = z; try { map.setMaxZoomPreference(z) } catch (e: Throwable) { } } }
+                keepZoom()
+                map.addOnCameraMoveListener { keepZoom() }
                 map.addOnCameraMoveListener { follow(); if (sweeping()) return@addOnCameraMoveListener; lanes(true)
                     if (mapsOwnOff && lapse == null && overlay.showBuildings && !overlay.buildings.idle && overlay.buildings.covered == null && overlay.farBuildings.covered == null) settleOwn(overlay, main, map)
                     try { updateGreens(map, overlay, true) } catch (e: Throwable) { }
@@ -1427,7 +1447,7 @@ object MapLibreEngine {
                     // (landmarks switched on or off: their badges go too, and the ordinary buildings come back in their place)
                     if (marksWere != showLandmarks) { marksWere = showLandmarks; hiddenAt = 0L; if (showLandmarks) overlay.sync(); refreshHook?.invoke() }
                     view.getMapAsync { map ->
-                        map.getStyle { st -> try { st.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(if (showBuildings && !sat) "visible" else "none"))
+                        map.getStyle { st -> try { showOwn(st)
                             st.getLayer("landmark-pins")?.setProperties(PropertyFactory.visibility(if (showLandmarks) "visible" else "none")) } catch (e: Throwable) { } }
                         try { map.triggerRepaint() } catch (e: Throwable) { }
                     }
