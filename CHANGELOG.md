@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### New
-- Android Auto richtet sich nach dem Lenkrad: Bei Linkslenkern sind die Karten rechts und das Tempo links bei dir. Umstellen unter Einstellungen › Android Auto › Kartenpositionen auf dem Autodisplay.
-  EN: Android Auto follows the steering wheel: with left-hand drive the cards are on the right and the speed is on the left, next to you. Change it in Settings › Android Auto › Card positions on the car screen.
+- Android Auto richtet sich nach dem Lenkrad: Bei Linkslenkern sind die Karten rechts und das Tempo links bei dir. Auf Touchscreens stehen Übersicht, andere Routen und Melden in einer schmalen Leiste links. Umstellen unter Einstellungen › Android Auto › Kartenpositionen auf dem Autodisplay.
+  EN: Android Auto follows the steering wheel: with left-hand drive the cards are on the right and the speed is on the left, next to you. On a touchscreen, the route overview, other routes and report buttons are in a slim strip on the left. Change it in Settings › Android Auto › Card positions on the car screen.
 - Fahrt am Handy für Android Auto speichern: Sie bleibt auf dem Handy sichtbar, und das Auto bietet sie 12 Stunden lang beim Verbinden mit Start und Nicht jetzt an.
   EN: Save a trip on the phone for Android Auto: it stays in view on the phone, and for 12 hours the car offers it with Start and Not now when it connects.
 - Ausfahrten ohne Nummer zeigen den Namen der Anschlussstelle, zum Beispiel in Polen.
