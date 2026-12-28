@@ -33,6 +33,15 @@ internal object ScreenFit {
         return (if (cardsRight) shift.coerceIn(-MAX_SHIFT, -MIN_SHIFT) else shift.coerceIn(MIN_SHIFT, MAX_SHIFT)) * (if (folded) 0.5 else 1.0)
     }
     /**
+     * The same on the car screen, where the side the cards are on is known ([cardsRight]) and not read from where they seem to be: a car that
+     * reports its screen oddly (Uconnect) had the arrow pushed under them.
+     */
+    fun carArrowShift(panels: List<FloatArray>, cardsRight: Boolean, folded: Boolean = false): Double {
+        var cover = 0f
+        for (p in panels) if (p[2] - p[0] in 0.02f..0.7f && p[3] - p[1] >= 0.02f) cover = max(cover, (if (cardsRight) 1f - p[0] else p[2]).coerceIn(0f, 1f))
+        return arrowShift(listOf(if (cardsRight) floatArrayOf(1f - cover, 0f, 1f, 1f) else floatArrayOf(0f, 0f, cover, 1f)), cardsRight, folded)
+    }
+    /**
      * Your arrow's height as the camera's top padding ([pad]; the arrow sits at (1 + pad) / 2 of the height, so 0.6 is 80% of the way
      * down), kept clear of what covers the bottom [cover] of the screen. [low]: the least it may be; under 0 the arrow goes above the
      * middle, for a card that reaches half way up an upright screen.
@@ -242,6 +251,23 @@ internal object ScreenFit {
      */
     fun needsRoom(coverShare: Float, portrait: Boolean): Boolean = !portrait && coverShare > TIGHT_AT
     const val TIGHT_AT = 0.34f
+
+    /**
+     * How much smaller to draw the turn card and the trip card when together they are [needPx] tall and the screen has [roomPx] for them,
+     * [now] being what it is already (1 = full size). Only ever gets smaller, down to 60%.
+     */
+    fun squeeze(now: Float, needPx: Float, roomPx: Float): Float =
+        if (roomPx <= 0f || needPx <= roomPx) now else minOf(now, maxOf(0.6f, now * roomPx / needPx - 0.01f))
+
+    /**
+     * How much smaller to draw what's on the trip card so it fits across, in steps of 5% (so a figure changing by a digit doesn't resize the
+     * card). [share]: the room across over the room needed, as drawn at [now].
+     */
+    fun tripFit(now: Float, share: Float): Float {
+        val want = (now * share).coerceIn(0.6f, 1f)
+        val step = kotlin.math.floor(want * 20f + 0.001f) / 20f
+        return if (want < now - 0.001f || want >= minOf(1f, now + 0.07f)) step else now
+    }
     /** How much smaller the cards are drawn while making room. */
     const val TIGHT_SCALE = 0.9f
 
@@ -257,7 +283,7 @@ internal object ScreenFit {
     }
 
     /** The width of Android Auto's column of buttons on the right, and the height of its row along the top, in its dp (measured: 76 to 84). */
-    private const val AA_BUTTONS = 76f
+    const val AA_BUTTONS = 76f
 
     /**
      * How far from the right edge the speed goes on the car screen, in pixels: clear of Android Auto's buttons while they are [up], in the

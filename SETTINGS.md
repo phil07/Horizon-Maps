@@ -399,11 +399,12 @@ The things most people look for first.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.
 
 **Card positions on the car screen**
-- **Trip card**, **Trip card in split screen**, **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
+- **Turn card** (*By steering wheel*, *Top left* or *Top right*): with left-hand drive the whole screen is mirrored, as in the app.
+- **Trip card**, **Trip card in split screen** (a bar along the bottom or a column under the turn card), **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
 
 **Sizes on the car screen**
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the Overall size.
-- **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
+- **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, trip card (the arrival time's card on its own), turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
 - **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
 
 ## Performance

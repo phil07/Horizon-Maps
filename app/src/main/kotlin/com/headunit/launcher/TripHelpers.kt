@@ -33,20 +33,3 @@ internal object TripHelpers {
         return if (delays[0] - delays[i] >= 300.0) i else 0
     }
 }
-
-/** A trip put aside on the phone: the car's screen opens it when it's connected next, within a day. */
-internal object KeptTrip {
-    class Trip(val dest: Place, val stops: List<Place>, val via: String, val at: Long)
-    private const val KEEP_MS = 24 * 3600_000L
-
-    private fun json(p: Place) = JSONObject().put("n", p.name).put("s", p.sub).put("a", p.pos.lat).put("o", p.pos.lon)
-    private fun place(o: JSONObject) = Place(o.getString("n"), o.optString("s"), LL(o.getDouble("a"), o.getDouble("o")))
-    fun text(t: Trip): String = JSONObject().put("d", json(t.dest)).put("s", JSONArray(t.stops.map { json(it) })).put("v", t.via).put("t", t.at).toString()
-    fun parse(s: String, now: Long): Trip? = try {
-        val o = JSONObject(s); val a = o.getJSONArray("s")
-        Trip(place(o.getJSONObject("d")), (0 until a.length()).map { place(a.getJSONObject(it)) }, o.optString("v"), o.getLong("t")).takeIf { now - it.at in 0..KEEP_MS }
-    } catch (e: org.json.JSONException) { null }
-
-    /** The trip that is waiting, once: it's taken off. */
-    fun take(p: Prefs): Trip? { val s = p.s(PreferenceKeys.PLANNED_TRIP, ""); if (s.isEmpty()) return null; p.put(PreferenceKeys.PLANNED_TRIP, ""); return parse(s, System.currentTimeMillis()) }
-}

@@ -612,10 +612,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             }
             AnimatedVisibility(!routing && !previewing && !compact && !walking, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(160)) + androidx.compose.animation.shrinkVertically(tween(220))) {
               if (c.dock) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val saved = !engine.isCar && engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isNotBlank()
                 // Horizon: one card with the search bar, the find buttons (a wide screen) and the recent places; on an upright
                 // screen that's all in the card along the bottom, unless the search bar is kept at the top
                 if (!searchAtBottom) DockSearchCard(engine, q, searchBar, find = !narrow, open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null,
-                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null) 120.dp else 56.dp)) { q = "" }
+                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
                 // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
@@ -652,7 +653,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                                 CompositionLocalProvider(LocalVw provides flat) {
                                     FindRow(engine)
                                     NoticeStack(Int.MAX_VALUE, { n -> L.t("{0} more", n) }, onMore = {},
-                                        notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
+                                        notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { SavedTripCard(engine) }, { ParkedCard(engine) }, { DepartureNudge(engine) }, { SheetGlance(engine) },
                                             { AppUpdateCard(engine) }, { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
                                     ImmQuick(engine, showSaved = true, listAlways = true, parked = false)
                                 }
@@ -673,7 +674,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                             LaunchedEffect(engine.homeTucked, cruising) { if (engine.homeTucked || cruising) landOpen = false }
                             val all = landOpen || engine.prefs.b(PreferenceKeys.SHEET_ALL_NOTICES, false)
                             if (!cruising) NoticeStack(if (all) Int.MAX_VALUE else 2, { n -> L.t("{0} more", n) }, onMore = { landOpen = true },
-                                notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
+                                notices = listOf<@Composable () -> Unit>({ PlannedCard(engine) }, { SavedTripCard(engine) }, { ParkedCard(engine) }, { AppUpdateCard(engine) },
                                     { if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine) }))
                             ImmQuick(engine, showSaved = !cruising && all, parked = false)
                             if (!cruising && !all) SheetMoreRow(Icons.Rounded.History, L.t("Recent places")) { landOpen = true }
@@ -681,6 +682,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                         AnimatedVisibility(!cruising, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 PlannedCard(engine)
+                                SavedTripCard(engine)
                                 AppUpdateCard(engine)
                                 // newer map data first; the "it's getting old" reminder only when there's nothing newer to offer
                                 if (engine.dataUpdates.isNotEmpty()) DataUpdateCard(engine) else PackAgeCard(engine)
@@ -1431,8 +1433,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // "Start from here" (#88): where routes are being planned from, until ✕ (or you set off with a GPS fix). Same spot as the
         // traffic pill (never shown together)
         val sf = engine.startFrom
-        // (not over the route choice on a phone: there the bottom of the screen is the route card's buttons, and it covered them)
-        AnimatedVisibility(sf != null && !altFocus && !engine.stoppedOverview && !(previewing && (narrow || maxHeight < 480.dp)), modifier = trafficMod, enter = fadeIn(tween(300)), exit = fadeOut(tween(250))) {
+        // (not over the route choice: its own From line says it, and on a phone it covered the buttons)
+        AnimatedVisibility(sf != null && !altFocus && !engine.stoppedOverview && !(previewing && (c.dock || narrow || maxHeight < 480.dp)), modifier = trafficMod, enter = fadeIn(tween(300)), exit = fadeOut(tween(250))) {
             Row(Modifier.onSizeChanged { if (it.width > 0) trafficPillWPx = it.width }.panel(6.dp, RoundedCornerShape(20.dp), c.surface).pressClick { engine.clearStartFrom() }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.MyLocation, null, tint = c.accent, modifier = Modifier.size(18.dp))
                 Text(L.t("Starting from {0}", sf?.name ?: ""), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -2331,8 +2333,7 @@ private fun SpeedRing(engine: NavEngine, show: Boolean, k: Double) {
             Text(if (engine.imperial) "mph" else "km/h", color = c.sub, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 9.dp))
         }
         // The limit sign goes on the speed's inner side, so it never runs off the screen: the left normally, the right when the
-        // app is mirrored for left-hand drive (the speed is then on the left edge). Android Auto never mirrors: its speed is
-        // always on the right.
+        // app is mirrored for left-hand drive (the speed is then on the left edge), in the app and on Android Auto.
         // (decided by where the speed really is on screen: with the speed set to the right on a left-hand-drive layout, the
         // sign went off the right edge, GitHub)
         val carNow = shownCar(engine)
@@ -2403,7 +2404,12 @@ internal fun ImmTurnCard(
     val ukSign = engine.prefs.b(PreferenceKeys.UKSIGNS, true) && (t.sign.isNotBlank() && t.sign != t.street || Geo.isExit(t.maneuver) || t.exitNo.isNotBlank())
     // (worked out once per sign, not on every distance update)
     val signPlaces = remember(t.sign, t.street, ukSign) { if (ukSign) junctionSignPlaces(t.sign, t.street) else "" }
-    val exitLabel = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) } ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) }
+    // (an exit with no number has its junction's name, where the map knows it: too long for the badge, it goes on a line of its own)
+    val exitNamed = t.exitName.takeIf { ukSign && t.exitNo.isBlank() && Geo.isExit(t.maneuver) }.orEmpty()
+    var exitBelow by remember(t.exitName) { mutableStateOf(t.exitName.length > 18) }
+    val exitLine = if (exitBelow) exitNamed else ""
+    val exitLabel = t.exitNo.takeIf { it.isNotBlank() }?.let { L.t("Exit {0}", it) } ?: exitNamed.takeIf { it.isNotEmpty() }?.let { L.t("Exit") + (if (exitBelow) "" else " $it") }
+        ?: t.tag.takeIf { ukSign && it.startsWith("Exit", true) }
     val rowBg = TealDeep
     val thenIcon = t.thenManeuver != null && engine.prefs.s(PreferenceKeys.THEN_STYLE, "row") == "icon"
     // (Horizon: the mini card under it grows with it, so the two stay together)
@@ -2462,8 +2468,8 @@ internal fun ImmTurnCard(
             // an exit: its number and where it goes too, on a small second line (original #720 and #730: they only came with the full card)
             if (t.landmark.isBlank() && exitLabel != null) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 val (no, name) = roadParts(t.street, t.ref, engine.ukRoadBadges)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { ExitChip(exitLabel); if (no.isNotBlank()) RoadLine(no, engine.ukRoadBadges, 16.sp) }
-                val to = listOf(name, signPlaces).filter { it.isNotBlank() }.joinToString(", ")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { ExitChip(exitLabel) { if (exitNamed.isNotEmpty()) exitBelow = true }; if (no.isNotBlank()) RoadLine(no, engine.ukRoadBadges, 16.sp) }
+                val to = listOf(exitLine, name, signPlaces).filter { it.isNotBlank() }.joinToString(", ")
                 if (to.isNotBlank()) Text(to, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else RoadLine(if (t.landmark.isNotBlank()) t.landmark + (if (t.street.isNotBlank()) " · " + t.street else "") else t.street, engine.ukRoadBadges, 16.sp, Modifier.padding(start = 12.dp), ref = if (t.landmark.isBlank()) t.ref else "")
         } else {
@@ -2490,7 +2496,7 @@ internal fun ImmTurnCard(
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp))
                     if (!ukSign && t.sign.isNotBlank() && t.sign != t.street) Text(t.sign, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 130.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E8E55)).padding(horizontal = 7.dp, vertical = 2.dp))
-                    exitLabel?.let { ExitChip(it) }
+                    exitLabel?.let { ExitChip(it) { if (exitNamed.isNotEmpty()) exitBelow = true } }
                 }
                 if (lmk) Text(t.landmark, color = Color.White, fontSize = if (compact) 24.sp else 31.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // the distance and the exit (roundabout exit, motorway junction, sign) on the top line; the road number and street underneath (#511)
@@ -2508,6 +2514,7 @@ internal fun ImmTurnCard(
                     else RollText(distText, Color.White, if (compact) 28.sp else 38.sp, fontWeight = FontWeight.Bold)
                     chipsRow()
                 }
+                if (exitLine.isNotEmpty()) Text(exitLine, color = Color.White, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // the places on the junction's sign (Southampton, Portsmouth) beside the small road sign, on the same line while they fit; on
                 // a narrow card they go on a line of their own underneath instead of being cut off. (The layout itself does that: moved down
                 // by a second pass once they had been cut, they sometimes stayed cut, original #730)
@@ -2964,7 +2971,7 @@ private fun HomeSheet(engine: NavEngine, media: Boolean, screenH: Dp, onOffline:
         NoticeStack(noticeBudget, { n -> if (noticeLevel == com.headunit.launcher.ScreenFit.HeightClass.SHORT) L.t("{0} notices", n) else L.t("{0} more", n) },
             onMore = { if (!cruising) { open = true; engine.homeTucked = false } },
             notices = buildList<@Composable () -> Unit> {
-                if (!cruising) add { PlannedCard(engine) }
+                if (!cruising) { add { PlannedCard(engine) }; add { SavedTripCard(engine) } }
                 if (!cruising) add { ParkedCard(engine) }
                 add { DepartureNudge(engine) }
                 add { SheetGlance(engine) }
@@ -3434,6 +3441,25 @@ internal fun ResumeCard(engine: NavEngine) {
     }
 }
 
+/** Phone: the trip saved for Android Auto (#607). Tapped, it opens the route choice again; the cross forgets it. */
+@Composable
+internal fun SavedTripCard(engine: NavEngine) {
+    if (engine.isCar) return
+    val c = LocalVw.current
+    val raw = engine.prefs.s(PreferenceKeys.SAVED_TRIP, "")
+    val t = remember(raw) { com.headunit.launcher.SavedTrip.get(engine.prefs) } ?: return
+    Row(Modifier.fillMaxWidth().panel(8.dp, Look.CardShape, c.surface).clickable { engine.openSaved() }.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PlaceBadge(Icons.Rounded.DirectionsCar, c.accent, 38.dp, 21.dp, 0.18f)
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(t.dest.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Saved for Android Auto"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable { com.headunit.launcher.SavedTrip.clear(engine.prefs) }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Close, L.t("Cancel"), tint = c.sub, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** A place sent from your phone: starts by itself after 8 seconds unless you tap "Not now". */
 @Composable
 internal fun PhoneDestCard(engine: NavEngine, p: com.headunit.launcher.Place) {
@@ -3858,9 +3884,9 @@ private fun withoutRefs(text: String): String =
 
 /** A motorway exit's number, kept apart from the green or yellow road number badge. */
 @Composable
-private fun ExitChip(label: String) {
+private fun ExitChip(label: String, tooLong: () -> Unit = {}) {
     val shape = RoundedCornerShape(5.dp)
-    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, onTextLayout = { if (it.hasVisualOverflow) tooLong() },
         modifier = Modifier.clip(shape).background(Color(0xFF202124)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).padding(horizontal = 7.dp, vertical = 3.dp))
 }
 
@@ -4049,13 +4075,13 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
     // the places (the same rules as the screens: Card positions)
     val engineMir = prefs.s(PreferenceKeys.DRIVE, "") == "lhd" ||
         (prefs.s(PreferenceKeys.DRIVE, "") == "" && prefs.s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in com.headunit.launcher.KEEP_LEFT })
-    val mir = if (car) false else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
+    val mir = if (car) engine.carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> engineMir }
     val trip = if (car) prefs.s(PreferenceKeys.CAR_TRIP_POS, "auto") else prefs.s(PreferenceKeys.TRIP_POS, "auto")
     // (upright: along the bottom with the new portrait layout (or on a car); without it, in the turn card's corner, as the screen does)
     val sheetLike = upright && (car || c.dock || prefs.b(PreferenceKeys.PORTRAIT_SHEET, true))
-    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else trip
+    val tripAt = if (sheetLike) "centre" else if (upright) (if (mir) "right" else "left") else if (trip == "auto") (if (mir) "right" else "left") else if (car && trip == "right" && mir) "left" else trip
     val sp = if (car) prefs.s(PreferenceKeys.CAR_SPEED_SIDE, "auto") else prefs.s(PreferenceKeys.SPEED_SIDE, "auto")
-    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") "left" else if (mir) "left" else "right") else sp
+    val speedAt = if (c.dock && upright && !car && sp == "auto") (if (mir) "right" else "left") else if (sp == "auto") (if (car && trip == "right") (if (mir) "right" else "left") else if (mir) "left" else "right") else sp
     // (Horizon's panel along the bottom, joined to the screen's edges: on an upright phone or head unit; the car's card floats)
     val joined = upright && !car
     // the sizes, as the driving screens work them out
@@ -4171,7 +4197,7 @@ private fun CardsPreview(engine: NavEngine, car: Boolean, maxHeightDp: Float, ni
                                     .padding(start = 16.dp, end = 16.dp, bottom = if (upright || tripAt == (if (awayStart) "left" else "right")) tripTop else 16.dp)
                             }) {
                             // (the car screen sizes it from outside, as the car screen does; the phone's size is applied inside)
-                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalSpeedLeft provides (!car && speedAt == "left"), LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
+                            CompositionLocalProvider(LocalSpeedDemo provides demo, LocalSpeedLeft provides (speedAt == "left"), LocalDockSpeed provides (if (!c.dock || !joined) 0 else if (speedAt == "left") 1 else 2), LocalDensity provides Density(inner.density * (if (car) speedScale else 1f), inner.fontScale)) { ImmSpeed(engine) }
                         }
                         // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
                         // at 100%), so it's turned into this preview's units the same way

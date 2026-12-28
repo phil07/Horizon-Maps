@@ -44,9 +44,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
-- **Type in any address as the starting point** on the route choice (the original has "Start here" on the map only), and the waypoints of a GPX file as stops
+- **The waypoints of a GPX file** as stops on the route
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
-- **Best time to leave** as a bar chart, stops in the shortest order with one tap, routes that avoid jams even when they take longer, and trips kept for the next time Android Auto is connected
+- **Best time to leave** as a bar chart, stops in the shortest order with one tap, and routes that avoid jams even when they take longer
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
@@ -68,7 +68,6 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Traffic lights on the map that face their own traffic** at junctions, also on the other carriageway and on side roads
 - **More kinds in the search with pins on the map:** the original now has this too; here it knows over 60 kinds of place in English and German, from “parcel locker” to “ice cream”, and near me also means near you on a route
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
-- **The number of a motorway exit** also where the route comes without it
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Your own pace on familiar trips:** both apps learn how fast you usually drive; here a trip you have made before also goes by how long it took you then
 
@@ -133,9 +132,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
-- **Beliebige Adresse als Startpunkt** in der Routenauswahl eingeben (im Original geht nur „Hier starten“ auf der Karte), und die Wegpunkte einer GPX-Datei als Zwischenstopps
+- **Wegpunkte einer GPX-Datei** als Zwischenstopps auf der Route
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
-- **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge, Routen, die Stau auch mit etwas Mehrzeit meiden, und Fahrten zum Vormerken für Android Auto
+- **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge und Routen, die Stau auch mit etwas Mehrzeit meiden
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
@@ -157,7 +156,6 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Ampeln auf der Karte, die zu ihrem Verkehr zeigen,** auch auf der Gegenfahrbahn und in Seitenstraßen
 - **Mehr Arten bei der Suche mit Punkten auf der Karte:** Das kann inzwischen auch das Original. Hier kennt sie über 60 Arten von Orten auf Deutsch und Englisch, von „Packstation“ bis „Eisdiele“, und „in der Nähe“ sucht auch auf einer Route rund um dich
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
-- **Nummer der Ausfahrt** auch dann, wenn die Route sie nicht mitbringt
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Dein eigenes Tempo auf bekannten Fahrten:** Wie schnell du üblicherweise fährst, lernen beide Apps. Hier zählt bei einer Fahrt, die du schon gemacht hast, zusätzlich, wie lange sie damals gedauert hat
 
@@ -234,6 +232,9 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 
 ### 📱 Phone and car
 - Full Android Auto support, with the same map page as the app, and search and reports from the car screen
+- Cards on the driver's far side and the speed next to the driver on Android Auto, for left- and right-hand drive (or pick the side yourself)
+- Save a trip on the phone for Android Auto: the car screen offers it the next time it connects
+- Start a route from any address, saved or recent place
 - Round car screens (a Mini's, for example): the cards, the speed and your arrow stay inside the circle
 - The map on your driver's display (the screen behind the steering wheel), on cars whose Android Auto offers it
 - The next turn in the notification, for car launchers and smartwatches that show navigation notifications

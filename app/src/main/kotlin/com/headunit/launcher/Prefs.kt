@@ -66,6 +66,8 @@ internal object PreferenceKeys {
     const val MAIN_BUTTON_SIZE = "mainbuttonsize"
     const val MAIN_ARROW_SIZE = "mainarrowsize"
     const val CAR_CARD_SIZE = "carcardsize"
+    /** The trip card's own size on Android Auto (%); follows [CAR_CARD_SIZE] until it is set (lucslav #662). */
+    const val CAR_TRIP_SIZE = "cartripsize"
     /** The turn card's arrow, height and width (%), on the phone / head unit and on Android Auto (ZarulOfficial #317). */
     const val TURN_ARROW = "turnarrow"
     const val TURN_HEIGHT = "turnheight"
@@ -394,6 +396,10 @@ internal object PreferenceKeys {
     const val SPEED_SIDE = "speedside"
     /** Card positions on the Android Auto screen: the trip card and the speedometer. */
     const val CAR_TRIP_POS = "cartrippos"
+    /** Which top corner the turn card is in on Android Auto: "auto" (by the driving side), "left" or "right". */
+    const val CAR_CARDS_SIDE = "carcardsside"
+    /** The trip saved on the phone for Android Auto (see [SavedTrip]). */
+    const val SAVED_TRIP = "savedtrip"
     const val CAR_SPEED_SIDE = "carspeedside"
     /** Mapbox's HD roads: "auto" (on in the UK only), "on" or "off". */
     const val HD_ROADS = "hdroads"
@@ -696,7 +702,6 @@ internal object PreferenceKeys {
     const val EV_AUTOREFRESH_ROUTE = "evautorefreshroute"
     /** Charging stops: the km to have left at the destination and on arrival at each charger. */
     const val EV_DEST_KM = "evdestkm"
-    const val PLANNED_TRIP = "plannedtrip"
     const val AVOID_JAMS = "avoidjams"
     const val FREE_ALERTS = "freealerts"
     const val EV_TRIP_RESERVE = "evtripreserve"
@@ -955,16 +960,23 @@ class Prefs(ctx: Context) {
 /** The map source: always OpenStreetMap's data, drawn in the app's own colours. */
 fun Prefs.mapSource(): String = "osm"
 
+/** Whether Android Auto has its cards on the right: as chosen, or by the driving side (see [NavEngine.mirrored]). */
+fun Prefs.carCardsRight(): Boolean = when (s(PreferenceKeys.CAR_CARDS_SIDE, "auto")) {
+    "left" -> false
+    "right" -> true
+    else -> when (s(PreferenceKeys.DRIVE, "")) { "lhd" -> true; "rhd" -> false; else -> s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in KEEP_LEFT } }
+}
+
 /**
  * Where the speedometer sits on the Android Auto screen, as one choice: "bl" / "br" (a bottom corner), "middle" (under the turn
  * card) or "top" (the top right corner). It's kept as two settings (SPEED_POS_CAR, and CAR_SPEED_SIDE for which bottom corner),
  * which used to be two separate choices in Settings, one of which did nothing unless the other was on Bottom.
  */
-fun Prefs.carSpeedSpot(): String = when (s(PreferenceKeys.SPEED_POS_CAR, "bottom")) {
+fun Prefs.carSpeedSpot(mirrored: Boolean = false): String = when (s(PreferenceKeys.SPEED_POS_CAR, "bottom")) {
     "middle" -> "middle"
     "top", "corner" -> "top"
     // ("auto": away from the trip card, which is on the right only when it's been put there)
-    else -> when (s(PreferenceKeys.CAR_SPEED_SIDE, "auto")) { "left" -> "bl"; "right" -> "br"; else -> if (s(PreferenceKeys.CAR_TRIP_POS, "auto") == "right") "bl" else "br" }
+    else -> when (s(PreferenceKeys.CAR_SPEED_SIDE, "auto")) { "left" -> "bl"; "right" -> "br"; else -> if ((s(PreferenceKeys.CAR_TRIP_POS, "auto") == "right") != mirrored) "bl" else "br" }
 }
 
 fun Prefs.setCarSpeedSpot(spot: String) {

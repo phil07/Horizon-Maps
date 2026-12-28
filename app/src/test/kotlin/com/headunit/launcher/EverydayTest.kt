@@ -53,14 +53,6 @@ class EverydayTest {
         assertEquals(0, TripHelpers.leastJam(listOf(3600.0, 5400.0), listOf(1200.0, 60.0))); assertEquals(0, TripHelpers.leastJam(listOf(3600.0, 3700.0), listOf(300.0, 100.0)))
     }
 
-    @Test fun aTripForTheCar() {
-        val now = 1_700_000_000_000L
-        val t = KeptTrip.Trip(Place("Ziel", "Ort", LL(48.1, 11.5)), listOf(Place("Halt", "", LL(48.0, 11.0))), "A 8", now)
-        val back = KeptTrip.parse(KeptTrip.text(t), now + 60_000L)!!
-        assertEquals("Ziel", back.dest.name); assertEquals(11.0, back.stops.single().pos.lon, 1e-9); assertEquals("A 8", back.via)
-        assertNull(KeptTrip.parse(KeptTrip.text(t), now + 25 * 3600_000L)); assertNull(KeptTrip.parse("kaputt", now)); assertNotNull(back)
-    }
-
     @Test fun emergencyNumbersAndDirections() {
         assertEquals("112", Emergency.number("DE")); assertEquals("911", Emergency.number("us"))
         assertEquals("north", Emergency.way(359.0)); assertEquals("south-east", Emergency.way(130.0)); assertEquals("north-west", Emergency.way(-45.0))
