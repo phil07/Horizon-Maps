@@ -812,7 +812,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (prefs.b(PreferenceKeys.WHATS_HERE, true)) showHere(place)
             else if (route != null && !previewing && dest != null) addStop(place) else startRoute(place)
         }
-        map.onBearing = { b -> if (abs(angDiff(compassDeg, b)) >= 1.5) compassDeg = b }
+        // (the last degree to north too, or the needle stops just beside it)
+        map.onBearing = { b -> if (abs(angDiff(compassDeg, b)) >= 1.5) compassDeg = b else if (northUp && compassDeg != 0.0 && abs(angDiff(0.0, b)) < 0.3) compassDeg = 0.0 }
         map.onAlprTap = { who -> toast(L.t("Number-plate camera") + (if (who.isNotBlank()) " · $who" else ""), 3500) }
         map.onMineTap = { i -> if (!isCar) myCard = i }
         map.onReportTap = { p -> reportAt(p)?.let { r -> showReportCard(r) } }
@@ -4884,6 +4885,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (route != null || facingYou && !northUp) { toggleNorthUp(); return }
         if (northUp) toggleNorthUp()
         if (following && faceAsked) return
+        quickTurn = true
         faceYou(); recenter(true)
     }
 
@@ -4900,7 +4902,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (northUp || route != null) faceAsked = false else faceYou()
         // remembered for next time, on the phone / head unit and Android Auto separately (GitHub #27)
         try { prefs.put(if (isCar) PreferenceKeys.NORTH_UP_CAR else PreferenceKeys.NORTH_UP, northUp) } catch (e: Exception) { }
-        if (northUp) { compassDeg = 0.0; map.resetNorth() } else fix?.let { onPosition(it, true) }
+        // (the frame-by-frame camera turns the map either way, from this moment and not from the next GPS position. A turn of the map's own
+        // beside it showed for a single picture before the next frame took it back: the map and the needle twitched)
+        val f = fix
+        if (following && !previewing && f != null) {
+            quickTurn = true
+            // (to north without taking the last position again: in a tunnel that is far behind the arrow)
+            if (northUp && camReady) { tBMode = 0; camTargetAt = android.os.SystemClock.elapsedRealtime() } else onPosition(f, true)
+        }
+        else if (northUp) map.resetNorth() else f?.let { onPosition(it, true) }
     }
 
     fun toggleTilt() {
@@ -6132,6 +6142,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var mHead = 0.0
     // camera targets (set once per fix) and the eased values actually shown
     private var tBMode = 2
+    /** The compass button was just tapped: the map turns there at the quick rate, whatever turns it. */
+    private var quickTurn = false
     private var tTilt = 0.0
     private var tZoom = 16.0
     private var tPad = 0.0
@@ -6458,18 +6470,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // it back round to the way you're going
         if (tBMode == 3) camB = ((camB + orbitRate * dt) % 360.0 + 360.0) % 360.0 else {
         val tb = when (tBMode) { 0 -> 0.0; 1 -> lookB; else -> camB }
-        var d = angDiff(tb, camB)
+        val off = angDiff(tb, camB)
         // a small dead-band and a gentle turn rate: slight wheel movements and small roundabouts no longer swing the map around
         // a soft dead-band (instead of a hard 5 degree one that held, then suddenly caught up): tiny wobbles are ignored, and the turn
         // fades in smoothly as the difference grows
-        if (tBMode == 1) { val f = (abs(d) / 9.0).coerceIn(0.0, 1.0); d *= f * f * (3 - 2 * f) }
         // (turning on the spot on a walk, by the compass, the map keeps up with you: at the driving rate a half turn took 6 seconds)
-        val byCompass = tBMode == 1 && faceHead != null
-        val step = d * (1.0 - Math.exp(-dt / (if (byCompass) 0.3 else 1.05)))
+        // (and to north, or back from it, with the compass button: just as quick)
+        if (quickTurn && abs(off) < 6.0) quickTurn = false
+        val quick = tBMode == 0 || quickTurn || tBMode == 1 && faceHead != null
         // (the demo drive at 2x or more takes corners twice as fast, so the view may turn twice as fast too: at the normal rate it
         // fell behind on every bend and showed fields off to the side of the route, GitHub #271)
-        val maxStep = (if (camCatchUp || byCompass) 140.0 else 32.0 * max(1, simMode)) * dt
-        camB = ((camB + step.coerceIn(-maxStep, maxStep)) % 360.0 + 360.0) % 360.0
+        val step = CameraTurn.step(off, dt, soft = tBMode == 1, quick = quick, most = if (camCatchUp || quick) CameraTurn.QUICK else 32.0 * max(1, simMode))
+        camB = ((camB + step) % 360.0 + 360.0) % 360.0
         }
         if (!seen || mapCovered) { lastCamSet = null; return }
         // nothing has moved (parked, or waiting at lights): don't ask the map to draw the same picture again,

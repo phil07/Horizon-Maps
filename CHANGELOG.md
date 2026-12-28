@@ -1,18 +1,12 @@
 ## Unreleased
 
-### New
-- Ziel bei der Routenauswahl ändern: Tippe auf das Ziel und wähle eine andere Adresse oder einen gespeicherten Ort. Start, Zwischenstopps und Abfahrtszeit bleiben, Ladestopps werden neu geplant.
-  EN: Change the destination while choosing a route: tap it to pick another address or saved place. Your start, stops and leaving time stay, and charging stops are planned again.
-- Amerikanisches Englisch: „English (US)“ unter Einstellungen › Allgemein › Sprache, auf dem Bildschirm und in den Ansagen.
-  EN: American English: pick English (US) in Settings › General › Language for traffic circle, highway, gas and more, on screen and in the voice. Phones set to US English in the US get it by themselves.
-
 ### Improved
-- Die Suche in den Einstellungen findet auch amerikanische Wörter wie „highway“.
-  EN: Settings search finds settings by their American names too, and you can say "avoid highways".
+- Kompass: Die Karte dreht jetzt genauso schnell nach Norden wie in deine Blickrichtung, und zwar sofort beim Antippen.
+  EN: Compass: the map now turns to north as quickly as it turns the way you face, and starts the moment you tap.
 
 ### Fixed
-- Route planen: Das Fenster springt nicht mehr, während du die Uhrzeit drehst.
-  EN: Scheduling a route: the panel no longer jumps while you spin the time.
+- Kompass: Beim Antippen zucken Karte und Nadel nicht mehr kurz.
+  EN: Compass: the map and the needle no longer twitch when you tap it.
 
 ## 1.0.246 — 2026-10-28
 
