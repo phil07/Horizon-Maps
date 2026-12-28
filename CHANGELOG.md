@@ -1,12 +1,12 @@
 ## Unreleased
 
 ### New
-- Route planen: Startest du die Planung von einer anderen Adresse aus, wählst du jetzt Tag und Uhrzeit und wirst zur Abfahrt erinnert, auch wenn die App geschlossen ist. Oder du speicherst die Route ohne Zeit. Mit Demo-Route kannst du sie vorher abspielen.
-  EN: Schedule a route: when you plan from another address, you can now pick a day and time and are reminded when it's time to leave, even with the app closed. Or save it without a time. Demo route plays it through first.
+- Route planen: Startest du die Planung von einer anderen Adresse aus, wählst du jetzt Tag und Uhrzeit und wirst zur Abfahrt erinnert, auch wenn die App geschlossen ist. Du kannst beliebig viele Fahrten planen oder eine Route ohne Zeit speichern. Mit Demo-Route kannst du sie vorher abspielen.
+  EN: Schedule a route: when you plan from another address, you can now pick a day and time and are reminded when it's time to leave, even with the app closed. Plan as many trips as you like, or save one without a time. Demo route plays it through first.
 
 ### Improved
-- Die geplante Fahrt steht jetzt direkt unter der Suchleiste.
-  EN: The planned trip now shows right under the search bar.
+- Ankunft um: Tag und Uhrzeit wählst du jetzt durch Wischen, und mehrere Fahrten können gleichzeitig geplant sein. Die nächste steht direkt unter der Suchleiste.
+  EN: Arrive by: pick the day and time by swiping, and plan several trips at once. The next one shows right under the search bar.
 
 ### Fixed
 - Routenlinie: Der gefahrene Teil ist von Anfang an grau, und an den weißen Abbiegepfeilen blitzt in Kurven kein Blau mehr hervor.

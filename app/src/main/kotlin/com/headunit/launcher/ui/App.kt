@@ -374,7 +374,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     MapHost(map, Modifier.fillMaxSize().bleedCutout(bleed), hidden = true)
                     MapLibreNavMap(engine, Modifier.fillMaxSize().bleedCutout(bleed), resting = covered)
                 }
-                if (setupDone && !carOn) PlannedAsk(engine)
+                // (in the map screen's own colours: it is asked from outside it)
+                val askLook = LocalVw.current.let { b -> remember(b) { navVw(b) } }
+                if (setupDone && !carOn) androidx.compose.runtime.CompositionLocalProvider(LocalVw provides askLook) { PlannedAsk(engine) }
                 if (!setupDone) {
                     SetupScreen(prefs, engine) { settings = false }
                 } else if (!settings && carOn && !phoneMap) {

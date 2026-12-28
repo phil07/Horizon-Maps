@@ -238,7 +238,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Full Android Auto support, with the same map page as the app, and search and reports from the car screen
 - Cards on the driver's far side and the speed next to the driver on Android Auto, for left- and right-hand drive (or pick the side yourself)
 - Save a trip on the phone for Android Auto: the car screen offers it the next time it connects
-- Schedule a route planned from another address: a reminder when it's time to leave, even with the app closed, and a demo of it first
+- Schedule routes planned from another address, as many as you like: a reminder when it's time to leave, even with the app closed, and a demo of it first
 - Start a route from any address, saved or recent place
 - Round car screens (a Mini's, for example): the cards, the speed and your arrow stay inside the circle
 - The map on your driver's display (the screen behind the steering wheel), on cars whose Android Auto offers it
