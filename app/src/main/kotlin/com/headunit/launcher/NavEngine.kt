@@ -9234,13 +9234,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
             onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
             refreshRoad()
-            // the turn after this one: only when it comes soon after it (about 15 seconds at your speed, and never less than 300 m),
-            // unless set to always show or never
-            val gap = if (nxt != null) nxt.off - cur.off else Double.MAX_VALUE
-            val thenOn = nxt != null && !arriving && when (prefs.s(PreferenceKeys.THEN_MODE, "close")) {
+            // the turn after this one: only when both are close (see [RouteGuidancePolicy.thenClose]), unless set to always show or never.
+            // Once shown it stays until the turn: slowing down for it made the two seem further apart, and the line went away again
+            val aft = if (onApproach) realCur else RouteGuidancePolicy.turnAfter(ins, k + 1)
+            val gap = if (aft != null) aft.off - cur.off else Double.MAX_VALUE
+            if (thenRoute !== r || thenFor != cur.off) { thenRoute = r; thenFor = cur.off; thenHeld = false }
+            val thenOn = aft != null && !arriving && when (prefs.s(PreferenceKeys.THEN_MODE, "close")) {
                 "always" -> true
                 "off" -> false
-                else -> gap <= max(300.0, (fix?.speed ?: 0.0) * 15.0)
+                else -> thenHeld || RouteGuidancePolicy.thenClose(d, gap, fix?.speed ?: 0.0).also { thenHeld = it }
             }
             // what's at the turn (lights or a stop sign), worked out again every 20 m or so from about 600 m out
             val lmK = "$sk|${(progress / 20).toInt()}"
@@ -9257,14 +9259,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val rb = Roundabouts.withArms(ctx, r, inRb ?: cur, roundaboutClockwise)
             val jn = if (cur.exitNo.isBlank() && Geo.isExit(cur.maneuver) && inRb == null) junctionAt(r, cur.off, d) else null
             val newTurn = TurnInfo(
-                d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) nxt?.maneuver else null,
-                if (thenOn && nxt != null) L.t("Then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + (if (nxt.street.isNotBlank()) L.t(" onto {0}", nxt.street) else "")) else "",
+                d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) aft?.maneuver else null,
+                if (thenOn && aft != null) L.t("Then {0}", Geo.maneuverText(aft.maneuver, aft.roundExit) + (if (aft.street.isNotBlank()) L.t(" onto {0}", aft.street) else "")) else "",
                 laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
-                exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = rb.rbIn, rbOut = rb.rbOut, rbExits = rb.rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (nxt?.roundExit ?: 0) else 0,
+                exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = rb.rbIn, rbOut = rb.rbOut, rbExits = rb.rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (aft?.roundExit ?: 0) else 0,
                 sides = cur.sides,
-                thenStreet = if (thenOn) nxt?.street.orEmpty() else "",
-                ref = cur.ref, thenRef = if (thenOn) nxt?.ref.orEmpty() else "",
-                thenRbIn = if (thenOn) (nxt?.rbIn ?: -1.0) else -1.0, thenRbOut = if (thenOn) (nxt?.rbOut ?: -1.0) else -1.0,
+                thenStreet = if (thenOn) aft?.street.orEmpty() else "",
+                ref = cur.ref, thenRef = if (thenOn) aft?.ref.orEmpty() else "",
+                thenRbIn = if (thenOn) (aft?.rbIn ?: -1.0) else -1.0, thenRbOut = if (thenOn) (aft?.rbOut ?: -1.0) else -1.0,
                 landmark = if (d <= 500) when (lm) { 1 -> L.t("At the lights"); 2 -> L.t("At the second set of lights"); 3 -> L.t("At the stop sign"); else -> "" } else "",
                 laneDist = laneDist,
             )
@@ -11316,6 +11318,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var laneHeldFor = -1.0
     private var laneHeldRoute: Route? = null
     private var earlyLaneFor = -1.0
+    /** Whether the turn after the next one is on the card already, for which turn and route. */
+    private var thenHeld = false
+    private var thenFor = -1.0
+    private var thenRoute: Route? = null
 
     private fun updateLaneMarks(r: Route, cur: Step, sec: LaneSec?, d: Double) {
         // how lanes show on the map (Settings > Turn card & lanes): the close-up picture is drawn by the screen itself, so nothing

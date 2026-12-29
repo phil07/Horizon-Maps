@@ -70,6 +70,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Your own pace on familiar trips:** both apps learn how fast you usually drive; here a trip you have made before also goes by how long it took you then
+- **The turn after the next one** only comes up on the turn card shortly before you need it, not kilometres ahead
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
@@ -160,6 +161,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Dein eigenes Tempo auf bekannten Fahrten:** Wie schnell du üblicherweise fährst, lernen beide Apps. Hier zählt bei einer Fahrt, die du schon gemacht hast, zusätzlich, wie lange sie damals gedauert hat
+- **Die übernächste Abbiegung** steht erst kurz vorher auf der Abbiegekarte, nicht schon Kilometer davor
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol

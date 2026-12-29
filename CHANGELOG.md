@@ -1,8 +1,8 @@
 ## Unreleased
 
 ### Fixed
-- Regen auf der Karte: Die Tropfen zerreißen Routenlinie und Abbiegepfeil nicht mehr.
-  EN: Rain on the map: the drops no longer tear the route line and the turn arrow.
+- Abbiegekarte: Was nach der nächsten Abbiegung kommt, steht bei „Wenn nah“ erst kurz vorher da, nicht schon Kilometer davor. „Danach weiter“ ohne echte Abbiegung entfällt.
+  EN: Turn card: with When close, the turn after the next one only shows shortly before, no longer kilometres ahead. "Then continue" with no real turn is gone.
 
 ## 1.0.246 — 2026-10-28
 
