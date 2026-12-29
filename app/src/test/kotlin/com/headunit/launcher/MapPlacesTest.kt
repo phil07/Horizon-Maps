@@ -7,8 +7,11 @@ import org.junit.Test
 class MapPlacesTest {
     /** Settings › Place icon size: at 100% as the map's style has it, and the name always clear of the circle. */
     @Test fun aBiggerPlaceIconKeepsItsNameBelowIt() {
-        assertEquals(12f, MapExtras.poiText(1f), 0.01f); assertEquals(0.95f, MapExtras.poiTextDown(1f), 0.01f)
-        for (k in listOf(0.5f, 1f, 1.7f, 2.5f)) assertTrue("$k", MapExtras.poiTextDown(k) * MapExtras.poiText(k) > 10f * k)
+        assertEquals(12f, MapExtras.poiText(1f), 0.01f); // (petrol stations, chargers and car parks have a circle 30 across at 100%, the other places 24)
+        for (k in listOf(0.5f, 1f, 1.7f, 2.5f)) for ((cls, half) in listOf("fuel" to 15f, "parking" to 15f, "cafe" to 12f)) {
+            val down = ((ev(MapExtras.poiTextDown(k), mapOf("class" to cls), 16) as List<*>)[1] as Number).toFloat() * MapExtras.poiText(k)
+            assertTrue("$cls $k $down", down > half * k && down < half * k + 3f)
+        }
         assertTrue(MapExtras.poiText(2.5f) < 20f && MapExtras.poiText(0.5f) >= 10f)
     }
     @Test fun onARouteOnlyTheUsefulPlacesShow() {

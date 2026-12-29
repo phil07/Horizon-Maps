@@ -226,7 +226,7 @@ The things most people look for first.
 - **Show estimated limits**: where no limit is mapped, the usual one for that kind of road (greyed out). Off shows no sign.
 
 **Cameras**
-- **Speed cameras**: spoken and on-screen warnings. **How cameras warn you** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way).
+- **Speed cameras**: spoken and on-screen warnings. **How cameras warn you** picks chime and voice, voice only, chime only or the screen only, **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way), and **Keep pop-up until past** keeps the banner on screen until you pass the camera.
 - **Camera warning distance**: 500 m (0.3 miles) or 1 km (0.6 miles) before a camera, and a bit sooner at high speed. Covers your own cameras too.
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
 - **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
@@ -274,6 +274,7 @@ The things most people look for first.
 - **Voice channel**: if you hear the beeps but not the voice, choose *Media* (some head units don't play the navigation channel). If the voice shares the music's volume, try *Notification*, *Alarm* or *Ringtone*.
 - **Voice comes out of**: *Phone speaker* keeps directions on the phone while music plays over Bluetooth (not for Android Auto).
 - **Pause the music for the voice**: stops the music instead of lowering it.
+- **Lower the music for alerts**: off plays beeps and spoken alerts (such as speed cameras and speed limits) over your music without turning it down; spoken directions still lower it.
 - **Play the voice like the chimes**: turn on if the music is lowered for the beeps but not for the voice.
 
 ## While driving
@@ -312,7 +313,7 @@ The things most people look for first.
 
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
-- **GPX tracks**: tracks you've imported, to drive or show.
+- **GPX tracks**: tracks you've imported, to drive or show. Named waypoints in the file show as numbered stops, with how far along each is.
 
 **Send places from your phone**
 - Pair the head unit (**On the head unit** makes a code) with your phone (**On your phone**, type the code). Then *Send to car* on the phone's route screen sends a place to the car.

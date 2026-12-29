@@ -116,7 +116,7 @@ object MapLibreEngine {
         try {
             val text = MapExtras.poiText(k)
             for (id in MapExtras.poiBase.keys + ExtraPlaces.STEPS.map { it.first }) st.getLayer(id)?.setProperties(
-                PropertyFactory.iconSize(k), PropertyFactory.textSize(text), PropertyFactory.textOffset(arrayOf(0f, MapExtras.poiTextDown(k))))
+                PropertyFactory.iconSize(k), PropertyFactory.textSize(text), PropertyFactory.textOffset(Expression.raw(MapExtras.poiTextDown(k).toString())))
         } catch (e: Throwable) { }
         try {
             for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)
@@ -673,7 +673,7 @@ object MapLibreEngine {
                     if (!near || beside != (round == 0)) continue
                     // (named as the Mapbox map names its roads)
                     val cls = when (l.cls) { "minor" -> "street"; "motorway", "trunk", "primary", "secondary", "tertiary" -> if (l.ramp) l.cls + "_link" else l.cls; else -> l.cls }
-                    out += MapBinding.MirrorRoad(cls, l.oneway, a)
+                    out += MapBinding.MirrorRoad(cls, l.oneway, a, l.name)
                 }
                 roadsSentAt = doubleArrayOf(lat0, lon0)
                 nav.roadsFromMirror(out, LL(lat0, lon0), zoom)
@@ -709,6 +709,11 @@ object MapLibreEngine {
             val l = layers.getJSONObject(i); val id = l.optString("id")
             if (id in hidden || id.startsWith("landuse-") || id.startsWith("landcover-") || id.contains("-casing")) continue
             if (id.startsWith("road-") && l.optString("type") == "line") l.optJSONObject("paint")?.put("line-opacity", sat.lines)
+            // (names: white with a thin dark edge. The map's own grey letters in a thick white edge were hard to read over photos, #778)
+            if (l.optString("type") == "symbol" && "shield" !in id) l.optJSONObject("paint")?.let { p -> if (p.has("text-halo-color")) {
+                p.put("text-color", "#FFFFFF").put("text-halo-color", "#1B2233").put("text-halo-width", 1.3)
+                if (id == "road-label") l.optJSONObject("layout")?.put("text-font", JSONArray().put("Noto Sans Bold"))
+            } }
             if (sat.labels < 1.0 && l.optString("type") == "symbol") (l.optJSONObject("paint") ?: JSONObject().also { l.put("paint", it) }).put("text-opacity", sat.labels)
             out.put(l)
             if (id == "background") photos.forEach { out.put(it) }

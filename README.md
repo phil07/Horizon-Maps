@@ -43,8 +43,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. With your own HERE key also the tolls by distance, such as in France and Italy
-- **The waypoints of a GPX file** as stops on the route
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. In Italy, like the original, about what the motorways cost. With your own HERE key also the tolls by distance, such as in France
+- **The waypoints of a GPX file** as real stops on the route (the original shows them as pins)
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, and routes that avoid jams even when they take longer
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
@@ -54,7 +54,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
 - **Appointments as destinations:** the original shows the next appointment too; here a notification also says when it is time to leave, with the app closed
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
-- **Lorries:** ADR tunnel codes B to E for dangerous goods, and no-overtaking stretches over 3.5 t announced
+- **Lorries:** no-overtaking stretches over 3.5 t announced (ADR tunnel codes B to E are in both apps)
 - **Rules for big vehicles:** how a motorhome over 3.5 t pays tolls abroad, driving bans and a driving time clock for lorries, free lorry bays at German motorways, side wind, car parks that are too low, and roads closed to motorcycles
 - **Motorway rest areas in Germany** with their room for cars and lorries, toilets, showers and food
 - **Sights** nearby or along the way, from Wikipedia, and the water level of big rivers in Germany on a place's card
@@ -70,7 +70,6 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Report map mistakes** to OpenStreetMap inside the app, with no account (the original opens the web page)
 - **Studded tyres:** can keep off the streets in Stockholm, Gothenburg and Uppsala where they are banned
 - **Your own pace on familiar trips:** both apps learn how fast you usually drive; here a trip you have made before also goes by how long it took you then
-- **The turn after the next one** only comes up on the turn card shortly before you need it, not kilometres ahead
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
@@ -86,11 +85,11 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Trip log as PDF or table,** with business trips marked
 
 ### 🎨 Look and satellite
-- **Neon look,** and the app in your phone's own colours (Android 12 and newer)
+- **Neon look** for the whole app
 - **More satellite photos:** the German state surveying offices, and Esri or MapTiler with your own key. The surveying offices' and the free Sentinel-2 photos can be kept on the device for the way ahead
 - **Directions in another language than the app,** and icons in place of words on the trip card
 - **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
-- **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately
+- **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately (three sizes for both together in the original)
 - **A 3D arrow or car that keeps its size** when Map sharpness is turned down
 - **Rain that leaves the route line whole:** the drops on the map don't break up the line and the turn arrow
 
@@ -136,8 +135,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich und Italien
-- **Wegpunkte einer GPX-Datei** als Zwischenstopps auf der Route
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. In Italien, wie im Original, die ungefähren Autobahnkosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich
+- **Wegpunkte einer GPX-Datei** als echte Zwischenstopps auf der Route (das Original zeigt sie als Punkte auf der Karte)
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge und Routen, die Stau auch mit etwas Mehrzeit meiden
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
@@ -147,7 +146,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
 - **Termine als Ziel:** Den nächsten Termin zeigt auch das Original. Hier sagt dir zusätzlich eine Benachrichtigung, wann du losfahren solltest, auch wenn die App zu ist
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
-- **Lkw:** ADR-Tunnelcodes B bis E für Gefahrgut, dazu die Ansage von Überholverboten über 3,5 t
+- **Lkw:** Ansage von Überholverboten über 3,5 t (ADR-Tunnelcodes B bis E haben beide Apps)
 - **Regeln für große Fahrzeuge:** womit ein Wohnmobil über 3,5 t im Ausland Maut zahlt, Fahrverbote und Lenkzeit-Uhr für Lkw, freie Lkw-Stellplätze an deutschen Autobahnen, Seitenwind, zu niedrige Parkhäuser und für Motorräder gesperrte Straßen
 - **Rastplätze an deutschen Autobahnen** mit Pkw- und Lkw-Stellplätzen, Toiletten, Duschen und Gastronomie
 - **Sehenswertes** in der Nähe oder entlang der Route aus Wikipedia, dazu der Pegelstand großer Flüsse in Deutschland auf der Ortskarte
@@ -163,7 +162,6 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Kartenfehler melden:** direkt in der App an OpenStreetMap, ohne Konto (im Original öffnet sich die Webseite)
 - **Spikereifen:** Die Route kann die Straßen in Stockholm, Göteborg und Uppsala meiden, in denen sie verboten sind
 - **Dein eigenes Tempo auf bekannten Fahrten:** Wie schnell du üblicherweise fährst, lernen beide Apps. Hier zählt bei einer Fahrt, die du schon gemacht hast, zusätzlich, wie lange sie damals gedauert hat
-- **Die übernächste Abbiegung** steht erst kurz vorher auf der Abbiegekarte, nicht schon Kilometer davor
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
@@ -179,11 +177,11 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Fahrtenliste als PDF oder Tabelle,** mit markierten Geschäftsfahrten
 
 ### 🎨 Aussehen und Satellit
-- **Neon-Aussehen,** und die App in den Farben deines Handys (ab Android 12)
+- **Neon-Aussehen** für die ganze App
 - **Mehr Satellitenbilder:** Luftbilder der deutschen Landesämter, mit eigenem Schlüssel auch Esri oder MapTiler. Die Bilder der Landesämter und die freien Sentinel-2-Bilder lassen sich für die Strecke vorab speichern
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
 - **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
-- **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt
+- **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt (im Original drei Stufen für beides zusammen)
 - **3D-Pfeil und 3D-Auto behalten ihre Größe,** auch wenn die Kartenschärfe heruntergestellt ist
 - **Regen, der die Routenlinie heil lässt:** Die Tropfen auf der Karte zerreißen Linie und Abbiegepfeil nicht
 

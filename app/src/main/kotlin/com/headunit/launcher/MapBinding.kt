@@ -6861,8 +6861,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** A road line from Mapbox's road data: its points, its kind ("motorway", "primary", "street"...) and whether it's one-way. */
     class RoadPiece(val pts: List<Point>, val cls: String, val oneway: Boolean?, val name: String = "")
     @Volatile private var roadInfo: List<RoadPiece> = emptyList()
-    /** A road as the second map gives it: its kind, one-way along its line (1), against it (-1) or not (0), and its points (latitude, longitude). */
-    class MirrorRoad(val cls: String, val oneway: Int, val pts: DoubleArray)
+    /** A road as the second map gives it: its kind, one-way along its line (1), against it (-1) or not (0), its points (latitude, longitude) and its name or number. */
+    class MirrorRoad(val cls: String, val oneway: Int, val pts: DoubleArray, val name: String = "")
 
     /**
      * The road at [p] running about the way [heading] goes (within 15 m), from the roads last read off the map: its kind and whether
@@ -6921,7 +6921,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                     while (i + 1 < g.size) { pts += Point.fromLngLat(g[i + 1], g[i]); i += 2 }
                     all += pts
                     // (a road that is one-way against its line is turned round, so a one-way road always runs the way it is driven)
-                    info += RoadPiece(if (r.oneway < 0) pts.asReversed() else pts, cls, r.oneway != 0)
+                    info += RoadPiece(if (r.oneway < 0) pts.asReversed() else pts, cls, r.oneway != 0, r.name)
                     if (cls in lampClasses) streets += pts
                     // each side street counted once in every square it passes through
                     if (cls == "street" || cls == "street_limited") {
@@ -7727,7 +7727,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val out = StringBuilder("["); val same = StringBuilder()
             // (the white turn arrow is painted on the road: over the route line, but under every sign and picture. It came after them here,
             // so a give way or stop sign at the junction was hidden under it)
-            for (i in mirrorOrder(ids.map { it.startsWith("dl-turn") }, st.styleLayers.map { it.type == "symbol" })) {
+            for (i in mirrorOrder(ids.map { it.startsWith("dl-turn") || it == "dl-zebra" }, st.styleLayers.map { it.type == "symbol" })) {
                 val id = ids[i]
                 if (!id.startsWith("dl-")) continue
                 val v = st.getStyleLayerProperties(id).value ?: continue
@@ -7735,8 +7735,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                 if (j.optString("source") in mirrorSkip || !j.has("source")) continue
                 if (j.optString("type") !in setOf("symbol", "line", "fill", "circle", "fill-extrusion")) continue
                 // (signs and icons go over the route, as they did on the Mapbox map, where they sat in its top slot: give way, stop and
-                // box junction signs showed under the route line here. Zebra crossings are painted on the road, so they stay under it)
-                val sign = j.optString("type") == "symbol" && id != "dl-zebra"
+                // box junction signs showed under the route line here. Zebra crossings go over it too, but under the turn arrow, mronion212 #775)
+                val sign = j.optString("type") == "symbol"
                 j.put("_low", routeAt >= 0 && i < routeAt && !sign)
                 val txt = j.toString()
                 if (out.length > 1) out.append(',')
@@ -7885,7 +7885,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 internal val MAP_FONTS = listOf("Roboto", "Open Sans", "Inter", "Lato", "Montserrat")
 
 /**
- * The order the map's own layers go onto the visible map, as places in the list: as they are, but the turn arrow's ([turn]) moved to just
+ * The order the map's own layers go onto the visible map, as places in the list: as they are, but the crossings' and the turn arrow's ([turn]) moved to just
  * before the first picture ([symbol]) that isn't the arrow's own, and lines and shapes before that picture too, so nothing painted on the
  * road covers a sign.
  */
@@ -7896,4 +7896,4 @@ internal fun mirrorOrder(turn: List<Boolean>, symbol: List<Boolean>): List<Int> 
 
 /** Whether one of the map's own layers is painted on the road along the route (the green lane, the turn arrow, bends, tunnels, the moving light): these go under road numbers and names. */
 internal fun paintedOnRoad(id: String): Boolean =
-    id.startsWith("dl-turn") || id == "dl-lane-glow" || id == "dl-lane-green" || id == "dl-flow-line" || id == "dl-tunnel-dash" || id == "dl-closed-base" || id == "dl-closed-dash" || id == "dl-bend-line"
+    id.startsWith("dl-turn") || id == "dl-zebra" || id == "dl-lane-glow" || id == "dl-lane-green" || id == "dl-flow-line" || id == "dl-tunnel-dash" || id == "dl-closed-base" || id == "dl-closed-dash" || id == "dl-bend-line"

@@ -249,7 +249,7 @@ object MapExtras {
         // (a charger's class is "fuel" too in the map's data: only its subclass tells it from a petrol station)
         val kind = a("case", a("==", a("get", "subclass"), "charging_station"), "charging_station", a("coalesce", a("get", "class"), "x"))
         lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", kind))
-        lay.put("text-anchor", "top").put("text-offset", a(0, 0.95)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
+        lay.put("text-anchor", "top").put("text-offset", poiTextDown(1f)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val byCat = if (dark) a("match", cat, "food", "#F2B04E", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
             else a("match", cat, "food", "#B26A00", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
         val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", byCat)
@@ -277,8 +277,14 @@ object MapExtras {
 
     /** How big a place's name is with its icon [k] times the usual size: it grows more slowly, so names don't cover the map. */
     fun poiText(k: Float): Float = (12f * Math.sqrt(k.toDouble()).toFloat()).coerceAtLeast(10f)
-    /** How far under the middle of its icon the name starts, in its own letter heights: just below the circle (10 across half of it, at 1). */
-    fun poiTextDown(k: Float): Float = (10f * k + 1.4f) / poiText(k)
+    // The circles' widths at 100 %, in the app's units: what a driver looks for stands out (the original's #806 and #813; it was 20 for all).
+    private const val BIG = 30f
+    private const val USUAL = 24f
+    /** How far under the middle of its icon the name starts, in its own letter heights: just below the circle. (A charger's class is "fuel" too.) */
+    fun poiTextDown(k: Float): JSONArray {
+        fun down(wide: Float) = a("literal", a(0, Math.round((wide / 2 * k + 1.4f) / poiText(k) * 100) / 100.0))
+        return a("match", a("coalesce", a("get", "class"), "x"), a("fuel", "parking"), down(BIG), down(USUAL))
+    }
 
     /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the place's class"): a Material icon for what the place is, in a coloured circle; null if not one of ours.
      *  [k]: how big it will be shown: drawn with more pixels above 1, so it stays sharp. */
@@ -292,7 +298,8 @@ object MapExtras {
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
         }.toInt()
-        val size = Math.round(20 * density)
+        val wide = if (p[3] == "fuel" || p[3] == "charging_station" || p[3] == "parking") BIG else USUAL
+        val size = Math.round(wide * density)
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
         if (k > 1f) bmp.density = Math.round(160 * density)
         val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -302,7 +309,7 @@ object MapExtras {
         paint.color = fill; c.drawCircle(r, r, r - Math.max(1f, 1.2f * density), paint)
         // the icon: dark on the night map's circles, white on the day map's (as Mapbox's)
         paint.color = if (dark && !own) 0xFF1A1E2A.toInt() else 0xFFFFFFFF.toInt()
-        drawVector(c, glyphFor(p[3], p[2]), r, r, 13 * density, paint)
+        drawVector(c, glyphFor(p[3], p[2]), r, r, wide * 0.65f * density, paint)
         return bmp
     }
 

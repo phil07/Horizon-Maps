@@ -84,4 +84,11 @@ class MapThemesTest {
             assertTrue("$c cut off", (0 until 200).all { px[it] == 0 && px[199 * 200 + it] == 0 && px[it * 200] == 0 && px[it * 200 + 199] == 0 })
         }
     }
+
+    @Test fun `names on the satellite photos are white with a thin dark edge`() {
+        fun names(sat: Boolean) = JSONObject(MapLibreEngine.withScenery(OsmStyle.json(false, false), false, sat = if (sat) SatLook(emptyList(), 0.5, 1.0, 1.0, false) else null)).getJSONArray("layers").let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }.first { it.getString("id") == "road-label" }.getJSONObject("paint") }
+        assertEquals("#FFFFFF", names(true).getString("text-color")); assertEquals(1.3, names(true).getDouble("text-halo-width"), 0.0)
+        assertTrue(names(false).getString("text-color") != "#FFFFFF")
+    }
 }

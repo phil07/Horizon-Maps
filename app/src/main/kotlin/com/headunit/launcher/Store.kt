@@ -62,7 +62,7 @@ class PlaceStore(private val prefs: Prefs) {
 
     /** Saves [p] as [label]; a place already saved there (or a label already used) is replaced. */
     fun addCustom(label: String, p: Place) {
-        val l = label.trim().take(24).ifBlank { p.name.take(24) }
+        val l = label.trim().take(MAX_LABEL).ifBlank { p.name.take(MAX_LABEL) }
         // (a place saved again keeps the group it was in)
         val old = customs().firstOrNull { it.label.equals(l, true) || same(it.place, p) }
         writeCustoms(customs().filterNot { it.label.equals(l, true) || same(it.place, p) } + LabeledPlace(l, p, old?.group.orEmpty(), old?.pinned ?: true))
@@ -70,7 +70,7 @@ class PlaceStore(private val prefs: Prefs) {
 
     fun removeCustom(label: String) = writeCustoms(customs().filterNot { it.label == label })
     fun renameCustom(old: String, new: String) {
-        val n = new.trim().take(24); if (n.isBlank()) return
+        val n = new.trim().take(MAX_LABEL); if (n.isBlank()) return
         writeCustoms(customs().map { if (it.label == old) LabeledPlace(n, it.place, it.group, it.pinned) else it })
     }
 
@@ -78,13 +78,13 @@ class PlaceStore(private val prefs: Prefs) {
     fun groups(): List<String> = customs().map { it.group }.filter { it.isNotBlank() }.distinct()
     /** Puts the place [label] in [group] ("" for no group). */
     fun setGroup(label: String, group: String) =
-        writeCustoms(customs().map { if (it.label == label) LabeledPlace(it.label, it.place, group.trim().take(24), it.pinned) else it })
+        writeCustoms(customs().map { if (it.label == label) LabeledPlace(it.label, it.place, group.trim().take(MAX_LABEL), it.pinned) else it })
     /** Takes every place out of [group], keeping them all in Your places. */
     fun ungroup(group: String) =
         writeCustoms(customs().map { if (it.group == group) LabeledPlace(it.label, it.place, "", it.pinned) else it })
     /** Renames a group for every place in it. */
     fun renameGroup(old: String, new: String) {
-        val n = new.trim().take(24); if (n.isBlank()) return
+        val n = new.trim().take(MAX_LABEL); if (n.isBlank()) return
         writeCustoms(customs().map { if (it.group == old) LabeledPlace(it.label, it.place, n, it.pinned) else it })
     }
     fun moveCustom(label: String, by: Int) {
@@ -147,7 +147,7 @@ class PlaceStore(private val prefs: Prefs) {
         val list = customs().toMutableList()
         val favs = favourites()
         val slots = listOfNotNull(slot("home"), slot("work"))
-        val g = group.trim().take(24)
+        val g = group.trim().take(MAX_LABEL)
         var added = 0; var skipped = 0
         for (p in imported) {
             if (list.any { same(it.place, p) } || favs.any { same(it, p) } || slots.any { same(it, p) }) { skipped++; continue }
@@ -173,7 +173,7 @@ class PlaceStore(private val prefs: Prefs) {
     /** Moves the favourite [p] to Your places (not starred, so it leaves the row next to Home and Work), keeping its name. */
     fun moveFavouriteToPlaces(p: Place, group: String = "") {
         val list = customs().toMutableList()
-        if (list.none { same(it.place, p) }) list += LabeledPlace(uniqueLabel(p.name, list), p, group.trim().take(24), pinned = false)
+        if (list.none { same(it.place, p) }) list += LabeledPlace(uniqueLabel(p.name, list), p, group.trim().take(MAX_LABEL), pinned = false)
         writeCustoms(list)
         writeList("places_fav", favourites().filterNot { same(it, p) })
     }
@@ -182,7 +182,7 @@ class PlaceStore(private val prefs: Prefs) {
     fun moveAllFavouritesToPlaces(group: String): Int {
         val favs = favourites()
         val list = customs().toMutableList()
-        val g = group.trim().take(24)
+        val g = group.trim().take(MAX_LABEL)
         for (f in favs) if (list.none { same(it.place, f) }) list += LabeledPlace(uniqueLabel(f.name, list), f, g, pinned = false)
         writeCustoms(list)
         writeList("places_fav", emptyList())

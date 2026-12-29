@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -107,7 +108,7 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (g in groups) if (g != t.group) SButton(g) { GpxStore.setGroup(ctx, t.id, g); filing = null; openGs = openGs + g }
-                        SField(newName, { newName = it.take(24) }, placeholder = L.t("New group"), width = 180.dp)
+                        SField(newName, { newName = it.take(com.headunit.launcher.MAX_LABEL) }, placeholder = L.t("New group"), width = 180.dp)
                         if (newName.isNotBlank()) SButton(L.t("Add"), primary = true) { GpxStore.setGroup(ctx, t.id, newName); openGs = openGs + newName.trim(); filing = null }
                         if (t.group.isNotBlank()) SButton(L.t("No group")) { GpxStore.setGroup(ctx, t.id, ""); filing = null }
                         SButton(L.t("Cancel")) { filing = null }
@@ -121,7 +122,7 @@ internal fun GpxGroup(engine: NavEngine, onShown: () -> Unit) {
             if (renaming == g) {
                 var t by remember(g) { mutableStateOf(g) }
                 SItem(L.t("Rename {0}", g)) {
-                    SField(t, { t = it.take(24) }, width = 220.dp)
+                    SField(t, { t = it.take(com.headunit.launcher.MAX_LABEL) }, width = 220.dp)
                     SButton(L.t("Save"), primary = true) { GpxStore.renameGroup(ctx, g, t); if (isOpen) openGs = openGs - g + t.trim(); renaming = null }
                 }
             } else SItem((if (isOpen) "▾ " else "▸ ") + g, if (inG.size == 1) L.t("1 track") else L.t("{0} tracks", inG.size),
@@ -148,7 +149,8 @@ internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
     val c = LocalVw.current
     val here = engine.fix?.pos
     val toStart = here?.let { h -> t.pts.firstOrNull()?.let { Geo.dist(h, it) } }
-    Row(Modifier.fillMaxWidth().panel(10.dp, Look.card(22.dp), c.surface).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    Column(Modifier.fillMaxWidth().panel(10.dp, Look.card(22.dp), c.surface).padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
+    Row(Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFD4537E).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Route, null, tint = Color(0xFFD4537E), modifier = Modifier.size(21.dp))
@@ -162,6 +164,19 @@ internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
         Box(Modifier.size(40.dp).clip(CircleShape).pressClick { engine.closeTrack() }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Close, L.t("Close"), tint = c.sub, modifier = Modifier.size(22.dp))
         }
+    }
+    // the stops saved in the file, with how far along the track each is (#710)
+    val stops = remember(t) { com.headunit.launcher.GpxStore.along(t.pts, t.stops) }
+    if (stops.isNotEmpty()) androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 112.dp)) {
+        items(stops.size) { i ->
+            val (s, off) = stops[i]
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFFF8A00)), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                Text(s.name, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(Geo.fmtDist(off, engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+            }
+        }
+    }
     }
 }
 

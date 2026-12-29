@@ -1096,6 +1096,7 @@ private fun AlertsSection(prefs: Prefs, engine: NavEngine) {
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SChoice(L.t("Camera warning distance"), if (engine.imperial) listOf("normal" to "0.3 mi", "far" to "0.6 mi") else listOf("normal" to "500 m", "far" to "1 km"),
             prefs.s(PreferenceKeys.CAM_WARN, "normal"), L.t("How far before a speed camera you're warned. A bit sooner at high speed"), def = "normal") { prefs.put(PreferenceKeys.CAM_WARN, it) }
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Camera pop-up"), PreferenceKeys.CAM_POPUP, true, L.t("The banner on screen as you come up to one. The camera badge on the map shows either way"))
+        if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true) && prefs.b(PreferenceKeys.CAM_POPUP, true)) SToggle(prefs, L.t("Keep pop-up until past"), PreferenceKeys.CAM_POPUP_STAY, false, L.t("Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds"))
         if (prefs.b(PreferenceKeys.CAMERA_WARNINGS, true)) SToggle(prefs, L.t("Off where they're banned"), "cambanobey", true, L.t("France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves"))
         SToggle(prefs, L.t("Average speed checks"), "avgzones", true, L.t("Shows your average against the limit"), sign = "avg")
     }
@@ -1191,6 +1192,7 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
         if (android.os.Build.VERSION.SDK_INT >= 28 && !engine.isCar) SChoice(L.t("Voice comes out of"), listOf("auto" to L.t("Automatic"), "phone" to L.t("Phone speaker")), prefs.s(PreferenceKeys.VOICE_OUT, "auto"),
             L.t("Phone speaker keeps the directions and chimes on the phone while music plays over Bluetooth. Not for Android Auto, which uses the car's speakers"), def = "auto") { prefs.put(PreferenceKeys.VOICE_OUT, it) }
         SToggle(prefs, L.t("Pause the music for the voice"), PreferenceKeys.VOICE_PAUSES_MUSIC, false, L.t("Stops the music while the directions are spoken and carries on after, instead of just lowering it. For when lowering isn't enough: how far the music drops is up to your music app"))
+        SToggle(prefs, L.t("Lower the music for alerts"), PreferenceKeys.ALERT_DUCK, true, L.t("Off plays the beeps and spoken alerts (such as speed cameras and speed limits) over your music without turning it down. Spoken directions still lower the music"))
         SToggle(prefs, L.t("Play the voice like the chimes"), PreferenceKeys.VOICE_VIA_APP, false, L.t("Turn on if the music is lowered for the beeps but not for the spoken directions: some head units only lower it for sound the app plays itself"))
     }
 }
@@ -1262,7 +1264,7 @@ private fun PlacesSection(engine: NavEngine) {
                 if (renaming == lp.label) {
                     var t by remember(lp.label) { mutableStateOf(lp.label) }
                     SItem(L.t("Rename {0}", lp.label)) {
-                        SField(t, { t = it.take(24) }, width = 220.dp)
+                        SField(t, { t = it.take(com.headunit.launcher.MAX_LABEL) }, width = 220.dp)
                         SButton(L.t("Save"), primary = true) { pl.renameCustom(lp.label, t); renaming = null }
                     }
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1285,7 +1287,7 @@ private fun PlacesSection(engine: NavEngine) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (g in groups) if (g != lp.group) SButton(g) { pl.setGroup(lp.label, g); grouping = null; openGroups = openGroups + g }
-                        SField(newName, { newName = it.take(24) }, placeholder = L.t("New group"), width = 180.dp)
+                        SField(newName, { newName = it.take(com.headunit.launcher.MAX_LABEL) }, placeholder = L.t("New group"), width = 180.dp)
                         if (newName.isNotBlank()) SButton(L.t("Add"), primary = true) { pl.setGroup(lp.label, newName); openGroups = openGroups + newName.trim(); grouping = null }
                         if (lp.group.isNotBlank()) SButton(L.t("No group")) { pl.setGroup(lp.label, ""); grouping = null }
                         SButton(L.t("Cancel")) { grouping = null }
@@ -1300,7 +1302,7 @@ private fun PlacesSection(engine: NavEngine) {
             if (renamingGroup == g) {
                 var t by remember(g) { mutableStateOf(g) }
                 SItem(L.t("Rename {0}", g)) {
-                    SField(t, { t = it.take(24) }, width = 220.dp)
+                    SField(t, { t = it.take(com.headunit.launcher.MAX_LABEL) }, width = 220.dp)
                     SButton(L.t("Save"), primary = true) { pl.renameGroup(g, t); if (open) openGroups = openGroups - g + t.trim(); renamingGroup = null }
                 }
             } else SItem((if (open) "▾ " else "▸ ") + g, if (inG.size == 1) L.t("1 place") else L.t("{0} places", inG.size),
@@ -1313,7 +1315,7 @@ private fun PlacesSection(engine: NavEngine) {
         mine.forEachIndexed { i, lp -> if (lp.group.isBlank()) placeRow(i, lp, false) } }
         SItem(L.t("Add a place")) { SButton(L.t("Add"), primary = true) { adding = true } }
         SChoice(L.t("Import Google Maps into"), listOf("none" to L.t("Your places"), "google" to L.t("Google Maps folder"), "named" to L.t("A folder I name")), importInto) { importInto = it }
-        if (importInto == "named") SItem(L.t("New group")) { SField(importFolder, { importFolder = it.take(24) }, placeholder = L.t("New group"), width = 220.dp) }
+        if (importInto == "named") SItem(L.t("New group")) { SField(importFolder, { importFolder = it.take(com.headunit.launcher.MAX_LABEL) }, placeholder = L.t("New group"), width = 220.dp) }
         SItem(L.t("Import Google Maps"), L.t("Choose a Saved Places.json file from Google Takeout. The places go where you chose above")) {
             SButton(if (importingGoogle) L.t("Importing…") else L.t("Choose"), primary = true) {
                 if (!importingGoogle) {

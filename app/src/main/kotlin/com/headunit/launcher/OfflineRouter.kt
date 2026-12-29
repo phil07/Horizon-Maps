@@ -137,18 +137,16 @@ object OfflineRouter {
     fun areaFor(ctx: Context, vararg pts: LL): String? = areaWith(ctx, null, *pts)
 
     /** Like [areaFor], but only areas that have the file [need] (an area downloaded before that file existed doesn't count). */
-    fun areaWith(ctx: Context, need: String?, vararg pts: LL): String? {
-        var best: String? = null; var bestA = Double.MAX_VALUE
-        for (id in installedIds(ctx)) {
-            if (need != null && !hasFile(packDir(ctx, id), need)) continue
-            val b = bounds(ctx, id) ?: continue
-            if (pts.all { contains(b, it) }) {
-                val a = (b[2] - b[0]) * (b[3] - b[1])
-                if (a < bestA) { bestA = a; best = id }
-            }
-        }
-        return best
-    }
+    fun areaWith(ctx: Context, need: String?, vararg pts: LL): String? = areasWith(ctx, need, pts.asList()).firstOrNull()
+
+    /** Somewhere to put live traffic colours on a route planned on the device, once there's signal (original's #776). */
+    private fun trafficRoom(pts: List<LL>) = IntArray((pts.size - 1).coerceAtLeast(0))
+
+    /** Every downloaded area whose box covers all of [pts], the smallest first. */
+    private fun areasWith(ctx: Context, need: String?, pts: List<LL>): List<String> = installedIds(ctx).mapNotNull { id ->
+        val b = if (need != null && !hasFile(packDir(ctx, id), need)) null else bounds(ctx, id)
+        if (b != null && pts.all { contains(b, it) }) id to (b[2] - b[0]) * (b[3] - b[1]) else null
+    }.sortedBy { it.second }.map { it.first }
 
     /** Fetches one file of the pack. Returns false if the server does not have it. A file already here with the same size is kept, so an interrupted download can be repeated cheaply. */
     private fun fetch(d: File, base: String, name: String, progress: (String) -> Unit): Boolean {
@@ -901,8 +899,11 @@ object OfflineRouter {
 
     private fun routesInner(ctx: Context, from: LL, to: LL, via: List<LL>, headingDeg: Double, others: Boolean): List<Route> {
         // Keep the fast path for a journey wholly covered by one pack.
-        val whole = areaFor(ctx, *(listOf(from, to) + via).toTypedArray())
-        if (whole != null) return routesIn(packDir(ctx, whole), from, to, via, headingDeg, others)
+        val whole = areasWith(ctx, null, listOf(from, to) + via)
+        if (whole.isNotEmpty()) return OfflineRouteCoveragePolicy.best(whole, { routesIn(packDir(ctx, it), from, to, via, headingDeg, others) }, { rs ->
+            val p = rs.firstOrNull()?.pts
+            !p.isNullOrEmpty() && Geo.dist(p.first(), from) <= OfflineRouteCoveragePolicy.SHORT_M && Geo.dist(p.last(), to) <= OfflineRouteCoveragePolicy.SHORT_M
+        }, if (via.isEmpty()) { a, b -> listOf(acrossTwo(ctx, a, b, from, to, headingDeg)) } else null)
 
         // A legacy single pack may not have readable map bounds. Retain its previous behaviour when no
         // separately installed area can be identified; otherwise never send an uncovered start to Valhalla.
@@ -1038,7 +1039,7 @@ object OfflineRouter {
         for (st in rb.steps) if (st.maneuver != "DEPART") steps += st.copy(off = st.off + base)
         val lenA = ra.cum.last()
         val time = (if (lenA > 0) ra.time * (cut / lenA) else 0.0) + rb.time
-        return Route(pts, cum, steps, cum.last(), time, 0.0)
+        return Route(pts, cum, steps, cum.last(), time, 0.0, sev = trafficRoom(pts))
     }
 
     /** Whether the engine's [message] says it found the streets but no way between them (its error 442). */
@@ -1257,6 +1258,6 @@ object OfflineRouter {
         val sum = trip.optJSONObject("summary")
         val time = sum?.optDouble("time", 0.0) ?: 0.0
         // (as long as its own line, which your place on it and its turns are measured by, not the router's figure: see [RouteMetres])
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), cum.last(), time, 0.0).also { it.tollParts = tolls; it.clock = YourPace.clock(marks, it.len, time, false) }
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), cum.last(), time, 0.0, sev = trafficRoom(pts)).also { it.tollParts = tolls; it.clock = YourPace.clock(marks, it.len, time, false) }
     }
 }

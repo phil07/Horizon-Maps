@@ -416,6 +416,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var nextSign: NextSign? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
+    private var signsShownSig = -1
     private var crossShownSig = 0
     private var insCache: List<Step>? = null
     private var insFor: Route? = null
@@ -677,6 +678,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { OldMapCleanup.run(ctx, prefs) } catch (e: Throwable) { }
         NetHealth.appCtx = ctx.applicationContext
         BgLog.appCtx = ctx.applicationContext
+        ItalyTollRates.appCtx = ctx.applicationContext
         EuFuel.filesDir = ctx.filesDir
         searchScope.launch(Dispatchers.IO) { try { OpenFuel.danish = OpenFuel.places(ctx.assets.open("dkfuel.txt").bufferedReader().readLines()) } catch (e: Exception) { softFail(e) } }
         ElevationTiles.dir = java.io.File(ctx.cacheDir, "heights")
@@ -1025,14 +1027,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * in (by email). One that comes while another is showing waits its turn, and is dropped if it has waited too long to still be
      * true. A camera takes over from the one showing (that one comes back after it: a bend's only if you're not through it yet).
      */
-    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "", code: String = "") {
+    fun raiseAlert(kind: String, text: String, ms: Long = 5000, force: Boolean = false, voteId: String = "", sub: String = "", code: String = "", stay: Boolean = false) {
         // ([force]: other drivers' reports always pop up, so their Still there / Gone buttons can be reached)
         if (!force && !popupAllowed(kind)) return
         // (on foot or on a bike the driving warnings, cameras and speed limits, aren't for you)
         if (walk != null && !isCar) return
         // (the waiting list is only touched on the main thread)
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub, code) }; return }
-        val a = AlertInfo(kind, text, ms, voteId, sub, code)
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { raiseAlert(kind, text, ms, force, voteId, sub, code, stay) }; return }
+        val a = AlertInfo(kind, text, ms, voteId, sub, code, stay)
         val cur = alert
         when {
             cur == null || cur.kind == kind -> showAlert(a)
@@ -1048,13 +1050,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun showAlert(a: AlertInfo) {
         alert = a
         val t = ++alertToken
-        scope.launch { delay(a.ms); if (t == alertToken) { alert = null; nextAlert() } }
+        scope.launch { delay(if (a.stay) 5 * 60_000L else a.ms); if (t == alertToken) { alert = null; nextAlert() } }
     }
     /** Takes the pop-up on screen away (a bend you're through), and shows the next one waiting, if any. */
     private fun clearAlert(prefix: String) {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { clearAlert(prefix) }; return }
         alertQueue.removeAll { it.first.kind.startsWith(prefix) }
         if (alert?.kind?.startsWith(prefix) == true) { alertToken++; alert = null; nextAlert() }
+    }
+    /** Clears only a camera alert held until passed (never shared mobile-camera reports, which also use kind "camera"). */
+    private fun clearHeldAlert(kind: String) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { scope.launch { clearHeldAlert(kind) }; return }
+        alertQueue.removeAll { it.first.kind == kind && it.first.stay }
+        if (alert?.let { it.kind == kind && it.stay } == true) { alertToken++; alert = null; nextAlert() }
     }
     private fun nextAlert() {
         scope.launch {
@@ -1064,8 +1072,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val now = System.currentTimeMillis()
             while (alertQueue.isNotEmpty()) {
                 val (a, at) = alertQueue.removeFirst()
-                // (a bend's "take it at" stays true until you're through it, which takes it off the list; the rest go stale)
-                if (a.kind.startsWith("bend") || now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)) { showAlert(a); return@launch }
+                // (a bend's "take it at" stays true until you're through it; held camera alerts stay valid while still ahead)
+                val stillValid = when {
+                    a.kind.startsWith("bend") -> true
+                    a.stay && a.kind == "camera" -> cameraDist != null
+                    a.stay && a.kind == "mycam" -> myDist != null
+                    else -> now - at < (if (a.kind == "bump" || a.kind == "stop") 3_000L else 12_000L)
+                }
+                if (stillValid) { showAlert(a); return@launch }
             }
         }
     }
@@ -1973,7 +1987,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val attrs = android.media.AudioAttributes.Builder()
                     .setUsage(voiceUsage)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                fr = takeFocus("beep")
+                if (prefs.b(PreferenceKeys.ALERT_DUCK, true)) fr = takeFocus("beep")
                 val t = android.media.AudioTrack.Builder().setAudioAttributes(attrs)
                     .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
                         .setSampleRate(22050).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
@@ -5335,7 +5349,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** The app's own speed cameras: fetched round you, drawn, and warned about as you come up to one. */
     private fun checkCameras(p: Fix, now: Long) {
-        if (!camerasOn()) { cameraDist = null; if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
+        if (!camerasOn()) { cameraDist = null; clearHeldAlert("camera"); if (cameras.isNotEmpty() || !camsShown.isNullOrEmpty()) { cameras = emptyList(); camsShown = null; map.setCameras(emptyList()) }; camPos = null; return }
         val cp = camPos
         if (now - camAt > 120000 && (cp == null || Geo.dist(cp, p.pos) > 2500)) {
             camAt = now; camPos = p.pos
@@ -5389,12 +5403,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val side = d * kotlin.math.sin(Math.toRadians(diff))
                 if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading, d, p.speed, warnAt)) { best = c; bestD = d }
             }
-        }
+        } else if (cameraDist != null) return
         soon?.let { CamRoads.by(ctx, it) }
         // (with no route: less what you've driven since the position was measured)
         if (best != null && bestOff < 0.0) bestD = max(0.0, bestD - p.speed * (fixLate + 0.5))
         camOnRoute = bestOff
         cameraDist = if (best != null) bestD.toInt() else null
+        if (best == null) clearHeldAlert("camera")
         val red = best != null && Overpass.isRedLight(best)
         if (cameraRed != red) cameraRed = red
         if (best != null) {
@@ -5405,7 +5420,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (camAlerted.add(best)) {
                 if (camChime) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
                 val ahead = L.t(if (red) "Red-light camera ahead" else "Speed camera ahead")
-                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", ahead)
+                if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("camera", ahead, stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
                 if (how == "both" || how == "voice") speak(L.spoken { L.t(if (red) "Red-light camera ahead" else "Speed camera ahead") }, true)
                 // first seen already close (just joined the road): the spoken warning is enough, no beep straight after it
                 if (bestD <= max(80.0, p.speed * 4.0)) camNearBeeped.add(best) }
@@ -7302,7 +7317,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (last == null || Geo.dist(last, p.pos) >= 25.0) zoneTrail += p.pos
             if (zoneTrail.size >= 1200) endZone(null)
         }
-        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) myDist = null; return }
+        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         val reach = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
         val r = route
         val a: MyCams.Ahead?
@@ -7316,7 +7331,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list, p.pos, p.heading, reach) else if (myDist != null) return else null
         // (one of the app's own cameras at the same place says it already)
         val cam = cameraDist
-        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) myDist = null; return }
+        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         if (myIsZone != a.item.zone) myIsZone = a.item.zone
         myDist = a.dist.toInt()
         if (p.speed < 2.0) return
@@ -7329,7 +7344,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (how == "both" || how == "chime") chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val zone = a.item.zone
         val lim = if (a.item.kmh > 0) mySpeed(a.item.kmh) else ""
-        if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "))
+        if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "), stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
         if (how == "both" || how == "voice") speak(if (a.inside) L.t("Your speed-check zone") else L.t(if (zone) "Your speed-check zone ahead" else "Your speed camera ahead"), true)
     }
 
@@ -8805,26 +8820,30 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val rs = try { withContext(Dispatchers.IO) { fullRoutes(f.pos, d.pos, false, 0L, viaPts, -1.0, true) } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
                 if (route !== cur) return@launch
-                rs.firstOrNull()?.let { fresh -> refreshTraffic(cur, fresh, at) }
+                val fresh = rs.firstOrNull() ?: return@launch
+                // (a route from the device's own roads has its own points: matched by closeness, away from the main thread)
+                val near = if (cur.noLive && !fresh.noLive) withContext(Dispatchers.Default) { SameRoad.levels(fresh.pts, fresh.sev, cur.pts, cur.sev.size) } else null
+                if (route !== cur) return@launch
+                refreshTraffic(cur, fresh, at, near)
             } catch (e: Exception) { }
             finally { trafficBusy = false }
         }
     }
 
     /** Copies the latest traffic colouring from a fresh request for the same road onto the route being driven, so amber and red stay current. */
-    private fun refreshTraffic(cur: Route, fresh: Route, at: Double = curProgress) {
+    private fun refreshTraffic(cur: Route, fresh: Route, at: Double = curProgress, near: IntArray? = null) {
         if (fresh.sev.isEmpty() || cur.sev.isEmpty()) return
         fun key(p: LL) = Math.round(p.lat * 1e4) * 1000003L + Math.round(p.lon * 1e4)
         val m = HashMap<Long, Int>(fresh.sev.size * 2)
         for (i in fresh.sev.indices) m[key(fresh.pts[i])] = fresh.sev[i]
-        var hit = 0
+        fun level(i: Int): Int? = m[key(cur.pts[i])] ?: near?.getOrNull(i)?.takeIf { it >= 0 }
         val own = ownOf(cur)
         val base = IntArray(cur.sev.size)
-        for (i in cur.sev.indices) { val v = m[key(cur.pts[i])]; if (v != null) { base[i] = v; hit++ } else base[i] = own[i] }
+        for (i in cur.sev.indices) base[i] = level(i) ?: own[i]
         // only trust it when it is the same road: a good share of the points still ahead must line up with the fresh route
         val firstAhead = max(0, idxAt(cur, at))
         var ahead = 0; var match = 0
-        for (i in firstAhead until cur.sev.size) { ahead++; if (m.containsKey(key(cur.pts[i]))) match++ }
+        for (i in firstAhead until cur.sev.size) { ahead++; if (level(i) != null) match++ }
         if (ahead > 0 && match < ahead * 0.6) return
         // fresh offsets count from where you were when it was asked, so shift them onto the full route
         if (fresh.len > 0) {
@@ -9272,7 +9291,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             )
             // only publish a new turn card when something a driver can see changed (about 3 m of distance), so the screen is not redrawn four times a second for nothing
             val ot = turn
-            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || ot.exitName != newTurn.exitName || ot.exitNo != newTurn.exitNo || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
+            if (ot == null || ot.maneuver != newTurn.maneuver || ot.street != newTurn.street || ot.lanes !== newTurn.lanes || ot.thenText != newTurn.thenText || ot.landmark != newTurn.landmark || ot.exitName != newTurn.exitName || ot.exitNo != newTurn.exitNo || ot.rbIn != newTurn.rbIn || ot.rbExits != newTurn.rbExits || abs(ot.dist - newTurn.dist) >= 3.0 || newTurn.dist < 30.0) turn = newTurn
             val word = L.spoken { Geo.maneuverText(cur.maneuver, cur.roundExit) }
             // (Settings > Sound > Say road names off: just the direction, "In 200 metres, turn left")
             val tail = if (arriving || cur.street.isBlank() || !prefs.b(PreferenceKeys.VOICE_ROADS, true)) "" else L.spoken { L.t(" onto {0}", cur.street) }
@@ -10341,7 +10360,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (hzWinRoute !== r) {
             rawHz = emptyList(); hzWinRoute = r; hzWinEnd = -1.0; hzRetryAt = 0L
             placed = null; placedSig = 0
-            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; nextSign = null; map.setSignPill(null)
+            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; signsShownSig = -1; nextSign = null; map.setSignPill(null)
         }
         barProgress = progress
         val d = dest
@@ -10440,11 +10459,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     // Speed bumps and raised tables are also marked on the map, reusing the existing route lookup.
                     // (drawn only once close: see the hazard checks as you drive, #476)
                     bumpsShownSig = -1; map.setSpeedBumps(emptyList())
-                    // STOP and Give Way signs on the route (only where OpenStreetMap has a road-matched sign)
-                    map.setStopSigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "stop" }.take(300).map { it.poi.pos } else emptyList())
-                    map.setGiveWaySigns(if (stopSignsOn) pl.hz.filter { it.poi.kind == "give_way" }.take(300).map { it.poi.pos } else emptyList())
-                    // yellow box junctions on the route (#603), with the same switch as the signs
-                    map.setBoxJunctions(if (stopSignsOn) pl.hz.filter { it.poi.kind == "box" }.take(200).map { it.poi.pos } else emptyList())
+                    // STOP and Give Way signs and yellow box junctions (#603): drawn only once near, see the check as you drive (#799)
+                    signsShownSig = -1
                 } catch (e: Exception) { placedSig = sig } finally { placing = false }
             }
         }
@@ -10564,6 +10580,20 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             val sig = near?.hashCode() ?: 0
             if (sig != bumpsShownSig) { bumpsShownSig = sig; map.setSpeedBumps(near ?: emptyList(), BumpWarn.diamond(countryCode())) }
+        }
+        // STOP and Give Way signs and box junctions from half a mile ahead, like the next speed limits: they showed all along the route
+        // (desko1973 #799). Sent to the map only when the ones in range change
+        run {
+            val on = prefs.b(PreferenceKeys.STOP_SIGNS, true)
+            fun near(h: PoiOnRoute) = (h.poi.kind == "stop" || h.poi.kind == "give_way" || h.poi.kind == "box") && NextSign.inSight(h.off - progress)
+            var sig = 0
+            if (on) for (i in pl.hz.indices) if (near(pl.hz[i])) sig = sig * 31 + i + 1
+            if (sig != signsShownSig) {
+                signsShownSig = sig
+                val l = if (on) pl.hz.filter { near(it) } else emptyList()
+                fun of(kind: String) = l.filter { it.poi.kind == kind }.map { it.poi.pos }
+                map.setStopSigns(of("stop")); map.setGiveWaySigns(of("give_way")); map.setBoxJunctions(of("box"))
+            }
         }
         // zebra and other marked crossings only once within about 500 m ahead: on Android Auto they showed from 2 km away (#510).
         // Which ones are in range is worked out without making a list; the list is made and sent to the map only when that changes
@@ -10811,7 +10841,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     // The speech engine plays the voice from its own process, and some head units only lower the music for sound the navigation
     // app plays itself (the chimes were lowered for, the voice wasn't). With this on, the voice is made into a short sound file and
     // played here, on the voice channel, like a chime. A direction still cuts off what's being said; an alert waits its turn.
-    private class ViaItem(val id: String, val file: java.io.File, var ready: Boolean = false, var failed: Boolean = false, val text: String)
+    private class ViaItem(val id: String, val file: java.io.File, var ready: Boolean = false, var failed: Boolean = false, val text: String, val duck: Boolean = true)
     private val viaQueue = java.util.ArrayDeque<ViaItem>()
     private var viaPlayer: android.media.MediaPlayer? = null
     private var viaGain: android.media.audiofx.LoudnessEnhancer? = null
@@ -10821,7 +10851,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private val viaMain = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Queues [text] to be made into a file and played; false if that couldn't be started (then it's spoken as usual). */
-    private fun speakViaApp(text: String, alert: Boolean): Boolean {
+    private fun speakViaApp(text: String, alert: Boolean, shouldDuck: Boolean): Boolean {
         val t = tts ?: return false
         val dir = java.io.File(ctx.cacheDir, "voice").apply { mkdirs() }
         val item = synchronized(viaQueue) {
@@ -10831,14 +10861,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // (never more than a few waiting: a backlog would be out of date by the time it's heard)
             while (viaQueue.size >= 4) viaQueue.pollFirst()?.let { try { it.file.delete() } catch (e: Exception) { } }
             val id = "file${++viaSeq}"
-            ViaItem(id, java.io.File(dir, "$id.wav"), text = text).also { viaQueue.addLast(it); viaBusy = true }
+            ViaItem(id, java.io.File(dir, "$id.wav"), text = text, duck = shouldDuck).also { viaQueue.addLast(it); viaBusy = true }
         }
         val r = try { t.synthesizeToFile(text, null, item.file, item.id) } catch (e: Exception) { TextToSpeech.ERROR }
         if (r != TextToSpeech.SUCCESS) { synchronized(viaQueue) { viaQueue.remove(item); viaBusy = viaQueue.isNotEmpty() || viaPlayer != null }; return false }
         // (a speech engine that never says the file is made mustn't hold up everything after it: after 6 s it's said the usual way)
         viaMain.postDelayed({
             val stuck = synchronized(viaQueue) { if (!item.ready && viaQueue.remove(item)) true else false }
-            if (stuck) { try { item.file.delete() } catch (e: Exception) { }; try { tts?.speak(item.text, TextToSpeech.QUEUE_ADD, null, "nav") } catch (e: Exception) { }; playNextVia() }
+            if (stuck) { if (item.duck) duck() else if (viaPlayer == null) unduck(); try { item.file.delete() } catch (e: Exception) { }; try { tts?.speak(item.text, TextToSpeech.QUEUE_ADD, null, "nav") } catch (e: Exception) { }; playNextVia() }
         }, 6_000L)
         return true
     }
@@ -10855,6 +10885,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val f = viaQueue.firstOrNull()
             if (f == null) { viaBusy = false; null } else if (!f.ready) null else viaQueue.pollFirst()
         } ?: return
+        // Release a prior direction's focus hold before starting a queued non-ducking alert (or re-acquire if needed).
+        if (item.duck) duck() else unduck()
         if (item.failed || !item.file.exists() || item.file.length() < 100) {
             // (the file couldn't be made: said the usual way instead)
             try { item.file.delete() } catch (e: Exception) { }
@@ -10929,12 +10961,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         lastSpoken = text; lastSpokenAt = nowMs
         val ch = prefs.s(PreferenceKeys.VOICE_CHANNEL, "nav")
         if (ch != voiceChan) { voiceChan = ch; try { tts?.setAudioAttributes(speechAttrs) } catch (e: Exception) { } }
-        duck()
+        val shouldDuck = !alert || prefs.b(PreferenceKeys.ALERT_DUCK, true)
+        if (shouldDuck) duck()
         // a direction cuts off whatever is being said; an alert waits its turn, so a speed limit or camera call can no longer
         // cut a direction off half way (with limits changing often in town, some directions were never heard)
         val mode = if (alert) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
         val parts = try { foreignParts(text) } catch (e: Exception) { null }
-        if (parts == null && (prefs.b(PreferenceKeys.VOICE_VIA_APP, false) || phoneSpeaker() != null) && speakViaApp(text, alert)) return
+        if (parts == null && (prefs.b(PreferenceKeys.VOICE_VIA_APP, false) || phoneSpeaker() != null) && speakViaApp(text, alert, shouldDuck)) return
         if (parts == null) { tts?.speak(text, mode, null, "nav"); return }
         // a street name in letters the voice can't read (Hebrew names with an English voice, say): it used to be skipped. Each such
         // part is said in the phone's voice for those letters, and the rest in the usual voice (Dotancom). Each part takes the
@@ -11190,7 +11223,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun drawnRoadNow(): String {
         val f = fix ?: return ""
-        val here = try { map.roadAt(mPos ?: f.pos, f.heading, 12.0, 35.0)?.name } catch (e: Throwable) { null }
+        // (in a tunnel the roads read off the map are the ones above it)
+        val here = if (deadReckoning) null else try { map.roadAt(mPos ?: f.pos, f.heading, 12.0, 35.0)?.name } catch (e: Throwable) { null }
         if (here == null) { drawnRoad = ""; drawnCand = ""; return "" }
         if (here == drawnRoad) drawnCand = ""
         else if (here == drawnCand || drawnRoad.isEmpty()) { drawnRoad = here; drawnCand = "" }
