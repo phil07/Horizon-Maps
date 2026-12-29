@@ -19,5 +19,6 @@ class RainLookTest {
         assertTrue(b.first() > 0.7f && b.last() in 3f..3.5f)
     }
     @Test fun anUprightPhoneIsNotLeftWithOnlyAFewDrops() { assertTrue(RainLook.count(false, true, 0.46f) > 500) }
-    @Test fun onlyTheGlassyDropsLookAtTheMapBehind() { assertFalse("texture2D" in RainLook.FS); assertTrue("texture2D" in RainLook.FS_GLASS) }
+    /** The original's #807: drops that drew the map again, a little moved, broke the route line into teeth. */
+    @Test fun theDropsOnlyLieOverTheMap() { assertFalse("sampler2D" in RainLook.FS); assertFalse("texture2D" in RainLook.FS) }
 }
