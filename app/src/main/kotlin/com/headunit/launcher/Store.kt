@@ -3,6 +3,9 @@ package com.headunit.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The longest name a saved place can have (24 letters cut long names short, original's #804; where there is little room it is shortened on the screen only). */
+const val MAX_LABEL = 60
+
 /** A place you saved yourself under your own name ("Mum's", "Gym"). */
 /** [pinned]: shown in the row next to Home and Work (the star in Settings › Places & trips › Your places, GitHub bijindas). */
 class LabeledPlace(val label: String, val place: Place, val group: String = "", val pinned: Boolean = true)
@@ -156,12 +159,12 @@ class PlaceStore(private val prefs: Prefs) {
     }
 
     private fun uniqueLabel(name: String, list: List<LabeledPlace>): String {
-        val base = name.trim().ifBlank { "Place" }.take(24)
+        val base = name.trim().ifBlank { "Place" }.take(MAX_LABEL).trimEnd()
         if (list.none { it.label.equals(base, true) }) return base
         var n = 2
         while (true) {
             val tail = " $n"
-            val l = base.take(24 - tail.length).trimEnd() + tail
+            val l = base.take(MAX_LABEL - tail.length).trimEnd() + tail
             if (list.none { it.label.equals(l, true) }) return l
             n++
         }

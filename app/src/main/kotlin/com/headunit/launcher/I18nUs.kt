@@ -120,11 +120,13 @@ internal object I18nUs {
         "Re-centre" to "Re-center",
         "Remove every favourite" to "Remove every favorite",
         "Removed from favourites" to "Removed from favorites",
+        "Road name colour" to "Road name color",
         "Road closed ahead. Finding a way round" to "Road closed ahead. Finding a way around",
         "Road closed ahead. Finding a way round." to "Road closed ahead. Finding a way around.",
         "Roadworks" to "Road work",
         "Roadworks and incidents" to "Road work and incidents",
         "Roadworks warnings" to "Road work warnings",
+        "Roadworks, traffic and accidents. You're warned again just before each one, and closed roads always warn early" to "Road work, traffic and accidents. You're warned again just before each one, and closed roads always warn early",
         "Roadworks, closures and hazard signs on the map" to "Road work, closures and hazard signs on the map",
         "Route line colour" to "Route line color",
         "Routes are timed no faster than this: for vans, lorries or towing. Off uses normal road speeds" to "Routes are timed no faster than this: for vans, trucks or towing. Off uses normal road speeds",
@@ -171,6 +173,7 @@ internal object I18nUs {
         "When you're not on a route. Auto zoom still pulls out at speed and moves in at junctions, round your setting. Or zoom with + and − on the map and tap \"Make this my default\"" to "When you're not on a route. Auto zoom still pulls out at speed and moves in at intersections, around your setting. Or zoom with + and − on the map and tap \"Make this my default\"",
         "Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess" to "Where no limit is mapped, show the usual one for that kind of road (grayed out). Off shows no sign instead of a guess",
         "Where the map and offline search come from, and their licences" to "Where the map and offline search come from, and their licenses",
+        "Use motorways" to "Use highways",
         "Working: updated {0} min ago, from {1} buses and {2} motorway signs" to "Working: updated {0} min ago, from {1} buses and {2} highway signs",
         "Zebra crossings" to "Crosswalks",
         "Zoom in on lanes before a junction" to "Zoom in on lanes before an intersection",
@@ -185,5 +188,6 @@ internal object I18nUs {
         "take the {0} exit at the roundabout" to "take the {0} exit at the traffic circle",
         "{0} kilometres" to "{0} kilometers",
         "{0} metres" to "{0} meters",
+        "Multi-storey" to "Parking garage",
     )
 }

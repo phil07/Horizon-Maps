@@ -286,8 +286,22 @@ class CarNavSession : Session() {
         "dusk" -> true
         "phone" -> phoneDark()
         // sunrise and sunset where you are: for cars that go dark whenever the headlights are on, even by day (GitHub #140)
-        "sun" -> sunDark() ?: carContext.isDarkMode
-        else -> carContext.isDarkMode
+        "sun" -> sunDark() ?: carNight()
+        else -> carNight()
+    }
+
+    /**
+     * Whether the car wants night colours: what it last said itself. Android can put the app's copy of the car's settings back to how they
+     * were when the drive began (when the phone's own settings change, say it is turned round), and the map then stayed on day after dark
+     * until the car's setting was switched by hand (joebGer19, #785).
+     */
+    private fun carNight(): Boolean = carSaid ?: carContext.isDarkMode
+    private var carSaid: Boolean? = null
+    private fun carSays(c: Configuration) {
+        val m = c.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (m == Configuration.UI_MODE_NIGHT_UNDEFINED) return
+        carSaid = m == Configuration.UI_MODE_NIGHT_YES
+        com.headunit.launcher.ui.NightWatch.note(carSaid == true, "car")
     }
 
     private fun sunDark(): Boolean? {
@@ -309,6 +323,8 @@ class CarNavSession : Session() {
                 // whatever the setting: if the map's day / night doesn't match what it should be now, put it right (a run of quick
                 // switches, through tunnels and underpasses, could leave it on night for good, GitHub #292)
                 if (appliedDark != null && appliedDark != carDark()) applyTheme()
+                // (for the problem report)
+                com.headunit.launcher.ui.NightWatch.note(carContext.isDarkMode, "car now")
             } catch (e: Exception) { }
             sunHandler.postDelayed(this, 20_000L)
         }
@@ -318,7 +334,7 @@ class CarNavSession : Session() {
     /** The phone's own light / dark mode (the system setting, not the car's), GitHub #69. */
     private fun phoneDark(): Boolean = try {
         (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    } catch (e: Exception) { carContext.isDarkMode }
+    } catch (e: Exception) { carNight() }
 
     /** The phone switching light / dark (by hand or on its schedule) while the car screen is set to match it. */
     private val phoneThemeWatch = object : android.content.ComponentCallbacks {
@@ -346,6 +362,7 @@ class CarNavSession : Session() {
     private fun applyThemeNow() {
         val d = carDark()
         appliedDark = d
+        com.headunit.launcher.ui.NightWatch.note(d, "car map")
         ClusterLink.dark = d
         holder.engine?.applyStyle(d)
         if (::surface.isInitialized) surface.dark.value = d
@@ -473,6 +490,7 @@ class CarNavSession : Session() {
         map.setCarModel(com.headunit.launcher.MapThemes.car(prefs))
         map.setRoadNameScale(prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f)
         map.setColours(prefs.mapColours())
+        map.setRoadNameWhite(prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white")
         map.setFont(prefs.s(PreferenceKeys.MAP_FONT, ""))
         map.setCameraSize(prefs.i(PreferenceKeys.CAM_SIZE, 100))
         map.setHazardSize(prefs.i(PreferenceKeys.HAZ_SIZE, 100))
@@ -538,6 +556,7 @@ class CarNavSession : Session() {
 
     override fun onCarConfigurationChanged(newConfiguration: Configuration) {
         // day / night on the car screen follows the car (its headlights or its own setting), unless set otherwise on the car
+        carSays(newConfiguration)
         applyTheme()
     }
 }
@@ -561,6 +580,9 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
     val area = androidx.compose.runtime.mutableStateOf<Rect?>(null)
     /** The visible area exactly as Android Auto last reported it (for the feedback report). */
     @Volatile var lastVisible: Rect? = null
+    /** The last free part Android Auto gave that was a whole screen's (not a part of a split one), and the size it was for. */
+    private var lastFull: Rect? = null
+    private var lastFullOf = 0 to 0
     /** Asks Android Auto to lay its screen out again, which makes it report the visible area afresh (set by the session). */
     var onAreaDoubt: () -> Unit = {}
     /** A tap on the map: the session sends Android Auto its screen again, which brings its own buttons back in full-screen (#455). */
@@ -673,8 +695,8 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             m.onCar = true; m.placeBranding(null)
             // street lamps as set on the phone (Settings › Street lamps), like the trees and 3D details: they were kept off on the
             // car before, which left Android Auto without them (ChrisSantosGarage, #211). Set in startEngine with the rest.
-            // a touch thicker route line on the car screen, where it looked thin against the buildings
-            m.routeBoost = 1.2f
+            // (before its style is built: the route line's width goes by it)
+            m.mirrorRatio = ratio
             val root = FrameLayout(p.context)
             root.addView(m.mapView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             // (the MapLibre map: just above the hidden one, under everything else)
@@ -718,11 +740,18 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
         // (less of the map free at the top or on the right: Android Auto's buttons came up, with or without a touch)
         lastVisible?.let { if (com.headunit.launcher.ScreenFit.buttonsCameUp(width, it.top, it.right, visibleArea.top, visibleArea.right, currentDpi / 160f)) com.headunit.launcher.ui.CarButtons.cameUp() }
         lastVisible = Rect(visibleArea)
+        val full = lastFull?.takeIf { lastFullOf == (width to height) }
+        if (!visibleArea.isEmpty && visibleArea.right <= width + 2 && visibleArea.bottom <= height + 2 &&
+            (full == null || (visibleArea.width() >= full.width() * 0.95 && visibleArea.height() >= full.height() * 0.95))) {
+            lastFull = Rect(visibleArea); lastFullOf = width to height
+        }
         // (in the log, for working out layouts on a head unit or the Desktop Head Unit)
         android.util.Log.i("CarNav", "visible area ${visibleArea.toShortString()} of ${width}x$height at $currentDpi dpi")
         applyArea(visibleArea)
     }
 
+    /** Where the app's part of a split screen started, as last reported. */
+    private var tileLeft = -1
     /** Settings > Android Auto > Round screen, as last used. */
     private var roundMode = "auto"
     private fun roundPref(): String = try { Prefs(carContext.applicationContext).s(PreferenceKeys.CAR_ROUND, "auto") } catch (e: Exception) { "auto" }
@@ -752,6 +781,11 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
             .let { Rect(it[0], it[1], it[2], it[3]) } else Rect(visibleArea)
         if (round) try { com.headunit.launcher.CarDiag.screen += " · round, using ${free.toShortString()}" } catch (e: Exception) { }
         area.value = free
+        // (split screen: how far our part of the screen reaches, buttons or not)
+        com.headunit.launcher.ui.CarButtons.tileEdge = if (round || width <= 1 || free.width() >= width * 0.75f) 0f else
+            com.headunit.launcher.ScreenFit.tileEdge(if (free.left == tileLeft) com.headunit.launcher.ui.CarButtons.tileEdge else 0f, free.right.toFloat(),
+                com.headunit.launcher.ScreenFit.AA_BUTTONS * com.headunit.launcher.ScreenFit.aaDpPx(width, height, currentDpi))
+        tileLeft = free.left
         // the map's locator goes in the part Android Auto leaves visible (on tall screens its cards cover the bottom of the map),
         // and sits a little higher on tall screens so the speed and trip cards at the bottom don't cover it
         val m = map ?: return
@@ -769,17 +803,22 @@ class CarSurface(private val carContext: CarContext, private val onReady: (MapBi
      * The stable area is the visible area with everything Android Auto may put over the map counted as always there, so it lies
      * inside the visible area. When a new one doesn't (leaving split screen: the stable area is the whole screen again while the
      * last visible area is still the tile), the visible area is out of date: the cards and the arrow stayed in the tile's half
-     * of the screen until something else made Android Auto report it again. The stable area is used until it does, and Android
-     * Auto is asked to lay its screen out again, which makes it report.
+     * of the screen until something else made Android Auto report it again. Until it does, the last whole-screen layout is put
+     * back when the stable area is that big again (the stable area itself keeps room for buttons that may not be up, so the
+     * cards stayed further in, #767), and otherwise the stable area is used. Android Auto is asked to lay its screen out again,
+     * which makes it report.
      */
     override fun onStableAreaChanged(stableArea: Rect) {
         android.util.Log.i("CarNav", "stable area ${stableArea.toShortString()} of ${width}x$height, visible ${lastVisible?.toShortString()}")
         if (stableArea.isEmpty) return
         com.headunit.launcher.ui.CarButtons.stableRight = stableArea.right
+        try { com.headunit.launcher.CarDiag.stable = stableArea.toShortString() } catch (e: Exception) { }
         val v = lastVisible
         val inside = v != null && Rect(v).apply { inset(-8, -8) }.contains(stableArea)
         if (!inside) {
-            applyArea(stableArea)
+            val full = lastFull?.takeIf { lastFullOf == (width to height) && Rect(it).apply { inset(-8, -8) }.contains(stableArea) &&
+                com.headunit.launcher.ScreenFit.wholeAgain(it.width(), it.height(), stableArea.width(), stableArea.height()) }
+            applyArea(full ?: stableArea)
             onAreaDoubt()
         }
     }
@@ -973,9 +1012,18 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         e.prefs.b(PreferenceKeys.CAR_MAPUI, true)
 
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
-    private fun reportAction(): Action = (if (playCar) Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
-        else if (CarLayout.short) Action.Builder().setIcon(icon(R.drawable.ic_car_report)) else Action.Builder().setTitle(L.t("Report")))
-        .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.build()
+    // (the same yellow triangle wherever the cards are: it was the word "Report" with them on the left, joebGer19 #784)
+    private fun reportAction(): Action = Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt()))
+        .setOnClickListener { screenManager.push(ReportScreen(carContext, holder)) }.stayUp().build()
+
+    /** Report doesn't fade with Android Auto's other buttons (#768), where the car's Android Auto can do that. */
+    private fun Action.Builder.stayUp(): Action.Builder {
+        if (carContext.carAppApiLevel >= 5 && holder.engine?.prefs?.b(PreferenceKeys.CAR_REPORT_KEEP, true) != false) {
+            setFlags(Action.FLAG_IS_PERSISTENT)
+            com.headunit.launcher.ui.CarButtons.stays = true
+        }
+        return this
+    }
 
     /**
      * The Google Play edition's row with no route: small icons for sound, Report, Places and Settings (four at most, so sound makes way
@@ -991,7 +1039,10 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         if (sound && e?.prefs?.b(PreferenceKeys.CAR_SOUND_BTN, true) != false) strip.addAction(Action.Builder()
             .setIcon(icon(when (e?.soundMode ?: 0) { 0 -> R.drawable.ic_car_sound_on; 1 -> R.drawable.ic_car_sound_alerts; else -> R.drawable.ic_car_sound_off }))
             .setOnClickListener { holder.engine?.cycleSound(); try { screenManager.top.invalidate() } catch (x: Exception) { } }.build())
-        button(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())) { screenManager.push(ReportScreen(carContext, holder)) }
+        strip.addAction(Action.Builder().setIcon(rowIcon(carContext, R.drawable.ic_car_report, 0xFFFFB547.toInt())).setOnClickListener {
+            if (besidePanel) screenManager.popToRoot()
+            screenManager.push(ReportScreen(carContext, holder))
+        }.stayUp().build())
         button(icon(R.drawable.ic_car_star)) { screenManager.push(PlacesScreen(carContext, holder)) }
         button(icon(R.drawable.ic_car_settings)) { openSettings() }
         return strip
@@ -1000,6 +1051,8 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
     override fun onGetTemplate(): Template {
         // (Android Auto brings its buttons back up when they're laid out again)
         com.headunit.launcher.ui.CarButtons.poke()
+        // (set again below when the row gets a Report button that stays up)
+        com.headunit.launcher.ui.CarButtons.stays = false
         val e = holder.engine
         val guiding = e != null && e.route != null && !e.previewing
         val strip = ActionStrip.Builder()
@@ -1095,13 +1148,17 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
             }
         }
+        // (with words on them the buttons reach further left: the cards go under the row where they'd meet)
+        val row = strip.build()
+        val words = row.actions.map { it.title?.toString().orEmpty() }
+        com.headunit.launcher.ui.CarButtons.rowDp = if (guiding && words.any { it.isNotEmpty() }) com.headunit.launcher.ScreenFit.stripWidth(words) else 0f
         val mapStrip = ActionStrip.Builder()
             .addAction(Action.PAN)
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_plus)).setOnClickListener { e?.zoom(0.7) }.build())
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_minus)).setOnClickListener { e?.zoom(-0.7) }.build())
             .addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_recenter)).setOnClickListener { e?.recenter(byUser = true) }.build())
             .build()
-        val b = NavigationTemplate.Builder().setActionStrip(strip.build()).setMapActionStrip(mapStrip)
+        val b = NavigationTemplate.Builder().setActionStrip(row).setMapActionStrip(mapStrip)
         // the turn card, trip figures and the "working out the route" spinner are the app's own, drawn on the map (see CarOverlay):
         // Android Auto's own loading card took the top-left corner and pushed the app's cards aside. The turns still go to Android
         // Auto through updateTrip, for the car's dashboard display and notifications.

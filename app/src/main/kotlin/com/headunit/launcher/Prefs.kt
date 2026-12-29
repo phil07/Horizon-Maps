@@ -120,6 +120,8 @@ internal object PreferenceKeys {
     const val CAM_HOW = "camhow"
     /** The camera banner on screen as you come up to one (#436). */
     const val CAM_POPUP = "campopup"
+    /** How far before a camera you are warned: "normal" (500 m) or "far" (1 km), see [CamWarn]. */
+    const val CAM_WARN = "camwarn"
     /** Upright screen: the trip sheet is slim; these keep a part of it showing all the time (all off to start with). */
     const val SHEET_BAR_FULL = "sheetbarfull"
     const val SHEET_NEXT_STOP = "sheetnextstop"
@@ -285,6 +287,7 @@ internal object PreferenceKeys {
     const val HABITS = "habits"
     const val HAZARDRADAR = "hazardradar"
     const val INCIDENTS = "incidents"
+    const val HOLDUP_WARN = "holdupwarn"
     const val KEEPON = "keepon"
     /** Phone: keep the screen on with no route too, for watching the traffic on the map (#369). */
     const val KEEPON_NOROUTE = "keepon_noroute"
@@ -367,6 +370,8 @@ internal object PreferenceKeys {
     const val CAR_MAPUI_HIDE = "car_mapui_hide"
     /** Android Auto: the sound button (Sound on / Alerts only / Muted) on the map when not navigating. */
     const val CAR_SOUND_BTN = "car_soundbtn"
+    /** Android Auto: Report stays up while the other buttons fade (on by default, GitHub #768). */
+    const val CAR_REPORT_KEEP = "car_reportkeep"
     /** The map in 3D (true) or flat 2D: remembered between drives, and shared by the phone / head unit and Android Auto. */
     const val VIEW_3D = "view3d"
     /** Your own normal zoom when not on a route, in zoom levels from the standard one (-2 to +2; 0 = standard). */
@@ -614,6 +619,8 @@ internal object PreferenceKeys {
     const val SERVICESCARD = "servicescard"
     const val SKYWEATHER = "skyweather"
     const val SMARTFUEL = "smartfuel"
+    /** With [SMARTFUEL] on: a fuel stop is suggested on every route, not just the long ones. */
+    const val FUEL_ALWAYS = "fuelalways"
     const val SMARTVOICE = "smartvoice"
     const val SNAPROAD = "snaproad"
     const val SPEEDRING = "speedring"
@@ -680,6 +687,8 @@ internal object PreferenceKeys {
     const val OFFER_NO_TOLL = "offernotoll"
     const val ROAD_NAME_SIZE = "roadnamesize"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
+    /** The road name under the arrow: "blue", or "white" (black writing and a thin black edge), in the app and on Android Auto. */
+    const val ROAD_NAME_LOOK = "roadnamelook"
     const val CAR_MODEL = "carmodel"
     const val TRAFFIC_GREEN = "trafficgreen"
     const val TRAFFIC_HEAVY = "trafficheavy"
@@ -968,8 +977,8 @@ class Prefs(ctx: Context) {
 /** The map source: always OpenStreetMap's data, drawn in the app's own colours. */
 fun Prefs.mapSource(): String = "osm"
 
-/** Whether Android Auto has its cards on the right: as chosen, or by the driving side (see [NavEngine.mirrored]). */
-fun Prefs.carCardsRight(): Boolean = when (s(PreferenceKeys.CAR_CARDS_SIDE, "auto")) {
+/** Whether Android Auto has its cards on the right: on the left unless chosen otherwise ("auto": by the driving side, see [NavEngine.mirrored]). */
+fun Prefs.carCardsRight(): Boolean = when (s(PreferenceKeys.CAR_CARDS_SIDE, "left")) {
     "left" -> false
     "right" -> true
     else -> when (s(PreferenceKeys.DRIVE, "")) { "lhd" -> true; "rhd" -> false; else -> s(PreferenceKeys.COUNTRYDETECTED, "").let { it.isNotBlank() && it.uppercase() !in KEEP_LEFT } }

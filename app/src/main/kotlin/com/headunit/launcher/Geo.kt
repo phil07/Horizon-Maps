@@ -673,13 +673,16 @@ object TomTomRest {
         val prefs = avoids.joinToString("") { "&avoid=$it" } + typeQuery(routeType)
         // the direction you are travelling stops the route sending you the wrong way down the road you are on (used when rerouting)
         val hd = if (headingDeg >= 0) "&vehicleHeading=${headingDeg.toInt() % 360}" else ""
-        val classic = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
+        val plain = "$CLASSIC/$loc/json?key=$k&maxAlternatives=$n&traffic=true&routeRepresentation=polyline&instructionsType=text$prefs$hd${Vehicle.tomtom()}"
+        // (the line's points to the centimetre: rounded to about a metre, as they come otherwise, it zigzagged a little on straight streets,
+        // CroniX-Business #782. The last try goes without, in case a server ever refuses that)
+        val classic = "$plain&coordinatePrecision=full"
         val attempts = ArrayList<String>()
         if (quick) {
             // rerouting: only two quick tries, so a weak signal does not leave you waiting through ten slow requests
             attempts += "$classic$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
             attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
-            attempts += classic
+            attempts += plain
         } else {
         if (dep.isNotEmpty()) {
             attempts += "$classic$dep$lang&sectionType=traffic&sectionType=lanes&sectionType=tunnel"
@@ -692,7 +695,7 @@ object TomTomRest {
         attempts += "$classic$lang&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic&sectionType=lanes"
         attempts += "$classic&sectionType=traffic"
-        attempts += classic
+        attempts += plain
         }
         // (motorcycles are a trial at TomTom, and winding routes only go up to 900 km: refused, the way a car would go)
         val special = Vehicle.motorbike || routeType == "thrilling"
@@ -1029,6 +1032,9 @@ object TomTomRest {
         val cum = DoubleArray(pts.size)
         for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val insArr = r.optJSONObject("guidance")?.optJSONArray("instructions") ?: r.optJSONArray("instructions") ?: JSONArray()
+        // (TomTom's own metres don't quite match ours: see [RouteMetres])
+        val said = r.optJSONObject("summary")?.optDouble("lengthInMeters", 0.0) ?: 0.0
+        fun own(i: JSONObject) = RouteMetres.own(if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0), i.optInt("pointIndex", -1), cum, said)
         // (where each step came from an exit instruction inside a roundabout rather than the roundabout's own: see below)
         val fromExit = HashSet<Int>()
         val cc = pts.firstOrNull()?.let { Overpass.countryAt(it) }.orEmpty()
@@ -1053,7 +1059,7 @@ object TomTomRest {
                 man = Geo.roundName(ang)
             }
             Step(
-                if (i.has("routeOffsetInMeters")) i.getDouble("routeOffsetInMeters") else i.optDouble("offsetInMeters", 0.0),
+                own(i),
                 man, street,
                 i.optString("message").ifBlank { i.optString("instructionMessage") },
                 rx, i.optString("exitNumber"), i.optString("signpostText"),
@@ -1170,10 +1176,10 @@ object TomTomRest {
             TollPolicy.countries((0 until secs.length()).mapNotNull { secs.optJSONObject(it) }.map {
                 TollPolicy.Sec(it.optString("sectionType"), it.optInt("startPointIndex", -1), it.optInt("endPointIndex", -1), it.optString("countryCode")) })
         } catch (e: Exception) { emptySet() }
-        val len = s?.optDouble("lengthInMeters", 0.0)?.takeIf { it > 0 } ?: cum.lastOrNull() ?: 0.0
+        val len = cum.lastOrNull()?.takeIf { it > 0 } ?: said
         val clock = YourPace.clock((0 until insArr.length()).mapNotNull {
             val i = insArr.optJSONObject(it) ?: return@mapNotNull null
-            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) i.optDouble("routeOffsetInMeters") to i.optDouble("travelTimeInSeconds") else null
+            if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) own(i) to i.optDouble("travelTimeInSeconds") else null
         }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
         return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollParts = tollParts.sortedBy { p -> p.off } }
     }

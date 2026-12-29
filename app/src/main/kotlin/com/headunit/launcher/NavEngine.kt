@@ -196,7 +196,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     var cameraRed by mutableStateOf(false)
     var incidentAhead by mutableStateOf<IncidentAhead?>(null)
     private var incAt = 0L
-    private var incMatches: List<Triple<Incident, Double, String>> = emptyList()
+    private var incMatches: List<OnRoute> = emptyList()
+    /** The same as they're warned about, pieces of one jam put together. */
+    private var holdUps: List<HoldUp> = emptyList()
     private var routeCams: List<Pair<LL, Double>> = emptyList()
     private var camsRoute: Route? = null
     private var camsAt = 0L
@@ -204,7 +206,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var hzProgress = 0.0
     private var policeSig = 0
     private val policeAlerted = HashSet<Long>()
-    private val incAlerted = HashSet<String>()
+    /** The warnings each has had: 1 the first, 2 the one close to it as well. */
+    private val incAlerted = HashMap<String, Int>()
     private val nearbyState = mutableStateOf<List<Nearby>>(emptyList())
     /** The places found by a round button (Fuel, Food...): also shown on the map as numbered pins (see [drawNearby]). */
     var nearby: List<Nearby>
@@ -409,6 +412,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The route's speed bumps in runs ([BumpWarn]), worked out once for each time the route's warnings are placed. */
     private var bumpRuns: List<BumpWarn.Run> = emptyList()
     private var bumpRunsFor: Any? = null
+    /** Which sign or bump ahead has its distance beside it on the map; made again with [bumpRuns]. */
+    private var nextSign: NextSign? = null
     /** Which speed bumps the map is showing (see the hazard checks), so the list is only sent when it changes. */
     private var bumpsShownSig = 0
     private var crossShownSig = 0
@@ -1139,7 +1144,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      *  side unless Settings > Screen and sizes > Card positions puts the turn card on a side of its own. */
     val layoutMirrored: Boolean get() = if (isCar) carMirrored else when (prefs.s(PreferenceKeys.CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
     /** The same for the Android Auto screen, which has its own choice (Settings › Android Auto › Card positions). */
-    val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "auto")) { "left" -> false; "right" -> true; else -> mirrored }
+    val carMirrored: Boolean get() = when (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left")) { "left" -> false; "right" -> true; else -> mirrored }
 
     /** The speed limit sign to draw: the white "SPEED LIMIT" board in the US, "MAXIMUM" in Canada, the red roundel elsewhere. */
     /** UK road numbers as little signs on the turn card (karthikeyansr): in the UK, the Isle of Man and the Channel Islands. */
@@ -2086,6 +2091,16 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** Which clean air / low emission zones the chosen route goes into, for the route options. */
     fun stickerChanged() = updateRouteZones()
 
+    /** The route being chosen keeps off motorways because of the setting, on a trip long enough for that to matter: the route screen says so. */
+    val avoidingMotorways: Boolean get() = (prefs.b(PreferenceKeys.AVOID_MOTORWAY, false) || prefs.b(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)) &&
+        Vehicle.avoidMotorways && (route?.len ?: 0.0) >= 5000.0
+
+    /** "Use motorways" on that note: the setting goes to Never, and the route is worked out again. */
+    fun useMotorways() {
+        prefs.put(PreferenceKeys.AVOID_MOTORWAY, false); prefs.put(PreferenceKeys.AVOID_MOTORWAY_SHORT, false)
+        dest?.let { startRoute(it, departMin, true) }
+    }
+
     private fun updateRouteZones() {
         borders.look()
         val r = route ?: run { routeZones = emptyList(); routeUmwelt = emptyList(); return }
@@ -2142,7 +2157,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (LaneLines.note.isNotBlank()) appendLine(LaneLines.note + (if (LaneLines.drawn >= 0) "; ${LaneLines.drawn} drawn in view" else ""))
             appendLine("3D scenery: ${map.sceneryInfo()}")
             // (the report is made on the phone: the car screen's own figures, from the last time Android Auto was on)
-            if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen} · ${CarDiag.shift}")
+            if (CarDiag.screen.isNotBlank() || CarDiag.shift.isNotBlank()) appendLine("Android Auto screen: ${CarDiag.screen}${if (CarDiag.stable.isNotBlank()) ", stable " + CarDiag.stable else ""} · ${CarDiag.shift}")
             if (CarDiag.cluster.isNotBlank()) appendLine("Driver's display: ${CarDiag.cluster}")
             if (CarDiag.gps.isNotBlank()) appendLine("Android Auto position: ${CarDiag.gps}")
             if (mapCheckNote.isNotBlank()) appendLine(mapCheckNote)
@@ -2215,7 +2230,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     fun parkAt(n: Nearby, startNow: Boolean = true) {
         val d = dest
         parkingNear = emptyList()
-        val park = Place(n.place.name, "Car park" + (if (d != null) " near ${d.name}" else ""), n.place.pos)
+        val park = Place(n.place.name, if (d != null) L.t("Parking near {0}", d.name) else L.t("Car park"), n.place.pos)
         startRoute(park, startNow = startNow)
         parkingFor = route
         // once you've parked there, the arrival card offers the walk on to where you were really going
@@ -4278,6 +4293,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         drawRoutes()
         val r = routes[i]
         fitMap(r.pts.filterIndexed { n, _ -> n % 6 == 0 } + r.pts.last())
+        // (the fuel stop is one along the chosen route, not the first one's)
+        if (previewing && prefs.b(PreferenceKeys.SMARTFUEL, true)) { fuelSuggestion = null; suggestFuel(r) }
     }
 
     /** A name for the map strip of the current route: "Southampton → Bristol" style, from where you are to the destination. */
@@ -4788,7 +4805,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         cancelWaiting()
         map.stopFly()
         faster = null; resume = null; prefs.put(PreferenceKeys.RESUME, "{}")
-        incMatches = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
+        incMatches = emptyList(); holdUps = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
         routeCams = emptyList(); camsRoute = null; camsAt = 0L; camsCount = -1; hazardSig = 0; policeSig = 0; map.setHazards(emptyList())
         clearRouteLimitIfNeeded(); routeFracBase = 0f
         via = emptyList(); charge.reset(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
@@ -5214,22 +5231,23 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         run {
             val lim = speedLimit
+            val v = p.speed / demoTimes
             val tolUnits = prefs.s(PreferenceKeys.TRAFFIC_WARNING, "5").toIntOrNull() ?: 5
             val tol = tolUnits * (if (imperial) 0.44704 else 0.27778)
-            val over = prefs.b(PreferenceKeys.SPEEDWARN, true) && lim != null && !limitEstimated && p.speed > lim + tol && p.speed > 4.0
+            val over = prefs.b(PreferenceKeys.SPEEDWARN, true) && lim != null && !limitEstimated && v > lim + tol && v > 4.0
             overLimit = over
             run {
                 // (towns: limits up to 60 km/h, or 40 mph; the margin is in your units, or a share of the limit)
                 val town = lim != null && lim <= (if (imperial) 40.5 * 0.44704 else 60.5 / 3.6)
                 val m = prefs.s(if (town) PreferenceKeys.FLASH_TOWN else PreferenceKeys.FLASH_OUT, if (town) "10" else "15").toIntOrNull() ?: 10
                 val margin = if (lim == null) 0.0 else if (prefs.b(PreferenceKeys.FLASH_PCT, false)) lim * m / 100.0 else m * (if (imperial) 0.44704 else 0.27778)
-                val fl = prefs.b(PreferenceKeys.FLASH_OVER, true) && lim != null && !limitEstimated && p.speed > 4.0 &&
-                    (if (flashOver) p.speed > lim + margin - 0.5 else p.speed > lim + margin)
+                val fl = prefs.b(PreferenceKeys.FLASH_OVER, true) && lim != null && !limitEstimated && v > 4.0 &&
+                    (if (flashOver) v > lim + margin - 0.5 else v > lim + margin)
                 if (fl != flashOver) flashOver = fl
             }
             // one chime on going over, like other navigation apps, not one every 9 s for as long as you're over (TheDMAl #327).
             // It's ready again once you're back at the limit, or the limit changes
-            if (lim == null || p.speed <= lim || lim != beepLim) { beepArmed = true; beepLim = lim }
+            if (lim == null || v <= lim || lim != beepLim) { beepArmed = true; beepLim = lim }
             if (over && beepArmed && soundMode != 2 && prefs.b(PreferenceKeys.LIMIT_SOUNDS, true) && now - lastBeep > 9000) {
                 lastBeep = now; beepArmed = false
                 speedChime()
@@ -5240,8 +5258,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // dropped 5 below it, whatever the limit says
             val top = (prefs.s(PreferenceKeys.ALERT_TOP_SPEED, "0").toIntOrNull() ?: 0) * (if (imperial) 0.44704 else 0.27778)
             if (top > 0) {
-                if (p.speed < top - (if (imperial) 2.2 else 1.4)) topArmed = true
-                else if (p.speed >= top && topArmed && soundMode != 2 && now - lastBeep > 4000) {
+                if (v < top - (if (imperial) 2.2 else 1.4)) topArmed = true
+                else if (v >= top && topArmed && soundMode != 2 && now - lastBeep > 4000) {
                     topArmed = false; lastBeep = now
                     speedChime()
                     if (prefs.b(PreferenceKeys.SAY_TOP_SPEED, true)) scope.launch { delay(450); speak(L.spoken { L.t("Slow down") }, true) }
@@ -5335,8 +5353,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         var best: LL? = null
         var bestD = 1e9
         var bestOff = -1.0
-        // warned in good time: at least 500 m, or about 18 seconds ahead at speed
-        val warnAt = max(500.0, p.speed * 18.0)
+        // warned in good time: at least 500 m (or 1 km, in Settings), or about 18 seconds ahead at speed
+        val warnAt = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
+        // the next camera a little further on, whose roads are looked up now so its warning isn't late (one at a time)
+        var soon: LL? = null
+        var soonD = warnAt + CamWarn.AHEAD
         val rc = routeCams
         if (navigatingNow()) {
             // #286: while navigating, only announce cameras matched to this route; an empty match is not permission to
@@ -5348,8 +5369,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val zones = if (prefs.b(PreferenceKeys.AVGZONES, true)) placed?.takeIf { it.route === route }?.avg.orEmpty() else emptyList()
             for ((c, off) in rc) {
                 val ahead = off - max(curProg, if (glideOnRoute && glideRoute === route) gProg else 0.0)
+                if (ahead > warnAt && ahead < soonD && !CamRoads.knows(c)) { soon = c; soonD = ahead }
                 if (ahead < -15.0 || ahead > warnAt || ahead >= bestD) continue
-                if (!camFacesUs(c, p.heading, ahead, p.speed)) continue
+                if (!camFacesUs(c, p.heading, ahead, p.speed, warnAt)) continue
                 if (zones.any { off >= it.start - 150.0 && off <= it.end + 150.0 }) continue
                 best = c; bestD = max(0.0, ahead); bestOff = off
             }
@@ -5357,15 +5379,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         } else if (p.speed > 3.0) {
             for (c in cameras) {
                 val d = Geo.dist(p.pos, c)
-                if (d > warnAt || d >= bestD) continue
+                val early = d > warnAt && d < soonD && !CamRoads.knows(c)
+                if (!early && (d > warnAt || d >= bestD)) continue
                 val diff = abs(((Geo.bearing(p.pos, c) - p.heading + 540.0) % 360.0) - 180.0)
+                if (early) { if (diff < 30.0) { soon = c; soonD = d }; continue }
                 // ahead of you and close to the line you're driving along (how far to the side, not an angle: 35 degrees is 280 m
                 // to the side at 500 m, so cameras on other roads set off alerts). A little more room close in, where the camera
                 // is often beside the road
                 val side = d * kotlin.math.sin(Math.toRadians(diff))
-                if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading, d, p.speed)) { best = c; bestD = d }
+                if (diff < 80.0 && side < (if (d < 150.0) 40.0 else 30.0) && camFacesUs(c, p.heading, d, p.speed, warnAt)) { best = c; bestD = d }
             }
         }
+        soon?.let { CamRoads.by(ctx, it) }
         // (with no route: less what you've driven since the position was measured)
         if (best != null && bestOff < 0.0) bestD = max(0.0, bestD - p.speed * (fixLate + 0.5))
         camOnRoute = bestOff
@@ -5405,7 +5430,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             tripLast = p.pos
             if (p.speed > 1.0) tripMoveSec += 1
-            if (p.speed > tripTop) tripTop = p.speed
+            if (p.speed / demoTimes > tripTop) tripTop = p.speed / demoTimes
             val lp = tripPts.lastOrNull()
             if (lp == null || Geo.dist(lp, p.pos) > tripGap) {
                 tripPts.add(p.pos)
@@ -6707,9 +6732,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // (and about a quarter of a second for the GPS's own smoothing and the picture reaching the screen)
             mLate = if (simMode == 0 && sp > 1.0) fixLate + 0.25 else 0.0
             if (onR && r != null && s != null) {
-                if (glideRoute !== r || gPos == null) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
+                // (a new route while you stand still starts from its own distance: it used to keep the old route's until you moved off)
+                val fresh = glideRoute !== r || gPos == null
+                if (fresh) { glideRoute = r; gProg = s.progress; gPos = s.point; gHead = p.heading }
                 // standing still: the arrow stays where it stopped instead of creeping along with the GPS wander
-                if (!isStill || glideRoute !== r) mProg = s.progress
+                if (!isStill || fresh) mProg = s.progress
                 glideOnRoute = true; mAhead = null
             } else {
                 glideRoute = null; glideOnRoute = false
@@ -7276,7 +7303,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (zoneTrail.size >= 1200) endZone(null)
         }
         if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) myDist = null; return }
-        val reach = max(500.0, p.speed * 18.0)
+        val reach = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
         val r = route
         val a: MyCams.Ahead?
         if (navigatingNow() && r != null && onRouteNow) {
@@ -7394,11 +7421,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /**
      * Whether camera [c], [d] metres ahead, checks traffic going your way ([heading]). Which carriageway it stands by decides ([CamRoads]);
-     * on an ordinary road, which way it is mapped as pointing. While the roads by it are still being looked up it waits, unless it is close.
+     * on an ordinary road, which way it is mapped as pointing. While the roads by it are still being looked up it waits a moment ([CamWarn.wait]).
      */
-    private fun camFacesUs(c: LL, heading: Double, d: Double, speed: Double): Boolean {
+    private fun camFacesUs(c: LL, heading: Double, d: Double, speed: Double, warnAt: Double): Boolean {
         val roads = CamRoads.by(ctx, c)
-        if (roads == null && d > max(250.0, speed * 10.0)) return false
+        if (roads == null && CamWarn.wait(d, warnAt, speed)) return false
         when (roads?.let { CamRoads.side(it, heading) }) { CamRoads.Side.YOURS -> return true; CamRoads.Side.OTHERS -> return false; else -> { } }
         return Overpass.camDir[Overpass.camKey(c)]?.let { SpeedCams.checks(it, heading, detectedCountry) } ?: true
     }
@@ -8303,7 +8330,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
      * route (not a closed side road that just meets it at a junction), and once per closure, so a closure with no way round (the
      * only road to where you're going) doesn't keep rerouting.
      */
-    private fun avoidClosuresAhead(r: Route, found: List<Triple<Incident, Double, String>>, progress: Double) {
+    private fun avoidClosuresAhead(r: Route, found: List<OnRoute>, progress: Double) {
         var hit: Incident? = null
         for ((inc, off, _) in found) {
             if (!inc.cat.equals("roadclosed", true) || inc.id in closuresAvoided) continue
@@ -8420,7 +8447,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val here = r.pts.getOrNull(r.cum.indexOfFirst { it >= progress }.coerceAtLeast(0)) ?: r.pts.firstOrNull()
         val feed = here?.let { roadFeed(it) }; val hz = here != null && eventsOn(here)
         val autobahn = motorways.roads(r, progress, 40_000.0).isNotEmpty()
-        if (simMode == 0) try { motorways.checkWrongWay(r, progress, incMatches.map { it.first }) } catch (e: Exception) { softFail(e) }
+        if (simMode == 0) try { motorways.checkWrongWay(r, progress, incMatches.map { it.inc }) } catch (e: Exception) { softFail(e) }
         if ((!hasKey && !fromRoute && feed == null && !autobahn && !hz) || simMode != 0 || !prefs.b(PreferenceKeys.INCIDENTS, true)) { incidentAhead = null; return }
         val now = System.currentTimeMillis()
         if (now - incAt > 180_000) {
@@ -8445,46 +8472,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                                 else -> emptyList()
                             }
                             val list = base + RoadFeed.withoutDuplicates(dg, base)
-                            val out = ArrayList<Triple<Incident, Double, String>>()
+                            val out = ArrayList<OnRoute>()
                             for (inc in list) {
                                 if (inc.id.startsWith(RoadEvents.ID)) {
-                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) -> out += Triple(it, off, incidentLabel(it)) }
+                                    RoadEvents.match(inc, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (off, it) ->
+                                        out += OnRoute(it, off, incidentLabel(it), if (it.pts.size < 2) off else HoldUps.extent(it.pts, r.pts, r.cum, off - 1, r.len)?.second ?: off)
+                                    }
                                     continue
                                 }
-                                var bestOff = -1.0
                                 // A point incident has no direction metadata: require it to be very close to this route.
                                 // A line incident must also follow the route's direction; nearby parallel roads are not enough.
-                                val line = inc.pts
-                                val threshold = if (line.size >= 2) 32.0 else 20.0
-                                var bestD = threshold
-                                for (j in line.indices) {
-                                    val q = line[j]
-                                    val incHeading = when {
-                                        line.size < 2 -> null
-                                        j < line.lastIndex -> Geo.bearing(q, line[j + 1])
-                                        else -> Geo.bearing(line[j - 1], q)
-                                    }
-                                    for (k in 0 until r.pts.lastIndex) {
-                                        if (r.cum[k + 1] < progress - 200 || r.cum[k] > progress + 40_000) continue
-                                        // (the official sources draw their stretches with few points: measured to the route's line, not its corners)
-                                        val d = if (incHeading != null && RoadFeed.official(inc)) Geo.segDist(q, r.pts[k], r.pts[k + 1]) else Geo.dist(r.pts[k], q)
-                                        if (d >= bestD) continue
-                                        if (incHeading != null) {
-                                            val routeHeading = Geo.bearing(r.pts[k], r.pts[k + 1])
-                                            if (abs(angDiff(incHeading, routeHeading)) > 65.0) continue
-                                        }
-                                        bestD = d
-                                        bestOff = r.cum[k]
-                                    }
-                                }
-                                if (bestOff >= 0) out += Triple(inc, bestOff, incidentLabel(inc))
+                                // Measured to where it begins (it was to its nearest point, so often its middle or end, #771)
+                                HoldUps.extent(inc.pts, r.pts, r.cum, progress - 200, progress + 40_000)?.let { (a, b) -> out += OnRoute(inc, a, incidentLabel(inc), b) }
                             }
                             out
                         }
                     } catch (e: Exception) { null }
                 }
                 if (found != null) {
-                    incMatches = found
+                    val joined = HoldUps.joined(found)
+                    incMatches = found; holdUps = joined
                     try { applyIncidentSev(r, found) } catch (e: Exception) { }
                     if (route === r && !previewing && simMode == 0) try { avoidClosuresAhead(r, found, curProgress) } catch (e: Exception) { }
                 }
@@ -8494,16 +8501,34 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val worksOn = prefs.b("roadworkswarn", true)
         // "Police warnings" off: the traffic service's "Police directing traffic" gives no line, pop-up or voice (desko1973, #569)
         val policeOn = prefs.b(PreferenceKeys.POLICE_WARN, true)
-        val ahead = incMatches.filter { it.second > progress - 30 && !Autobahn.isWrongWay(it.first.text) && (worksOn || !it.first.cat.contains("work", true)) && (policeOn || !isPolice(it.first)) }.sortedBy { it.second }
-        incidentAhead = ahead.firstOrNull()?.let { IncidentAhead(it.third, max(0.0, it.second - progress), it.first.delaySec) }?.takeIf { it.dist <= 15_000 }
-        // (said: the next one that isn't only for the line on the card, so roadworks don't hide the accident behind them)
-        val next = ahead.firstOrNull { !RoadFeed.quiet(it.first) } ?: return
-        val d = max(0.0, next.second - progress)
-        if (d < 8000 && incAlerted.add(next.first.id)) {
-            val mins = next.first.delaySec / 60
-            val sx = if (mins >= 2) L.spoken { L.t(", about {0} minutes delay", mins) } else ""
-            raiseAlert(if (next.first.cat == "jam") "jam" else "incident", L.t("{0} ahead, {1}", L.t(next.third), Geo.fmtDist(d, imperial)) + sx, 7000)
-            speak(L.spoken { L.t("{0} ahead in {1}{2}", L.t(next.third), Geo.spoken(d, imperial), sx) }, true)
+        val list = holdUps.filter { !Autobahn.isWrongWay(it.inc.text) && (worksOn || !it.inc.cat.contains("work", true)) && (policeOn || !isPolice(it.inc)) && !it.over(progress) }
+        val how = prefs.s(PreferenceKeys.HOLDUP_WARN, "normal"); val speed = fix?.speed ?: 0.0
+        val show = HoldUps.shown(list, progress, max(HoldUps.firstAt("normal", imperial), speed * 60.0))
+        incidentAhead = show?.let { h -> val left = if (h.inside(progress)) h.end - progress else null; IncidentAhead(h.label, max(0.0, h.start - progress), h.delaySec, left) }
+        // twice: in good time, and again just before it (it was once, up to 8 km ahead: Erik, #771). One at a time, the nearest first
+        for (h in list) {
+            // (only for the line on the card: not said, and it doesn't hide the accident behind it)
+            if (RoadFeed.quiet(h.inc)) continue
+            val d = h.start - progress; val done = h.ids.maxOf { incAlerted[it] ?: 0 }
+            val inside = h.inside(progress)
+            // (already in it with nothing said, having just joined the road: it isn't ahead any more)
+            val stage = if (inside) (if (done == 0) 2 else 0) else HoldUps.due(max(0.0, d), speed, how, imperial, HoldUps.closed(h.inc), done)
+            if (stage == 0) continue
+            for (id in h.ids) incAlerted[id] = if (inside) 2 else HoldUps.said(stage, d, speed)
+            val kind = if (h.inc.cat == "jam") "jam" else "incident"
+            if (inside) {
+                val left = h.end - progress
+                if (left < HoldUps.LONG_M) continue
+                raiseAlert(kind, L.t("{0} for the next {1}", L.t(h.label), Geo.fmtDist(left, imperial)), 7000)
+                speak(L.spoken { L.t("{0} for the next {1}", L.t(h.label), Geo.spoken(left, imperial)) }, true)
+            } else {
+                val mins = h.delaySec / 60
+                fun sx() = if (mins >= 2 && done == 0) L.t(", about {0} minutes delay", mins) else ""
+                val len = h.end - h.start
+                raiseAlert(kind, L.t("{0} ahead, {1}", L.t(h.label), Geo.fmtDist(max(0.0, d), imperial)) + (if (sx().isEmpty() && h.long && done == 0) L.t(", {0} long", Geo.fmtDist(len, imperial)) else sx()), 7000)
+                speak(L.spoken { L.t("{0} ahead in {1}{2}", L.t(h.label), Geo.spoken(max(0.0, d), imperial), (if (h.long && done == 0) L.t(", {0} long", Geo.spoken(len, imperial)) else "") + sx()) }, true)
+            }
+            break
         }
     }
 
@@ -8521,7 +8546,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** Colours the stretch of road around each live incident amber (slow) or red (heavy), on top of the route's own traffic data. */
-    private fun applyIncidentSev(r: Route, found: List<Triple<Incident, Double, String>>) {
+    private fun applyIncidentSev(r: Route, found: List<OnRoute>) {
         if (sevBaseRoute !== r) { sevBase = r.sev.copyOf(); sevBaseRoute = r }
         val base = sevBase ?: return
         if (base.size != r.sev.size) return
@@ -9169,14 +9194,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val seenFast = cur.exitNo.isNotBlank() || roadFastNow
             val fastRoad = seenFast || (laneFastFor == cur.off && laneFast)
             laneFast = fastRoad; laneFastFor = cur.off
-            val realSec = if (d < (if (fastRoad) 1900 else 1000) && !arriving) r.lanes.filter {
-                // a section has to run up to this junction: one ending well before it belongs to a junction on the way (an
-                // earlier slip road), and lit its exit lane as if that were the turn to take
-                progress < it.end + 5 && it.end > cur.off - (if (fastRoad) 150 else 60) && it.end < cur.off + 200 &&
-                    // nor one that belongs to the turn after this (two roundabouts close together: the second one's lanes were shown
-                    // on the way into the first, Reddit)
-                    (nxt == null || nxt.off - cur.off < 15.0 || it.end < nxt.off - 10.0 || abs(it.end - cur.off) < abs(it.end - nxt.off))
-            }.sortedWith(compareByDescending<LaneSec> { it.lanes.size }.thenBy { abs(it.end - cur.off) }).firstOrNull() else null
+            // (kept once picked, until the junction is behind you: with several sections on the way in, passing the end of one swapped the
+            // lanes shown for the next one's, or for the painted ones, so they jumped about, Last_Lion_437 on Reddit)
+            if (laneHeldRoute !== r || laneHeldFor != cur.off) { laneHeldRoute = r; laneHeldFor = cur.off; laneHeld = null }
+            val realSec = if (arriving) null else laneHeld ?: (if (d < (if (fastRoad) 1900 else 1000)) LaneChoice.turn(r.lanes, progress, cur.off, nxt?.off, fastRoad) else null)
+                .also { laneHeld = it }
             // for the feedback report: the lane list in use, as the route data gives it (so a junction with the wrong arrows can be
             // traced to the data or the app)
             laneNote = realSec?.let { s0 ->
@@ -9309,7 +9331,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             toast(L.t("You have arrived"), 5000)
             // an electric car: the battery you're likely to have now becomes the starting level for the next trip, instead of the one
             // typed in before this one (not when the car itself reports it, nor in a simulation; Dixet, #675)
-            if (simMode == 0 && !evLive && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
+            if (simMode == 0 && !evLive && evLevelKnown && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
                 evArrivalPct()?.let { prefs.put(PreferenceKeys.EV_CHARGE_PCT, it.coerceIn(5, 100)) }
             } catch (e: Exception) { }
             // (why it counted as arrived, for the problem report: distances only, never places; carlb051, #360)
@@ -9988,7 +10010,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     fun evNowPct(): Int = Math.round(ev.evNowEstimatePct()).toInt()
 
     /** The battery estimate for the trip card, or null when it's switched off (Settings > Fuel). */
-    fun evCardPct(): Int? = if (prefs.b(PreferenceKeys.EV_PCT_CARD, true)) evArrivalPct() else null
+    fun evCardPct(): Int? = if (evLevelKnown && prefs.b(PreferenceKeys.EV_PCT_CARD, true)) evArrivalPct() else null
     /** Roughly how much battery (%) you'll arrive with: what's in it now, less the rest of the route (kept 10 % on the safe side). */
     fun evArrivalPct(): Int? {
         if (!isEv) return null
@@ -10073,6 +10095,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (surprise) charge.recheck()
     }
 
+    /** Whether the battery level is a real one (a reading, a planned charge or one set by hand): until then 80% is assumed, and a battery at arrival worked out from it means nothing. */
+    val evLevelKnown: Boolean get() = ev.evLevelKnown()
+
+    /** Adds the suggested fuel or charging stop to the trip. */
+    fun takeFuelStop() { val n = fuelSuggestion ?: return; fuelSuggestion = null; fuelTaken = n.place.pos; addStop(n.place) }
+    private var fuelTaken: LL? = null
+
     /** (an unchanged figure after using more than 1 % is the old one shown again, not a new reading) */
     private val staleReading: () -> Boolean = { ev.evUsedSinceReadPct() >= 1.0 }
 
@@ -10094,8 +10123,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private fun suggestFuel(r: Route) {
         val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
         // (an electric car's charging stops are planned by EvTrip)
-        if (fuel == "EV" || r.len < 150_000) return
-        val a = r.len * 0.35; val b = r.len * 0.75
+        if (fuel == "EV") return
+        val short = r.len < 150_000
+        if (short && !prefs.b(PreferenceKeys.FUEL_ALWAYS, false)) return
+        // (the suggested one is a stop on the way already: not another one)
+        if (fuelTaken?.let { t -> via.any { Geo.dist(it.pos, t) < 200.0 } } == true) return
+        val a = if (short) 0.0 else r.len * 0.35; val b = r.len * (if (short) 0.95 else 0.75)
         scope.launch {
             val best = withContext(Dispatchers.IO) {
                 try {
@@ -10128,9 +10161,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             out += n.copy(dist = pr.first, detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else detour(pr.second), ahead = true)
                         }
                     }
+                    // nobody's prices or place search for here: the stations on OpenStreetMap
+                    if (out.isEmpty()) {
+                        val only = fuel == "E85" || fuel == "LPG"
+                        for (n in osmAlong(if (fuel == "LPG") "fuel_lpg" else if (only) "fuel_e85" else "fuel", RouteExtras.line(r, a, b, 1500.0, 45), if (only) 1500 else 900)) {
+                            val pr = RouteExtras.project(r, n.place.pos, if (only) 2000.0 else 1200.0) ?: continue
+                            if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
+                        }
+                    }
                     // price matters most, but a long detour costs time (each minute counts as a penny a litre)
                     if (out.any { it.price != null }) out.filter { it.detourMin in 0..8 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }
-                    else out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }
+                    else out.filter { it.detourMin >= 0 }.minWithOrNull(compareBy({ it.detourMin }, { it.dist }))
                 } catch (e: Exception) { null }
             }
             if (route === r) fuelSuggestion = best
@@ -10298,7 +10339,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (hzWinRoute !== r) {
             rawHz = emptyList(); hzWinRoute = r; hzWinEnd = -1.0; hzRetryAt = 0L
             placed = null; placedSig = 0
-            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1
+            map.setStopSigns(emptyList()); map.setGiveWaySigns(emptyList()); map.setBoxJunctions(emptyList()); map.setCrossings(emptyList()); map.setSpeedBumps(emptyList()); bumpsShownSig = -1; nextSign = null; map.setSignPill(null)
         }
         barProgress = progress
         val d = dest
@@ -10429,7 +10470,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 }
                 avgLastProg = progress
                 val secs = (now - avgEnterAt) / 1000.0
-                val avg = if (secs > 4.0) (progress - avgEnterProg) / secs else sp
+                val avg = if (secs > 4.0) (progress - avgEnterProg) / secs / demoTimes else sp / demoTimes
                 // the check's own limit, unless the road you're on has a lower one signed (a mapping slip shouldn't ever tell you
                 // to go faster than the sign beside you)
                 val roadLim = speedLimit?.takeIf { !limitEstimated }
@@ -10445,7 +10486,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // at the limit, less the time used so far, spread over what's left
                 val left = cur.end - progress
                 val safe = if (lim != null && secs > 4.0) {
-                    val allowed = (cur.end - avgEnterProg) / lim - secs
+                    val allowed = (cur.end - avgEnterProg) / lim - secs * demoTimes
                     if (allowed > 1.0) left / allowed else 0.0
                 } else null
                 avgInfo = AvgInfo(avg, lim, left, over, false, 0.0, safe, lenM = cur.end - cur.start)
@@ -10494,7 +10535,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val key = "stop${Math.round(h.poi.pos.lat * 1e5)},${Math.round(h.poi.pos.lon * 1e5)}"
             if (!hzAlerted.add(key)) continue
             chime(android.media.ToneGenerator.TONE_PROP_ACK)
-            raiseAlert("stop", L.t("Stop sign ahead"), 4000)
+            // (the map says it, with the distance beside the sign; a pop-up only when you've moved the map away from yourself)
+            if (!following) raiseAlert("stop", L.t("Stop sign ahead"), 4000)
         }
 
         // level crossings and fords just ahead: a sign and a spoken warning
@@ -10540,14 +10582,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
         }
         // speed bumps: one warning for a run of them, before the first
-        if (bumpRunsFor !== pl) { bumpRunsFor = pl; bumpRuns = BumpWarn.runs(pl.hz.filter { it.poi.kind == "bump" }.map { it.off }) }
+        if (bumpRunsFor !== pl || nextSign == null) {
+            bumpRunsFor = pl
+            fun of(kind: String) = pl.hz.filter { it.poi.kind == kind }.map { it.off to it.poi.pos }
+            val signs = prefs.b(PreferenceKeys.STOP_SIGNS, true); val bumps = of("bump")
+            bumpRuns = BumpWarn.runs(bumps.map { it.first })
+            nextSign = NextSign(if (signs) of("stop") else emptyList(), if (signs) of("give_way") else emptyList(), bumps, if (prefs.b(PreferenceKeys.BUMPS, true)) bumpRuns else emptyList())
+        }
+        // the distance beside the next STOP or Give Way sign or speed bump
+        nextSign?.let { ns ->
+            val i = ns.next(max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0), sp)
+            if (i == null) map.setSignPill(null)
+            else map.setSignPill(i.pos, i.kind, NextSign.label(ns.metres, imperial, Geo.yards), if (i.run > 0.0) L.t("for {0}", Geo.fmtDist(i.run, imperial)) else "", i.kind == "bump" && BumpWarn.diamond(countryCode()))
+        }
         if (sp > 6.7 && bumpRuns.isNotEmpty() && prefs.b(PreferenceKeys.BUMPS, true)) {
             // (from where your arrow is on the road, not where the last position was measured, which is up to a second behind)
             val at = max(progress, if (glideOnRoute && glideRoute === r) gProg else 0.0)
             BumpWarn.due(bumpRuns, at, sp)?.let { run ->
                 if (hzAlerted.add("bumps${Math.round(run.from)}")) {
                     chime(android.media.ToneGenerator.TONE_PROP_ACK)
-                    raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
+                    if (!following) raiseAlert("bump", if (run.count == 1) L.t("Speed bump ahead") else L.t("Speed bumps for {0}", Geo.fmtDist(run.to - run.from, imperial)), 6000)
                 }
             }
         }
@@ -11035,6 +11089,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val demoSpeed = (if (td < 150) 7.0 else if (td < 400) 13.0 else if (td < 1200) 20.0 else 27.0) * simMode
                 simDist = min(cur.len, simDist + demoSpeed)
                 val (pt, hd) = pointAt(cur, simDist)
+                demoTimes = max(1, simMode)
                 onPosition(Fix(pt, hd, demoSpeed, 0.0), false)
                 if (simDist >= cur.len) break
                 delay(1000)
@@ -11043,11 +11098,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
+    /** How many times faster than real the demo drive was going at the last position: the speed shown, and its warnings, leave it out. */
+    private var demoTimes = 1
+    /** Your speed to show, m/s: at 4x the demo's speedometer read 389 km/h. */
+    val shownSpeed: Double? get() = fix?.let { it.speed / demoTimes }
+
     /** Ends simulation and returns the engine to the latest genuine GPS position. */
     private fun finishSim(cancelJob: Boolean = true) {
         if (cancelJob) simJob?.cancel()
         simJob = null
         simMode = 0
+        demoTimes = 1
 
         // Restore the matcher baseline from before the simulated drive. Resetting to index zero
         // would be wrong for a demo started part-way through a real journey; keeping the demo's
@@ -11250,6 +11311,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var laneFast = false
     /** The junction (its distance along the route) [laneFast] was worked out for. */
     private var laneFastFor = -1.0
+    /** The route's own lane list picked for a junction, that junction (its distance along the route) and the route. */
+    private var laneHeld: LaneSec? = null
+    private var laneHeldFor = -1.0
+    private var laneHeldRoute: Route? = null
     private var earlyLaneFor = -1.0
 
     private fun updateLaneMarks(r: Route, cur: Step, sec: LaneSec?, d: Double) {
@@ -11577,6 +11642,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
  *  feedback report, which is made on the phone. */
 object CarDiag {
     @Volatile var screen = ""
+    /** The last "stable area" Android Auto gave: the part free even with all its buttons up. */
+    @Volatile var stable = ""
     @Volatile var shift = ""
     @Volatile var cluster = ""
     @Volatile var gps = ""

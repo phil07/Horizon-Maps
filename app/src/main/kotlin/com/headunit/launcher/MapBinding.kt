@@ -1406,7 +1406,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private val cardBoost: Double get() = if (!onCar) 1.0 else if (carTall) 1.35 else 1.95
     private val carTall: Boolean by lazy { try { val dm = ctx.resources.displayMetrics; dm.heightPixels > dm.widthPixels } catch (e: Throwable) { false } }
     /** The car screen's cards as parts of the screen (left, top, right, bottom): the turn card and what is along the bottom. */
-    val covers = Array(3) { FloatArray(4) }
+    val covers = Array(6) { FloatArray(4) }
     private val limBoost: Double get() = if (onCar) minOf(limScale * 1.5, maxOf(limScale, 2.5)) else limScale
     /** How much bigger the 3D traffic lights are drawn than the rest of the street furniture (a little over it at 100%: they were easy to miss). */
     private val lightK: Double get() = 1.15 * lightScale * carBoost
@@ -1602,23 +1602,67 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return bmp
     }
 
-    /** Standard inverted Give Way triangle: red border, white face and legible two-line label. */
+    /** The Give Way sign: a triangle pointing down, red with a white middle. (It used to point up, the shape of a warning sign.) */
     private fun giveWayBitmap(): Bitmap {
         val s = 72
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        fun triangle(inset: Float): Path = Path().apply {
-            moveTo(s / 2f, 4f + inset)
-            lineTo(s - 4f - inset, s - 7f - inset)
-            lineTo(4f + inset, s - 7f - inset)
-            close()
+        fun p(col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+        val red = Path().apply { moveTo(4f, 9f); lineTo(68f, 9f); lineTo(36f, 66f); close() }
+        c.drawPath(red, p(0xFFFFFFFF.toInt()).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
+        c.drawPath(red, p(0xFFD71920.toInt()))
+        c.drawPath(Path().apply { moveTo(17f, 16.5f); lineTo(55f, 16.5f); lineTo(36f, 50.5f); close() }, p(0xFFFFFFFF.toInt()))
+        return bmp
+    }
+
+    // ---- the distance beside the next STOP or Give Way sign or speed bump: one small pill, over the sign itself ----
+    private class SignPill(val at: LL, val kind: String, val text: String, val sub: String, val diamond: Boolean)
+    private var signPill: SignPill? = null
+    private var signPillKey = ""
+    private fun signPillFeats(): FeatureCollection = FeatureCollection.fromFeatures(signPill?.let { listOf(Feature.fromGeometry(Point.fromLngLat(it.at.lon, it.at.lat))) } ?: emptyList())
+
+    /** Writes [text] beside the sign at [at] (null takes it away); [sub]: a smaller line under it. Nothing happens when it hasn't changed. */
+    fun setSignPill(at: LL?, kind: String = "", text: String = "", sub: String = "", diamond: Boolean = false) {
+        val key = if (at == null) "" else "${at.lat},${at.lon}|$kind|$text|$sub|$diamond"
+        if (key == signPillKey) return
+        signPillKey = key
+        main0.post {
+            val moved = signPill?.at != at
+            signPill = at?.let { SignPill(it, kind, text, sub, diamond) }
+            try {
+                // (the picture first, so the new place never shows the last sign's)
+                signPill?.let { p -> val b = signPillBitmap(p); val st = style; if (st != null) addImg(st, "dl-signpill", b) else { mirImgs["dl-signpill"] = b; mirror?.image("dl-signpill", b) } }
+                if (moved) srcM("dl-signpill")?.featureCollection(signPillFeats())
+            } catch (e: Throwable) { }
         }
-        c.drawPath(triangle(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND })
-        c.drawPath(triangle(3f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD71920.toInt() })
-        c.drawPath(triangle(9f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF202020.toInt(); textSize = 9.5f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-        c.drawText("GIVE", s / 2f, 43f, tp)
-        c.drawText("WAY", s / 2f, 53f, tp)
+    }
+
+    /** The signs' pictures, kept: the pill is drawn again at each step of its distance. */
+    private val signPillArt = HashMap<String, Bitmap>()
+    /**
+     * The pill: the sign, and the distance to its right. Drawn at the signs' own scale (72 pixels to a plain sign's width), with the sign in
+     * the middle of the picture, so it stands where the sign does. The picture stays the same size while the distance counts down.
+     */
+    private fun signPillBitmap(p: SignPill): Bitmap {
+        val art = signPillArt.getOrPut(if (p.diamond && p.kind == "bump") "bump-d" else p.kind) { when (p.kind) { "stop" -> stopBitmap(); "give" -> giveWayBitmap(); else -> speedBumpBitmap(p.diamond) } }
+        val night = nightStyle
+        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFFFFFFFF.toInt() else 0xFF16181D.toInt(); textSize = 44f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (night) 0xFFB9C0CC.toInt() else 0xFF5A6270.toInt(); textSize = 32f }
+        val sign = 77f; val h = 103f; val pad = 10f; val gap = 18f; val end = 34f
+        val subW = if (p.sub.isEmpty()) 0f else small.measureText(p.sub)
+        val room = maxOf(big.measureText("0000 yd"), big.measureText(p.text), subW)
+        val half = Math.ceil((sign / 2 + gap + room + end + pad).toDouble()).toInt()
+        val bmp = Bitmap.createBitmap(half * 2, (h + pad * 2).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val x0 = half - sign / 2 - 15f
+        val x1 = half + sign / 2 + gap + maxOf(big.measureText(p.text), subW) + end
+        c.drawRoundRect(x0, pad, x1, pad + h, h / 2, h / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (night) 0xFF1F232B.toInt() else 0xFFFFFFFF.toInt(); setShadowLayer(7f, 0f, 3f, 0x55000000)
+        })
+        c.drawBitmap(art, null, android.graphics.RectF(half - sign / 2, pad + (h - sign) / 2, half + sign / 2, pad + (h + sign) / 2), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        val tx = half + sign / 2 + gap; val mid = pad + h / 2
+        if (p.sub.isEmpty()) c.drawText(p.text, tx, mid - (big.descent() + big.ascent()) / 2f, big)
+        else { c.drawText(p.text, tx, mid + 1f, big); c.drawText(p.sub, tx, mid + 35f, small) }
         return bmp
     }
 
@@ -1876,7 +1920,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun modelMask(p: LL, h: Double): android.graphics.Path? {
         val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
         val t = Math.toRadians(tilt)
-        val k = modelPxPerCarUnit()
+        val k = modelPxPerCarUnit() * carGrow
         val a = pxFor(Point.fromLngLat(p.lon, p.lat))
         val f = Furniture.offset(p, h, 20.0)
         val b = pxFor(Point.fromLngLat(f.lon, f.lat))
@@ -1921,8 +1965,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val cosT = Math.cos(Math.toRadians(tilt)).coerceAtLeast(0.2)
         val bmp = spriteBmp
         val reachPx: Double = when {
-            modelOn -> modelPxPerCarUnit() * (if (carLike) 2.3 else 0.85) * cosT
-            locatorStyle != "flat" && bmp != null -> (drawnRadius(bmp) * spriteSize() * 0.8).toDouble()
+            modelOn -> modelPxPerCarUnit() * carGrow * (if (carLike) 2.3 else 0.85) * cosT
+            locatorStyle != "flat" && bmp != null -> drawnRadius(bmp) * spriteSize() * 0.8 * carGrow
             else -> ((flatArrow?.let { drawnRadius(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale } ?: 0f) * cosT)
         }
         val a = pxFor(Point.fromLngLat(p.lon, p.lat))
@@ -3367,6 +3411,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         addL(st, SymbolLayer("dl-bump", "dl-bumps").inSlot(TOP).iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
             .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
             .iconSize(sized("dl-bump") { signSize("dl-bump", SIGN_SMALL) }).minZoom(14.0))
+        // the distance beside the next of them, over the plain sign (drawn at the same scale, so sized by the STOP sign's picture)
+        signPill?.let { addImg(st, "dl-signpill", signPillBitmap(it)) }
+        addS(st, GeoJsonSource.Builder("dl-signpill").featureCollection(keep("dl-signpill", signPillFeats())).build())
+        addL(st, SymbolLayer("dl-signpill-l", "dl-signpill").inSlot(TOP).iconImage("dl-signpill").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconAnchor(IconAnchor.BOTTOM).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-signpill-l") { signSize("dl-stop", SIGN_SMALL) }).minZoom(10.0))
         // a GPX track you're looking at or driving (GitHub #153): pink, under the routes, with its start (green) and end (red)
         addS(st, GeoJsonSource.Builder("dl-track").featureCollection(trackFeatures()).build())
         addL(st, ln("dl-track-line", "dl-track").filter(Expression.eq(Expression.geometryType(), Expression.literal("LineString")))
@@ -3453,7 +3503,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAllowOverlap(true).iconIgnorePlacement(true).iconEmissiveStrength(1.0)
             // the head's base sits exactly on the end of the shaft, and grows with the zoom the same way the line does
             .iconAnchor(IconAnchor.BOTTOM)
-            .iconSize(zoomed(1.7, 10 to headSize(3f) * tk, 13 to headSize(6.5f) * tk, 15 to headSize(10f) * tk, 17 to headSize(16f) * tk, 19 to headSize(28f) * tk, 20 to headSize(42f) * tk))
+            .iconSize(zoomed(1.7, *RouteWidth.ZOOMS.map { it to headSize(routeAt(it.toDouble()).toFloat()) * tk }.toTypedArray()))
             .minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
@@ -4148,29 +4198,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
 
-    /** The route line's width (map units) at the zooms the map's sizes are given for, before any [routeW] scale. */
-    // (keeps growing right in, so the line still fills the street at the closest zooms, as the roads do)
-    private val routeStops = listOf(10 to 3f, 13 to 6.5f, 15 to 10f, 17 to 16f, 19 to 28f, 20 to 42f)
-
-    /** Line width that grows with zoom the way road widths do: clearly wider than the road under it, but always well under the locator arrow's width. */
-    private fun routeW(scale: Float): Expression {
-        // everything route-related (line, casing, glow, driven part, turn arrow) is sized from this, so they all stay in step
-        val k = scale * ROUTE_K
-        return zoomed(1.7, *routeStops.map { (z, w) -> z to w * k }.toTypedArray())
-    }
-    /** The route line's width at zoom [z] (as [routeW] draws it at scale 1). */
-    private fun routeAt(z: Double): Double {
-        val st = routeStops
-        if (z <= st.first().first) return st.first().second * ROUTE_K.toDouble()
-        for (i in 1 until st.size) {
-            val (z0, w0) = st[i - 1]; val (z1, w1) = st[i]
-            if (z <= z1) {
-                val t = (Math.pow(1.7, z - z0) - 1) / (Math.pow(1.7, (z1 - z0).toDouble()) - 1)
-                return (w0 + (w1 - w0) * t) * ROUTE_K
-            }
-        }
-        return st.last().second * ROUTE_K.toDouble()
-    }
+    /** How much wider the route line is with its edge. */
+    private fun routeEdgeK() = if (theme == "immersive") 1.5 else 1.25
+    /** The route line's width at zoom [z] (as [routeW] draws it at scale 1): wider than its road far out, never wider than the street close in ([RouteWidth]). */
+    private fun routeAt(z: Double): Double =
+        RouteWidth.width(z, ROUTE_K.toDouble(), routeEdgeK(), customRouteK.toDouble(), pixelRatioUsed / mirrorRatioNow().toDouble(), mirrorZoomShift)
+    /** Line width that grows with zoom the way road widths do: everything route-related (line, edge, glow, driven part, turn arrow) is sized from it, so they stay in step. */
+    private fun routeW(scale: Float): Expression = zoomed(1.7, *RouteWidth.ZOOMS.map { it to routeAt(it.toDouble()) * scale }.toTypedArray())
 
     /**
      * Map units per unit of the app's own screen size (its buttons and text): set by the phone's screen and the car screen from
@@ -4268,11 +4302,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return Expression.interpolate(*args.toTypedArray())
     }
 
-    /** How thick the route is drawn overall (1 = the standard width). */
-    /** Makes the route line (and everything sized with it) thicker: the Android Auto map sets this a little above 1, as the
-     *  line looked thin there against the buildings. Set straight after creating the map, before its style is built. */
-    var routeBoost = 1f
-    private val ROUTE_K: Float get() = routeBoost * customRouteK
+    /** How thick the route is drawn overall (1 = the standard width): Settings › Route line width. */
+    private val ROUTE_K: Float get() = customRouteK
 
     // ---- the GPX track (GitHub #153) ----
     private var trackPts: List<LL> = emptyList()
@@ -4973,7 +5004,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** The latitude the green lane's width was worked out for (a metre is more of the screen further from the equator). */
     private var greenLat = 51.0
-    private fun greenRoute(z: Int) = routeAt(z.toDouble()) * (if (theme == "immersive") 1.5 else 1.25)
+    private fun greenRoute(z: Double) = routeAt(z) * routeEdgeK()
     /** True while the route line runs down a drawn lane: it is then no wider than the lane, close in (see [GreenLane.inLane]). */
     private var laneFit = false
     // (the green's widths come with its line, zoom by zoom: they go by how wide the lanes to use are drawn)
@@ -4981,7 +5012,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun greenProps(f: Feature, bandM: Double): Feature {
         for (z in GreenLane.ZOOMS) {
             val zd = z.toDouble()
-            val line = if (bandM > 0) GreenLane.inLane(zd, greenLat, greenRoute(z)) else greenRoute(z)
+            val line = if (bandM > 0) GreenLane.inLane(zd, greenLat, greenRoute(zd)) else greenRoute(zd)
             val w = GreenLane.width(line)
             val light = if (bandM > 0) GreenLane.light(zd, greenLat, bandM, line) else GreenLane.glow(zd, greenLat, line)
             // (the light fades out over the part of it that shows beside the green; over several lanes only at its very edge)
@@ -5062,7 +5093,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     // ---- data from the engine ----
     fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null) {
         main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainOff = 0; pushRoute(); pushSignals()
-        if (mainPts.isEmpty()) { setRoadNumbers(emptyList()); setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()) }
+        if (mainPts.isEmpty()) { setRoadNumbers(emptyList()); setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()); setSignPill(null) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
         try { MapLibreEngine.setPoiQuiet(on) } catch (e: Throwable) { }
@@ -5525,10 +5556,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun pulseBase(): Double {
         val pr = max(0.1, pixelRatioUsed.toDouble())
         return when {
-            modelOn -> if (carLike) modelGlowRadius() else modelPxPerUnit() * 0.95 / pr
+            modelOn -> if (carLike) modelGlowRadius() * carGrow else modelPxPerUnit() * 0.95 / pr
             locatorStyle == "flat" -> (if (theme == "immersive") 0.25 * 164.0 else 0.625 * 54.75) * arrowScale
             locatorStyle == "arrow" -> 119.7 * spriteSize() / pr
-            else -> 20.0 * arrowScale
+            else -> 20.0 * arrowScale * carGrow
         }
     }
 
@@ -6136,11 +6167,28 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         (bottom - h / 2f).coerceAtLeast(0f)
     }
 
+    /** How much bigger than usual your car is drawn now, zoomed in close ([CarGrow]; 1 for the arrows). */
+    private var carGrow = 1.0
+    private fun growNow(p: LL): Double {
+        // (one of the car's metres in screen pixels: the picture is drawn a little larger than the 3D car)
+        val carPx = if (modelOn) (if (carLike) modelPxPerCarUnit() else 0.0) else if (locatorStyle == "car") 300.0 / 4.4 * 0.6 * spriteSize() else 0.0
+        if (carPx <= 0.0) return 1.0
+        val cam = camState()
+        // (never at driving zoom, so nothing is worked out for it there)
+        if (cam.zoom < 16.0) return 1.0
+        // (straight across the screen, where the tilt doesn't squash it)
+        val o = Furniture.offset(p, cam.bearing + 90.0, 20.0)
+        val a = pxFor(Point.fromLngLat(p.lon, p.lat)); val b = pxFor(Point.fromLngLat(o.lon, o.lat))
+        return CarGrow.of(carPx, Math.hypot(b.x - a.x, b.y - a.y) / 20.0, minOf(mapView.width, mapView.height).toDouble())
+    }
+
     /** Puts the locator view on the car's spot on screen (called after every camera move and every move of the car). */
     fun placeLocator() {
-        try { placeBeam() } catch (e: Throwable) { }
         val v = locatorView
         val p = me
+        carGrow = if (p == null || style == null) 1.0 else try { growNow(p) } catch (e: Throwable) { 1.0 }
+        val grow = carGrow.toFloat()
+        try { placeBeam() } catch (e: Throwable) { }
         val bmp = spriteBmp
         fun gone(x: android.view.View) { if (x.visibility != android.view.View.GONE) x.visibility = android.view.View.GONE }
         if (p == null || style == null) { gone(v); gone(roadView); mirrorArrow(true); return }
@@ -6167,10 +6215,16 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         // (the car picture sits ahead of your position now, turning about its rear wheels: its back is nearer)
                         else if (locatorStyle != "flat" && bmp != null) drawnBelowCentre(bmp) * spriteSize() * (if (locatorStyle == "car") 0.4f else 1f)
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
-            roadView.translationY = pt.y + maxOf(discHalf, below) + 3f * dens
+            // (a car grown with the road pushes it down, but not off the bottom of the screen; never higher than under a car of the usual size)
+            val usual = pt.y + maxOf(discHalf, below) + 3f * dens
+            roadView.translationY = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
-            val roadHide = signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
+            // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
+            val nx = com.headunit.launcher.ScreenFit.nameClear(roadView.translationX, roadView.translationY, rw.toFloat(), rh.toFloat(), covers, 3,
+                mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
+            if (!nx.isNaN()) roadView.translationX = nx
+            val roadHide = nx.isNaN() || signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
             if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
         }
@@ -6197,8 +6251,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val r = Math.toRadians(spriteRel)
             ox = (d * Math.sin(r)).toFloat(); oy = (-d * Math.cos(r) * cosT).toFloat()
         }
-        v.translationX = pt.x - w / 2f + ox
-        v.translationY = pt.y - h / 2f + oy
+        // (grown by the view's own scale: a new layout size would lay the screen out again with every frame of a zoom)
+        if (v.scaleX != grow) { v.scaleX = grow; v.scaleY = grow }
+        v.translationX = pt.x - w / 2f + ox * grow
+        v.translationY = pt.y - h / 2f + oy * grow
         v.rotation = spriteRot.toFloat()
         if (v.visibility != android.view.View.VISIBLE) v.visibility = android.view.View.VISIBLE
     }
@@ -6213,7 +6269,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** Icon size for the arrow head at a zoom where the route line is [w] map pixels wide: about 2.4 times the shaft's width. */
-    private fun headSize(w: Float): Float = 2.4f * 1.32f * w * ROUTE_K / 196f
+    private fun headSize(w: Float): Float = 2.4f * 1.32f * w / 196f
 
     /**
      * The head of the turn arrow, pointing up, with its flat base along the bottom edge so it joins the shaft as one piece:
@@ -6326,12 +6382,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
-    private fun roadBitmap(name: String): Bitmap {
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
+    private fun roadBitmap(name: String, white: Boolean = roadWhite): Bitmap {
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = if (white) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
         // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
         val txt = if (name.isBlank()) " " else name.substringBefore('\n')
         val sub = name.substringAfter('\n', "")
-        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = 0xE6FFFFFF.toInt() }
+        val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (white) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
         val maxText = 640f
         fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
         val shown = fit(txt, tp)
@@ -6343,10 +6399,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
         c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
-        c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
+        if (white) {
+            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt() })
+            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(4f, 4f) }, rad - 4f, rad - 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        } else {
+            c.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.LinearGradient(0f, rect.top, 0f, rect.bottom, 0xFF3B8BD0.toInt(), 0xFF2A72B5.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            })
+            c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
+        }
         if (shownSub.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
         else {
             // (two lines: each centred in the pill)
@@ -6354,6 +6415,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f, sp)
         }
         return bmp
+    }
+
+    /** The road name in white with black writing, instead of blue (Settings > Road name colour). */
+    private var roadWhite = false
+    fun setRoadNameWhite(on: Boolean) {
+        if (on == roadWhite) return
+        roadWhite = on
+        try { if (roadName.isNotBlank()) roadView.setImageBitmap(roadBitmap(roadName)) } catch (e: Exception) { }
+        placeLocator()
     }
 
     /** Size of the road name pill under the locator (1 = normal), from Settings > Display. */
@@ -7460,12 +7530,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (Route line at night: toned down, for eyes used to the dark)
             val (route, case) = if (day) route0 to case0 else RouteNight.colours(prefs.s(PreferenceKeys.ROUTE_NIGHT, "bright"), route0, case0)
             val arrow = flatArrow ?: flatArrowBitmap(im).also { flatArrow = it }
-            // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same)
-            val k = ROUTE_K * pixelRatioUsed / ctx.resources.displayMetrics.density
-            val look = RouteLook((if (!laneFit) routeStops.map { (z, w) -> z.toDouble() to (w * k).toDouble() }
-                    // (in a drawn lane: as wide as the lane close in, as usual further out)
-                    else (listOf(10, 13, 15, 16, 17, 18, 19, 20)).map { z -> val e = greenRoute(z)
-                        z.toDouble() to routeAt(z.toDouble()) * GreenLane.inLane(z.toDouble(), greenLat, e) / e * k / ROUTE_K }),
+            // (this map draws at a lower resolution: the second one's lines are made thinner by the same amount, to look the same. By the
+            // second map's own scale: on the car screen that is this map's, and going by the screen's made the line 1.3 times too wide there)
+            val rk = pixelRatioUsed / mirrorRatioNow().toDouble(); val edge = routeEdgeK()
+            val look = RouteLook(RouteWidth.ZOOMS.map { it.toDouble() }.map { z ->
+                    // (in a drawn lane: as wide as the lane close in, worked out as the green over it is, so no blue shows beside it)
+                    z to if (laneFit) (z - mirrorZoomShift).let { GreenLane.inLane(it, greenLat, greenRoute(it)) } / edge * rk
+                        else RouteWidth.width(z, ROUTE_K * rk, edge, customRouteK.toDouble()) },
                 lineK = if (im) 1.0 else 0.85, casingK = if (im) 1.5 else 1.25, casingOpacity = if (day) 1.0 else if (im) 0.95 else 0.92,
                 glowK = if (im) 1.45 else 1.3, glowOpacity = if (im) 0.62 else 0.4, glow = !lite && ribbonOn,
                 chevron = mirrorChev?.takeIf { mirrorChevDark == MapThemes.pale(route) } ?: chevronBitmap(MapThemes.pale(route)).also { mirrorChev = it; mirrorChevDark = MapThemes.pale(route) }, chevrons = chevOn,
@@ -7622,7 +7693,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (your own model goes as its file, keeping its own colours)
             if (modelShape == "own") {
                 val f = OwnModel.file(ctx)
-                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn)
+                if (f == null) m.car("own", "own", 0, false, 0.0, 0.0, 0.0) else m.car(f.absolutePath, "", -1, false, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, 0.2, ownTurn, modelPxPerCarUnit())
                 return
             }
             val (a, b) = when (modelShape) { "car" -> file("body") to file("parts"); else -> { val dn = if (nightStyle) "night" else "day"; "arrow_fill_$dn" to "arrow_base_$dn" } }
@@ -7630,7 +7701,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             val tint = !modelColour.equals(if (car) "#F4F5F7" else "#F2F2F6", true)
             // (only a little self-lit there, unlike on this map: lit by the light, its shape and bevels show; the disc under the arrow
             // keeps its own colour)
-            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, if (car) (if (modelGlow) 0.4 else 0.2) else 1.0)
+            m.car(a, b, col, tint, modelPxPerUnit(), if (modelGlow) 0.45 else 0.2, if (car) (if (modelGlow) 0.4 else 0.2) else 1.0, carPx = if (car) modelPxPerCarUnit() else 0.0)
         } catch (e: Throwable) { }
     }
     /** For a source made with its data: the data, also kept for the second map. */

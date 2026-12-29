@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -714,6 +715,21 @@ private fun UmweltRow(engine: NavEngine) {
     }
 }
 
+/** Route options row: the route keeps off motorways because of a setting, which is easily forgotten (or ticked by mistake in the setup). */
+@Composable
+fun AvoidingRow(engine: NavEngine) {
+    if (!engine.avoidingMotorways) return
+    val c = LocalVw.current
+    Row(
+        Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Rounded.Block, null, tint = Warn, modifier = Modifier.size(20.dp))
+        Text(L.t("Avoiding motorways"), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Pill(L.t("Use motorways"), false, { engine.useMotorways() })
+    }
+}
+
 /** Route options rows: the clean air / low emission zones this route goes into. */
 @Composable
 fun ZonesRow(engine: NavEngine) {
@@ -753,21 +769,31 @@ fun NightSky(modifier: Modifier = Modifier) {
     }
 }
 
-/** Route options row: a good place to fill up on a long trip. */
+/** Route options row: a good place to fill up on the way. */
 @Composable
 fun FuelSuggestionRow(engine: NavEngine) {
+    if (engine.fuelSuggestion == null) return
+    Box(Modifier.fillMaxWidth().floating(24.dp)) { FuelStopNote(engine, 14, Modifier) { t -> clickable(onClick = t) } }
+}
+
+/** The suggested fuel or charging stop: what it is, how far on, its price and how long it adds, with a button to add it (the app and Android Auto). */
+@Composable
+internal fun FuelStopNote(engine: NavEngine, size: Int, modifier: Modifier, tap: @Composable Modifier.(() -> Unit) -> Modifier) {
     val n = engine.fuelSuggestion ?: return
     val c = LocalVw.current
-    Row(
-        Modifier.floating(50.dp).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(L.t("Fuel stop"), color = Good, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(
-            n.place.name + " · " + Geo.fmtDist(n.dist, engine.imperial) + " in" + (if (n.price != null) " · " + com.headunit.launcher.fmtFuelPrice(n.price, n.unit) else "") + (if (n.detourMin >= 0) L.t(" · +{0} min", n.detourMin) else "") + (if (n.extra.startsWith("arrive")) " · " + n.extra else ""),
-            color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).widthIn(max = 420.dp),
-        )
-        Pill(L.t("Add stop"), false, { engine.addStop(n.place); engine.fuelSuggestion = null })
+    val ev = engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(Good.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(if (ev) androidx.compose.material.icons.Icons.Rounded.EvStation else androidx.compose.material.icons.Icons.Rounded.LocalGasStation, null, tint = Good, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(n.place.name, color = c.text, fontSize = (size + 1).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(Geo.fmtDist(n.dist, engine.imperial), n.price?.let { com.headunit.launcher.fmtFuelPrice(it, n.unit) },
+                if (n.detourMin >= 0) L.t(" · +{0} min", n.detourMin).trimStart(' ', '·') else null, n.extra.takeIf { it.startsWith("arrive") }).joinToString(" · "),
+                color = c.sub, fontSize = size.sp, maxLines = if (n.extra.startsWith("arrive")) 2 else 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.14f)).tap { engine.takeFuelStop() }
+            .padding(horizontal = 14.dp, vertical = 9.dp)) { Text(L.t("Add"), color = c.accent, fontSize = size.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
     }
 }
 
@@ -1029,7 +1055,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
             // [slot] "home" or "work": setting Home or Work from Settings (no name to type, it's saved straight into that slot)
             LookDialogTitle(if (slot == "home") L.t("Set Home") else if (slot == "work") L.t("Set Work") else if (preset != null) L.t("Save this place") else L.t("Add a place"),
                 if (slot == "home") Icons.Rounded.Home else if (slot == "work") Icons.Rounded.Work else Icons.Rounded.AddLocationAlt)
-            if (slot == null) SField(label, { label = it.take(24) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
+            if (slot == null) SField(label, { label = it.take(com.headunit.launcher.MAX_LABEL) }, placeholder = L.t("Name, e.g. Mum's, Gym, Office 2"), width = 476.dp, fill = true)
             val pk = picked
             if (pk != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tile).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Place, null, tint = c.accent, modifier = Modifier.size(22.dp))
@@ -1056,7 +1082,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                         .clickable(enabled = fixNow != null) {
                             val f = engine.fix ?: return@clickable
                             picked = hereNow?.takeIf { Geo.dist(it.pos, f.pos) < 100.0 } ?: Place(L.t("Your location"), "", f.pos)
-                            if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(24)
+                            if (slot == null && label.isBlank()) label = picked?.name.orEmpty().take(com.headunit.launcher.MAX_LABEL)
                         }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         PlaceBadge(Icons.Rounded.MyLocation, c.accent, 36.dp, 20.dp, 0.25f)
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
@@ -1085,7 +1111,7 @@ fun AddPlaceDialog(engine: NavEngine, preset: Place?, slot: String? = null, onCl
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     itemsIndexed(found.take(6)) { _, p ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                            picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(24)
+                            picked = p; found = emptyList(); if (label.isBlank()) label = p.name.take(com.headunit.launcher.MAX_LABEL)
                         }.padding(horizontal = 12.dp, vertical = 9.dp)) {
                             Text(p.name, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.sub.isNotBlank()) Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

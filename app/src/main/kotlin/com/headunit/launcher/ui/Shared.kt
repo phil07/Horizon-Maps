@@ -61,6 +61,17 @@ internal fun buttonSizeDefault(ctx: android.content.Context): Int {
 }
 private var btnDefault: Int? = null
 
+/** Button size is kept as a percentage of the phone's size, and shown in Settings as one of this screen's [usual] size. */
+internal object ButtonSize {
+    /** The smallest and largest kept: smaller than this can't be tapped safely; the largest is one and a half times a head unit's. */
+    const val MIN = 70
+    const val MAX = 210
+    /** The slider's lower end: [MIN] as this screen shows it. */
+    fun least(usual: Int): Int = shown(MIN, usual)
+    fun shown(stored: Int, usual: Int): Int = Math.round(stored * 100f / usual)
+    fun stored(shown: Int, usual: Int): Int = Math.round(shown * usual / 100f).coerceIn(MIN, MAX)
+}
+
 internal fun wxTint(code: Int): Color = when (code) {
     0 -> Color(0xFFFFC233)
     1, 2 -> Color(0xFFFFD27A)

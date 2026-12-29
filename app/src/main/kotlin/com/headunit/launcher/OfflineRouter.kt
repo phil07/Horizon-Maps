@@ -1255,8 +1255,8 @@ object OfflineRouter {
                 rbIn = if (turn != 0.0) 0.0 else -1.0, rbOut = if (turn != 0.0) (turn + 360.0) % 360.0 else -1.0)
         }
         val sum = trip.optJSONObject("summary")
-        val len = (sum?.optDouble("length", 0.0) ?: 0.0) * 1000.0
         val time = sum?.optDouble("time", 0.0) ?: 0.0
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), if (len > 0) len else cum.last(), time, 0.0).also { it.tollParts = tolls; it.clock = YourPace.clock(marks, it.len, time, false) }
+        // (as long as its own line, which your place on it and its turns are measured by, not the router's figure: see [RouteMetres])
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), cum.last(), time, 0.0).also { it.tollParts = tolls; it.clock = YourPace.clock(marks, it.len, time, false) }
     }
 }

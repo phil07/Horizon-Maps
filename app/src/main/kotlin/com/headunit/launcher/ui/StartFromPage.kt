@@ -57,7 +57,9 @@ internal fun StartFromContent(engine: NavEngine, to: Boolean = false, onClose: (
             RoundBtn(Icons.Rounded.Close, onClose, size = 44.dp)
         }
         Spacer(Modifier.height(10.dp))
-        SField(q, { q = it }, placeholder = L.t("Type an address or place"), width = 524.dp, fill = true)
+        // (the keyboard comes when you tap the box: by itself it slid up over the saved places just after the page opened, original's #800 and #802)
+        val gate = remember { SearchGate() }
+        androidx.compose.foundation.layout.Box(Modifier.opensSearch(gate)) { SField(q, { q = it }, placeholder = L.t("Type an address or place"), width = 524.dp, fill = true, more = Modifier.onlyWhenAsked(gate)) }
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f, fill = !wide)) {
             val res = found

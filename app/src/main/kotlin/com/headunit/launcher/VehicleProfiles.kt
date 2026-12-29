@@ -21,7 +21,7 @@ object VehicleProfiles {
         PreferenceKeys.CAR_TURN_AT_SCALE, PreferenceKeys.CAR_TEXT_SIZE, PreferenceKeys.CAR_SPEED_SIZE, PreferenceKeys.CAR_LIMIT_SIZE, PreferenceKeys.CAR_BUTTON_SIZE,
         PreferenceKeys.CAR_ARROW_SIZE, PreferenceKeys.CAR_BAR_HEIGHT, PreferenceKeys.CAR_ROAD_NAME_SIZE, PreferenceKeys.CAR_TRIP_BTN_SIZE, PreferenceKeys.CAR_TRIP_POS, PreferenceKeys.CAR_CARDS_SIDE,
         PreferenceKeys.CAR_SPLIT_TRIP, PreferenceKeys.SPEED_POS_CAR, PreferenceKeys.CAR_SPEED_SIDE, PreferenceKeys.CAR_SPEED_STYLE, PreferenceKeys.CARTHEME, PreferenceKeys.TILT_CAR,
-        PreferenceKeys.CAR_MAPUI, PreferenceKeys.CAR_ROUND, PreferenceKeys.CAR_GPS, PreferenceKeys.CLUSTER_MAP, PreferenceKeys.CLUSTER_ZOOM, PreferenceKeys.CLUSTER_TEXT, PreferenceKeys.CLUSTER_CARD_POS,
+        PreferenceKeys.CAR_MAPUI, PreferenceKeys.CAR_REPORT_KEEP, PreferenceKeys.CAR_ROUND, PreferenceKeys.CAR_GPS, PreferenceKeys.CLUSTER_MAP, PreferenceKeys.CLUSTER_ZOOM, PreferenceKeys.CLUSTER_TEXT, PreferenceKeys.CLUSTER_CARD_POS,
         // (the screen "Is the text the right size?" was answered for: with one answer for all, two cars taking turns were asked every time)
         PreferenceKeys.CAR_DPI_ANSWERED)
 

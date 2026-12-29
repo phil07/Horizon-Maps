@@ -113,7 +113,7 @@ The things most people look for first.
 - **Speed cameras and roadworks**: their icons on the map (the warnings are under [Alerts](#alerts)). **Speed camera size** sets the camera badge's size, and **Hazard sign size** the roadworks, closure and hazard signs'. **Limit sign size on the route** sets the speed limit signs drawn where the limit changes.
 - **Zebra crossings**: crossings painted on the road, with Belisha beacons at zebras: on your route, and round you in towns when there's no route.
 - **3D Belisha beacons**: the beacons at zebra crossings as 3D models; off shows the flat pictures instead.
-- **Stop signs**: STOP and Give Way signs and yellow box junctions on your route, with a short chime before STOP signs (where OpenStreetMap has them).
+- **Stop signs**: STOP and Give Way signs and yellow box junctions on your route, with the distance beside the next one and a short chime before STOP signs (where OpenStreetMap has them).
 - **Number-plate cameras**: Flock and other automatic number-plate cameras from OpenStreetMap. Map only, no alerts.
 
 **3D street furniture**
@@ -226,6 +226,7 @@ The things most people look for first.
 
 **Cameras**
 - **Speed cameras**: spoken and on-screen warnings. **How cameras warn you** picks chime and voice, voice only, chime only or the screen only, and **Camera pop-up** turns the banner on screen on or off (the camera badge on the map shows either way).
+- **Camera warning distance**: 500 m (0.3 miles) or 1 km (0.6 miles) before a camera, and a bit sooner at high speed. Covers your own cameras too.
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
 - **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
 - **Average speed checks**: shows your average against the limit.
@@ -234,9 +235,10 @@ The things most people look for first.
 - **Welcome to a new state or country**: a message when you cross into another state, region or country, with the usual speed limits and emergency number for a country. Said out loud too while navigating.
 - **Disaster and flood warnings**: official warnings in Germany on the way of the next hour (on by default).
 - **Other warnings as pop-ups**: off to start with, so only speed cameras, sharp bends, traffic jams and the wrong-way warning pop up, one at a time. On, schools, speed bumps, average speed checks, weather and the rest pop up too (they're still said or chimed either way).
+- **How early to warn**: how far ahead you first hear about roadworks, traffic and accidents: 1, 2 or 8 km (½, 1 or 5 miles), a bit sooner at speed. A second warning comes about 500 m before each one, and closed roads always warn from 8 km.
 - **Roadworks and incidents**, and **Roadworks warnings** (off stops the roadworks warning line and voice; accidents and closures still warn).
 - **Wrong-way warning**: if you turn the wrong way into a one-way street.
-- **Speed bumps**, **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
+- **Speed bumps** (a chime and the distance beside the next bump; bumps close together get one, at the first), **Sharp bends** (striped yellow on the route, with a comfortable speed before each), **Schools at school-run times**, **Level crossings and fords**.
 
 **Zones and reminders**
 - **Clean Air Zones and ULEZ**: a warning before you enter one, all over the world. German Umweltzonen aren't announced while driving, only on the route choice.
@@ -323,12 +325,12 @@ The things most people look for first.
 
 **Fuel prices**
 - **Your fuel**: unleaded, super, diesel, bioethanol (E85), LPG or electric.
-- **Suggest a fuel stop on long trips**: over about 95 miles (150 km), the best-value station along the way, or for an EV the charging point with the shortest detour.
+- **Suggest a fuel stop**: *Off*, *Long trips* (over about 95 miles or 150 km) or *Always*. The route screen, on Android Auto too, shows the best-value station along the way with a button to add it. (An electric car's charging stops are planned on their own.)
 - **Prices**: UK prices need your own fuel-price **Client ID** and **Client secret**. **Spotted a wrong price?** reports one.
 - **Fuel prices outside the UK**: **Tankerkönig key** (Germany), **FuelCheck API key** and **secret** (New South Wales and Tasmania).
 
 **Your electric car**
-- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, worked out from your settings (not read from the car).
+- **Battery estimate on the trip card**: roughly how much battery you'll arrive with, worked out from your settings (not read from the car). It shows once the level is known: from the widget, your car account, the car itself, or **Battery now** on the route screen.
 - **Show petrol stations too**: off, *Charging* takes the place of the Fuel button.
 - **Charger speed**: hide chargers slower than 22, 50 or 150 kW (chargers of unknown speed still show).
 - **Charger detour**: how many minutes off the route a charger can be and still be listed.
@@ -394,6 +396,7 @@ The things most people look for first.
 - **Cool running**: for phones that get hot. 30 frames a second, a flatter map and no rain or lamp effects. *Automatic* turns it on when the phone reports it's getting hot.
 - **Round screen**: keeps the cards, the speed and your arrow inside the circle of a round car screen, such as a Mini's. *Automatic* does it when the car's map is square; choose *Off* if your screen is square but not round.
 - **Search bar and places on the map**: off for a car with a rotary knob (Search, Home and Work move under Places ★). **Hide them after**: they come back when you touch the screen. In the Google Play edition it is the search bar alone, with no places under it.
+- **Keep the Report button showing**: on by default. Report stays up when Android Auto's other buttons fade. Needs a recent version of Android Auto.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
 - **Use the car's GPS** (on by default; also in the car's own settings): off uses only the phone's GPS for your position and direction, for cars whose own GPS is slow or gives a wrong direction.
@@ -401,7 +404,7 @@ The things most people look for first.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.
 
 **Card positions on the car screen**
-- **Turn card** (*By steering wheel*, *Top left* or *Top right*): with left-hand drive the whole screen is mirrored, as in the app. On a touchscreen, the buttons beside it move to a strip on the left.
+- **Turn card** (*Top left*, *Top right* or *By steering wheel*): top left unless you change it. *By steering wheel* mirrors the whole screen with left-hand drive, as in the app. With the cards on the right, on a touchscreen, the buttons beside them move to a strip on the left.
 - **Trip card**, **Trip card in split screen** (a bar along the bottom or a column under the turn card), **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
 
 **Sizes on the car screen**

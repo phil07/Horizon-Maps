@@ -54,7 +54,7 @@ object WalkRoutes {
         val lang = when (L.lang) { "ja", "ur", "kn", "mr", "uk", "vi", "ml", "ta", "te", "mk", "sq" -> "en-GB"; "bs" -> "hr-HR"; "nb" -> "no-NO"; "esar", "esmx" -> "es-MX"
             "zh" -> "zh-TW"; "zhhk" -> "zh-HK"; "zhs" -> "zh-CN"; else -> L.locale.toLanguageTag() }
         val loc = String.format(Locale.US, "%.6f,%.6f:%.6f,%.6f", from.lat, from.lon, to.lat, to.lon)
-        val body = get("https://api.tomtom.com/routing/1/calculateRoute/$loc/json?key=${enc(key)}&travelMode=${if (bike) "bicycle" else "pedestrian"}&routeRepresentation=polyline&instructionsType=text&language=${enc(lang)}")
+        val body = get("https://api.tomtom.com/routing/1/calculateRoute/$loc/json?key=${enc(key)}&travelMode=${if (bike) "bicycle" else "pedestrian"}&routeRepresentation=polyline&coordinatePrecision=full&instructionsType=text&language=${enc(lang)}")
         val r = JSONObject(body).getJSONArray("routes").getJSONObject(0)
         val pts = ArrayList<LL>()
         val legs = r.optJSONArray("legs")
@@ -64,6 +64,9 @@ object WalkRoutes {
         }
         val sum = r.optJSONObject("summary")
         val steps = ArrayList<WalkStep>()
+        val len = sum?.optDouble("lengthInMeters", 0.0) ?: 0.0
+        // (the turns by the line's own metres, as you are followed along it: see [RouteMetres])
+        val cum = DoubleArray(pts.size); for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.dist(pts[i - 1], pts[i])
         val ins = r.optJSONObject("guidance")?.optJSONArray("instructions")
         for (i in 0 until (ins?.length() ?: 0)) {
             val s = ins!!.getJSONObject(i)
@@ -78,9 +81,8 @@ object WalkRoutes {
                 m.startsWith("BEAR") || m.startsWith("KEEP") -> "slight $side"
                 else -> side
             }
-            steps += WalkStep(s.optDouble("routeOffsetInMeters", 0.0), s.optString("message"), turn)
+            steps += WalkStep(RouteMetres.own(s.optDouble("routeOffsetInMeters", 0.0), s.optInt("pointIndex", -1), cum, len), s.optString("message"), turn)
         }
-        val len = sum?.optDouble("lengthInMeters", 0.0) ?: 0.0
         return WalkRoute(pts, steps, len, sum?.optDouble("travelTimeInSeconds", len / 1.3) ?: len / 1.3)
     }
 }

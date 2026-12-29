@@ -1008,7 +1008,15 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nStartFrom.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSavedTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPartner.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nHoldUps.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nAvoiding.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nParking.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nNextSign.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nCamDistance.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nFuelRoadName.rows(code))
         for (code in m.keys) addOwn(m, code, I18nNotch.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nReportKeep.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nSideways.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSchedule.rows(code))
         // Phrases that had no translation at all: nothing written earlier is replaced
         fun gaps(code: String, rows: () -> List<Pair<String, String>>) { m[code]?.let { into -> for ((en, tr) in rows()) into.putIfAbsent(en, tr) } }

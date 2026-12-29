@@ -197,6 +197,12 @@ internal class EvEstimate(private val n: NavEngine) {
         return pct.coerceIn(0.0, 100.0)
     }
 
+    /** Whether [evNowEstimatePct] starts from a real level (the widget, the car, a planned charge or one set by hand), not the 80 % it assumes. */
+    fun evLevelKnown(): Boolean {
+        evEnsureLoaded()
+        return evNowPct() != null || evNowKm() != null || evChargeRefPct >= 0 || n.prefs.s(PreferenceKeys.EV_CHARGE_PCT, "").isNotEmpty()
+    }
+
     // ---- electric: what the drive really uses (see EvModel) ----
     /** The modelled kWh driven since the battery level was last read, and since the route started. */
     internal var evSinceRead = 0.0
