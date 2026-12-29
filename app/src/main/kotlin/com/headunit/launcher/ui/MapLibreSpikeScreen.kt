@@ -160,7 +160,7 @@ fun MapLibreNavMap(engine: NavEngine, modifier: Modifier, pixelRatio: Float = 0f
     val sat = if (prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false) && packStyle == null) rememberSatLook(engine) else null
     Box(modifier) {
         MapLibreEngine.Map(Modifier.fillMaxSize(), look.style, lat, lon, 16.0, null, look.dark, look.light, trafficKey, nav = engine.map, duskLook = look.dusk, dawnLook = look.dawn, pixelRatio = pixelRatio,
-            sat = sat,
+            sat = sat, placeK = prefs.i(if (engine.isCar) com.headunit.launcher.PreferenceKeys.CAR_PLACE_SIZE else com.headunit.launcher.PreferenceKeys.PLACE_SIZE, 100).coerceIn(50, 250) / 100f,
             // (also off with Settings › Live traffic off, and while navigating with "Only show traffic on your route", where the route
             // line itself shows the slow and stopped stretches)
             hideTraffic = engine.walk != null || (engine.previewing && engine.tripMode != "drive") || !prefs.b(com.headunit.launcher.PreferenceKeys.TRAFFIC, true) ||

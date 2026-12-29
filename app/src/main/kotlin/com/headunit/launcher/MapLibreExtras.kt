@@ -275,9 +275,16 @@ object MapExtras {
         paint.put("text-color", col).put("text-halo-color", if (dark) "#1C2130" else "#FFFFFF").put("text-halo-width", 1.4)
     }
 
-    /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the place's class"): a Material icon for what the place is, in a coloured circle; null if not one of ours. */
-    fun poiIcon(density: Float, id: String): android.graphics.Bitmap? {
+    /** How big a place's name is with its icon [k] times the usual size: it grows more slowly, so names don't cover the map. */
+    fun poiText(k: Float): Float = (12f * Math.sqrt(k.toDouble()).toFloat()).coerceAtLeast(10f)
+    /** How far under the middle of its icon the name starts, in its own letter heights: just below the circle (10 across half of it, at 1). */
+    fun poiTextDown(k: Float): Float = (10f * k + 1.4f) / poiText(k)
+
+    /** One of [restylePoi]'s pictures ("hzp|d or l|kind|the place's class"): a Material icon for what the place is, in a coloured circle; null if not one of ours.
+     *  [k]: how big it will be shown: drawn with more pixels above 1, so it stays sharp. */
+    fun poiIcon(screen: Float, id: String, k: Float = 1f): android.graphics.Bitmap? {
         val p = id.split('|'); if (p.size != 4 || p[0] != "hzp") return null
+        val density = screen * Math.max(1f, k)
         val dark = p[1] == "d"
         val own = p[3] in POI_OWN
         val fill = if (own) when (p[3]) { "fuel" -> 0xFFEA4335; "charging_station" -> 0xFF34A853; "grocery", "supermarket" -> 0xFF7CB342; else -> if (dark) 0xFF4C8DFF else 0xFF2F74F0 }.toInt() else when (p[2]) {
@@ -287,6 +294,7 @@ object MapExtras {
         }.toInt()
         val size = Math.round(20 * density)
         val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        if (k > 1f) bmp.density = Math.round(160 * density)
         val c = android.graphics.Canvas(bmp); val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val r = size / 2f
         // (a thin dark ring, so the circle stands out on any ground)

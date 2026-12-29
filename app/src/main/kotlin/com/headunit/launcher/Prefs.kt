@@ -153,6 +153,9 @@ internal object PreferenceKeys {
     const val FAVS_ON_MAP = "favsonmap"
     /** Size of the saved places on the map (Home, Work, favourites, starred places), in percent. */
     const val SAVED_ICON_SIZE = "savediconsize"
+    /** How big the map's place icons are, in percent: on this screen, and on Android Auto's. */
+    const val PLACE_SIZE = "placesize"
+    const val CAR_PLACE_SIZE = "carplacesize"
     const val PLACES_ROUTES = "places_routes"
     const val CAR_TRIP_BTNS = "car_trip_btns"
     /** Set once the Add stop button has been added to a trip card whose buttons were already picked by hand. */

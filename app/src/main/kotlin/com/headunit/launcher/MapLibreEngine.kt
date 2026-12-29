@@ -111,7 +111,13 @@ object MapLibreEngine {
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */
     private val poiVersion = mutableIntStateOf(0)
-    private fun applyPoi(st: Style) {
+    /** [k]: how big the places' icons are (1: usual). */
+    private fun applyPoi(st: Style, k: Float) {
+        try {
+            val text = MapExtras.poiText(k)
+            for (id in MapExtras.poiBase.keys + ExtraPlaces.STEPS.map { it.first }) st.getLayer(id)?.setProperties(
+                PropertyFactory.iconSize(k), PropertyFactory.textSize(text), PropertyFactory.textOffset(arrayOf(0f, MapExtras.poiTextDown(k))))
+        } catch (e: Throwable) { }
         try {
             for ((id, base) in MapExtras.poiBase) (st.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)
                 ?.setFilter(Expression.raw(MapExtras.poiFilter(base, MapExtras.parkingAll).toString()))
@@ -959,12 +965,13 @@ object MapLibreEngine {
     }
 
     @Composable
-    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, dawnLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, trafficBlend: Boolean = true, hills: Boolean = false, greyRoads: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, onStatus: (String) -> Unit) {
+    fun Map(modifier: Modifier, style: String, lat: Double, lon: Double, zoom: Double, scenery: String?, dark: Boolean = false, light: FloatArray? = null, trafficKey: String? = null, nav: MapBinding? = null, duskLook: Boolean = false, dawnLook: Boolean = false, pixelRatio: Float = 0f, sat: SatLook? = null, hideTraffic: Boolean = false, buildingSee: Int = 0, roofs: Boolean = true, theme: MapTheme? = null, paths: Boolean = true, trafficGreen: Boolean = true, trafficBlend: Boolean = true, hills: Boolean = false, greyRoads: Boolean = false, trafficHeavy: Boolean = false, sharp: Int = 100, resting: Boolean = false, placeK: Float = 1f, onStatus: (String) -> Unit) {
         // (Settings › Footpaths and trails, Light traffic in green and Hill shading: set on each new style and when they change)
         val layerOpts = androidx.compose.runtime.rememberUpdatedState(LayerOpts(paths, trafficGreen, hills, trafficHeavy))
         // (walking or cycling: the traffic colours are hidden, as they showed through the route line; switched without reloading the map)
         val trafficHidden = androidx.compose.runtime.rememberUpdatedState(hideTraffic)
         val blendNow = androidx.compose.runtime.rememberUpdatedState(trafficBlend)
+        val placeNow = androidx.compose.runtime.rememberUpdatedState(placeK)
         val ctx = LocalContext.current
         // (on the main screen: the route, your arrow and the camera, as the app gives them to the Mapbox map)
         val navLayers = remember { arrayOfNulls<MapLibreNav>(1) }
@@ -1101,12 +1108,13 @@ object MapLibreEngine {
                 groundIs.value = json
                 if (trafficHidden.value) showTraffic(st, false)
                 applyLayerOpts(st, layerOpts.value, dk || dusk)
-                applyPoi(st)
+                applyPoi(st, placeNow.value)
+                val iconK = placeNow.value
                 // (the shops' and places' circle icons made ahead, in the background: made one at a time as the map met each kind, a street's
                 // names and icons waited for them)
                 bg.execute {
                     val all = HashMap<String, android.graphics.Bitmap>()
-                    for (n in MapExtras.poiIconNames(dk)) try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, n)?.let { all[n] = it } } catch (e: Throwable) { }
+                    for (n in MapExtras.poiIconNames(dk)) try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, n, iconK)?.let { all[n] = it } } catch (e: Throwable) { }
                     main.post { if (styleShown[0] == json) try { val had = iconsIn[st]; if (had != null) all.keys.removeAll(had); st.addImagesAsync(all) } catch (e: Throwable) { } }
                 }
                 // (no rounded corners on the 3D buildings: each corner becomes many, which in a big city was a lot of extra work and slowed the map)
@@ -1269,8 +1277,8 @@ object MapLibreEngine {
                     val dw = drawn?.width() ?: 0; val dh = drawn?.height() ?: 0
                     if (dw > 0 && dh > 0 && view.width > 0 && dw < view.width) {
                         overlay.pxRatio = (if (pixelRatio > 0f) pixelRatio else ctx.resources.displayMetrics.density) * dw / view.width
-                        overlay.viewHeightPx = dh; overlay.viewWidthPx = dw
-                    } else { overlay.pxRatio = pixelRatio; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width }
+                        overlay.viewHeightPx = dh; overlay.viewWidthPx = dw; overlay.drawnK = dw.toFloat() / view.width
+                    } else { overlay.pxRatio = pixelRatio; overlay.viewHeightPx = view.height; overlay.viewWidthPx = view.width; overlay.drawnK = 1f }
                     // (the camera's padding is in the view's pixels, not the smaller picture's: measured against the picture, the buildings sat
                     // too low and slid over the roads whenever Map sharpness was below Full)
                     if (t != null) overlay.setCamera(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt,
@@ -1362,7 +1370,7 @@ object MapLibreEngine {
                     if (id == MapExtras.CLOSED_ICON) map.style?.let { st -> try { st.addImage(id, MapExtras.closedIcon(ctx.resources.displayMetrics.density)) } catch (e: Throwable) { softFail(e) } }
                     if (id == MapExtras.ONEWAY_DAY || id == MapExtras.ONEWAY_NIGHT) map.style?.let { st -> try { st.addImage(id, MapExtras.onewayIcon(ctx.resources.displayMetrics.density, id)) } catch (e: Throwable) { softFail(e) } }
                     if (id.startsWith("hzp|")) map.style?.let { st ->
-                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }
+                        try { MapExtras.poiIcon(ctx.resources.displayMetrics.density, id, placeNow.value)?.let { st.addImage(id, it); iconsIn.getOrPut(st) { HashSet() } += id } } catch (e: Throwable) { }
                     }
                 }
                 view.addOnDidFinishRenderingFrameListener(object : MapView.OnDidFinishRenderingFrameListener {
@@ -1430,7 +1438,7 @@ object MapLibreEngine {
             cho.postFrameCallback(cb)
             try { while (true) { kotlinx.coroutines.delay(1000); if (nav == null) onStatus(line()) } } finally { cho.removeFrameCallback(cb) }
         } }
-        LaunchedEffect(poiVersion.intValue) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st) } } }
+        LaunchedEffect(poiVersion.intValue, placeK) { view.getMapAsync { map -> map.getStyle { st -> applyPoi(st, placeK) } } }
         LaunchedEffect(paths, trafficGreen, hills, trafficHeavy) {
             view.getMapAsync { map -> map.getStyle { st -> applyLayerOpts(st, LayerOpts(paths, trafficGreen, hills, trafficHeavy), dark || dusk) } }
         }

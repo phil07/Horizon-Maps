@@ -90,6 +90,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **More satellite photos:** the German state surveying offices, and Esri or MapTiler with your own key. The surveying offices' and the free Sentinel-2 photos can be kept on the device for the way ahead
 - **Directions in another language than the app,** and icons in place of words on the trip card
 - **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
+- **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately
+- **A 3D arrow or car that keeps its size** when Map sharpness is turned down
 - **Rain that leaves the route line whole:** the drops on the map don't break up the line and the turn arrow
 
 ### 🔑 Keys
@@ -181,6 +183,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Mehr Satellitenbilder:** Luftbilder der deutschen Landesämter, mit eigenem Schlüssel auch Esri oder MapTiler. Die Bilder der Landesämter und die freien Sentinel-2-Bilder lassen sich für die Strecke vorab speichern
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
 - **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
+- **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt
+- **3D-Pfeil und 3D-Auto behalten ihre Größe,** auch wenn die Kartenschärfe heruntergestellt ist
 - **Regen, der die Routenlinie heil lässt:** Die Tropfen auf der Karte zerreißen Linie und Abbiegepfeil nicht
 
 ### 🔑 Schlüssel

@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapPlacesTest {
+    /** Settings › Place icon size: at 100% as the map's style has it, and the name always clear of the circle. */
+    @Test fun aBiggerPlaceIconKeepsItsNameBelowIt() {
+        assertEquals(12f, MapExtras.poiText(1f), 0.01f); assertEquals(0.95f, MapExtras.poiTextDown(1f), 0.01f)
+        for (k in listOf(0.5f, 1f, 1.7f, 2.5f)) assertTrue("$k", MapExtras.poiTextDown(k) * MapExtras.poiText(k) > 10f * k)
+        assertTrue(MapExtras.poiText(2.5f) < 20f && MapExtras.poiText(0.5f) >= 10f)
+    }
     @Test fun onARouteOnlyTheUsefulPlacesShow() {
         val all = MapExtras.poiFilter(null, false, true, true, false).toString(); val few = MapExtras.poiFilter(null, false, true, true, true).toString()
         assertTrue("fast_food" in few && "charging_station" in few && "\"bus\"" !in few)

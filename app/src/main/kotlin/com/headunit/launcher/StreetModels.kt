@@ -519,7 +519,7 @@ internal class StreetModels(private val ctx: android.content.Context) {
      */
     /** How far from the camera the middle of the map is (set by the 3D layer with each frame; 0: not known). */
     var midW = 0f
-    /** The map's short side, in the pixels it is drawn with (set with [midW]). */
+    /** The map's short side, in the screen's pixels (set with [midW]). */
     var shortPx = 0.0
 
     /** How tall the map is, in pixels (set by the 3D layer). */
