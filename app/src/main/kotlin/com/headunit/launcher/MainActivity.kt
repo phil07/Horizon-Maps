@@ -359,6 +359,18 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // a .gpx file from a messenger, the file manager or an e-mail: kept with your tracks and shown on the map
+        GpxOpen.fileIn(i)?.let { file ->
+            lifecycleScope.launch {
+                val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { GpxOpen.take(applicationContext, file) } catch (e: Throwable) { GpxStore.Added(null, "That isn't a GPX file") } }
+                val id = got.id
+                if (id == null) { engine.toast(L.t(got.why ?: "Couldn't open that file"), 4000); return@launch }
+                // (on the way somewhere the map stays with the car: the track is there for later)
+                if (engine.route != null && !engine.previewing) engine.toast(Lang.t("Strecke gespeichert. Du findest sie unter Einstellungen › Orte und Fahrten", "Track saved. It's in Settings › Places & trips"), 5000)
+                else { if (engine.previewing) engine.endRoute(); engine.showTrack(id) }
+            }
+            return
+        }
         val text = ExternalLinks.textOf(i) ?: return
         // a destination from a voice assistant (Gemini, Google Assistant): its route choice waits for a tap
         val fromAssistant = i?.action == "android.intent.action.NAVIGATE" || i?.dataString?.startsWith("google.navigation:") == true

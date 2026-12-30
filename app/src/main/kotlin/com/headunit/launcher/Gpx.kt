@@ -103,10 +103,16 @@ object GpxStore {
     }
 
     /** Imports the picked file. Null when it worked, or why it didn't. (Call off the main thread.) */
-    fun import(c: Context, uri: Uri): String? {
-        val (name, raw, marks) = try { c.contentResolver.openInputStream(uri)?.use { parse(it) } ?: return L.t("Couldn't open that file") }
-            catch (e: Exception) { return L.t("That isn't a GPX file") }
-        if (raw.size < 2) return L.t("That file has no track in it")
+    fun import(c: Context, uri: Uri): String? = add(c, uri).why
+
+    /** An import: the track's [id], or [why] there is none. */
+    class Added(val id: String?, val why: String?)
+
+    /** Imports the file [uri]. [once]: a track of the same name and length that's already here is given instead of a second one. (Call off the main thread.) */
+    fun add(c: Context, uri: Uri, once: Boolean = false): Added {
+        val (name, raw, marks) = try { c.contentResolver.openInputStream(uri)?.use { parse(it) } ?: return Added(null, L.t("Couldn't open that file")) }
+            catch (e: Exception) { return Added(null, L.t("That isn't a GPX file")) }
+        if (raw.size < 2) return Added(null, L.t("That file has no track in it"))
         // merge points closer than 15 m, then cap the count
         val thin = ArrayList<LL>()
         for (p in raw) { val last = thin.lastOrNull(); if (last == null || Geo.dist(last, p) >= 15.0) thin += p }
@@ -120,6 +126,7 @@ object GpxStore {
             }
         } catch (e: Exception) { null }
         val title = name.ifBlank { fileName?.substringBeforeLast('.') ?: "" }.ifBlank { "Track" }.take(60)
+        if (once) (readAll(c).firstOrNull { it.name == title && Math.abs(it.len - len) < 1.0 })?.let { return Added(it.id, null) }
         val id = System.currentTimeMillis().toString()
         val arr = JSONArray()
         for (p in pts) { arr.put(Math.round(p.lat * 1e6) / 1e6); arr.put(Math.round(p.lon * 1e6) / 1e6) }
@@ -130,8 +137,8 @@ object GpxStore {
             File(dir(c), "$id.json").writeText(o.toString())
             val t = GpxTrack(id, title, len, System.currentTimeMillis(), emptyList(), "", pts.first(), stops)
             android.os.Handler(android.os.Looper.getMainLooper()).post { tracks = listOf(t) + tracks.filter { it.id != id } }
-            null
-        } catch (e: Exception) { "Couldn't save the track" }
+            Added(id, null)
+        } catch (e: Exception) { Added(null, "Couldn't save the track") }
     }
 
     /**

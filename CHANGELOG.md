@@ -1,28 +1,8 @@
 ## Unreleased
 
 ### New
-- Genaue Stelle merken: Ist eine gespeicherte Adresse nur ungefähr bekannt, bietet die Ankunftskarte an, die Stelle zu speichern, an der du angehalten hast.
-  EN: Save the exact spot: when a saved address is only known roughly, the arrival card offers to save the place where you stopped.
-- Suche mit Hausnummer und britischer Postleitzahl, etwa „12 SO17 1BJ“.
-  EN: Search with a house number and a UK postcode, such as "12 SO17 1BJ".
-
-### Improved
-- Lange Offline-Fahrten: Auch über 150 km gibt es jetzt andere Routen zur Auswahl.
-  EN: Long offline trips: there are now other routes to choose from over 150 km too.
-- Suche ohne Schlüssel: Straßen, die ein paar Kilometer entfernt sind, werden gefunden, und nahe stehen vor weit entfernten.
-  EN: Search without a key: roads a few kilometres away are found, and close ones come before those far away.
-- Fahrtkarte: Statt „Kein Live-Verkehr“ steht dort „Kein Empfang“, und nur, wenn wirklich keine Verbindung da ist.
-  EN: Trip card: it now says "No signal" instead of "No live traffic", and only when there really is no connection.
-
-### Fixed
-- Abschnittskontrollen fehlten manchmal. Sie kommen jetzt aus einer eigenen Liste für die ganze Welt und sind auch ohne Empfang da.
-  EN: Average speed checks were sometimes missing. They now come from the app's own list for the whole world, also without signal.
-- Offline-Routen über eine Grenze nehmen jetzt die Hauptstraße statt eines Bergwegs.
-  EN: Offline routes over a border now take the main road instead of a mountain track.
-- Ein seltener Absturz beim Start ist behoben.
-  EN: Fixed a rare crash on start.
-- Ankunftskarte: Strecke, Fahrzeit und Schnitt stehen jetzt auf Deutsch da.
-  EN: Arrival card: distance, time and average are now in German in the German app.
+- GPX-Dateien direkt öffnen: Tippe in WhatsApp, einer E-Mail oder im Dateimanager auf die Datei und wähle Horizon Nav, oder teile sie mit der App. Die Strecke wird gespeichert und auf der Karte gezeigt.
+  EN: Open GPX files directly: tap the file in WhatsApp, an e-mail or the file manager and choose Horizon Nav, or share it with the app. The track is saved and shown on the map.
 
 ## 1.0.246 — 2026-10-28
 

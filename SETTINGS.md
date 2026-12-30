@@ -313,7 +313,7 @@ The things most people look for first.
 
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
-- **GPX tracks**: tracks you've imported, to drive or show. Named waypoints in the file show as numbered stops, with how far along each is.
+- **GPX tracks**: tracks you've imported, to drive or show. You can also open or share a .gpx file with the app straight from a messenger, an e-mail or the file manager. Named waypoints in the file show as numbered stops, with how far along each is.
 
 **Send places from your phone**
 - Pair the head unit (**On the head unit** makes a code) with your phone (**On your phone**, type the code). Then *Send to car* on the phone's route screen sends a place to the car.
