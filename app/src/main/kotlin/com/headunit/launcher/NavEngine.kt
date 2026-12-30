@@ -4892,7 +4892,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         map.stopFly()
         faster = null; resume = null; prefs.put(PreferenceKeys.RESUME, "{}")
         incMatches = emptyList(); holdUps = emptyList(); incidentAhead = null; incAt = 0L; incAlerted.clear()
-        routeCams = emptyList(); camsRoute = null; camsAt = 0L; camsCount = -1; hazardSig = 0; policeSig = 0; map.setHazards(emptyList())
+        routeCams = emptyList(); camsRoute = null; camsAt = 0L; camsCount = -1; hazardSig = 0; policeSig = 0
+        // (what is round about stays on the map: it used to go with the route, until it was next looked up)
+        map.setHazards(emptyList()); try { pushHazards(0.0) } catch (e: Exception) { }
         clearRouteLimitIfNeeded(); routeFracBase = 0f
         via = emptyList(); charge.reset(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
@@ -9612,7 +9614,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var slotMinsKey = ""
     private var slotMinsJob: Job? = null
     fun refreshSlotTimes() {
-        if (route != null || previewing || !hasOnline) return
+        if (route != null || previewing || (!hasOnline && !DeviceClass.strong())) return
         val here = fix?.pos ?: return
         val home = places.slot("home"); val work = places.slot("work")
         val key = "${home?.pos?.lat},${home?.pos?.lon}|${work?.pos?.lat},${work?.pos?.lon}"
@@ -9631,11 +9633,23 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                         try { if (online()) netRoutes(here, p.pos, false, 0L, emptyList(), -1.0, true).firstOrNull() else null } catch (e: Exception) { null }
                     }
                 }
+                // (no key, no signal, or a country the route service doesn't have: worked out from the roads on the device)
+                val own = if (r == null && DeviceClass.strong() && route == null) withContext(Dispatchers.IO) { try { quickWay(here, p.pos) } catch (e: Throwable) { null } } else null
                 if (route != null) return@launch
-                slotMins[k] = r?.let { Math.round(it.time / 60.0).toInt() } ?: -1
-                slotDelay[k] = r?.let { Math.round(it.delay / 60.0).toInt().coerceAtLeast(0) } ?: 0
+                slotMins[k] = (r ?: own)?.let { Math.round(it.time / 60.0).toInt().coerceAtLeast(1) } ?: -1
+                // (its colour says how the roads are: none when that isn't known)
+                if (own != null) slotDelay.remove(k) else slotDelay[k] = r?.let { Math.round(it.delay / 60.0).toInt().coerceAtLeast(0) } ?: 0
             }
         }
+    }
+
+    /** The way there from roads already on the device: nothing is downloaded for it. Null when it isn't known, or is over 200 km. */
+    private fun quickWay(from: LL, to: LL): Route? {
+        if (Geo.dist(from, to) > 200_000.0) return null
+        val stops = listOf(from, to)
+        val r = (if (roadsFor(stops)) { if (RoadPieces.need(ctx, stops, net = false)?.missing?.isEmpty() != true) return null; OfflineRouter.pieceRoutes(ctx, from, to, emptyList(), -1.0) }
+            else if (OfflineRouter.installed(ctx)) OfflineRouter.routes(ctx, from, to) else return null).firstOrNull() ?: return null
+        return if (Geo.dist(r.pts.last(), to) > 1000.0) null else withUsualTimes(listOf(r), to).first()
     }
 
     /**

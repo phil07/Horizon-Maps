@@ -2886,8 +2886,10 @@ internal fun DepartureNudge(engine: NavEngine) {
         PlaceBadge(icon, tint, 34.dp, 20.dp, 0.18f)
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
             Text(L.t("Leave by {0} for {1}", at, L.t(if (k == "home") "Home" else "Work")), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text((if (mins != null && mins > 0) Geo.fmtDur(mins * 60.0) + " · " else "") + (if (d >= 1) L.t("+{0} min traffic", d) else L.t("No delays")),
-                color = delayTint(d, c.surface), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // (worked out on the device: how the roads are isn't known, so nothing is said about it)
+            val known = engine.slotDelay[k] != null
+            Text(listOfNotNull(if (mins != null && mins > 0) Geo.fmtDur(mins * 60.0) else null, if (!known) null else if (d >= 1) L.t("+{0} min traffic", d) else L.t("No delays")).joinToString(" · "),
+                color = if (known) delayTint(d, c.surface) else c.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Icon(Icons.Rounded.Navigation, null, tint = c.accent, modifier = Modifier.size(22.dp))
     }
