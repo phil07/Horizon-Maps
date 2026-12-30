@@ -1,18 +1,10 @@
 ## Unreleased
 
-### New
-- Blitzer-Dateien aus anderen Navis laden: TomTom (OV2), iGO (speedcam.txt), Garmin (CSV, ASC), GPX und KML, auch mehrere auf einmal oder als ZIP. Du findest es in den Einstellungen unter „Warnungen“. Die Dateien bleiben auf deinem Gerät.
-  EN: Load speed camera files from other navigators: TomTom (OV2), iGO (speedcam.txt), Garmin (CSV, ASC), GPX and KML, several at once or in a ZIP. It's in Settings under Alerts. The files stay on your device.
-- Blitzer aus diesen Dateien stehen auf der Karte und warnen mit Art und Tempolimit, wenn die Datei beides enthält. Wo Blitzerwarnungen verboten sind, bleiben sie aus.
-  EN: Cameras from these files are on the map and warn with their kind and limit where the file has them. They stay off where camera warnings are banned.
-
 ### Improved
-- Zuhause und Arbeit zeigen auch ohne TomTom-Schlüssel oder Empfang die Fahrzeit, wenn die Straßen dorthin auf dem Gerät sind. Auf schwächeren Geräten nur mit Schlüssel.
-  EN: Home and Work show the drive time without a TomTom key or signal too, when the roads there are on the device. On weaker devices only with a key.
-
-### Fixed
-- Symbole für Baustellen und Sperrungen in der Umgebung bleiben auf der Karte, wenn eine Route endet.
-  EN: Icons for roadworks and closures around you stay on the map when a route ends.
+- Ankunftszeit auf langen Fahrten: Routen, die auf dem Gerät geplant werden, rechnen den üblichen Verkehr jetzt über die ganze Fahrt ein, nicht nur für die Uhrzeit der Abfahrt.
+  EN: Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off.
+- App-Symbol: eine aufgeräumtere Karte hinter dem Pfeil, hell und dunkel.
+  EN: App icon: a tidier map behind the arrow, light and dark.
 
 ## 1.0.246 — 2026-10-28
 
