@@ -394,6 +394,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var avgRetryAt = 0L
     private var avgLastAt = 0L
     private var avgCacheFor: Route? = null
+    private var avgListTo = 0.0
     private var placed: Placed? = null
     private var placing = false
     private var placedSig = 0
@@ -898,6 +899,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (online()) withContext(Dispatchers.IO) { try { SpeedCams.fetch(ctx) } catch (e: Exception) { } }
                 if (SpeedCams.version != got) { camAt = 0L; camPos = null }
                 if (!SpeedCams.needsRefresh(ctx)) break
+                delay(600_000)
+            }
+        }
+        // and its average speed checks, the same way
+        scope.launch {
+            withContext(Dispatchers.IO) { AvgList.load(ctx) }
+            delay(7_000)
+            while (true) {
+                val had = AvgList.ready
+                if (online()) withContext(Dispatchers.IO) { try { AvgList.fetch(ctx) } catch (e: Exception) { } }
+                if (AvgList.ready && !had) avgCacheFor = null
+                if (!AvgList.needsRefresh(ctx)) break
                 delay(600_000)
             }
         }
@@ -2661,6 +2674,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         } catch (e: Exception) { true }
     }
 
+    private val signal = SignalGone()
+    /** No connection for a while now (a moment without one, going from Wi-Fi to mobile data, isn't worth saying). Looked at every 5 seconds. */
+    private fun signalGone() = signal.now(android.os.SystemClock.elapsedRealtime()) { online() }
+
     /** True on Wi-Fi or another network that isn't metered (safe for the big offline download). */
     fun onWifi(): Boolean = try {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -2916,10 +2933,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val withFiles = OfflineSearchDb.areasWithFiles(ctx)
             val act = OfflineRouter.activeId(ctx)
             val oldLists = OfflineRouter.installedIds(ctx).filter { it !in withFiles }
-            val whole = if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, q, near, alive)
+            // ("12 SO17 1BJ": the postcode is looked up, and the house in it where the files have it)
+            val hp = OfflinePostcodes.houseAndPostcode(q); val sq = plainPostcode(q)
+            val whole = if (withFiles.isEmpty()) emptyList() else OfflineSearchDb.search(ctx, sq, near, alive)
             // with no key, the small search files fetched as they're needed too, when the downloaded areas had little
-            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, q, near!!, countryCode(), nearIsDownloaded(near), alive) else emptyList()
-            val files = (whole + small.filter { s -> whole.none { it.name.equals(s.name, true) && Geo.dist(it.pos, s.pos) < 150 } }).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
+            val small = if (whole.size < 8 && piecesFor(near)) SearchPieces.search(ctx, sq, near!!, countryCode(), nearIsDownloaded(near), hp?.let { it.first.lowercase() to sq }, alive) else emptyList()
+            // (those round you first: a road of that name in a downloaded area far away used to come before yours)
+            val round = small.filter { s -> whole.none { it.name.equals(s.name, true) && Geo.dist(it.pos, s.pos) < 150 } }
+            val files = houseFirst(hp?.first, if (near != null && nearIsDownloaded(near)) whole + round else round + whole).filter { t -> own.none { Geo.dist(it.pos, t.pos) < 150 } }
             // (a postcode the area in use hasn't got may be in another downloaded area: a London postcode with Hampshire in use)
             val addr0 = (if (act != null && act in withFiles) emptyList() else OfflineRouter.searchAddresses(ctx, q, near, alive)).let { a ->
                 if (a.isNotEmpty() || OfflinePostcodes.parse(q) == null && OfflinePostcodes.houseAndPostcode(q) == null && !OfflinePostcodes.looksLikeAny(q)) a else {
@@ -3051,8 +3072,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (near == null || q.trim().length < 3 || !piecesFor(near)) return first
         if (first.isNotEmpty()) show(first)
         val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
-        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
-        return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
+        val get = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, plainPostcode(q), near, countryCode(), nearIsDownloaded(near)) { job?.isActive != false } }
+        val l = if (kotlinx.coroutines.withTimeoutOrNull(5000L) { get.await() } == true) offlineMatches(q, near) else first
+        // nothing of that name round here: the squares a bit further out are fetched too (a road 5 km away used to be missed)
+        if (q.trim().length < 5 || nearIsDownloaded(near) || NearSearch.hasNear(plainPostcode(q), near, l)) return l
+        if (l.isNotEmpty()) show(l)
+        val more = scope.async(Dispatchers.IO) { SearchPieces.fetchFor(ctx, q, near, countryCode(), false, wide = true) { job?.isActive != false } }
+        return if (kotlinx.coroutines.withTimeoutOrNull(5000L) { more.await() } == true) offlineMatches(q, near) else l
+    }
+
+    /** The lists on the device are enough: with only far-away roads of that name, the online search is asked too. (One word is mostly a town.) */
+    private fun nearEnough(q: String, near: LL?, local: List<Place>) = SearchQuery.words(q).size < 2 || NearSearch.hasNear(plainPostcode(q), near, local)
+
+    /** The postcode of "12 SO17 1BJ", or [q] as it is. */
+    private fun plainPostcode(q: String): String = OfflinePostcodes.houseAndPostcode(q)?.let { OfflinePostcodes.display(it.second) } ?: q
+
+    /** A house number typed with a postcode: the house itself first, then the postcode, which says that it's the middle. ([num] null: nothing changes.) */
+    private fun houseFirst(num: String?, l: List<Place>): List<Place> {
+        if (num == null) return l
+        val (house, rest) = l.partition { SearchQuery.words(it.name).firstOrNull().equals(num, true) }
+        return house + rest.map { p -> if (OfflinePostcodes.parse(p.name)?.kind == OfflinePostcodes.Kind.FULL) p.copy(sub = L.t("Postcode") + " · " + L.t("middle of the postcode (about 15 homes)")) else p }
     }
 
     /** The words the list of places on the map was asked for with ("gym near me"), while it's open: they stay in the search box. */
@@ -3140,8 +3179,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         null
     }
 
+    /** What search was last pressed for, and when: the as-you-type search of the same words, which waits for a pause, doesn't then take its place. */
+    private var pressedFor = ""
+    private var pressedAt = 0L
+
     fun search(text: String, typed: Boolean = false) {
         val q = PlaceWords.withoutNear(text) ?: text
+        if (!typed) { pressedFor = text; pressedAt = android.os.SystemClock.elapsedRealtime() }
+        else if (text == pressedFor && android.os.SystemClock.elapsedRealtime() - pressedAt < 5_000L && (searchJob?.isActive == true || results.isNotEmpty())) return
         val gen = ++searchGen
         // (stopped before anything else: with the box just cleared, a search still running put its results back up)
         searchJob?.cancel()
@@ -3167,11 +3212,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val shops = shopsJob(q, near, typed)
             if (osmOnly) {
                 val local = matchesFetching(q, near) { show(rankResults(q, near, emptyList(), it)) }
-                if (local.size >= (if (typed) 3 else 5)) { show(withShops(shops, q, near, postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local))) { show(it) }); return@launch }
+                if (local.size >= (if (typed) 3 else 5) && (typed || nearEnough(q, near, local))) { show(withShops(shops, q, near, postcodeFirst(postcodeJob(q), rankResults(q, near, emptyList(), local), q)) { show(it) }); return@launch }
                 if (local.isNotEmpty()) show(rankResults(q, near, emptyList(), local))
                 val pcJob = postcodeJob(q)
                 val net = widenSearch(try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near, typed, gen) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }, q, near, typed, gen)
-                val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))) { show(it) }
+                val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local), q)) { show(it) }
                 show(merged)
                 prefetchStreets(merged)
                 if (merged.isEmpty() && !typed && nobody(peopleJob) { people }) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
@@ -3192,7 +3237,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (first.isNotEmpty()) show(first)
                 local = localJob.await()
             }
-            val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local))) { show(it) }
+            val merged = withShops(shops, q, near, postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), local), q)) { show(it) }
             show(merged)
             prefetchStreets(merged)
             if (merged.isEmpty() && nobody(peopleJob) { people }) toast(if (net == null) L.t("Search failed: weak or no signal") else L.t("No matches. Try adding a town or postcode."), 3500)
@@ -3217,7 +3262,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** A search that looks like a UK postcode also looks the postcode itself up (at the same time as the other searches). */
-    private fun kotlinx.coroutines.CoroutineScope.postcodeJob(q: String): kotlinx.coroutines.Deferred<List<Place>>? {
+    private fun kotlinx.coroutines.CoroutineScope.postcodeJob(typed: String): kotlinx.coroutines.Deferred<List<Place>>? {
+        val q = plainPostcode(typed)
         val cc = countryCode()
         if (!(cc.isBlank() || cc.equals("gb", true)) || !UkPostcodes.looksLikeOne(q)) return null
         return async<List<Place>>(Dispatchers.IO) {
@@ -3226,7 +3272,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** The postcode results at the top (waiting at most 4 s for them), with the same postcode not listed twice. */
-    private suspend fun postcodeFirst(job: kotlinx.coroutines.Deferred<List<Place>>?, rest: List<Place>): List<Place> {
+    private suspend fun postcodeFirst(job: kotlinx.coroutines.Deferred<List<Place>>?, rest: List<Place>, q: String): List<Place> {
         val pcs = job?.let { kotlinx.coroutines.withTimeoutOrNull(4000L) { it.await() } }.orEmpty()
         if (pcs.isEmpty()) return rest
         fun key(s: String) = s.replace(" ", "").uppercase()
@@ -3235,7 +3281,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // a district on its own ("M25", "B1") is also how roads are named: it goes third, so a search for the M25 still
         // shows the motorway first
         if (pcs.all { !it.name.trim().contains(' ') } && others.size >= 2) return others.take(2) + pcs + others.drop(2)
-        return pcs + others
+        return houseFirst(OfflinePostcodes.houseAndPostcode(q)?.first, pcs + others)
     }
 
     /** The place a plus code in [q] stands for ([PlusCode]); a short one near the town written with it, or near here without one. */
@@ -3261,7 +3307,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (free search: the downloaded lists first, as in the main search)
         if (osmOnly) {
             val local = matchesFetching(q, near)
-            if (local.size >= 5) return rankResults(q, near, emptyList(), local)
+            if (local.size >= 5 && nearEnough(q, near, local)) return rankResults(q, near, emptyList(), local)
             val net = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             return rankResults(q, near, net ?: emptyList(), local)
         }
@@ -3270,7 +3316,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val localJob = async { offlineMatches(q, near) }
             val pcJob = postcodeJob(q)
             val net = try { withContext(Dispatchers.IO) { netGeocode(countryCode(), q, near) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
-            postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), localJob.await()))
+            postcodeFirst(pcJob, rankResults(q, near, net ?: emptyList(), localJob.await()), q)
         }
     }
 
@@ -3928,6 +3974,32 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     class FinishedDrive(val toName: String, val pts: List<LL>, val minute: Int, val suggested: String)
     var finishedDrive by mutableStateOf<FinishedDrive?>(null)
         private set
+
+    /** Arrived at a saved address that is only known roughly ([RoughAddress]): the arrival card offers to keep the spot you stopped at instead. */
+    class ExactSpot(val name: String, val kept: Place, val at: LL)
+    var exactSpot by mutableStateOf<ExactSpot?>(null)
+        private set
+    /** The exact spot was saved, for the arrival card to say so. */
+    var exactSaved by mutableStateOf(false)
+        private set
+    private fun spotFor(d: Place?): ExactSpot? {
+        exactSaved = false
+        val f = fix ?: return null
+        // (really there, by the GPS: not a demo drive, and not parked streets away)
+        if (d == null || simMode != 0 || startFrom != null || Geo.dist(f.pos, d.pos) > 150.0) return null
+        // (it may have been set off to under the name Home or one of your own)
+        val own = if (RoughAddress.of(d) != null) d else places.savedAll().firstOrNull { (p, name) -> p.pos == d.pos && RoughAddress.of(p) != null && (p.name == d.name || p.name == d.sub || name == d.name) }?.first ?: return null
+        return ExactSpot(places.roughName(own) ?: return null, own, f.pos)
+    }
+    /** "Save this exact spot?" on the arrival card: where you have stopped, from the GPS. */
+    fun saveExactSpot() {
+        val s = exactSpot ?: return
+        if (exactSaved) return
+        // (parked a few metres further on since the card came up)
+        val at = fix?.takeIf { it.speed < 1.5 && Geo.dist(it.pos, s.at) < 100.0 }?.pos ?: s.at
+        places.setExact(s.kept, at)
+        exactSaved = true
+    }
 
     private fun noteDriven(p: LL) {
         if (navStartMs <= 0L || previewing || route == null || simMode != 0) return
@@ -9154,7 +9226,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val mine = pace.secs(secs, delayMin * 60.0)
             val arrive = Clock.hm(nowMs + ((mine + charging) * 1000).toLong())
             if (isEv) evPlanStart(r)
-            eta = EtaInfo(arrive, rem, mine + charging, delayMin, r.noLive && delayMin < 1)
+            val noLive = r.noLive && delayMin < 1
+            eta = EtaInfo(arrive, rem, mine + charging, delayMin, noLive, noLive && signalGone())
             // each stop's share of the time left (the same sums, up to where the stop is on the route). While a changed route is
             // being worked out the last ones stay
             if (via.isEmpty()) { if (stopEtas.isNotEmpty()) stopEtas = emptyList() }
@@ -9371,6 +9444,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // how long it really took, for next time (real drives only)
                 if (simMode == 0 && (isCar || !RouteSync.carConnected())) pace.arrived(tripFrom, dest?.pos, navStartMs, secsT)
                 arrival = a
+                exactSpot = try { spotFor(dest) } catch (e: Exception) { softFail(e); null }
                 navStartMs = 0L
                 tripShare.stop(quiet = true)
                 try { evReview.done(arrived = simMode == 0); ev.evTripDone() } catch (e: Exception) { softFail(e) }
@@ -9839,7 +9913,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     /** Closes the arrival card and goes back to following the car. */
     fun dismissArrival() {
-        arrival = null; arrivalParking = null; finishedDrive = null; walkOn = null
+        arrival = null; arrivalParking = null; finishedDrive = null; walkOn = null; exactSpot = null
         if (route == null) {
             // The arrival camera deliberately leaves the locator at the destination view. The route glide can
             // still hold its last route-projected point when the route ends, so rebuild every position anchor
@@ -10400,14 +10474,16 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // a lookup of the next 30 km of their own, tried again after 20 seconds if the server is busy
         if (prefs.b(PreferenceKeys.AVGZONES, true)) {
             if (avgCacheFor !== r) {
-                avgCacheFor = r
+                avgCacheFor = r; avgListTo = progress + 200_000.0
                 val whole = RouteExtras.line(r, progress, progress + 400_000.0, 2000.0, 220)
                 scope.launch {
-                    val kept = withContext(Dispatchers.IO) { AvgCache.load(ctx); AvgCache.near(whole) }
+                    val kept = withContext(Dispatchers.IO) { AvgList.load(ctx); AvgList.near(whole) ?: run { AvgCache.load(ctx); AvgCache.near(whole) } }
                     if (kept.isNotEmpty()) rawAvg = (rawAvg + kept).distinctBy { it.id }.takeLast(120)
                 }
             }
-            if (!avgBusy && (progress + 8000.0 > avgWinEnd || (avgWinRoute !== r && now - avgLastAt > 45_000L)) && now > avgRetryAt && online()) {
+            // (the whole world's list has them all: nothing to ask for. It only covers the next 400 km, so it's looked at again on the way)
+            if (AvgList.ready && progress > avgListTo) { avgListTo = progress + 200_000.0; avgCacheFor = null }
+            if (!AvgList.ready && !avgBusy && (progress + 8000.0 > avgWinEnd || (avgWinRoute !== r && now - avgLastAt > 45_000L)) && now > avgRetryAt && online()) {
                 avgBusy = true; avgLastAt = now
                 val to = progress + 30_000.0
                 val line = RouteExtras.line(r, progress - 300.0, to, 250.0, 90)

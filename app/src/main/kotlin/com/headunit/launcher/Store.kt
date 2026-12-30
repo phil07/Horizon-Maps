@@ -197,6 +197,19 @@ class PlaceStore(private val prefs: Prefs) {
     }
 
     fun recents(): List<Place> = readList("places_recent")
+    /** Every saved place with the name it goes by: Home, Work, Your places, favourites. */
+    fun savedAll(): List<Pair<Place, String>> = listOfNotNull(slot("home")?.let { it to L.t("Home") }, slot("work")?.let { it to L.t("Work") }) +
+        customs().map { it.place to it.label } + favourites().map { it to it.name }
+    private fun keptAs(p: Place, k: Place) = p.pos == k.pos && RoughAddress.of(p).let { it != null && it.substringBefore(',').equals(RoughAddress.of(k)?.substringBefore(','), true) }
+    /** What the address [k] is saved as while it is only known roughly ([RoughAddress]); null when it isn't saved, or is exact. */
+    fun roughName(k: Place): String? = if (RoughAddress.of(k) == null) null else savedAll().firstOrNull { keptAs(it.first, k) }?.second
+    /** Puts the saved address [k] at [at], the spot you stopped at, everywhere it is saved. */
+    fun setExact(k: Place, at: LL) {
+        fun fixed(p: Place) = if (keptAs(p, k)) RoughAddress.exact(p, at) else p
+        for (s in listOf("home", "work")) slot(s)?.let { p -> if (keptAs(p, k)) setSlot(s, fixed(p)) }
+        writeCustoms(customs().map { LabeledPlace(it.label, fixed(it.place), it.group, it.pinned) })
+        for (l in listOf("places_fav", "places_recent", "places_seen")) writeList(l, readList(l).map { fixed(it) })
+    }
     /** Takes one place off the recent list (it's still remembered for searching without signal). */
     fun removeRecent(p: Place) = writeList("places_recent", recents().filterNot { same(it, p) })
     fun clearSlot(name: String) = prefs.put("place_$name", "")

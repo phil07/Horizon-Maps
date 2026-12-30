@@ -1857,7 +1857,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                 val evStat = evPct != null && engine.evLevelKnown && engine.prefs.b(PreferenceKeys.EV_PCT_CARD, true)
                 val evCol = if (evPct == null) c.text else if (evPct < 10) Bad else if (evPct < 20) Warn else Good
                 val stats: @Composable () -> Unit = {
-                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = slim, readable = slim, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
+                    ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min traffic", e.delayMin) else if (e.noSignal) noSignalWords() else L.t("time left"), dc, compact = slim, readable = slim, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noSignal)
                     ImmStat(e.arrive, L.t("arrival"), c.text, compact = slim, readable = slim, icon = TripIcon.ARRIVE)
                     ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = slim, readable = slim, icon = TripIcon.DIST)
                     if (evStat) ImmStat("$evPct%", L.t("battery at arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = slim, readable = slim, icon = TripIcon.BATTERY, note = engine.evHasLearned)
@@ -1906,7 +1906,7 @@ private fun TripArea(engine: NavEngine, shareEta: () -> Unit, narrow: Boolean = 
                     val figures: @Composable (Modifier) -> Unit = { m ->
                         // (grouped together on the left: spread across the card they looked stretched out)
                         Row(m, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
+                            ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else if (e.noSignal) noSignalWords() else L.t("time left"), dc, compact = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noSignal)
                             ImmStat(e.arrive, L.t("arrival"), c.text, compact = true, icon = TripIcon.ARRIVE)
                             ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, icon = TripIcon.DIST)
                             if (evStat) ImmStat("$evPct%", L.t("on arrival") + (if (engine.evHasLearned) " · " + L.t("learned") else ""), evCol, compact = true, icon = TripIcon.BATTERY, note = engine.evHasLearned)
@@ -2675,7 +2675,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             // (the figures take what room is left and are clipped if the screen is too narrow or its text too large, so the buttons
             // after them are never pushed off the edge: End went missing that way on a wide, large-text screen, GitHub #341)
             Row(Modifier.weight(1f).clipToBounds(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else L.t(if (e.noLive) "No live traffic" else "time left"), dc, compact = true, readable = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noLive)
+                ImmStat(Geo.fmtDur(e.secs), if (e.delayMin >= 1) L.t("+{0} min", e.delayMin) else if (e.noSignal) noSignalWords() else L.t("time left"), dc, compact = true, readable = true, icon = TripIcon.LEFT, note = e.delayMin >= 1 || e.noSignal)
                 ImmStat(e.arrive, L.t("arrival"), c.text, readable = true, icon = TripIcon.ARRIVE)
                 ImmStat(Geo.fmtDist(e.dist, engine.imperial), L.t("to go"), c.text, compact = true, readable = true, icon = TripIcon.DIST)
             }

@@ -918,7 +918,7 @@ class Prefs(ctx: Context) {
         fun forBackup(all: Map<String, String>): Map<String, String> = all.filterKeys { it !in NOT_BACKED_UP && it !in SECRET_KEYS }
     }
 
-    private fun state(k: String): MutableState<String?> = synchronized(LOCK) { states.getOrPut(k) { mutableStateOf(raw[k]) } }
+    private fun state(k: String): MutableState<String?> = synchronized(LOCK) { states.getOrPut(k) { readableState(raw[k]) } }
 
     fun s(k: String, d: String) = state(k).value ?: OWN_DEFAULTS[k] ?: d
     fun b(k: String, d: Boolean) = state(k).value?.toBooleanStrictOrNull() ?: OWN_DEFAULTS[k]?.toBooleanStrictOrNull() ?: d
@@ -1092,4 +1092,14 @@ fun Prefs.mapWeather(code: Int?): Int? {
         else -> false
     }
     return if (off) 3 else c
+}
+
+/**
+ * A state that can be read from anywhere at once. A setting's state is made when the setting is first read, and that can be on another thread while a
+ * screen is being put together: made plainly, the screen, which works on a picture of all states from a moment before, can't read it and the app
+ * closes ("Reading a state that was created after the snapshot was taken", the original's #825). Made inside a snapshot, it also counts as having been there all along.
+ */
+internal fun <T> readableState(v: T): MutableState<T> {
+    val s = androidx.compose.runtime.snapshots.Snapshot.takeSnapshot()
+    return try { s.enter { mutableStateOf(v) } } finally { s.dispose() }
 }
