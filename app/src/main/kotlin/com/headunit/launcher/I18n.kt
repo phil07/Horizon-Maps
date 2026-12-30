@@ -903,6 +903,8 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nLiveChargers.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRoads.rows(code))
         for (code in m.keys) addOwn(m, code, I18nLeftOver.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nReportTap.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nSeason.rows(code))
         for (code in m.keys) addOwn(m, code, I18nBumps.rows(code))
         for (code in m.keys) addOwn(m, code, I18nFixMap.rows(code))

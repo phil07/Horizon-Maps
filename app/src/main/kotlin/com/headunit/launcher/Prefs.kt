@@ -373,6 +373,8 @@ internal object PreferenceKeys {
     const val CAR_COOL = "car_cool"
     /** Seconds without a touch before the search bar and places fold away on Android Auto ("0" = never; ZarulOfficial #315). */
     const val CAR_MAPUI_HIDE = "car_mapui_hide"
+    /** Android Auto: with no route, the search folds to its round button while you drive (mronion212, #843). */
+    const val CAR_SEARCH_FOLD = "car_search_fold"
     /** Android Auto: the sound button (Sound on / Alerts only / Muted) on the map when not navigating. */
     const val CAR_SOUND_BTN = "car_soundbtn"
     /** Android Auto: Report stays up while the other buttons fade (on by default, GitHub #768). */
@@ -596,6 +598,8 @@ internal object PreferenceKeys {
     const val LINK_LAST = "linklast"
     const val RAILFORD = "railford"
     const val REPORTS = "reports"
+    /** Official reports hidden, and other drivers' ones said to be gone, on this device (see HiddenReports). */
+    const val HIDDEN_REPORTS = "hiddenreports"
     /** Shared road reports (SharedReportSync): show other drivers' reports ("true"/"false"; unset: on, except in Lite mode), share
      *  your own ("yes"/"no"; unset: not asked yet), the types you've switched off, the random ID sent to the server, and the
      *  server's country rules as last received. */

@@ -4463,20 +4463,19 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile private var alprs: List<Pair<LL, String>> = emptyList()
     /** A number-plate camera on the map was tapped: what it is. */
     var onAlprTap: ((String) -> Unit)? = null
-    /** One of your own reports (accident, police…) tapped on the map, with where it is. */
-    var onReportTap: ((LL) -> Unit)? = null
+    /** A report (accident, police…) tapped on the map, with where it is. False: there is no card for it, so the tap is for whatever else is there. */
+    var onReportTap: ((LL) -> Boolean)? = null
 
-    /** Your report badge nearest a tap, within about 28 dp of it. */
+    /** The report nearest a tap, of any kind and with or without its small badge: they stand on their tip, so it is their middle that is looked at. */
     private fun reportBadgeAt(sp: android.graphics.PointF): LL? {
-        val list = hazards.filter { it.second in 3..7 }
-        if (list.isEmpty()) return null
-        val reach = 28f * mapView.resources.displayMetrics.density
-        var best: LL? = null
-        var bd = reach * reach
+        val list = hazards.filter { it.second % 16 in 1..8 }
+        // (they aren't drawn from further out than this)
+        if (list.isEmpty() || !(zoomNow() >= 12.0)) return null
+        val dp = mapView.resources.displayMetrics.density
+        var best: LL? = null; var bd = 28f * dp * 28f * dp
         for ((p, _) in list) {
             val px = try { pxFor(Point.fromLngLat(p.lon, p.lat)) } catch (e: Throwable) { continue }
-            val dx = px.x.toFloat() - sp.x
-            val dy = px.y.toFloat() - sp.y
+            val dx = px.x.toFloat() - sp.x; val dy = px.y.toFloat() - 18f * dp - sp.y
             val d = dx * dx + dy * dy
             if (d < bd) { bd = d; best = p }
         }
@@ -5367,6 +5366,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile var previewSide = 0.0
     /** The same panel on the right instead (the Horizon theme with the cards on the right). */
     @Volatile var previewRight = false
+    /** An upright phone: the parts of the map's height the route choice covers at the top and at the bottom (0: the usual one panel along the bottom). */
+    @Volatile var previewTop = 0.0
+    @Volatile var previewBottom = 0.0
 
     // ---- flowing light along the route ----
     private var flowOn = false
@@ -7418,8 +7420,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (onFavTap != null) favAt(sp)?.let { i -> onFavTap?.invoke(i); return true }
         // one of your own cameras or speed-check zones: its card
         if (onMineTap != null && mine.isNotEmpty()) mineAt(sp)?.let { i -> onMineTap?.invoke(i); return true }
-        // one of your own reports: offer to remove it
-        if (onReportTap != null) reportBadgeAt(sp)?.let { p -> onReportTap?.invoke(p); return true }
+        // a report: yours, another driver's or an official traffic service's
+        if (onReportTap != null) reportBadgeAt(sp)?.let { p -> if (onReportTap?.invoke(p) == true) return true }
         if (onChargerTap != null) chargerAt(sp)?.let { onChargerTap?.invoke(it); return true }
         if (onGarageTap != null) garageAt(sp)?.let { onGarageTap?.invoke(it); return true }
         if (liveLines.isEmpty()) return false
@@ -7839,6 +7841,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** [panel]: the bottom of the screen is covered by the route preview panel (false: only the turn card and trip card are in the way). */
     fun fit(points: List<LL>, panel: Boolean = true) =
         if (panel && previewSide > 0.0) (if (previewRight) fitFrac(points, 0.10, 0.12, previewSide + 0.05, 0.12) else fitFrac(points, previewSide + 0.05, 0.12, 0.10, 0.12))
+        else if (panel && previewBottom > 0.0) fitFrac(points, 0.09, (previewTop + 0.05).coerceAtMost(0.4), 0.09, (previewBottom + 0.04).coerceAtMost(0.55))
         else fitFrac(points, 0.07, if (panel) 0.10 else 0.16, 0.07, if (panel) 0.60 else 0.20)
 
     /** Fits [points] into the map with these parts of it (fractions of its width and height) kept clear on each side. */

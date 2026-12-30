@@ -35,6 +35,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **German motorways:** roadworks, closures and wrong-way drivers from the Autobahn GmbH, and a reminder to form the rescue lane
 - **Warnings without a route:** jams, accidents, closures and wrong-way drivers ahead on the road you are on
 - **Emergency card:** road, direction and coordinates to read out, the call and the nearest hospital, on the phone and in Android Auto
+- **Tap an official report to hide it:** not only those of Spain's DGT, also the German motorways', Baden-Württemberg's, Flanders', the Netherlands' and New South Wales'
 - **More official roadworks and closures:** in Baden-Württemberg away from the motorways too, in Flanders and in New South Wales
 - **Norway's own road data:** posted speed limits and speed cameras from the road authority
 - **Accident black spots in Germany:** a short note before places with several serious accidents in three years
@@ -48,7 +49,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Speed camera files from other navigators:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX and KML, also in a ZIP, with the kind of camera and its limit
 - **Open GPX files with the app** straight from WhatsApp, an e-mail or the file manager: the track is saved and shown on the map
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
-- **Best time to leave** as a bar chart, stops in the shortest order with one tap, and routes that avoid jams even when they take longer
+- **Best time to leave** as a bar chart, stops in the best order also where the roads aren't on your device yet (by how far apart they are), and routes that avoid jams even when they take longer
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
@@ -129,6 +130,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Deutsche Autobahnen:** Baustellen, Sperrungen und Falschfahrer von der Autobahn GmbH, dazu eine Erinnerung an die Rettungsgasse
 - **Warnungen auch ohne Route:** Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße
 - **Notfallkarte:** Straße, Richtung und Koordinaten zum Vorlesen, Notruf und nächstes Krankenhaus, am Handy und in Android Auto
+- **Amtliche Meldungen antippen und ausblenden:** nicht nur die der spanischen DGT, auch die der Autobahn GmbH, aus Baden-Württemberg, Flandern, den Niederlanden und New South Wales
 - **Mehr amtliche Baustellen und Sperrungen:** in Baden-Württemberg auch abseits der Autobahn, in Flandern und in New South Wales
 - **Norwegens eigene Straßendaten:** ausgeschilderte Tempolimits und Blitzer von der Straßenbehörde
 - **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren
@@ -142,7 +144,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Blitzer-Dateien aus anderen Navis laden:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX und KML, auch als ZIP, mit Art und Tempolimit
 - **GPX-Dateien direkt mit der App öffnen,** aus WhatsApp, einer E-Mail oder dem Dateimanager: Die Strecke wird gespeichert und auf der Karte gezeigt
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
-- **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge und Routen, die Stau auch mit etwas Mehrzeit meiden
+- **Beste Abfahrtszeit** als Balken, Zwischenstopps in der besten Reihenfolge auch dort, wo die Straßen noch nicht auf dem Gerät sind (nach der Entfernung), und Routen, die Stau auch mit etwas Mehrzeit meiden
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken

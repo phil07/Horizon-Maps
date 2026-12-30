@@ -398,7 +398,7 @@ The things most people look for first.
 - **Button size**: the buttons on the trip card.
 - **Cool running**: for phones that get hot. 30 frames a second, a flatter map and no rain or lamp effects. *Automatic* turns it on when the phone reports it's getting hot.
 - **Round screen**: keeps the cards, the speed and your arrow inside the circle of a round car screen, such as a Mini's. *Automatic* does it when the car's map is square; choose *Off* if your screen is square but not round.
-- **Search bar and places on the map**: off for a car with a rotary knob (Search, Home and Work move under Places ★). **Hide them after**: they come back when you touch the screen. In the Google Play edition it is the search bar alone, with no places under it.
+- **Search bar and places on the map**: off for a car with a rotary knob (Search, Home and Work move under Places ★). **Small search button while driving** (on): with no route, the search folds away while you drive and comes back when you park. **Hide them after**: they come back when you touch the screen. In the Google Play edition it is the search bar alone, with no places under it.
 - **Keep the Report button showing**: on by default. Report stays up when Android Auto's other buttons fade. Needs a recent version of Android Auto.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
