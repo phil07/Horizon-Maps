@@ -262,7 +262,7 @@ The things most people look for first.
 *Spoken directions and volume*
 
 **Directions**
-- **Spoken guidance**: all, or alerts only (cameras, limits and hazards, no turn-by-turn), or off.
+- **Spoken guidance**: all, a short chime before each turn (*Chimes for turns*; warnings are still spoken), or alerts only (cameras, limits and hazards, no turn-by-turn), or off.
 - **Say road names**: off gives just "In 200 metres, turn left".
 - **Landmarks in directions**: "At the traffic lights, turn right" when the turn is at lights or a stop sign.
 - **Smarter directions**: junction numbers and sign destinations, the next move when it follows straight after, and fewer early prompts on roads you drive a lot.
@@ -403,7 +403,7 @@ The things most people look for first.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
 - **Use the car's GPS** (on by default; also in the car's own settings): off uses only the phone's GPS for your position and direction, for cars whose own GPS is slow or gives a wrong direction.
-- **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on.
+- **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on. **Phone battery position** moves it to a corner, **Phone battery size** makes it smaller or larger.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.
 
 **Card positions on the car screen**

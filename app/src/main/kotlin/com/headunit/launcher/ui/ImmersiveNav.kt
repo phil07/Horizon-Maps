@@ -1,5 +1,6 @@
 package com.headunit.launcher.ui
 
+import androidx.compose.material.icons.rounded.MusicNote
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Flip
@@ -589,6 +590,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // places after a moment, original #717. Back, or a touch on the map, puts the bar away again)
         BackHandler(enabled = searchOpen && !searchIn && !searchBusy) { searchOpen = false }
         if (searchOpen) LaunchedEffect(Unit) { val was = engine.mapTouches; androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) searchOpen = false } }
+        LaunchedEffect(engine.searchWanted) {
+            if (engine.searchWanted == 0) return@LaunchedEffect
+            if (!routing && !typingLocked) { searchOpen = true; delay(500); focus.enter() }
+            engine.searchWanted = 0   // (also when it couldn't open: it mustn't pop up later on)
+        }
         // a phone held upright, on a route: the turn card takes the whole width and the map buttons go under it, instead of being
         // squeezed in beside it (the cards that come and go under the turn card still leave room for the buttons)
         var turnBottomPx by remember { mutableStateOf(0f) }
@@ -1612,7 +1618,7 @@ private fun OptionsSheet(engine: NavEngine, shareEta: () -> Unit, wide: Boolean 
                 SheetHeading(L.t("View"))
                 Segments(listOf("2D", "3D"), if (engine.tilt3d) 1 else 0) { i -> if ((i == 1) != engine.tilt3d) engine.toggleTilt() }
                 SheetHeading(L.t("Sound"))
-                Segments(listOf(L.t("Voice"), L.t("Alerts only"), L.t("Mute")), engine.soundMode) { i -> p.put(PreferenceKeys.SOUND_MODE, i) }
+                Segments(listOf(L.t("Voice"), L.t("Chimes for turns"), L.t("Alerts only"), L.t("Mute")), listOf(0, 2, 3, 1)[engine.soundMode]) { i -> p.put(PreferenceKeys.SOUND_MODE, listOf(0, 3, 1, 2)[i]) }
                 SheetHeading(L.t("Map"))
                 // the map's look: two picture cards, then day and night
                 val sat = p.b(PreferenceKeys.SATELLITE, false)
@@ -1721,14 +1727,17 @@ private fun Segments(labels: List<String>, selected: Int, onPick: (Int) -> Unit)
         for ((i, label) in labels.withIndex()) {
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(if (i == selected) c.accent else Color.Transparent)
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
-                Text(label, color = if (i == selected) Color.White else c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+                // (two smaller lines for a long name such as "Chimes for turns": on one line it was cut off)
+                val long = label.length > 11 && ' ' in label
+                Text(label, color = if (i == selected) Color.White else c.text, fontSize = if (long) 11.sp else 14.sp, lineHeight = if (long) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                    fontWeight = FontWeight.SemiBold, maxLines = if (long) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    softWrap = long, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }
 }
 
-internal fun soundIcon(mode: Int): ImageVector = when (mode) { 0 -> Icons.Rounded.VolumeUp; 1 -> Icons.Rounded.NotificationsActive; else -> Icons.Rounded.VolumeOff }
+internal fun soundIcon(mode: Int): ImageVector = when (mode) { 0 -> Icons.Rounded.VolumeUp; 1 -> Icons.Rounded.NotificationsActive; 3 -> Icons.Rounded.MusicNote; else -> Icons.Rounded.VolumeOff }
 
 /** Standard or Satellite, as a little picture with its name under it; outlined when it's the one in use. */
 @Composable
@@ -1973,12 +1982,12 @@ internal fun ImmSpeed(engine: NavEngine) {
     // clock, bijindas), the phone's battery level on the car screen (Settings › Android Auto › Phone battery, joel941703-hash #430) and
     // the electric car's battery. On the side away from the screen edge it sits against, so it never pushes the speedometer off the screen
     val clock = !car && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)
-    val phone = car && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)
+    val phone = car && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed") == "speed"
     val ev = engine.isEv && (car || com.headunit.launcher.EvWidget.readAt(engine.prefs) > 0)
     if (!clock && !phone && !ev) { ImmSpeedOnly(engine); return }
     val extras: @Composable () -> Unit = {
         if (clock) MapClock()
-        if (phone) PhoneBattery()
+        if (phone) PhoneBattery(engine)
         if (ev) EvBattery(engine)
     }
     val atTop = LocalSpeedAtTop.current
@@ -2023,7 +2032,7 @@ private fun EvBattery(engine: NavEngine) {
 
 /** The phone's battery level in a small pill, with a bolt while it's charging. Read once a minute (a sticky system broadcast, no receiver kept). */
 @Composable
-private fun PhoneBattery() {
+internal fun PhoneBattery(engine: NavEngine) {
     val c = LocalVw.current
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var level by remember { mutableStateOf(-1) }
@@ -2045,9 +2054,14 @@ private fun PhoneBattery() {
     if (level < 0) return
     // a bigger number, and a colour that says something: green charging, amber under 30%, red under 15% (joel941703-hash, #451)
     val col = if (charging) Good else if (level <= 15) Bad else if (level <= 30) Warn else c.text
-    Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
-        Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+    // (its own size, Settings > Android Auto, #856)
+    val base = LocalDensity.current
+    val size = engine.prefs.i(PreferenceKeys.CAR_BATTERY_SIZE, 100).coerceIn(60, 200) / 100f
+    CompositionLocalProvider(LocalDensity provides Density(base.density * size, base.fontScale)) {
+        Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
+            Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        }
     }
 }
 
@@ -2484,7 +2498,11 @@ internal fun ImmTurnCard(
         if (slim) Row(Modifier.padding(start = 14.dp, end = 14.dp,
             top = 9.dp * padK + (if (footer == null) barSpace / 2 else 0.dp), bottom = (9.dp * padK - (if (footer == null) barSpace / 2 else 0.dp)).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.maneuver, Geo.maneuverAngle(t.maneuver), Modifier.size(34.dp * arrowK), roundaboutExit = t.exit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.rbIn, t.rbOut), sides = if (t.maneuver.startsWith("ROUNDABOUT", true)) roundaboutArms(t.rbIn, t.rbOut, t.rbExits) else t.sides)
-            RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+            // (a long way off: how long that is and the time you get there under the distance, original #820)
+            Column(Modifier.padding(start = 10.dp)) {
+                RollText(Geo.fmtNear(t.dist, engine.imperial), Color.White, 25.sp, fontWeight = FontWeight.Bold)
+                if (t.secs >= 300) Text(Geo.fmtDur(t.secs.toDouble()) + " · " + com.headunit.launcher.Clock.hm(System.currentTimeMillis() + t.secs * 1000L), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, maxLines = 1)
+            }
             // an exit: its number and where it goes too, on a small second line (original #720 and #730: they only came with the full card)
             if (t.landmark.isBlank() && exitLabel != null) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 val (no, name) = roadParts(t.street, t.ref, engine.ukRoadBadges)
@@ -2545,6 +2563,12 @@ internal fun ImmTurnCard(
                     if (signPlaces.isNotEmpty()) Text(signPlaces, color = Color.White.copy(alpha = 0.95f), fontSize = if (compact) 14.sp else 16.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
                 }
+            }
+            // a long way to the next turn: how long that is, and the time you get there (#820)
+            if (t.secs >= 300) Column(Modifier.padding(start = 10.dp).align(Alignment.Top), horizontalAlignment = Alignment.End) {
+                Text(Geo.fmtDur(t.secs.toDouble()), color = Color.White, fontSize = if (compact) 15.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(remember(t.secs / 60) { com.headunit.launcher.Clock.hm(System.currentTimeMillis() + t.secs * 1000L) }, color = Color.White.copy(alpha = 0.8f),
+                    fontSize = if (compact) 13.sp else 15.sp, maxLines = 1, softWrap = false)
             }
             // the turn straight after, as a small arrow (the "Then" line below is used instead when that style is chosen); the arrows of both
             // follow Settings > Turn arrow size with the main one (they stayed tiny whatever it was set to, fahadfadi #589)
@@ -2687,7 +2711,7 @@ private fun TripSheet(engine: NavEngine, media: Boolean, screenH: Dp, level: com
             LookAction(Icons.Rounded.LocalGasStation, L.t("Fuel"), tileH, tint = Warn) { touched++; engine.nearbySort = "detour"; engine.loadNearby("fuel", false); setOpen(false) }
             LookAction(Icons.Rounded.AddLocationAlt, if (engine.via.isEmpty()) L.t("Add stop") else L.t("Stops"), tileH) { engine.stopsEditor = true; setOpen(false) }
             val sm = engine.soundMode
-            LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }
+            LookAction(soundIcon(sm), listOf(L.t("Sound on"), L.t("Alerts only"), L.t("Muted"), L.t("Chimes for turns"))[sm], tileH, tint = if (sm == 2) Bad else c.accent) { touched++; engine.cycleSound() }
             LookAction(Icons.Rounded.Close, L.t("End"), tileH, fill = Bad) { engine.endRoute() }
         }
         // what the trip has cost so far (#316)

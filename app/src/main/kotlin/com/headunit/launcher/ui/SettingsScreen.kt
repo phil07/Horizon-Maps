@@ -1162,8 +1162,8 @@ private fun VoiceItem(prefs: Prefs, engine: NavEngine) {
 private fun SoundSection(prefs: Prefs, engine: NavEngine) {
     val ctx = LocalContext.current
     SGroup(L.t("Directions")) {
-        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString(),
-            L.t("Alerts only skips turn-by-turn but still speaks cameras, limits and hazards")) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
+        SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "3" to L.t("Chimes for turns"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString(),
+            if (engine.soundMode == 3) L.t("A short chime before each turn. Warnings are still spoken") else L.t("Alerts only skips turn-by-turn but still speaks cameras, limits and hazards")) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
         if (!engine.isCar) SToggle(prefs, L.t("Walking and cycling directions"), PreferenceKeys.WALK_VOICE, true, L.t("The voice says each turn as you come to it on a walk or a ride"))
         SToggle(prefs, L.t("Say road names"), PreferenceKeys.VOICE_ROADS, true, L.t("Off gives just the direction: \"In 200 metres, turn left\", without the road or the places on the signs"))
         SToggle(prefs, L.t("Landmarks in directions"), PreferenceKeys.LANDMARK_DIRS, true, L.t("\"At the traffic lights, turn right\" in place of the distance when the turn is at the lights or a stop sign, on the turn card and in the voice"))
@@ -1905,6 +1905,12 @@ private fun AndroidAutoSection(prefs: Prefs) {
         }
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))
+            if (prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+                SChoice(L.t("Phone battery position"), listOf("speed" to L.t("By the speed"), "tr" to L.t("Top right"), "br" to L.t("Bottom right"), "tl" to L.t("Top left")),
+                    prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed"), def = "speed") { prefs.put(PreferenceKeys.CAR_BATTERY_AT, it) }
+                SChoice(L.t("Phone battery size"), listOf("80" to L.t("Small"), "100" to L.t("Normal"), "140" to L.t("Large")),
+                    prefs.i(PreferenceKeys.CAR_BATTERY_SIZE, 100).toString(), def = "100") { prefs.put(PreferenceKeys.CAR_BATTERY_SIZE, it.toInt()) }
+            }
         }
         SGroup(L.t("Voice search on the car screen"), footer = L.t("With the microphone allowed, the microphone button on the car screen listens straight away. Without it, the button opens Android Auto's search screen, which has a microphone of its own.")) {
             SItem(L.t("Microphone"), if (micOk) L.t("Allowed") else L.t("Not allowed")) {

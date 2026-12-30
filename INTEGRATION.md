@@ -41,6 +41,14 @@ startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.headunit.nav.publi
 
 `google.navigation:q=<address>` works the same way.
 
+### Open the search, ready to type
+
+```kotlin
+startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")).setPackage("com.headunit.nav.public"))
+```
+
+Not while Horizon is navigating.
+
 ### Add a stop on the way
 
 While Horizon is already navigating, add `intent=add_a_stop` to a `geo:` link and the place becomes the next stop, keeping

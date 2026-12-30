@@ -1,28 +1,22 @@
 ## Unreleased
 
 ### New
-- Deine Fahrt: Start, Zwischenstopps und Ziel stehen in einer Liste. Stopps lassen sich ziehen, ändern, zum Ziel machen oder in die beste Reihenfolge bringen. Du siehst erst die neuen Zeiten, die Route ändert sich mit „Route übernehmen“.
-  EN: Your trip: start, stops and destination are in one list. Drag stops, change them, make one the destination or put them in the best order. You see the new times first, and the route changes with Apply route.
-- Meldung auf der Karte antippen: Du siehst, was es ist, von wem es kommt und wie weit es weg ist. Meldungen anderer Fahrer kannst du bestätigen oder als weg melden, amtliche für einen Tag ausblenden.
-  EN: Tap a report on the map: see what it is, who it's from and how far away. Say whether another driver's is still there or gone, or hide an official one for a day.
+- Töne statt Ansagen: Unter Einstellungen › Ton und Sprache gibt es bei den Ansagen die Auswahl „Ton vor Abbiegungen“. Vor jeder Abbiegung kommt dann nur ein kurzer Ton, Warnungen werden weiter gesprochen.
+  EN: Chimes for turns: a new choice for spoken guidance. A short chime before each turn, while warnings are still spoken.
+- Android Auto: Während die Navigation im Auto läuft, zeigt das Handy alle kommenden Abbiegungen als Liste. Mit dem Kreuz schließt du sie.
+  EN: Android Auto: while the car navigates, the phone lists every turn still to come. The cross puts the list away.
+- Ist die nächste Abbiegung noch mindestens fünf Minuten entfernt, steht auf der Abbiegekarte, wie lange es bis dorthin dauert und wann du dort bist.
+  EN: When the next turn is five minutes away or more, the turn card says how long that is and when you get there.
+- Android Auto: Für den Handy-Akku kannst du jetzt Position und Größe wählen.
+  EN: Android Auto: choose where the phone's battery level shows, and its size.
 
 ### Improved
-- Routenauswahl auf dem Handy: Start und Ziel stehen oben, die Routen nebeneinander unten. So bleibt viel mehr von der Karte sichtbar.
-  EN: Route choice on phones held upright: the start and destination are at the top and the routes side by side, so much more of the map shows.
-- Android Auto: Ohne Route klappt die Suche während der Fahrt zu einem kleinen Knopf zusammen und kommt beim Parken zurück (abschaltbar). Lange Straßennamen dürfen zwei Zeilen haben. Stopps ändern geht nur noch im Stand.
-  EN: Android Auto: with no route, the search folds to a small button while you drive and comes back when you park (can be switched off). Long road names can take two lines. Stops can only be changed while standing.
-- Fahrspuren: auf schnellen Straßen führt die Linie früher auf die richtige Spur und achtet auf die nächste Abbiegung danach.
-  EN: Lanes: on fast roads the line moves over to the right lane earlier, and it looks at the turn after the next.
-- Gespeicherte Orte zeigen in der Liste die Fahrzeit, auch ohne TomTom-Schlüssel, wenn die Straßen auf dem Gerät sind.
-  EN: Saved places show the drive time in the list, also without a TomTom key when the roads are on the device.
+- Andere Apps wie Launcher können die Suche direkt öffnen, mit dem leeren Link „geo:0,0?q=“.
+  EN: Other apps such as launchers can open the search straight away, with the empty link geo:0,0?q=.
 
 ### Fixed
-- Bei der Ankunft sagt die App bei Hausadressen wieder, auf welcher Seite das Ziel liegt.
-  EN: On arriving at a house address the app says again which side it is on.
-- Ein veraltetes Tempolimit verschwindet früher, wenn für die neue Straße keines gefunden wird.
-  EN: An out-of-date speed limit goes sooner when none is found for the new road.
-- Kompass: Hast du die Karte verschoben und gedreht, dreht er sie an Ort und Stelle nach Norden, statt zu dir zurückzuspringen.
-  EN: Compass: with the map moved and turned, it turns north up where you are looking instead of jumping back to you.
+- Android Auto: Das Melden-Dreieck bleibt auch bei Tag gelb.
+  EN: Android Auto: the report triangle stays yellow by day too.
 
 ## 1.0.246 — 2026-10-28
 

@@ -462,6 +462,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     LaunchedEffect(Unit) { back.animateTo(0f, androidx.compose.animation.core.tween(180)) }
                     if (back.value > 0.01f) Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).graphicsLayer { alpha = back.value }.background(c.bg))
                 }
+                // the car has the map: the turns to come, in its place on the phone (#858)
+                if (carHasMap && !settings && !PipUi.on) CarTurnList(engine)
                 // a route asked for with no key and nothing downloaded: the box for one
                 CalendarPoll(engine)
                 if (engine.tourOpen && !settings && !PipUi.on) TourDialog(engine) { engine.tourOpen = false }
