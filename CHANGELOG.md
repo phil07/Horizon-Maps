@@ -1,10 +1,8 @@
 ## Unreleased
 
 ### Improved
-- Ankunftszeit auf langen Fahrten: Routen, die auf dem Gerät geplant werden, rechnen den üblichen Verkehr jetzt über die ganze Fahrt ein, nicht nur für die Uhrzeit der Abfahrt.
-  EN: Arrival times on long trips: routes planned on your device now allow for the usual traffic over the whole drive, not just at the time you set off.
-- App-Symbol: eine aufgeräumtere Karte hinter dem Pfeil, hell und dunkel.
-  EN: App icon: a tidier map behind the arrow, light and dark.
+- Android Auto: Steht die Abbiegekarte auf „Nach Lenkradseite“, sind die Karten jetzt auf der Fahrerseite: bei Linkslenkern links, bei Rechtslenkern rechts. Bisher waren sie auf der Beifahrerseite.
+  EN: Android Auto: with Turn card on By steering wheel, the cards are now on the driver's side: left with left-hand drive, right with right-hand drive. They used to be on the passenger's side.
 
 ## 1.0.246 — 2026-10-28
 
