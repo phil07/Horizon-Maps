@@ -3559,6 +3559,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         pushRoadNumbers()
         // your own cameras and speed-check zones (MyCams): teal with a star
         addImg(st, "dl-mycam-0", MyCamArt.disc(false, 96)); addImg(st, "dl-mycam-1", MyCamArt.disc(true, 96))
+        for (k in 1..4) addImg(st, "dl-camfile-$k", MyCamArt.disc(k == CamFileReader.SECTION, 96, k))
         addS(st, GeoJsonSource.Builder("dl-mycams").featureCollection(empty()).build())
         addL(st, SymbolLayer("dl-mycams", "dl-mycams")
             .iconImage(Expression.get("img")).iconAllowOverlap(true).iconIgnorePlacement(true)
@@ -4492,10 +4493,14 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     var onMineTap: ((MyCams.Item) -> Unit)? = null
     fun setMine(list: List<MyCams.Item>) { main0.post { if (list !== mine) { mine = list; pushMine() } } }
 
+    /** The cameras from the files you loaded, drawn with your own but not to be tapped. */
+    private var filed: List<MyCams.Item> = emptyList()
+    fun setFiled(list: List<MyCams.Item>) { main0.post { if (list != filed) { filed = list; pushMine() } } }
+
     private fun pushMine() {
         try {
-            srcM("dl-mycams")?.featureCollection(FeatureCollection.fromFeatures(mine.map { i ->
-                Feature.fromGeometry(Point.fromLngLat(i.pos.lon, i.pos.lat)).also { it.addStringProperty("img", if (i.zone) "dl-mycam-1" else "dl-mycam-0") } }))
+            srcM("dl-mycams")?.featureCollection(FeatureCollection.fromFeatures((filed + mine).map { i ->
+                Feature.fromGeometry(Point.fromLngLat(i.pos.lon, i.pos.lat)).also { it.addStringProperty("img", if (i.kind != 0) "dl-camfile-${i.kind}" else if (i.zone) "dl-mycam-1" else "dl-mycam-0") } }))
             srcM("dl-myzones")?.featureCollection(FeatureCollection.fromFeatures(mine.filter { it.zone }.map { line(it.pts) }))
         } catch (e: Exception) { }
     }

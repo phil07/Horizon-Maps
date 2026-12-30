@@ -259,7 +259,7 @@ fun AlertSign(a: AlertInfo, size: Dp, onStrip: Boolean = false) {
                 }
             }
             "mycam" -> androidx.compose.foundation.Image(androidx.compose.runtime.remember(a.text) {
-                com.headunit.launcher.MyCamArt.disc(a.text == L.t("Your speed-check zone"), 120).asImageBitmap() }, null, Modifier.fillMaxSize())
+                val k = com.headunit.launcher.CamFiles.kindOf(a.text); com.headunit.launcher.MyCamArt.disc(k == com.headunit.launcher.CamFileReader.SECTION || a.text == L.t("Your speed-check zone"), 120, k).asImageBitmap() }, null, Modifier.fillMaxSize())
             "camera", "incident", "jam", "report", "avg", "wrongdriver", "rescuelane" -> {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = this.size.width

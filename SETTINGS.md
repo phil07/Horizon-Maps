@@ -230,6 +230,7 @@ The things most people look for first.
 - **Camera warning distance**: 500 m (0.3 miles) or 1 km (0.6 miles) before a camera, and a bit sooner at high speed. Covers your own cameras too.
 - **Off where they're banned**: switches off by itself in France, Germany and Switzerland, which don't allow camera warnings.
 - **My cameras and zones**: speed cameras and speed-check zones you add yourself, kept on this unit and never shared. Add one from the Report button as you pass it, or tap a spot on the map. For a zone, tap once where it starts and again where it ends. Here you can switch their warnings off, change or delete them, and save or load a copy. They follow **Off where they're banned** too.
+- **Speed camera files**: load lists from other navigators: TomTom (.ov2), iGO (speedcam.txt), Garmin (.csv, .asc), GPX and KML, several at once or in a ZIP. The kind of camera and its limit are taken from the file or its name. They stay on this device, aren't in a backup, and are off where camera warnings are banned.
 - **Average speed checks**: shows your average against the limit.
 
 **Hazards**

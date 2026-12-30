@@ -23,7 +23,7 @@ object MyCams {
      * past the camera, -1 when not known (a zone's comes from its line). [side]: which traffic it watches, against that direction.
      * [kmh]: its speed limit, 0 when not given.
      */
-    data class Item(val id: Long, val zone: Boolean, val pts: List<LL>, val dir: Double = -1.0, val side: Int = MINE, val kmh: Double = 0.0, val road: String = "") {
+    data class Item(val id: Long, val zone: Boolean, val pts: List<LL>, val dir: Double = -1.0, val side: Int = MINE, val kmh: Double = 0.0, val road: String = "", /** From a file you loaded ([CamFiles]): what kind it is; 0 for one of your own. */ val kind: Int = 0) {
         val pos: LL get() = pts.first()
         val length: Double by lazy { var d = 0.0; for (i in 0 until pts.size - 1) d += Geo.dist(pts[i], pts[i + 1]); d }
         /** The box round it, with about 1 km to spare: a quick check before anything is worked out. */
@@ -161,7 +161,8 @@ object MyCams {
         for (i in items) {
             if (i.box[2] < a || i.box[0] > b || i.box[3] < c || i.box[1] > d) continue
             val s = on(pts, i.pts.first(), cum)
-            if (!i.zone) { if (s.side < 30.0 && watched(i, i.dir, s.dir)) out += Span(i, s.along, s.along); continue }
+            // (one from a file that doesn't say which way it looks may stand at the road alongside: it has to be closer)
+            if (!i.zone) { if (s.side < (if (i.kind != 0 && i.dir < 0.0) 20.0 else 30.0) && watched(i, i.dir, s.dir)) out += Span(i, s.along, s.along); continue }
             // (the route may join or leave part way along: the part of it that's on the route, by its points)
             val hit = i.pts.map { on(pts, it, cum) }.filter { it.side < 35.0 }
             if (hit.size < 2) continue

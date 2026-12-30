@@ -54,8 +54,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.headunit.launcher.CamFiles
 import com.headunit.launcher.Geo
 import com.headunit.launcher.L
+import com.headunit.launcher.Lang
 import com.headunit.launcher.MyCamArt
 import com.headunit.launcher.MyCams
 import com.headunit.launcher.NavEngine
@@ -218,5 +220,56 @@ internal fun MyCamsSettings(prefs: Prefs, engine: NavEngine) {
             SButton(L.t("Restore")) { try { into.launch(arrayOf("*/*")) } catch (e: Throwable) { say(L.t("That file is not a valid backup")) } }
         }
     }
+    CamFilesGroup(engine)
     edit?.let { e -> androidx.compose.ui.window.Dialog(onDismissRequest = { edit = null }) { MyCamCard(engine, e, c, onMap = false) { edit = null } } }
+}
+
+/** Settings › Alerts › Speed camera files: lists from other navigators, to load, switch off or delete. */
+@Composable
+private fun CamFilesGroup(engine: NavEngine) {
+    val c = LocalVw.current
+    val ctx = LocalContext.current.applicationContext
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { CamFiles.load(ctx) } catch (e: Throwable) { } } }
+    fun off(work: () -> Unit) { Thread { try { work() } catch (e: Throwable) { } }.start() }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        busy = true; val near = engine.fix?.pos
+        Thread {
+            var cams = 0; var bad = 0
+            for (u in uris) try {
+                val name = try { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } } catch (e: Exception) { null }
+                    ?: u.lastPathSegment?.substringAfterLast('/') ?: "speedcam"
+                cams += ctx.contentResolver.openInputStream(u)!!.use { CamFiles.add(ctx, name.take(80), it, near) }
+            } catch (e: Throwable) { bad++ }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                busy = false
+                engine.toast(when {
+                    cams == 0 -> Lang.t("Darin sind keine Blitzer zu finden. Gelesen werden OV2, iGO-TXT, CSV, ASC, GPX, KML und ZIP", "No speed cameras found in it. OV2, iGO TXT, CSV, ASC, GPX, KML and ZIP can be read")
+                    bad > 0 -> Lang.t("$cams Blitzer geladen. Nicht lesbar: $bad", "$cams speed cameras loaded. Couldn't be read: $bad")
+                    else -> Lang.t("$cams Blitzer geladen", "$cams speed cameras loaded") }, 5000)
+            }
+        }.start()
+    }
+    val files = CamFiles.entries
+    SGroup(Lang.t("Blitzer-Dateien", "Speed camera files"), footer = Lang.t("Listen aus anderen Navis: TomTom (OV2), iGO (TXT), Garmin (CSV, ASC), GPX, KML, auch als ZIP. Sie bleiben auf diesem Gerät. Eine Datei mit gleichem Namen ersetzt die alte",
+        "Lists from other navigators: TomTom (OV2), iGO (TXT), Garmin (CSV, ASC), GPX, KML, also in a ZIP. They stay on this device. A file of the same name replaces the old one")) {
+        for (f in files) SRow(Modifier.padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(f.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Lang.t("${f.count} Blitzer", "${f.count} speed cameras"), color = c.sub, fontSize = 13.sp)
+                }
+                Switch(f.on, { off { CamFiles.turn(ctx, f.id, !f.on) } })
+                Box(Modifier.padding(start = 10.dp).size(44.dp).clip(RoundedCornerShape(14.dp)).background(Bad.copy(alpha = 0.16f)).pressClick { off { CamFiles.remove(ctx, f.id) } }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, L.t("Delete"), tint = Bad, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        if (files.isNotEmpty() && !engine.myCamsOn()) SRow(Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) { Text(
+            if (engine.prefs.b(PreferenceKeys.MY_CAMS, true)) Lang.t("Hier gerade aus: Blitzerwarnungen sind in diesem Land nicht erlaubt", "Off here for now: camera warnings aren't allowed in this country")
+            else Lang.t("Gerade aus: „Meine Blitzer und Zonen“ ist oben ausgeschaltet", "Off for now: \"My cameras and zones\" is switched off above"), color = Warn, fontSize = 14.sp) }
+        SItem(Lang.t("Blitzer-Datei laden", "Load speed camera file")) {
+            SButton(if (busy) L.t("Importing…") else L.t("Choose"), primary = true) { if (!busy) try { pick.launch(arrayOf("*/*")) } catch (e: Throwable) { engine.toast(L.t("No app on this unit can pick a file (try installing a file manager)"), 4000) } }
+        }
+    }
 }

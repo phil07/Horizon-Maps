@@ -11,7 +11,8 @@ internal object MyCamArt {
     const val TEAL = 0xFF1FB5A3.toInt()
     const val DARK = 0xFF0F7F74.toInt()
 
-    fun disc(zone: Boolean, n: Int): Bitmap {
+    /** [kind]: one from a file you loaded ([CamFileReader]), which has no star; a red-light one three lights, a mobile one a question mark instead. */
+    fun disc(zone: Boolean, n: Int, kind: Int = 0): Bitmap {
         val bmp = Bitmap.createBitmap(n.coerceAtLeast(8), n.coerceAtLeast(8), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp); c.scale(n / 48f, n / 48f)
         val f = Paint(Paint.ANTI_ALIAS_FLAG); val s = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = -1 }
@@ -25,7 +26,16 @@ internal object MyCamArt {
             c.drawRoundRect(RectF(19f, 13.5f, 29f, 19.5f), 2f, 2f, f); c.drawRoundRect(RectF(12f, 17f, 36f, 33f), 3.5f, 3.5f, f)
             f.color = TEAL; c.drawCircle(24f, 25f, 5.2f, f); f.color = -1; c.drawCircle(24f, 25f, 2.6f, f)
         }
+        if (kind == CamFileReader.FIXED || kind == CamFileReader.SECTION) return bmp
         f.color = 0xFF12151D.toInt(); c.drawCircle(38f, 10f, 8.6f, f)
+        if (kind == CamFileReader.RED) {
+            for ((k, col) in intArrayOf(0xFFFF4B3E.toInt(), 0xFFFFC940.toInt(), 0xFF35C759.toInt()).withIndex()) { f.color = col; c.drawCircle(38f, 5f + 5f * k, 2f, f) }
+            return bmp
+        }
+        if (kind == CamFileReader.MOBILE) {
+            f.color = 0xFFFFC940.toInt(); f.textSize = 13f; f.textAlign = Paint.Align.CENTER; f.isFakeBoldText = true; c.drawText("?", 38f, 14.7f, f)
+            return bmp
+        }
         f.color = 0xFFFFC940.toInt()
         val star = Path()
         for (i in 0 until 10) {

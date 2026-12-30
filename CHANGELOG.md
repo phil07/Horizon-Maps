@@ -1,8 +1,10 @@
 ## Unreleased
 
 ### New
-- GPX-Dateien direkt öffnen: Tippe in WhatsApp, einer E-Mail oder im Dateimanager auf die Datei und wähle Horizon Nav, oder teile sie mit der App. Die Strecke wird gespeichert und auf der Karte gezeigt.
-  EN: Open GPX files directly: tap the file in WhatsApp, an e-mail or the file manager and choose Horizon Nav, or share it with the app. The track is saved and shown on the map.
+- Blitzer-Dateien aus anderen Navis laden: TomTom (OV2), iGO (speedcam.txt), Garmin (CSV, ASC), GPX und KML, auch mehrere auf einmal oder als ZIP. Du findest es in den Einstellungen unter „Warnungen“. Die Dateien bleiben auf deinem Gerät.
+  EN: Load speed camera files from other navigators: TomTom (OV2), iGO (speedcam.txt), Garmin (CSV, ASC), GPX and KML, several at once or in a ZIP. It's in Settings under Alerts. The files stay on your device.
+- Blitzer aus diesen Dateien stehen auf der Karte und warnen mit Art und Tempolimit, wenn die Datei beides enthält. Wo Blitzerwarnungen verboten sind, bleiben sie aus.
+  EN: Cameras from these files are on the map and warn with their kind and limit where the file has them. They stay off where camera warnings are banned.
 
 ## 1.0.246 — 2026-10-28
 

@@ -232,6 +232,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Camera pop-up", "The banner on screen as you come up to one. The camera badge on the map shows either way", "Cameras", 7),
     SettingRef("Keep pop-up until past", "Keeps the camera banner on screen until you pass it, instead of hiding it after a few seconds", "Cameras", 7),
     SettingRef("Warn me about these", "Your own speed cameras and speed-check zones, kept on this unit", "My cameras and zones", 7),
+    SettingRef("Load speed camera file", "Blitzer-Datei, Blitzer-Datenbank, TomTom OV2, iGO speedcam.txt, Garmin CSV ASC, GPX, KML, ZIP, radares", "Speed camera files", 7),
     SettingRef("Off where they're banned", "France, Germany and Switzerland don't allow camera warnings, so they switch off there by themselves", "Cameras", 7),
     SettingRef("Average speed checks", "Shows your average against the limit", "Cameras", 7),
     SettingRef("How cameras warn you", "Chime and voice, voice only or chime only, for cameras", "Cameras", 7),

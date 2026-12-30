@@ -892,7 +892,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (plannedTrips.isNotEmpty()) watchPlanned()
         // the world's speed cameras: read straight away, downloaded once and refreshed every two weeks (tried again while there's no signal)
         scope.launch {
-            withContext(Dispatchers.IO) { SpeedCams.load(ctx) }
+            withContext(Dispatchers.IO) { SpeedCams.load(ctx); try { CamFiles.load(ctx) } catch (e: Throwable) { } }
             delay(5_000)
             while (true) {
                 val got = SpeedCams.version
@@ -5489,6 +5489,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // (Settings › Alerts › Cameras: chime, voice, both or neither, and the pop-up on or off, #436)
             val how = prefs.s(PreferenceKeys.CAM_HOW, "both")
             val camChime = how == "both" || how == "chime"
+            // (a file you loaded had it, a few metres off, and has just warned about it)
+            if (filedSaid?.let { (at, t) -> now - t in 0..60_000L && Geo.dist(at, best) < 120.0 } == true) camAlerted.add(best)
             if (camAlerted.add(best)) {
                 if (camChime) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
                 val ahead = L.t(if (red) "Red-light camera ahead" else "Speed camera ahead")
@@ -7354,9 +7356,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** How far to the next of your own (or, in a zone, how much of it is left), and whether it's a zone. */
     var myDist by mutableStateOf<Int?>(null)
     var myIsZone by mutableStateOf(false)
+    /** What kind it is when it's from a file you loaded ([CamFiles]), 0 for one of your own. */
+    private var myKind by mutableStateOf(0)
     /** The next camera of any kind for the lines and badges: how far, and what it's called. */
     val camNext: Int? get() = cameraDist ?: myDist
-    fun camName(): String = L.t(if (cameraDist != null) (if (cameraRed) "Red-light camera" else "Speed camera") else if (myIsZone) "Your speed-check zone" else "Your speed camera")
+    fun camName(): String = L.t(if (cameraDist != null) (if (cameraRed) "Red-light camera" else "Speed camera") else if (myIsZone) "Your speed-check zone" else "Your speed camera").let { if (cameraDist == null && myKind != 0) CamFiles.title(myKind) else it }
     val camPopup: Boolean get() = alert?.kind.let { it == "camera" || it == "mycam" }
 
     /** The card for one of yours (being added or changed), and the zone started but not ended yet. */
@@ -7380,8 +7384,36 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         mineShown = v; map.setMine(if (v == -2) emptyList() else MyCams.list)
     }
 
+    // the cameras from the files you loaded: those round you, looked up again every 2.5 km or when a file comes or goes
+    private var filedNear: List<MyCams.Item> = emptyList()
+    private var filedPos: LL? = null
+    private var filedVer = -1
+    private var filedDrawn: List<Any?> = emptyList()
+    /** The last one of them that was announced, and when: the app's own list may have the same camera a few metres on. */
+    private var filedSaid: Pair<LL, Long>? = null
+
+    private fun lookFiled(p: Fix) {
+        if (!myCamsOn() || !CamFiles.any) { if (filedNear.isNotEmpty()) filedNear = emptyList(); filedPos = null }
+        else {
+            val v = CamFiles.version; val at = filedPos
+            if (v != filedVer || at == null || Geo.dist(at, p.pos) > 2500.0) {
+                filedVer = v; filedPos = p.pos
+                scope.launch { val l = withContext(Dispatchers.Default) { try { CamFiles.near(p.pos, 8000.0) } catch (e: Exception) { emptyList() } }; if (filedVer == v && filedPos != null) filedNear = l }
+            }
+        }
+        // on a route the ones on it, else those round you; not where the app shows a camera of its own already
+        val now = listOf(filedNear, if (navigatingNow() && mineRoute === route) mineSpans else null, camsShown)
+        if (now.size != filedDrawn.size || now.indices.any { now[it] !== filedDrawn[it] }) {
+            filedDrawn = now
+            val from = if (navigatingNow() && mineRoute === route) mineSpans.map { it.item }.filter { it.kind != 0 } else filedNear
+            val known = camsShown.orEmpty()
+            scope.launch { val l = withContext(Dispatchers.Default) { from.filter { i -> known.none { Geo.dist(it, i.pos) < 60.0 } }.take(800) }; if (filedDrawn === now) map.setFiled(l) }
+        }
+    }
+
     private fun checkMine(p: Fix) {
         syncMine()
+        try { lookFiled(p) } catch (e: Exception) { softFail(e) }
         // (the road driven while marking a zone out: a point every 25 m, ended by itself after 30 km)
         val zs = zoneStart
         if (zs != null && zoneDriven && p.acc < 60.0) {
@@ -7389,22 +7421,26 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (last == null || Geo.dist(last, p.pos) >= 25.0) zoneTrail += p.pos
             if (zoneTrail.size >= 1200) endZone(null)
         }
-        if (mineShown < 0 || MyCams.list.isEmpty()) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
+        if (mineShown == -2 || (MyCams.list.isEmpty() && !CamFiles.any)) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         val reach = CamWarn.at(prefs.s(PreferenceKeys.CAM_WARN, "normal"), p.speed)
         val r = route
         val a: MyCams.Ahead?
         if (navigatingNow() && r != null && onRouteNow) {
-            if (mineRoute !== r || mineSpansVer != MyCams.version) {
-                mineRoute = r; mineSpansVer = MyCams.version; mineSpans = emptyList()
+            if (mineRoute !== r || mineSpansVer != MyCams.version * 1000 + CamFiles.version) {
+                mineRoute = r; mineSpansVer = MyCams.version * 1000 + CamFiles.version; mineSpans = emptyList()
                 val l = MyCams.list
-                scope.launch { val s = withContext(Dispatchers.Default) { MyCams.along(l, r.pts, r.cum) }; if (mineRoute === r) mineSpans = s }
+                scope.launch { val s = withContext(Dispatchers.Default) { MyCams.along(l + CamFiles.by(r.pts), r.pts, r.cum) }; if (mineRoute === r) mineSpans = s }
             }
             a = MyCams.next(mineSpans, max(curProg, if (glideOnRoute && glideRoute === r) gProg else 0.0), reach)
-        } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list, p.pos, p.heading, reach) else if (myDist != null) return else null
+        } else a = if (p.speed > 3.0) MyCams.ahead(MyCams.list + filedNear, p.pos, p.heading, reach) else if (myDist != null) return else null
         // (one of the app's own cameras at the same place says it already)
         val cam = cameraDist
-        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) { if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
+        if (a == null || (cam != null && !a.item.zone && abs(cam - a.dist) < 120.0)) {
+            // (nor after that one, which may stand a few metres before it)
+            if (a != null) mineSaid[a.item.id] = System.currentTimeMillis()
+            if (myDist != null) { myDist = null; clearHeldAlert("mycam") }; return }
         if (myIsZone != a.item.zone) myIsZone = a.item.zone
+        if (myKind != a.item.kind) myKind = a.item.kind
         myDist = a.dist.toInt()
         if (p.speed < 2.0) return
         val nowMs = System.currentTimeMillis()
@@ -7416,6 +7452,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (how == "both" || how == "chime") chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
         val zone = a.item.zone
         val lim = if (a.item.kmh > 0) mySpeed(a.item.kmh) else ""
+        if (a.item.kind != 0) {
+            if (mineSaid.size > 2000) mineSaid.clear()
+            filedSaid = a.item.pos to nowMs
+            if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", CamFiles.ahead(a.item.kind), 7000, sub = lim, stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
+            if (how == "both" || how == "voice") speak(L.spoken { CamFiles.ahead(a.item.kind) } + (if (lim.isEmpty()) "" else ", $lim"), true)
+            return
+        }
         if (prefs.b(PreferenceKeys.CAM_POPUP, true)) raiseAlert("mycam", L.t(if (zone) "Your speed-check zone" else "Your speed camera"), 7000, sub = listOf(lim, a.item.road).filter { it.isNotBlank() }.joinToString(" · "), stay = prefs.b(PreferenceKeys.CAM_POPUP_STAY, false))
         if (how == "both" || how == "voice") speak(if (a.inside) L.t("Your speed-check zone") else L.t(if (zone) "Your speed-check zone ahead" else "Your speed camera ahead"), true)
     }

@@ -45,6 +45,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. In Italy, like the original, about what the motorways cost. With your own HERE key also the tolls by distance, such as in France
 - **The waypoints of a GPX file** as real stops on the route (the original shows them as pins)
+- **Speed camera files from other navigators:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX and KML, also in a ZIP, with the kind of camera and its limit
 - **Open GPX files with the app** straight from WhatsApp, an e-mail or the file manager: the track is saved and shown on the map
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
 - **Best time to leave** as a bar chart, stops in the shortest order with one tap, and routes that avoid jams even when they take longer
@@ -138,6 +139,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. In Italien, wie im Original, die ungefähren Autobahnkosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich
 - **Wegpunkte einer GPX-Datei** als echte Zwischenstopps auf der Route (das Original zeigt sie als Punkte auf der Karte)
+- **Blitzer-Dateien aus anderen Navis laden:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX und KML, auch als ZIP, mit Art und Tempolimit
 - **GPX-Dateien direkt mit der App öffnen,** aus WhatsApp, einer E-Mail oder dem Dateimanager: Die Strecke wird gespeichert und auf der Karte gezeigt
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps mit einem Tipp in der kürzesten Reihenfolge und Routen, die Stau auch mit etwas Mehrzeit meiden
@@ -226,6 +228,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - Coming speed limits by the speedometer and on the route, or only as signs on the route
 - Speed limits, speed cameras, average-speed zones and stop signs, with spoken warnings
 - Your own speed cameras and speed-check zones, saved on your device only
+- Speed camera files from other navigators (TomTom, iGO, Garmin, GPX, KML)
 - Flock and other number-plate (ALPR) cameras shown on the map (can be switched off)
 - Faster-route suggestions while you drive, or rerouting by itself with an announcement and a way back
 - Avoid tolls, motorways or ferries, or tolls only in chosen countries
