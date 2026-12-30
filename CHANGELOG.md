@@ -1,8 +1,8 @@
 ## Unreleased
 
-### Improved
-- Android Auto: Steht die Abbiegekarte auf „Nach Lenkradseite“, sind die Karten jetzt auf der Fahrerseite: bei Linkslenkern links, bei Rechtslenkern rechts. Bisher waren sie auf der Beifahrerseite.
-  EN: Android Auto: with Turn card on By steering wheel, the cards are now on the driver's side: left with left-hand drive, right with right-hand drive. They used to be on the passenger's side.
+### Fixed
+- 3D-Gebäude mit eingeschaltetem Live-Verkehr: Die flachen Grundrisse werden nicht mehr über die Gebäude gemalt. Bei Hochhäusern sah das aus wie graue Flächen in der Fassade.
+  EN: 3D buildings with live traffic on: the flat outlines are no longer painted over the buildings. On tall ones it looked like grey patches across the walls.
 
 ## 1.0.246 — 2026-10-28
 

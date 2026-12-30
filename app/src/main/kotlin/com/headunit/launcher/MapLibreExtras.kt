@@ -43,6 +43,11 @@ object MapExtras {
     const val TRAFFIC = "traffic"
     private val CLOSED get() = a("==", a("get", "road_closure"), true)
     const val CLOSED_DASH = "traffic-closed"; const val CLOSED_SIGN = "traffic-closed-sign"
+    /**
+     * Whether layer [id], of the kind the map draws its names with, is one painted on the roads instead: those lie under the flat building
+     * outlines. The 3D buildings go just under the map's first name; put under one of these, the outlines were painted over them.
+     */
+    fun onRoad(id: String) = id == ONEWAY_LAYER || id == CLOSED_SIGN
     /** The no-entry sign on closed roads. Its picture: [closedIcon]. */
     const val CLOSED_ICON = "hz-closed"
 

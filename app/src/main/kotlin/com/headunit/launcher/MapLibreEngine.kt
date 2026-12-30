@@ -1133,7 +1133,7 @@ object MapLibreEngine {
                 try {
                     if (!LandmarkLayer.available) { lastStatus += "; landmark layer missing"; overlay.layerState = "missing (native part not loaded)" }
                     else {
-                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer && it.id != MapExtras.ONEWAY_LAYER }?.id
+                        val below = st.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer && !MapExtras.onRoad(it.id) }?.id
                         val cl = org.maplibre.android.style.layers.CustomLayer("landmarks-3d", LandmarkLayer.createHost(overlay))
                         if (below != null) st.addLayerBelow(cl, below) else st.addLayer(cl)
                         lastStatus += "; landmarks in the map"; overlay.layerState = "added"
