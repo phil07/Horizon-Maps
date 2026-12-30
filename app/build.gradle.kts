@@ -147,6 +147,9 @@ androidComponents {
 
 kotlin { jvmToolchain(17) }
 
+// One edition's Kotlin after the other: compiled at the same time, the two together ran out of the Kotlin compiler's memory.
+tasks.matching { it.name == "compilePlayReleaseKotlin" }.configureEach { mustRunAfter("compilePublicReleaseKotlin") }
+
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2026.06.00")
     implementation(bom)
