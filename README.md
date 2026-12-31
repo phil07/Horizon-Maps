@@ -52,9 +52,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
 - **Best time to leave** as a bar chart, stops in the best order also where the roads aren't on your device yet (by how far apart they are), and routes that avoid jams even when they take longer
 - **Your trip for cars with a rotary knob** and no touchscreen: stops along the route, your stops, other routes and the voice as Android Auto lists the knob can reach. Switch off *Search bar and places on the map* for it
-- **Stops along the route without a TomTom key:** shops by name and the round buttons (fuel, chargers, food, toilets) are looked for up to about 150 km ahead, not only around you
-- **A pause at stops:** while you stand at a stop or charger the directions wait, and carry on by themselves when you drive off
-- **Your petrol station brands** first in the lists and for the suggested fuel stop, or as the only ones shown, on the map too
+- **Your petrol station brands also on the map:** the icons of the others can be hidden (in the original the brands only count in the lists)
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
@@ -81,7 +79,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
-- **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth
+- **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth (the original keeps only size, weight and top speed for each)
 - **A map for your passenger:** the phone can show its own map while Android Auto shows one too
 - **Car parks with free spaces** on the map (Germany and nearby cities, Luxembourg, Ghent and South Tyrol), and a parking timer that reminds you in time for the walk back
 - **The reminder of a planned trip survives a restart** of the phone
@@ -152,9 +150,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps in der besten Reihenfolge auch dort, wo die Straßen noch nicht auf dem Gerät sind (nach der Entfernung), und Routen, die Stau auch mit etwas Mehrzeit meiden
 - **Fahrt-Menü für Autos mit Drehregler** ohne Touchscreen: Stopps entlang der Route, deine Zwischenstopps, andere Routen und die Ansagen als Android-Auto-Listen, die der Regler erreicht. Dafür „Suchleiste und Orte auf der Karte“ ausschalten
-- **Stopps entlang der Route ohne TomTom-Schlüssel:** Geschäfte nach Namen und die runden Knöpfe (Tanken, Laden, Essen, Toiletten) werden bis etwa 150 km voraus gesucht, nicht nur um dich herum
-- **Pause am Zwischenstopp:** Solange du an einem Stopp oder einer Ladesäule stehst, warten die Abbiegehinweise und laufen beim Losfahren von selbst weiter
-- **Deine Tankstellenmarken** zuerst in den Listen und beim Tankvorschlag, oder als einzige, auch auf der Karte
+- **Deine Tankstellenmarken auch auf der Karte:** Die Symbole der anderen lassen sich ausblenden (im Original zählen die Marken nur in den Listen)
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
@@ -181,7 +177,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
-- **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos
+- **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos (das Original merkt sich je Fahrzeug nur Maße, Gewicht und Höchsttempo)
 - **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte, Luxemburg, Gent und Südtirol) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
 - **Die Erinnerung an eine geplante Fahrt übersteht einen Neustart** des Handys

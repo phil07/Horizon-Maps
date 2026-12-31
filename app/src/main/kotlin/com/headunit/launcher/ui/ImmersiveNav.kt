@@ -331,9 +331,11 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     var quickReportOpen by remember { mutableStateOf(false) }
     // voice: "take me to…", "share my ETA", "avoid this road", "mute"… anything else is searched for
     // (a kind of place opens its own list with pins on the map, so the search box is empty again)
-    fun find(words: String) { q = words; if (!engine.openTyped(words)) engine.search(words) }
+    fun find(words: String) { q = words; if (!engine.openTyped(words)) engine.search(words, trips = true) }
     val voice = rememberVoiceInput(L.t("Say a destination or a command")) { said ->
-        when (val r = engine.handleVoice(said)) {
+        // ("from home to the supermarket": a trip, before "home" is taken for "go home", #897)
+        if (engine.tripSaid(said)) { q = said; engine.search(said, trips = true) }
+        else when (val r = engine.handleVoice(said)) {
             null -> find(said)
             "share" -> shareEta()
             "" -> {}
@@ -369,7 +371,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
     }
     LaunchedEffect(q) {
         if (engine.nearbyFor.isNotEmpty()) { if (q == engine.nearbyFor) return@LaunchedEffect; listFor = ""; engine.clearNearby(back = q.isEmpty()) }
-        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true) } else if (q.isEmpty()) engine.results = emptyList()
+        if (q.length >= 3 && engine.prefs.b(PreferenceKeys.SEARCH_AS_TYPE, true)) { delay(700); if (engine.nearbyFor != q) engine.search(q, typed = true, trips = true) } else if (q.isEmpty()) engine.results = emptyList()
     }
     // text shared from another app goes into the search box
     LaunchedEffect(engine.externalQuery) { engine.externalQuery?.let { q = it; engine.externalQuery = null } }
@@ -591,6 +593,12 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
         // places after a moment, original #717. Back, or a touch on the map, puts the bar away again)
         BackHandler(enabled = searchOpen && !searchIn && !searchBusy) { searchOpen = false }
         if (searchOpen) LaunchedEffect(Unit) { val was = engine.mapTouches; androidx.compose.runtime.snapshotFlow { engine.mapTouches }.collect { if (it != was && q.isEmpty()) searchOpen = false } }
+        // (Report on a remote or keyboard, #828)
+        LaunchedEffect(engine.reportWanted) {
+            if (engine.reportWanted == 0) return@LaunchedEffect
+            engine.reportWanted = 0
+            sheet = false; quickReportOpen = !quickReportOpen
+        }
         LaunchedEffect(engine.searchWanted) {
             if (engine.searchWanted == 0) return@LaunchedEffect
             if (!routing && !typingLocked) { searchOpen = true; delay(500); focus.enter() }
@@ -2041,6 +2049,8 @@ internal fun PhoneBattery(engine: NavEngine) {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var level by remember { mutableStateOf(-1) }
     var charging by remember { mutableStateOf(false) }
+    // (the battery's temperature in tenths of a degree Celsius, desko1973 #891)
+    var temp by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
             try {
@@ -2049,6 +2059,7 @@ internal fun PhoneBattery(engine: NavEngine) {
                     val lv = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
                     level = if (lv >= 0 && sc > 0) Math.round(lv * 100f / sc) else -1
                     val st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                    temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0)
                     charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
                 }
             } catch (e: Exception) { }
@@ -2065,6 +2076,12 @@ internal fun PhoneBattery(engine: NavEngine) {
         Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
             Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+            // (0 is what a phone that doesn't measure it says)
+            if (temp != 0 && engine.prefs.b(PreferenceKeys.CAR_PHONE_TEMP, false)) {
+                Box(Modifier.padding(horizontal = 8.dp).size(1.5.dp, 18.dp).background(c.sub.copy(alpha = 0.45f)))
+                Text(com.headunit.launcher.PhoneHeat.text(temp, isImperial(engine.prefs)), color = when (com.headunit.launcher.PhoneHeat.level(temp)) { 2 -> Bad; 1 -> Warn; else -> c.text },
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 }
@@ -3139,7 +3156,7 @@ private fun ImmSearch(engine: NavEngine, q: String, onQ: (String) -> Unit, locke
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q) }),
+            keyboardActions = KeyboardActions(onSearch = { if (engine.openTyped(q)) onDone() else engine.search(q, trips = true) }),
             shape = shape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = back, unfocusedContainerColor = back, disabledContainerColor = back,
@@ -3171,7 +3188,9 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val c = LocalVw.current
     val shape = Look.CardShape
-    val here = engine.fix?.pos
+    // ("home to supermarket": the places to go, measured from Home, and a tap opens the route between the two, #897)
+    val from = engine.tripStart()
+    val here = from?.pos ?: engine.fix?.pos
     // several branches of what was searched nearby (Lidl, Sainsbury's…): "See all N locations" at the top
     // (a kind of place, "gym" or "pharmacy near me": that whole list on the map instead)
     val kind = remember(q) { engine.typedKind(q) }
@@ -3184,7 +3203,7 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
         else if (chainN >= 2 && engine.results.isNotEmpty()) item { SeeAllRow(engine, name, chainN) { } }
         if (tags.isEmpty() && kind != null && engine.results.isNotEmpty()) item { SeeKindRow(engine, q, kind) { kb?.hide(); focus.clearFocus() } }
         items(engine.results) { p ->
-            Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); onPicked(); if (from != null) engine.goTrip(from, p) else engine.openPlace(p) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a GPX track (GitHub #162): its pink route mark; otherwise the shop's own logo where there is one
                 if (p.web.startsWith("gpx:")) Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFD4537E).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Route, null, tint = Color(0xFFD4537E), modifier = Modifier.size(22.dp))
@@ -3197,7 +3216,7 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
                 }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     Text(p.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(p.sub, color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (from == null) p.sub else (L.t("Start from") + " · " + from.name + (if (p.sub.isBlank()) "" else "\n" + p.sub)), color = c.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     OpenLine(p.open?.state())
                 }
                 Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
@@ -3207,7 +3226,7 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
                 // (Go straight from the list: one tap to drive there, rather than open the place, then Directions. Not for a GPX track,
                 // whose card has its own ways to follow it)
                 if (!p.web.startsWith("gpx:")) Box(Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.accent)
-                    .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); if (from != null) engine.goTrip(from, p) else engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }

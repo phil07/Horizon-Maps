@@ -398,6 +398,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
                 openPart = if (openPart == "leave") "" else "leave"
             }
             if (!fromLine && !ownStart) PanelChip(Icons.Rounded.MyLocation, L.t("Start from") + " · " + (engine.startFrom?.name ?: L.t("Your location")), engine.startFrom != null) { picking = true }
+            // which of your cars the route is for, with two or more of them (original #876)
+            if (driving) com.headunit.launcher.VehicleProfiles.activeName(engine.prefs)?.let { PanelChip(Icons.Rounded.DirectionsCar, it, openPart == "vehicle") { openPart = if (openPart == "vehicle") "" else "vehicle" } }
             if (elsewhere && driving) PanelChip(Icons.Rounded.PlayArrow, L.t("Demo route"), false) { engine.demoRoute() }
             // (not while the car screen is there already: the trip is started on it straight away)
             if (onPhone && driving && !com.headunit.launcher.RouteSync.carOn) PanelChip(Icons.Rounded.DirectionsCar, L.t("Save for Android Auto"), false) { engine.saveForCar() }
@@ -409,6 +411,9 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         }
         if (openPart == "leave") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { leavePart() }
+        if (openPart == "vehicle") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (v in com.headunit.launcher.VehicleProfiles.cars(engine.prefs)) Pill(v.name, v.id == com.headunit.launcher.VehicleProfiles.activeId(engine.prefs), { openPart = ""; engine.useCar(v.id) })
+        }
         if (openPart == "best") DepartTimes(engine) { m -> if (engine.departMin != m) engine.setDeparture(m); openPart = "" }
         if (openPart == "stops") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) { stopsPart() }

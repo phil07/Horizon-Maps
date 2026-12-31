@@ -8,6 +8,7 @@ internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE 
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
     // (only the Classic look has it: on the other one the search led to a page without it, #896)
     .filter { !com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow to the side" }
+    .filter { com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow in the middle" }
 
 /** Not in the Google Play edition (no updater, no Android Auto workarounds). */
 private val playHidden = setOf("Find contacts in search", "Not showing in Android Auto?", "Check for updates", "Look for updates by itself")
@@ -230,6 +231,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Lock typing while driving", "Voice search still works", "While driving", 9),
     SettingRef("Media controls", "Back, play / pause and next at the bottom of the screen while music or radio plays on this device, from any app", "While driving", 9),
     SettingRef("Song and artwork", "Shows what's playing. Needs notification access, the same as home screen apps use for their media controls", "While driving", 9),
+    SettingRef("Remote buttons", "For Bluetooth remotes, handlebar controllers and keyboards", "Remote buttons", 9),
     SettingRef("Map buttons", "Which buttons show on the map: compass, report, sound, other routes, clean view, overview", "Map buttons", 9),
     SettingRef("Speed cameras", "", "Cameras", 7),
     SettingRef("Camera warning distance", "How far before a speed camera you're warned. A bit sooner at high speed", "Cameras", 7),
@@ -437,9 +439,11 @@ private val allSettingsIndex = listOf(
     SettingRef("Sound button on the map", "Sound on / Alerts only / Muted, when not navigating.", "Setting it up", 14),
     SettingRef("Use the car's GPS", "Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind", "Location", 14),
     SettingRef("Phone battery on the car screen", "The phone's battery level beside the speedometer on Android Auto", "Phone battery", 14),
+    SettingRef("Phone temperature", "Beside the battery level. Amber when it's warm, red when it's hot", "Phone battery", 14),
     SettingRef("Microphone", "", "Voice search on the car screen", 14),
     SettingRef("Use car data", "Switch off the car's speed, battery level and position over Android Auto", "Car data", 14),
     SettingRef("Speed, battery and position", "The car's own speed, battery level and position over Android Auto", "Car data", 14),
+    SettingRef("Keep the arrow in the middle", "In the middle of the screen, unless a card would cover it", "Card positions on the car screen", 14),
     SettingRef("Trip card", "Where it sits on the car screen", "Card positions on the car screen", 14),
     SettingRef("Turn card", "Top left, top right or by steering wheel", "Card positions on the car screen", 14),
     SettingRef("Trip card in split screen", "", "Card positions on the car screen", 14),

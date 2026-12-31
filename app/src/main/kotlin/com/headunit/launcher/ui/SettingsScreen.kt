@@ -366,7 +366,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                             6 -> GuidanceSection(prefs, engine)
                             7 -> AlertsSection(prefs, engine)
                             8 -> SoundSection(prefs, engine)
-                            9 -> LayoutSection(prefs, engine)
+                            9 -> { LayoutSection(prefs, engine); OnMore(L.t("Remote buttons")) { RemoteButtonsGroup(prefs) } }
                             10 -> { PlacesSection(engine); CalendarGroup(engine); OnBasics { MyRoutesGroup(engine, onShown = onClose) }; OnMore(L.t("GPX tracks")) { GpxGroup(engine, onShown = onClose) }; OnBasics { PhoneLinkGroup(prefs) }; SharingGroups(prefs) }
                             11 -> FuelSection(prefs, engine)
                             12 -> { OfflineMapsContent(prefs, engine); OfflinePlacesGroup(engine) }
@@ -1914,6 +1914,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))
             if (prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false)) {
+                SToggle(prefs, L.t("Phone temperature"), PreferenceKeys.CAR_PHONE_TEMP, false, L.t("Beside the battery level. Amber when it's warm, red when it's hot"))
                 SChoice(L.t("Phone battery position"), listOf("speed" to L.t("By the speed"), "tr" to L.t("Top right"), "br" to L.t("Bottom right"), "tl" to L.t("Top left")),
                     prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed"), def = "speed") { prefs.put(PreferenceKeys.CAR_BATTERY_AT, it) }
                 SChoice(L.t("Phone battery size"), listOf("80" to L.t("Small"), "100" to L.t("Normal"), "140" to L.t("Large")),
@@ -1947,6 +1948,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
     }
     com.headunit.launcher.VehicleProfiles.activeName(prefs)?.let { SNote(Lang.t("Größen, Positionen und Tag/Nacht gelten für „$it“. Jedes deiner Autos behält seine eigenen.", "Sizes, positions and day/night are for \"$it\". Each of your cars keeps its own.")) }
     SGroup(L.t("Card positions on the car screen")) {
+        // (the Horizon look only: on the Classic one it goes to the middle by itself)
+        if (com.headunit.launcher.AppLook.dock) SToggle(prefs, L.t("Keep the arrow in the middle"), PreferenceKeys.CAR_ARROW_MIDDLE, false, L.t("In the middle of the screen, unless a card would cover it"))
         val mir = prefs.carCardsRight()
         SChoice(L.t("Turn card"), listOf("auto" to L.t("By steering wheel"), "left" to L.t("Top left"), "right" to L.t("Top right")), prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left"),
             if (prefs.s(PreferenceKeys.CAR_CARDS_SIDE, "left") == "auto") Lang.t("Auf der Fahrerseite: bei Linkslenkern links, bei Rechtslenkern rechts", "On the driver's side: on the left with the wheel on the left, on the right with it on the right") else null,

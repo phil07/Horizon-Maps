@@ -122,6 +122,8 @@ The things most people look for first.
 
 **Map buttons**: which buttons show on the map (Compass, Report (the orange warning button under zoom), and while navigating Sound, Other routes, Clean view and Overview). Map options is always there.
 
+**Remote buttons** (Layout & buttons): give the buttons of a Bluetooth remote, a handlebar controller or a keyboard a job each: zoom, centre the map, report, mute, repeat the last instruction or go home. They work while the app is on the screen, not on Android Auto.
+
 - **Place icon size**: how big the petrol stations, shops and other places on the map are, from 50% to 250%. Android Auto has its own, under Sizes on the car screen.
 - **More places**: car rental, car sharing, car washes, driving schools, gyms, saunas, special shops and other places the map's own data leaves out, once you zoom in close. They rest on a route. About 0.1 to 1 MB is downloaded once for each area (on by default).
 - **Water levels**: the level of big rivers in Germany on a place's card, when a gauge is within 4 km (on by default).
@@ -408,10 +410,11 @@ The things most people look for first.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
 - **Use the car's GPS** (on by default; also in the car's own settings): off uses only the phone's GPS for your position and direction, for cars whose own GPS is slow or gives a wrong direction.
-- **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on. **Phone battery position** moves it to a corner, **Phone battery size** makes it smaller or larger.
+- **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on. **Phone battery position** moves it to a corner, **Phone battery size** makes it smaller or larger. **Phone temperature** shows it beside the battery level, amber when it's warm and red when it's hot.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.
 
 **Card positions on the car screen**
+- **Keep the arrow in the middle**: your arrow stays in the middle of the screen, unless a card would cover it. Off to start with.
 - **Turn card** (*Top left*, *Top right* or *By steering wheel*): top left unless you change it. *By steering wheel* puts it on the driver's side: left with left-hand drive, right with right-hand drive. With the cards on the right, on a touchscreen, the buttons beside them move to a strip on the left.
 - **Trip card**, **Trip card in split screen** (a bar along the bottom or a column under the turn card), **Speedometer**, **Speedometer style on the car screen** (*Compact* is a small dark pill with the limit and your speed side by side).
 

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,9 @@ internal fun StopPauseCard(engine: NavEngine, at: StopPause.Reached, car: Boolea
             Column(Modifier.weight(1f)) {
                 Text(Lang.t("Stopp erreicht", "Stop reached") + (if (at.of > 1) " · " + Lang.t("${at.no} von ${at.of}", "${at.no} of ${at.of}") else ""), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(at.place.name, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (next != null) Text(Lang.t("Danach: ", "Next: ") + next.name, color = c.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (the time to it: a line of its own to be read, so only this is redrawn)
+                val secs by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { if (engine.via.isNotEmpty()) engine.stopEtas.firstOrNull()?.secs else engine.eta?.secs } }
+                if (next != null) Text(Lang.t("Danach: ", "Next: ") + next.name + (secs?.let { " · " + com.headunit.launcher.Geo.fmtDur(it) } ?: ""), color = c.sub, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         val go = { engine.goOn() }
