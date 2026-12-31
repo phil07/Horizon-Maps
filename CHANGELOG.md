@@ -1,7 +1,7 @@
 ## Unreleased
 
 ### Improved
-- Straßenname unter dem Pfeil: Er passt seine Größe auf dem Handy jetzt von selbst an den Bildschirm an und ist damit auf scharfen Displays viel besser lesbar. Unter „Straßenname-Größe“ lässt er sich weiter verändern.
+- Straßenname unter dem Pfeil: Er passt seine Größe auf dem Handy jetzt von selbst an den Bildschirm an und ist damit auf scharfen Displays viel besser lesbar. Unter „Größe des Straßennamens“ lässt er sich weiter verändern.
   EN: Road name under the arrow: on the phone it now suits its size to the screen by itself, so it's much easier to read on sharp displays. "Road name size" still changes it.
 
 ## 1.0.246 — 2026-10-28
