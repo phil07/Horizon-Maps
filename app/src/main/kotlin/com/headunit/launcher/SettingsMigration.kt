@@ -46,6 +46,11 @@ internal object SettingsMigration {
         "car_hide_search" to ("car_mapui" to mapOf("true" to "false", "false" to "true")),
     )
 
+    /** The road name size of the phone in % of 20 pixels, on every screen; now in % of what suits the screen ([ScreenFit.roadNameBase]). */
+    private const val ROAD_NAME = "roadnamesize"
+    /** How sharp this device's screen is, for [ROAD_NAME]. */
+    @Volatile var density = 1f
+
     /** Written by every version of the app from before (and by no other app). */
     private const val FROM_BEFORE = "arrowmerged"
 
@@ -62,7 +67,7 @@ internal object SettingsMigration {
     private val tops = listOf("veh_camper_max", "veh_lorry_max", "veh_car_max")
 
     fun needed(all: Map<String, String>): Boolean =
-        FROM_BEFORE in all || all.keys.any { it in measures || it in tops } || ONLY_NETWORKS in all || CAR_SUN in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
+        FROM_BEFORE in all || all.keys.any { it in measures || it in tops } || ONLY_NETWORKS in all || CAR_SUN in all || ROAD_NAME in all || typedNetworks(all) || all.keys.any { it in renamed || it in sizes || it in valued }
 
     /** Straight from the app from before. Settings brought up to date once have none of its names left, and their numbers mustn't be converted a second time. */
     private fun untouched(all: Map<String, String>) = FROM_BEFORE in all || all.keys.any { it in renamed || it in sizes || it in valued }
@@ -113,6 +118,7 @@ internal object SettingsMigration {
             out["evproviders"] = rest.joinToString(", ")
             out["evprovidersonly"] = "true"
         }
+        move(ROAD_NAME, "roadnamepct") { v -> v.toIntOrNull()?.let { ScreenFit.roadNamePct(it, density)?.toString() } }
         // (it only counted while the screen followed the car)
         if (out.remove(CAR_SUN) == "true" && (out["cartheme"] ?: "car") == "car") out["cartheme"] = "sun"
         // choices that don't exist any more

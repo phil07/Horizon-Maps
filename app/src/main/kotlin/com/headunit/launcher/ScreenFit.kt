@@ -415,17 +415,16 @@ internal object ScreenFit {
 
     /**
      * Where the road name under your arrow starts from the left so the cards ([cards]: left, top, right, bottom as parts of a screen [sw] x [sh])
-     * don't cover it: [x] if it's clear, moved over a little if that's enough, or NaN when there's no room for it. [w] x [h] at [y], in pixels.
+     * don't cover it and it isn't cut off at the edge: [x] if it's clear, moved over a little if that's enough, or NaN when there's no room for it. [w] x [h] at [y], in pixels.
      */
     fun nameClear(x: Float, y: Float, w: Float, h: Float, cards: Array<FloatArray>, from: Int, sw: Float, sh: Float, gap: Float): Float {
-        var lo = 0f; var hi = sw; val mid = x + w / 2f; var hit = false
+        var lo = 0f; var hi = sw; val mid = x + w / 2f
         for (i in from until cards.size) {
             val c = cards[i]
             if (c[2] - c[0] < 0.02f || c[3] - c[1] < 0.02f || y >= c[3] * sh || y + h <= c[1] * sh) continue
             if ((c[0] + c[2]) / 2f * sw < mid) lo = maxOf(lo, c[2] * sw + gap) else hi = minOf(hi, c[0] * sw - gap)
-            hit = true
         }
-        if (!hit || (x >= lo && x + w <= hi)) return x
+        if (x >= lo && x + w <= hi) return x
         if (hi - lo < w) return Float.NaN
         val to = x.coerceIn(lo, hi - w)
         // (still under your arrow, or it looks like another road's name)
@@ -446,6 +445,15 @@ internal object ScreenFit {
         val room = hi - lo
         return if (room <= 0f || kotlin.math.abs((lo + hi) / 2f - mid) > room * 0.4f) 0f else room
     }
+
+    /**
+     * How much bigger the road name under the arrow is drawn on a screen this sharp ([density]) at 100% in Settings. It's 20 pixels high
+     * on a head unit; the same pixels are tiny on a phone, so there it's as big as 16 sp writing (original #899).
+     */
+    fun roadNameBase(density: Float): Float = (density * 0.8f).coerceIn(1f, 3.6f)
+
+    /** The road name size set before that ([old], in %) as today's, so the name stays as big as it was: null for the usual size. */
+    fun roadNamePct(old: Int, density: Float): Int? = if (old == 100) null else Math.round(old / roadNameBase(density)).coerceIn(70, 200)
 
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f

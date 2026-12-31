@@ -717,7 +717,8 @@ internal object PreferenceKeys {
     const val AVOID_TOLL_COUNTRIES = "avoid_toll_cc"
     /** Also show a route without tolls when the fastest one has them (Luís Pedro Antunes). On unless switched off. */
     const val OFFER_NO_TOLL = "offernotoll"
-    const val ROAD_NAME_SIZE = "roadnamesize"
+    /** In % of the size that suits this screen ([roadNameScale]); "roadnamesize" before was in % of 20 pixels. */
+    const val ROAD_NAME_SIZE = "roadnamepct"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
     /** Street names on the car screen's map: "all", "main" (main roads only) or "off" (#840). */
     const val CAR_STREET_NAMES = "carstreetnames"
@@ -899,6 +900,7 @@ class Prefs(ctx: Context) {
                 if (k in SEALED_KEYS && s.isNotEmpty() && !s.startsWith(SecretBox.PREFIX)) { rewrite.putString(k, SecretBox.seal(s)); changed = true }
             }
             // settings saved before the app was rebuilt: today's names and units, once
+            SettingsMigration.density = try { ctx.resources.displayMetrics.density } catch (e: Exception) { 1f }
             if (SettingsMigration.needed(this)) {
                 val now = SettingsMigration.run(this)
                 (keys - now.keys).forEach { rewrite.remove(it) }

@@ -616,3 +616,7 @@ private data class FitSize(val sp: Float) : androidx.compose.foundation.text.Tex
         return (sp * k).sp
     }
 }
+
+/** How big the road name under the arrow is drawn on this screen: what suits how sharp it is, times Settings > Road name size. */
+internal fun roadNameScale(prefs: com.headunit.launcher.Prefs): Float =
+    com.headunit.launcher.ScreenFit.roadNameBase(android.content.res.Resources.getSystem().displayMetrics.density) * prefs.i(com.headunit.launcher.PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f

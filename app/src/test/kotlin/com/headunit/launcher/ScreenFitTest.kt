@@ -375,6 +375,20 @@ class ScreenFitTest {
         assertEquals(410f, x, 0.01f)                               // and a name that wide does fit there
     }
 
+    /** The phone's road name: as big as other writing on a sharp screen, unchanged on a head unit; a size set before stays about what it was. */
+    @Test fun theRoadNameSuitsTheScreen() {
+        assertEquals(1f, ScreenFit.roadNameBase(1f), 0.001f)
+        assertEquals(16f, 20f * ScreenFit.roadNameBase(2.625f) / 2.625f, 0.01f)
+        assertEquals(null, ScreenFit.roadNamePct(100, 2.625f))
+        assertEquals(95, ScreenFit.roadNamePct(200, 2.625f)); assertEquals(200, ScreenFit.roadNamePct(200, 1f))
+        assertEquals(70, ScreenFit.roadNamePct(130, 2.625f))
+        // too wide for the screen, or cut off at its edge
+        val none = arrayOf(FloatArray(4))
+        assertTrue(ScreenFit.nameClear(-100f, 500f, 1200f, 90f, none, 0, 1000f, 2000f, 10f).isNaN())
+        assertEquals(1000f - 20f, ScreenFit.nameRoom(500f, 500f, 90f, none, 0, 1000f, 2000f, 10f), 0.01f)
+        assertEquals(0f, ScreenFit.nameClear(-50f, 500f, 400f, 90f, none, 0, 1000f, 2000f, 10f), 0.01f)
+    }
+
     @Test fun `split screen, the turn card goes beside one button but not beside three, #883`() {
         assertEquals(338f, ScreenFit.besideButtons(414f, 1, 76f), 0.1f)
         assertEquals(414f, ScreenFit.besideButtons(414f, 0, 76f), 0.1f)

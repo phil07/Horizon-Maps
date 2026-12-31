@@ -6247,7 +6247,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             }
             if (most != roadMost) { roadMost = most; rb = roadBitmap(roadName, most = most); roadView.setImageBitmap(rb) }
             if (most < ROAD_TEXT) {
-                rw = (rb.width / 2 * roadNameScale).toInt(); rh = (rb.height / 2 * roadNameScale).toInt()
+                rw = (rb.width / roadFine / 2 * roadNameScale).toInt(); rh = (rb.height / roadFine / 2 * roadNameScale).toInt()
                 nx = ScreenFit.nameClear(pt.x - rw / 2f, ry, rw.toFloat(), rh.toFloat(), covers, 3, sw, sh, gap)
             }
             val rlp = roadView.layoutParams
@@ -6452,7 +6452,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The road name anew, at its full width: [placeLocator] narrows it where it has to. */
     private fun drawRoadName() {
         val b = roadBitmap(roadName)
-        roadFull[0] = b.width; roadFull[1] = b.height; roadMost = ROAD_TEXT
+        roadFull[0] = (b.width / roadFine).toInt(); roadFull[1] = (b.height / roadFine).toInt(); roadMost = ROAD_TEXT
         roadView.setImageBitmap(b)
     }
 
@@ -6471,8 +6471,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         val w = lines.maxOf { (t, p) -> p.measureText(t) } + 64f
         val hgt = roadHeight(lines.size)
         val rad = if (lines.size == 1) hgt / 2 else 40f
-        val bmp = Bitmap.createBitmap((w + 16f).toInt(), (hgt + 18f).toInt(), Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
+        val bmp = Bitmap.createBitmap((w + 16f).toInt() * roadFine.toInt(), (hgt + 18f).toInt() * roadFine.toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp).apply { scale(roadFine, roadFine) }
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
         c.drawRoundRect(android.graphics.RectF(rect).apply { offset(0f, 4f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; maskFilter = android.graphics.BlurMaskFilter(6f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
         if (white) {
@@ -6501,10 +6501,15 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
 
     /** Size of the road name pill under the locator (1 = normal), from Settings > Display. */
     private var roadNameScale = 1f
+    /** How many times finer than usual the road name's picture is drawn. */
+    private var roadFine = 1f
     fun setRoadNameScale(s: Float) {
-        val v = s.coerceIn(0.5f, 2.5f)
+        val v = s.coerceIn(0.5f, 7.2f)
         if (v == roadNameScale) return
         roadNameScale = v
+        // (its picture is good for twice its usual size: bigger than that, it's drawn finer, or the writing would be blurred)
+        val fine = kotlin.math.ceil(v / 2f).coerceIn(1f, 4f)
+        if (fine != roadFine) { roadFine = fine; try { if (roadName.isNotBlank()) drawRoadName() } catch (e: Exception) { } }
         try { roadView.scaleType = android.widget.ImageView.ScaleType.FIT_XY } catch (e: Throwable) { }
         placeLocator()
     }

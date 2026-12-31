@@ -84,4 +84,14 @@ class SettingsMigrationTest {
     }
 
     @Test fun aValueSavedUnderTodaysNameWins() = assertEquals("both", run("camhow" to "both", "cam_warn_mode" to "chime")["camhow"])
+
+    /** The phone's road name size is in % of what suits the screen now. */
+    @Test fun theRoadNameSizeIsConvertedOnce() {
+        try {
+            SettingsMigration.density = 2.625f
+            assertEquals(mapOf("vehicle" to "car", "evmpk" to "3.5", "roadnamepct" to "95"), SettingsMigration.run(mapOf("vehicle" to "car", "evmpk" to "3.5", "roadnamesize" to "200")))
+            assertEquals(emptyMap<String, String>(), SettingsMigration.run(mapOf("roadnamesize" to "100")))
+            val now = mapOf("roadnamepct" to "95"); assertSame(now, SettingsMigration.run(now))
+        } finally { SettingsMigration.density = 1f }
+    }
 }

@@ -1369,11 +1369,13 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
             val placesAlign = if (speedOnCardSide) (if (atEnd) Alignment.BottomEnd else Alignment.BottomStart) else side(Alignment.BottomStart)
             // (your arrow is kept above them, with room for the road name under it at its size in Settings, so the two never overlap)
             val roadK = engine.prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+            // (49 pixels high, times what a sharp screen adds)
+            val roadMore = 49f * (roadNameScale(engine.prefs) - roadK)
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { engine.idleBottomCover = 0.0 } }
             // (as long as the search bar above them, so they end in line with it; any more slide in from under a soft fade)
             Box(Modifier.align(placesAlign).onGloballyPositioned {
                 if (boxH > 0f) {
-                    val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() }) / boxH).toDouble().coerceIn(0.0, 0.5)
+                    val cv = ((boxH - it.boundsInParent().top + with(dens) { (26.dp * roadK).toPx() } + roadMore) / boxH).toDouble().coerceIn(0.0, 0.5)
                     if (kotlin.math.abs(cv - engine.idleBottomCover) > 0.005) engine.idleBottomCover = cv
                 }
             }.padding(16.dp).widthIn(max = screenW * 0.9f)) { PlaceChips(engine, landColW) { focus.enter() } }
@@ -4331,7 +4333,7 @@ private fun CardsPreview(engine: NavEngine, maxHeightDp: Float, night: Boolean, 
                         }
                         // the road you're on, under your arrow, at Road name size. The map draws it in the screen's own pixels (40 high
                         // at 100%), so it's turned into this preview's units the same way
-                        val roadK = prefs.i(PreferenceKeys.ROAD_NAME_SIZE, 100).coerceIn(70, 200) / 100f
+                        val roadK = roadNameScale(prefs)
                         val pxPerUnit = (uiK * conf.densityDpi / 160f).coerceAtLeast(0.1f)
                         val roadH = 40f * roadK / pxPerUnit
                         Box(Modifier.fillMaxWidth().padding(top = (scrH * 0.7f + 26f * 0.7f + 6f).dp.let { if (upright) minOf(it, scrH.dp - tripTop - roadH.dp).coerceAtLeast(0.dp) else it }), contentAlignment = Alignment.TopCenter) {
