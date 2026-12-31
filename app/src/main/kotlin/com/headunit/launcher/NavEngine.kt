@@ -3558,7 +3558,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /**
      * Adding a stop: everything matching [q] along the rest of the route, laid out like "See all locations": pins on the whole
      * route with the time each adds, and a list by least detour, soonest along the way, or nearest to you. From TomTom's
-     * along-route search (with the real detour times), or without a TomTom key the usual search round points along the route.
+     * along-route search (with the real detour times), or without a TomTom key OpenStreetMap's: a kind of place all along the route, a
+     * name round you and round points along it ([PoiSearch.namedAlong]).
      */
     internal fun openStopSearch(q: String, title: String? = null, category: Boolean = false, kind: PoiKinds.Kind? = null) {
         // a kind of place typed or said ("Apotheke", "gym") looks for that kind, not for places called so
@@ -3619,10 +3620,16 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     }
                 }
                 if (all.isEmpty()) {
+                    // (the round buttons too: by their words only the places round you were found, none further along the route)
+                    val button = kind?.nearby ?: if (category) PoiSearch.buttonKind(q) else null
                     try {
-                        if (kind != null) osmAlong(kind.nearby, RouteExtras.line(r, prog, prog + 150_000.0, 1500.0, 60), 2000).forEach { all += it.place to -1 }
-                        else findPlaces(q).forEach { all += it to -1 }
+                        if (button != null) osmAlong(button, RouteExtras.line(r, prog, prog + 150_000.0, 1500.0, 60), 2000).forEach { n ->
+                            all += n.place to -1
+                            if (chargers) chargerData[chargerKey(n.place)] = n
+                        } else findPlaces(q).forEach { all += it to -1 }
                     } catch (e: Exception) { softFail(e) }
+                    // a name ("Lidl"): the branches further along as well, not only those round you
+                    if (button == null && online()) PoiSearch.namedAlong(q, RouteExtras.line(r, prog, prog + PoiSearch.ALONG_M, PoiSearch.ALONG_STEP_M, 8).drop(1)).forEach { all += it to -1 }
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t

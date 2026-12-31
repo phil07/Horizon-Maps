@@ -1,8 +1,8 @@
 ## Unreleased
 
-### New
-- Mautpreise für Portugal: Mit TomTom-Schlüssel steht bei jeder Route, was die Autobahnen und die beiden Tejo-Brücken für ein Auto ungefähr kosten. Gerechnet wird auf deinem Gerät.
-  EN: Toll prices for Portugal: with a TomTom key, each route shows about what the motorways and the two Tagus bridges cost for a car. It is worked out on your device.
+### Fixed
+- Stopp hinzufügen ohne TomTom-Schlüssel: Geschäfte und Orte werden jetzt entlang der Route gesucht (bis etwa 150 km voraus), nicht mehr nur rund um deinen Standort. Das gilt für Namen wie „Lidl“ und für die runden Knöpfe wie Tanken, Laden oder Toiletten.
+  EN: Adding a stop without a TomTom key: shops and places are now looked for along the route (up to about 150 km ahead), no longer only around where you are. This goes for names such as "Lidl" and for the round buttons such as fuel, chargers or toilets.
 
 ## 1.0.246 — 2026-10-28
 

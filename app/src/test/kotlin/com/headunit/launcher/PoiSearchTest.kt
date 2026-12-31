@@ -3,6 +3,7 @@ package com.headunit.launcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoiSearchTest {
@@ -38,6 +39,27 @@ class PoiSearchTest {
         // what the nearby list is asked for leads back to the kind, unless a round button has it
         for ((k, _) in kinds) if (k.nearby.contains('=')) { assertEquals(k, PoiKinds.ofNearby(k.nearby)); assertEquals(k.label, Overpass.kindLabel(k.nearby)) }
         assertEquals("fuel", PoiSearch.kindOf("Tankstelle")!!.nearby); assertNull(PoiKinds.ofNearby("fuel"))
+    }
+
+    @Test fun namesAllAlongTheRoute() = kotlinx.coroutines.runBlocking<Unit> {
+        // a point every 20 km; the third gets no answer, and a branch two points find is listed once
+        val points = (0..4).map { LL(50.0 + it * 0.18, 8.0) }
+        val between = Place("Lidl", "", LL(50.09, 8.0))
+        val got = PoiSearch.namedAlong("Lidl", points) { q, at, radius ->
+            assertEquals("Lidl", q)
+            if (at == points[2]) throw java.io.IOException("no answer")
+            listOf(between, Place("Lidl", "", LL(at.lat, 8.05))).filter { Geo.dist(it.pos, at) <= radius }
+        }
+        assertEquals(1, got.count { it.pos == between.pos }); assertEquals(5, got.size)
+        assertTrue("the last stretch too", got.any { it.pos.lat > 50.7 })
+        // halfway between two points and 6 km off the route is still within reach of one
+        assertTrue(kotlin.math.hypot(PoiSearch.ALONG_STEP_M / 2, 6000.0) < PoiSearch.ALONG_ROUND_M)
+    }
+
+    @Test fun theRoundButtonsHaveAKind() {
+        assertEquals(listOf("fuel", "charging", "coffee", "food", "services", "toilets"),
+            listOf("petrol station", "EV charging station", "coffee", "restaurant", "rest area", "public toilet").map { PoiSearch.buttonKind(it) })
+        assertNull(PoiSearch.buttonKind("Lidl"))
     }
 
     @Test fun roundTheCornerFirst() {

@@ -1,5 +1,8 @@
 package com.headunit.launcher
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -86,6 +89,27 @@ internal object PoiSearch {
         if (out.size < 3) try { out += osmByName(q, near, NAME_M) } catch (e: Exception) { softFail(e) }
         return nearest(out, near)
     }
+
+    /** What [NavEngine.osmAlong] is asked for by the words of the round "Find along the route" buttons, or null. */
+    fun buttonKind(term: String): String? = when (term) {
+        "petrol station" -> "fuel"; "EV charging station" -> "charging"; "coffee" -> "coffee"; "restaurant" -> "food"
+        "rest area" -> "services"; "public toilet" -> "toilets"; else -> null
+    }
+
+    /**
+     * The branches and places called [q] round each of [points] (the route ahead, one about every [ALONG_STEP_M]), from OpenStreetMap.
+     * Two at a time, so the free service isn't asked for the whole route at once. A point that gets no answer is left out.
+     */
+    suspend fun namedAlong(q: String, points: List<LL>, find: (String, LL, Int) -> List<Place> = ::osmByName): List<Place> = kotlinx.coroutines.coroutineScope {
+        distinct(points.chunked(2).flatMap { two ->
+            two.map { p -> async(Dispatchers.IO) { try { find(q, p, ALONG_ROUND_M) } catch (e: Exception) { softFail(e); emptyList() } } }.awaitAll().flatten()
+        })
+    }
+
+    /** How far ahead [namedAlong] looks, the distance between its points, and round each: enough for places 6 km off the route halfway between two. */
+    const val ALONG_M = 160_000.0
+    const val ALONG_STEP_M = 20_000.0
+    const val ALONG_ROUND_M = 14_000
 
     private const val KIND_M = 10_000
     private const val NAME_M = 25_000
