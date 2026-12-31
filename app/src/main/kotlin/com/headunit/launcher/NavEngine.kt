@@ -820,9 +820,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (o.has("la") && age < 4 * 60_000L) {
                 // the app was navigating a moment ago (Android restarted it, e.g. when the screen switched between day and night):
                 // carry straight on, stops included, without asking
-                val d = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+                val d = PlacePin.read(o)
                 val vs = o.optJSONArray("v")
-                val stops = if (vs == null) emptyList() else (0 until vs.length()).mapNotNull { i -> try { val q = vs.getJSONObject(i); Place(q.optString("n"), q.optString("s"), LL(q.getDouble("la"), q.getDouble("lo"))) } catch (e: Exception) { null } }
+                val stops = if (vs == null) emptyList() else (0 until vs.length()).mapNotNull { i -> try { val q = vs.getJSONObject(i); PlacePin.read(q) } catch (e: Exception) { null } }
                 scope.launch {
                     var n = 0
                     while (fix == null && n < 40) { delay(500); n++ }
@@ -838,7 +838,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // stopped navigating 4 to 15 minutes ago, or a trip paused by a stop on the way (up to 3 hours ago, pc4096): offer to
                 // carry on ("Resume trip" on the phone; on Android Auto a card that carries on by itself after a few seconds).
                 // Not when you're already at the destination
-                val d = Place(o.optString("n"), o.optString("s"), LL(o.getDouble("la"), o.getDouble("lo")))
+                val d = PlacePin.read(o)
                 resume = d
                 scope.launch {
                     var n = 0
@@ -4481,6 +4481,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The street [p] is on, from its address ("28 Acacia Avenue"), or null when it isn't an address. */
     private fun streetName(p: Place): String? = (if (ContactPlaces.isContact(p)) p.web.removePrefix(ContactPlaces.MARK) else p.name).let { Overpass.streetOf(it) ?: Overpass.streetOf(it.substringBefore(',')) }
 
+    /** Where the pin of [p] goes when its route ends at [end]: on the place itself, but an airport's own point is out on the runway, so at the terminal the route goes to. */
+    private fun pinFor(p: Place, end: LL): LL = if (Geo.dist(end, p.pos) > 250.0 && AirportEnds.front(ctx, p) == end) end else p.pinPos
+
     /** Where a route to [to] should end: for a house address, the nearest point on the street it's on (see [StreetEnds]). */
     private fun streetTarget(to: Place): LL {
         if (to.web.startsWith("gpx:")) return to.pos
@@ -4634,7 +4637,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val look = scope.async(Dispatchers.IO) { try { streetTarget(to) } catch (e: Exception) { to.pos } }
                 val lookFrom = scope.async(Dispatchers.IO) { try { streetStart(here) } catch (e: Exception) { here } }
                 val stops0 = via
-                val lookVia = scope.async(Dispatchers.IO) { stops0.map { v -> if (charge.planned.any { it.n.place.pos == v.pos }) return@map v; val at = try { streetTarget(v) } catch (e: Exception) { v.pos }; if (at == v.pos) v else v.copy(pos = at) } }
+                val lookVia = scope.async(Dispatchers.IO) { stops0.map { v -> if (charge.planned.any { it.n.place.pos == v.pos }) return@map v; val at = try { streetTarget(v) } catch (e: Exception) { v.pos }; if (at == v.pos) v else v.copy(pos = at, pinPos = pinFor(v, at)) } }
                 // (a planned charging stop stays on its charger: the charging plan knows it by its position)
                 // (usually already looked up while the search results showed, or on the device; 2.5 s at most for all of it otherwise)
                 val until = t0 + 2500L
@@ -4701,7 +4704,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 stopSim()
                 if (TomTomRest.avoidDropped && !usedOffline) toast(L.t("Couldn't find a way round the areas you're avoiding, so the route goes through them"), 5000)
                 // (with the street's point, so a reroute on the way ends there too)
-                dest = if (target != to.pos) to.copy(pos = target).also { ArrivalSide.note(target, ArrivalSide.houseAt(to.pos)) } else to; routes = rs
+                dest = if (target != to.pos) to.copy(pos = target, pinPos = pinFor(to, target)).also { ArrivalSide.note(target, ArrivalSide.houseAt(to.pos)) } else to; routes = rs
                 // Save the full set of stops as soon as route planning succeeds: drivers may preview it repeatedly before setting off.
                 rememberMultiStopJourney()
                 clearRouteLimitIfNeeded()
@@ -4713,12 +4716,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 updateRouteZones()
                 said.clear(); offCount = 0; lastIdx = 0; trustProg = -1.0
                 turn = null; eta = null; routeFracBase = progressBase.coerceIn(0f, 1f); routeFrac = routeFracBase
-                // (an airport's own point is out on the runway: the pin is at the terminal the route goes to)
-                map.setDest(if (Geo.dist(target, to.pos) > 250.0 && AirportEnds.front(ctx, to) == target) target else to.pos)
+                map.setDest((dest ?: to).pinPos)
                 drawRoutes()
                 following = false
                 previewing = true
-                val allPts = rs.take(3).flatMap { r -> r.pts.filterIndexed { i, _ -> i % 8 == 0 } + r.pts.last() }
+                // (with the pins, which can be a little way off the road)
+                val allPts = rs.take(3).flatMap { r -> r.pts.filterIndexed { i, _ -> i % 8 == 0 } + r.pts.last() } + to.pinPos + via.map { it.pinPos }
                 delay(350)
                 if (plan != planGen) return@launch
                 // a short fly-through along the new route first (not when stops change mid-drive)
@@ -4926,7 +4929,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { evReview.begin() } catch (e: Exception) { softFail(e) }
         try { startDriven() } catch (e: Exception) { }
         lastFasterCheck = System.currentTimeMillis(); faster = null; lastTrafficAt = 0L
-        if (!trying) dest?.let { d -> prefs.put(PreferenceKeys.RESUME, org.json.JSONObject().put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("t", System.currentTimeMillis()).toString()) }
+        if (!trying) dest?.let { d -> prefs.put(PreferenceKeys.RESUME, PlacePin.write(d).put("t", System.currentTimeMillis()).toString()) }
         following = true
         // Settings › Satellite photos: the photos along this route, kept on the phone
         if (!trying) route?.let { r -> SatTileCache.routeStarted(ctx, prefs, r.pts, ::onWifi) }
@@ -4988,7 +4991,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         map.setRoute(r.pts, routes.filterIndexed { i, _ -> i != active }.map { it.pts }, r.sev)
         map.setRouteNames(routeNamesOf(r))
         map.setRoadNumbers(RoadRefs.plates(r, Overpass.countryAt(r.pts.first())) { pointAt(r, it).first })
-        map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
+        map.setStopFlags(via.map { it.pinPos }); map.setStopPins(via.map { it.pinPos to it.name })
         map.setTunnels(r.tunnels.map { (a, b) -> slice(r, a, b) }); showClosed(r)
         drawBends(r)
     }
@@ -5357,7 +5360,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** Shows the rest of the route on screen, then goes back to following the car after a few seconds. */
     fun overview() {
         val r = route ?: return
-        val pts = listOfNotNull(fix?.pos) + r.pts.drop(lastIdx.coerceIn(0, max(0, r.pts.size - 2))).filterIndexed { n, _ -> n % 6 == 0 } + r.pts.last()
+        val pts = listOfNotNull(fix?.pos) + r.pts.drop(lastIdx.coerceIn(0, max(0, r.pts.size - 2))).filterIndexed { n, _ -> n % 6 == 0 } + r.pts.last() + listOfNotNull(dest?.pinPos)
         following = false
         // on Android Auto there's no preview panel at the bottom: fitting as if there were left the route in the top third of
         // the screen, zoomed out further than needed, with place names too small to read
@@ -6350,8 +6353,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     // ---- saved routes: a destination with its stops and the road picked, to plan again later (with that day's traffic) ----
     class SavedRoute(val name: String, val dest: Place, val stops: List<Place>, val via: String)
 
-    private fun placeJson(p: Place) = org.json.JSONObject().put("n", p.name).put("s", p.sub).put("la", p.pos.lat).put("lo", p.pos.lon)
-    private fun placeOf(q: org.json.JSONObject) = Place(q.optString("n"), q.optString("s"), LL(q.getDouble("la"), q.getDouble("lo")))
+    private fun placeJson(p: Place) = PlacePin.write(p)
+    private fun placeOf(q: org.json.JSONObject) = PlacePin.read(q)
 
     fun savedRoutes(): List<SavedRoute> = try {
         val a = org.json.JSONArray(prefs.s(PreferenceKeys.PLACES_ROUTES, "[]"))
@@ -9627,10 +9630,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val d = dest ?: return
         try {
             val o = org.json.JSONObject(prefs.s(PreferenceKeys.RESUME, "{}"))
-            o.put("n", d.name).put("s", d.sub).put("la", d.pos.lat).put("lo", d.pos.lon).put("b", now)
+            PlacePin.write(d, o).put("b", now)
             if (!o.has("t")) o.put("t", now)
             val a = org.json.JSONArray()
-            for (v in via) a.put(org.json.JSONObject().put("n", v.name).put("s", v.sub).put("la", v.pos.lat).put("lo", v.pos.lon))
+            for (v in via) a.put(PlacePin.write(v))
             o.put("v", a)
             prefs.put(PreferenceKeys.RESUME, o.toString())
         } catch (e: Exception) { }
@@ -9696,7 +9699,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val nr = a.route
             scope.launch {
                 val back = withContext(Dispatchers.Default) { try { altsFor(nr, nr, listOf(old), curProgress, oldProg) } catch (e: Exception) { emptyList() } }
-                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, -a.traffic, it.divIdx) }
+                    .map { LiveAlt(it.route, -a.diffMin, it.bubble, it.divergeOff, AlternativeTraffic.reverse(a.traffic), it.divIdx) }
                 if (route !== nr || back.isEmpty()) return@launch
                 liveAlts = back
                 map.setLiveAlts(back.map { it.line() }, back.map { it.bubble }, back.map { it.diffMin }, back.map { it.traffic }); syncPicked()
@@ -9726,7 +9729,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // the card a short way along it, so it's on screen near the turn-off (it used to be miles away, off the screen)
         val bi = alt.cum.indexOfFirst { it >= own + min(320.0, (alt.len - own) * 0.3) }.let { if (it < 0) alt.pts.size / 2 else it }
         // traffic: the delay on it compared with the delay on your way (two minutes either way counts as similar)
-        val tr = when { alt.delay < same.delay - 120.0 -> -1; alt.delay > same.delay + 120.0 -> 1; else -> 0 }
+        val tr = AlternativeTraffic.compare(alt.delay - same.delay, !same.noLive && !alt.noLive && same.from == "tomtom" && alt.from == same.from && same.reportedTrafficDelay && alt.reportedTrafficDelay)
         LiveAlt(alt, Math.round((alt.time - same.time) / 60.0).toInt(), alt.pts[bi], divOff, tr, join)
     }
 
@@ -9745,7 +9748,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             liveAlts = list
             // the plain grey lines make way for the ones with cards
             map.setRoute(cur.pts, emptyList(), cur.sev)
-            map.setStopFlags(via.map { it.pos }); map.setStopPins(via.map { it.pos to it.name })
+            map.setStopFlags(via.map { it.pinPos }); map.setStopPins(via.map { it.pinPos to it.name })
             map.setTunnels(cur.tunnels.map { (a, b) -> slice(r = cur, a = a, b = b) }); showClosed(cur)
             map.setLiveAlts(list.map { it.line() }, list.map { it.bubble }, list.map { it.diffMin }, list.map { it.traffic }); syncPicked()
         }
@@ -10560,7 +10563,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 refRx.matches(target) -> L.t(" for the {0}", target)
                 else -> L.t(" onto {0}", target)
             }
-            main += L.t(", then {0}", Geo.maneuverText(nxt.maneuver, nxt.roundExit) + forWhat)
+            main += ThenTurn.followUp(nxt.maneuver, Geo.maneuverText(nxt.maneuver, nxt.roundExit), forWhat, spoken = true)
         }
         return main
     }
@@ -10580,12 +10583,13 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** The arrival moment: the camera swoops down to the destination, and the nearest car park is looked up. */
     private fun arrivalMoment(a: ArrivalInfo) {
         arrivalParking = null
-        val d = a.place?.pos ?: return
-        arrivalPlaceLoop(a, d)
+        val place = a.place ?: return
+        val d = place.pos
+        arrivalPlaceLoop(a, place.pinPos)
         if (prefs.b(PreferenceKeys.ARRIVALFX, true)) {
             following = false
             recentreToken++
-            map.cameraTo(d, fix?.heading ?: map.cameraNow()?.get(2), 58.0, 17.4, 2600, 0.25)
+            map.cameraTo(place.pinPos, fix?.heading ?: map.cameraNow()?.get(2), 58.0, 17.4, 2600, 0.25)
         }
         if (simMode != 0) return
         scope.launch {

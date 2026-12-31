@@ -410,6 +410,7 @@ The things most people look for first.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
 - **Use the car's GPS** (on by default; also in the car's own settings): off uses only the phone's GPS for your position and direction, for cars whose own GPS is slow or gives a wrong direction.
+- **Close the app when Android Auto disconnects**: the app on your phone closes and its trip ends about 10 seconds after the car has gone, by cable or wireless. Off to start with.
 - **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on. **Phone battery position** moves it to a corner, **Phone battery size** makes it smaller or larger. **Phone temperature** shows it beside the battery level, amber when it's warm and red when it's hot.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.
 

@@ -1901,6 +1901,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
         if (prefs.neon() == null) SChoice(com.headunit.launcher.Lang.t("Tag und Nacht im Auto", "Day and night in the car"), listOf("car" to L.t("Car"), "sun" to L.t("Sun times"), "phone" to L.t("Phone"), "day" to L.t("Day"), "night" to L.t("Night"), "dusk" to L.t("Dusk")),
             prefs.s(PreferenceKeys.CARTHEME, "car"), com.headunit.launcher.Lang.t("Sonnenzeiten: für Autos, deren Display bei Licht auch tagsüber dunkel wird", "Sun times: for cars whose screen goes dark whenever the headlights are on, even by day"), def = "car") { prefs.put(PreferenceKeys.CARTHEME, it) }
         SToggle(prefs, L.t("Keep the Report button showing"), PreferenceKeys.CAR_REPORT_KEEP, true, L.t("On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto"))
+        SToggle(prefs, L.t("Close the app when Android Auto disconnects"), PreferenceKeys.CAR_CLOSE_ON_UNPLUG, false, L.t("When the phone disconnects from the car, by cable or wireless, Horizon Nav on the phone closes too and any trip on the phone ends"))
         SToggle(prefs, L.t("Sound button on the map"), PreferenceKeys.CAR_SOUND_BTN, true, if (com.headunit.launcher.BuildConfig.STORE == "play") null else L.t("Sound on / Alerts only / Muted, when not navigating. Off leaves more room for Recent places; the same choice is in the car's Settings"))
     }
     // Voice search from the car screen's microphone button listens through the app, which needs the microphone allowed. Android

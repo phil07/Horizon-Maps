@@ -3915,13 +3915,13 @@ internal fun RoutesBox(engine: NavEngine, modifier: Modifier = Modifier, sheet: 
             val dist = (toSplit.coerceAtLeast(0.0) + (a.route.len - split)).coerceAtLeast(0.0)
             val via = a.route.steps.firstOrNull { it.off > split && it.street.isNotBlank() }?.street
             val diff = when { a.diffMin < 0 -> L.t("{0} min faster", -a.diffMin); a.diffMin > 0 -> L.t("{0} min slower", a.diffMin); else -> L.t("Same time") }
-            val traffic = when (a.traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); else -> L.t("Similar traffic") }
+            val traffic = when (a.traffic) { -1 -> L.t("Less traffic"); 1 -> L.t("More traffic"); 0 -> L.t("Similar traffic"); else -> "" }
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.line))
             RouteRow(
                 title = Geo.fmtDur(secs), titleCol = c.text,
                 diff = diff, diffCol = if (a.diffMin < 0) Good else if (a.diffMin > 0) Warn else c.sub,
                 line2 = L.t("Arrive {0} · {1}", arrive, Geo.fmtDist(dist, engine.imperial)),
-                line3 = (if (via != null) L.t("Via {0} · ", via) else "") + traffic, selected = false,
+                line3 = if (via != null) { if (traffic.isNotBlank()) L.t("Via {0} · ", via) + traffic else L.t("via {0}", via).replaceFirstChar { it.uppercase() } } else traffic, selected = false,
                 tap = if (car) "alt-$i" else null, picked = picked != null && picked === a,
                 onSwitch = if (car) null else ({ engine.switchToAlt(i) }),
             ) { engine.tapAlt(i) }
@@ -3956,7 +3956,7 @@ private fun RouteRow(title: String, titleCol: Color, line2: String, line3: Strin
             // (a line of its own: after the time it was cut to "31 min · 6 min" beside the Switch button)
             if (diff != null) Text(diff, color = diffCol, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(line2, color = c.text, fontSize = 14.sp, maxLines = 1)
-            Text(line3, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (line3.isNotBlank()) Text(line3, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (picked && onSwitch == null) Text(L.t("Tap again to switch"), color = PickedAlt, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         // (tapping the route still shows it on the map; this switches to it in one tap)
@@ -4399,7 +4399,7 @@ private fun exampleTurn(): com.headunit.launcher.TurnInfo {
     return remember(L.locale) {
         com.headunit.launcher.TurnInfo(
             500.0, "A38", "TURN_RIGHT", "TURN_LEFT",
-            L.t("Then {0}", Geo.maneuverText("TURN_LEFT") + L.t(" onto {0}", "B4123")),
+            com.headunit.launcher.ThenTurn.followUp("TURN_LEFT", Geo.maneuverText("TURN_LEFT"), L.t(" onto {0}", "B4123")),
             com.headunit.launcher.LaneSec(0.0, 1.0, listOf(
                 com.headunit.launcher.Lane(listOf("LEFT"), null), com.headunit.launcher.Lane(listOf("STRAIGHT"), null),
                 com.headunit.launcher.Lane(listOf("RIGHT"), "RIGHT"))),

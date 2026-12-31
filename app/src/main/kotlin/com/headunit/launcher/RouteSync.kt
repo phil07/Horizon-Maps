@@ -24,6 +24,9 @@ object RouteSync {
     var carOn by androidx.compose.runtime.mutableStateOf(false)
         private set
 
+    /** Closes the app on the phone, set while its screen exists (for "Close the app when Android Auto disconnects"). */
+    @Volatile var closePhoneApp: (() -> Unit)? = null
+
     private fun noteCar() {
         val on = carConnected()
         android.os.Handler(android.os.Looper.getMainLooper()).post { carOn = on }
@@ -36,7 +39,7 @@ object RouteSync {
     @Volatile var carLeftParkedAt = 0L
 
     fun register(e: NavEngine) {
-        if (e.isCar) carLeftParkedAt = 0L
+        if (e.isCar) { carLeftParkedAt = 0L; CloseOnUnplug.carBack(e.prefs) }
         synchronized(engines) { engines.add(e) }
         noteCar()
         val cur = current
@@ -78,6 +81,9 @@ object RouteSync {
         current = trip
         for (e in others(from)) apply { e.followRoute(dest, via, charging) }
     }
+
+    /** The trip is over with no app left open to say so (see [CloseOnUnplug]). */
+    fun forget() { current = null }
 
     /** True when some engine still connected is guiding (so the background GPS service must stay on). */
     fun anyGuiding(): Boolean = synchronized(engines) { engines.any { it.route != null && !it.previewing } }

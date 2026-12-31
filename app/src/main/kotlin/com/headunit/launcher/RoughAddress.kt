@@ -11,5 +11,5 @@ internal object RoughAddress {
         else if (hasNumber(p.name)) listOf(p.name, rest(p)).filter { it.isNotBlank() }.joinToString(", ") else rest(p).takeIf { hasNumber(it.substringBefore(',')) }
 
     /** [p] at its exact place [at]: no longer marked. */
-    fun exact(p: Place, at: LL): Place = p.copy(sub = rest(p), pos = at)
+    fun exact(p: Place, at: LL): Place = p.copy(sub = rest(p), pos = at, pinPos = at)
 }

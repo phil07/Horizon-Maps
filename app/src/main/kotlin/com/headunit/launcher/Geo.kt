@@ -26,8 +26,9 @@ data class Step(val off: Double, val maneuver: String, val street: String, val m
 /**
  * A place found or saved. [web]: its website when the search gave one (for its logo; not saved with favourites). [onStreet]: the
  * search service gave the point on the street in front of it (an address's entrance), so it needn't be looked for again.
+ * [pos] is the routing point; [pinPos] is the original place location, kept when routing moves a point onto a street.
  */
-data class Place(val name: String, val sub: String, val pos: LL, val web: String = "", val onStreet: Boolean = false) {
+data class Place(val name: String, val sub: String, val pos: LL, val web: String = "", val onStreet: Boolean = false, val pinPos: LL = pos) {
     /** When it's open, if the search said so (TomTom, shops and the like). Not saved, and no part of what makes two places the same. */
     var open: OpenTimes? = null
     /** "28 wrengardens" for "28 Wren Gardens, Alder Holt": the house number and street, to tell one address from two. Blank when not an address. */
@@ -86,6 +87,8 @@ class Route(
     @Volatile var lorry: String = ""
     /** Which service planned it ("mapbox", "tomtom"; "" offline). */
     @Volatile var from: String = ""
+    /** The routing response explicitly included a numeric traffic delay (zero is valid, absence is not). */
+    var reportedTrafficDelay: Boolean = false
     /** Planned from the device's own roads, with no live traffic in it: the trip card says so. (False once fresh traffic is copied on.) */
     @Volatile var noLive: Boolean = false
     /** One of your own saved routes (Settings › Places & trips › My routes, #321): its name ("" for a normal route), its id, and the
@@ -126,6 +129,7 @@ class Route(
     fun withTime(secs: Double, late: Double = 0.0): Route {
         val n = Route(pts, cum, steps, len, secs, late, lanes, sev)
         n.clock = clock
+        n.reportedTrafficDelay = reportedTrafficDelay && late == delay
         n.noLive = noLive; n.delays = delays; n.segmentTimes = segmentTimes.copyOf(); n.tunnels = tunnels; n.limits = limits; n.closed = closed; n.closedInc = closedInc; n.incidents = incidents; n.lorry = lorry; n.from = from; n.simpler = simpler
         n.elev = elev; n.minorM = minorM; n.mainRoads = mainRoads; n.toll = toll; n.tollIn = tollIn; n.tollParts = tollParts; n.tollCost = tollCost; n.noToll = noToll; n.vignette = vignette
         n.baseTime = if (baseTime > 0) baseTime else time; n.tail = tail
@@ -415,18 +419,8 @@ object TomTomRest {
             }
             // the address's entrance on its street, when TomTom gives one: the address point itself can be in the middle of the
             // plot, nearer a road behind the house than the one it's on
-            var at = LL(pos.getDouble("lat"), pos.getDouble("lon")); var onStreet = false
-            val eps = x.optJSONArray("entryPoints")
-            if (eps != null) for (e in 0 until eps.length()) {
-                val ep = eps.optJSONObject(e) ?: continue
-                val ppos = ep.optJSONObject("position") ?: continue
-                val la = ppos.optDouble("lat"); val lo = ppos.optDouble("lon")
-                if (la.isNaN() || lo.isNaN() || Geo.dist(at, LL(la, lo)) > 200.0) continue
-                if (!onStreet || ep.optString("type") == "main") { at = LL(la, lo); onStreet = true }
-                if (ep.optString("type") == "main") break
-            }
-            if (onStreet) ArrivalSide.note(at, LL(pos.getDouble("lat"), pos.getDouble("lon")))
-            val p = Place(name, sub, at, poi?.optString("url").orEmpty(), onStreet)
+            val p = PlacePin.fromTomTom(name, sub, LL(pos.getDouble("lat"), pos.getDouble("lon")), x.optJSONArray("entryPoints"), poi?.optString("url").orEmpty())
+            if (p.onStreet) ArrivalSide.note(p.pos, p.pinPos)
             p.open = poi?.let { OpenTimes.of(it) }
             if (out.none { it.name == p.name && Geo.dist(it.pos, p.pos) < 60 }) out += p
         }
@@ -1269,7 +1263,7 @@ object TomTomRest {
             val i = insArr.optJSONObject(it) ?: return@mapNotNull null
             if (i.has("routeOffsetInMeters") && i.has("travelTimeInSeconds")) own(i) to i.optDouble("travelTimeInSeconds") else null
         }, len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, true)
-        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollCost = tollCost; it.tollParts = tollParts.sortedBy { p -> p.off } }
+        return Route(pts, cum, Roundabouts.measured(steps, pts, cum, cc in KEEP_LEFT), len, s?.optDouble("travelTimeInSeconds", 0.0) ?: 0.0, s?.optDouble("trafficDelayInSeconds", 0.0) ?: 0.0, laneSecs, sev).also { it.clock = clock; it.reportedTrafficDelay = s?.optDouble("trafficDelayInSeconds", Double.NaN)?.let { d -> d.isFinite() && d >= 0.0 } == true; it.tunnels = tunnelSecs; it.vignette = vignettes; it.delays = delays; it.closed = shut; it.limits = limits; it.toll = toll; it.tollIn = tollIn; it.tollCost = tollCost; it.tollParts = tollParts.sortedBy { p -> p.off } }
     }
 
     /** What the tolls cost a car, from the route's toll, country and road number sections; the road numbers in its directions when it has none of those. */

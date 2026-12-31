@@ -1,22 +1,16 @@
 ## Unreleased
 
 ### New
-- Ganze Fahrten in der Suche: „Zuhause zum Supermarkt“ oder „von Köln nach Bonn“ eingeben oder sagen. Die App zeigt passende Ziele ab dort und plant die Route.
-  EN: Whole trips in the search bar: type or say "home to supermarket" or "from London to Brighton". The app lists the places to go from there and plans the route.
-- Tasten einer Bluetooth-Fernbedienung, eines Lenker-Controllers oder einer Tastatur bekommen je eine Aufgabe: zoomen, Karte zentrieren, melden, stummschalten, letzte Ansage wiederholen oder nach Hause. Zu finden unter „Layout & Tasten“, nur auf Handy und Autoradio.
-  EN: Give the buttons of a Bluetooth remote, handlebar controller or keyboard a job each: zoom, centre the map, report, mute, repeat the last instruction or go home. Under "Layout & buttons", on phones and head units only.
-- Handy-Temperatur in Android Auto neben dem Akkustand, gelb bei Wärme und rot bei Hitze. Einschaltbar unter „Android Auto“.
-  EN: The phone's temperature on Android Auto beside its battery level, amber when warm and red when hot. Switched on under "Android Auto".
-- Pfeil in der Mitte in Android Auto: Er bleibt in der Bildschirmmitte, solange keine Karte ihn verdeckt. Einschaltbar unter „Android Auto“.
-  EN: Arrow in the middle on Android Auto: it stays in the middle of the screen unless a card would cover it. Switched on under "Android Auto".
-- Mit mehreren Autos zeigt die Routenseite, für welches geplant wird. Ein Tipp wechselt es und rechnet neu.
-  EN: With several cars, the route page shows which one the route is for. A tap changes it and works the route out again.
-- Drei neue Sprachen: Galicisch, Litauisch und Filipino.
-  EN: Three new languages: Galician, Lithuanian and Filipino.
+- Mit dem Auto schließen: Auf Wunsch schließt sich die App auf dem Handy etwa 10 Sekunden, nachdem Android Auto getrennt wurde, und beendet die Fahrt. Einschaltbar unter „Android Auto“.
+  EN: Close with the car: if you like, the app on your phone closes and ends its trip about 10 seconds after Android Auto disconnects. Switched on under "Android Auto".
 
 ### Improved
-- Pause am Zwischenstopp: Die Route wird blasser, und die Karte nennt die Fahrzeit bis zum nächsten Ziel.
-  EN: Pause at stops: the route turns paler, and the card gives the driving time to the next place.
+- Die Nadel für Ziel und Stopps bleibt auf dem Ort selbst, während die Route zu seiner Einfahrt führt.
+  EN: The pin of the destination and stops stays on the place itself, while the route takes you to its entrance.
+- „Ähnlicher Verkehr“ steht bei anderen Routen nur noch, wenn es für beide Live-Verkehr gibt.
+  EN: Other routes only say "Similar traffic" when there's live traffic for both.
+- Katalanische und niederländische Texte klingen natürlicher.
+  EN: Catalan and Dutch wording reads more naturally.
 
 ## 1.0.246 — 2026-10-28
 
