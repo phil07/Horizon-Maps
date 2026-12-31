@@ -364,6 +364,17 @@ class ScreenFitTest {
         assertEquals(350f, ScreenFit.nameClear(350f, 900f, 300f, 30f, cards, 2, 1000f, 1000f, 10f), 0.01f)
     }
 
+    /** A long road name gets the room between the cards instead of going away (original #899). */
+    @Test fun aLongRoadNameGetsTheRoomThereIs() {
+        val cards = arrayOf(floatArrayOf(0f, 0.7f, 0.4f, 1f), floatArrayOf(0.7f, 0.8f, 0.8f, 1f), FloatArray(4))
+        fun room(mid: Float, y: Float) = ScreenFit.nameRoom(mid, y, 60f, cards, 0, 1000f, 1000f, 10f)
+        assertEquals(280f, room(550f, 850f), 0.01f)              // between the two cards
+        assertEquals(980f, room(500f, 500f), 0.01f)              // above them: the whole screen
+        assertEquals(0f, room(410f, 850f), 0.01f)                 // your arrow too close to the card
+        val x = ScreenFit.nameClear(500f - 140f, 850f, 280f, 60f, cards, 0, 1000f, 1000f, 10f)
+        assertEquals(410f, x, 0.01f)                               // and a name that wide does fit there
+    }
+
     @Test fun `split screen, the turn card goes beside one button but not beside three, #883`() {
         assertEquals(338f, ScreenFit.besideButtons(414f, 1, 76f), 0.1f)
         assertEquals(414f, ScreenFit.besideButtons(414f, 0, 76f), 0.1f)

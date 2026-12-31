@@ -117,7 +117,7 @@ class CarVoice(private val carContext: CarContext, private val onNoMic: () -> Un
             override fun onResults(results: Bundle?) {
                 if (rec !== r) return
                 val text = first(results).ifBlank { CarSearch.heard }.trim()
-                Log.i(TAG, "voice: heard \"$text\"")
+                Log.i(TAG, "voice: heard ${text.length} letters")
                 finish(if (text.isBlank()) L.t("Didn't catch that") else "")
                 if (text.isNotBlank()) onText(text)
             }

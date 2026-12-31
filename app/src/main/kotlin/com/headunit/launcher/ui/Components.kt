@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
@@ -589,4 +590,29 @@ internal fun legible(sp: Float): androidx.compose.ui.unit.TextUnit {
     val d = androidx.compose.ui.platform.LocalDensity.current
     val sys = android.content.res.Resources.getSystem().displayMetrics.density
     return com.headunit.launcher.ScreenFit.legibleSp(sp, d.density, sys).sp
+}
+
+/** Whether [t] was broken in the middle of a word ("Roadwork|s"). Scripts that break anywhere, such as Chinese or Thai, never count. */
+internal fun brokenWord(text: String, lineEnds: List<Int>): Boolean =
+    lineEnds.any { e -> e in 1 until text.length && text[e - 1].isLetter() && text[e].isLetter() && text[e - 1].code < 0x0E00 && text[e].code < 0x0E00 }
+
+/** Text for a narrow place, such as a tile: drawn a little smaller, down to about 60%, when a word would be split or the end cut off. */
+@androidx.compose.runtime.Composable
+internal fun FitText(text: String, color: Color, sp: Float, modifier: Modifier = Modifier, lines: Int = 1, weight: androidx.compose.ui.text.font.FontWeight? = null, center: Boolean = true) {
+    androidx.compose.material3.Text(text, color = color, autoSize = androidx.compose.runtime.remember(sp) { FitSize(sp) }, lineHeight = 1.18.em, fontWeight = weight, maxLines = lines, softWrap = lines > 1,
+        textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else null, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier)
+}
+
+/** [FitText]'s size: [sp], or the first smaller step at which nothing is cut off. (Found while it's measured: with a new drawing for each step, the writing shrank before your eyes.) */
+private data class FitSize(val sp: Float) : androidx.compose.foundation.text.TextAutoSize {
+    override fun androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope.getFontSize(constraints: androidx.compose.ui.unit.Constraints, text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.unit.TextUnit {
+        var k = 1f
+        while (k > 0.65f) {
+            val r = performLayout(constraints, text, (sp * k).sp)
+            val cut = r.hasVisualOverflow || r.isLineEllipsized(r.lineCount - 1) || r.lineCount > 1 && brokenWord(text.text, (0 until r.lineCount - 1).map { r.getLineEnd(it) })
+            if (!cut) break
+            k -= 0.07f
+        }
+        return (sp * k).sp
+    }
 }

@@ -432,6 +432,21 @@ internal object ScreenFit {
         return if (kotlin.math.abs(to - x) > w * 0.4f) Float.NaN else to
     }
 
+    /**
+     * How wide a road name in the middle of [mid] may be to fit between the cards at [y] to [y] + [h], still under your arrow
+     * (see [nameClear], which moves one of this width into place); 0 with no room there.
+     */
+    fun nameRoom(mid: Float, y: Float, h: Float, cards: Array<FloatArray>, from: Int, sw: Float, sh: Float, gap: Float): Float {
+        var lo = gap; var hi = sw - gap
+        for (i in from until cards.size) {
+            val c = cards[i]
+            if (c[2] - c[0] < 0.02f || c[3] - c[1] < 0.02f || y >= c[3] * sh || y + h <= c[1] * sh) continue
+            if ((c[0] + c[2]) / 2f * sw < mid) lo = maxOf(lo, c[2] * sw + gap) else hi = minOf(hi, c[0] * sw - gap)
+        }
+        val room = hi - lo
+        return if (room <= 0f || kotlin.math.abs((lo + hi) / 2f - mid) > room * 0.4f) 0f else room
+    }
+
     /** About how wide Android Auto's row of buttons with these [titles] is, in its dp (measured: 457 for Start, Demo, Next route, Cancel). */
     fun stripWidth(titles: List<String>): Float = titles.sumOf { it.length * 10 + 60 } + 12f
 

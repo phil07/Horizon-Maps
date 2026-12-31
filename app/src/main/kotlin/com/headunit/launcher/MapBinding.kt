@@ -6210,15 +6210,12 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (p == null || style == null) { gone(v); gone(roadView); mirrorArrow(true); return }
         val pt = try { pxFor(Point.fromLngLat(p.lon, p.lat)).let { android.graphics.PointF(it.x.toFloat(), it.y.toFloat()) } } catch (e: Throwable) { return }
         // the road name: drawn at 2x and shown at half, its top a little below the locator (lower when the view is flatter)
-        val rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        var rb = (roadView.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
         // (behind the camera: the map still gives a place on the screen, mirrored up into the sky, so nothing is drawn there, #754)
         val behind = camMap?.inSky(pt.y) == true
         if (roadName.isBlank() || rb == null || roadNameHidden || behind) gone(roadView) else {
             // (times the road name size from Settings > Display)
-            val rw = (rb.width / 2 * roadNameScale).toInt(); val rh = (rb.height / 2 * roadNameScale).toInt()
-            val rlp = roadView.layoutParams
-            if (rlp == null || rlp.width != rw || rlp.height != rh) roadView.layoutParams = android.widget.FrameLayout.LayoutParams(rw, rh)
-            roadView.translationX = pt.x - rw / 2f
+            var rw = (roadFull[0] / 2 * roadNameScale).toInt(); var rh = (roadFull[1] / 2 * roadNameScale).toInt()
             // just below whichever reaches lower: the blue disc under the arrow (flattened by the tilt) or the arrow / car picture
             val dens = mapView.resources.displayMetrics.density
             val tilt = try { camState().pitch } catch (e: Throwable) { tiltNow }
@@ -6233,13 +6230,30 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
                         else flatArrow?.let { drawnBelowCentre(it) * (if (theme == "immersive") 0.25f else 0.625f) * arrowScale * Math.cos(Math.toRadians(tilt)).toFloat() } ?: 0f
             // (a car grown with the road pushes it down, but not off the bottom of the screen; never higher than under a car of the usual size)
             val usual = pt.y + maxOf(discHalf, below) + 3f * dens
-            roadView.translationY = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
+            val ry = if (grow <= 1f) usual else maxOf(usual, minOf(pt.y + maxOf(discHalf, below * grow) + 3f * dens, mapView.height - (viewInset?.bottom ?: 0) - rh - 4f * dens))
             // the lane sign and the traffic lights go in front of the road name: while one is over it, the name steps aside (#557)
             // (faded rather than switched, and only when the answer changes, so it doesn't blink as a light comes and goes at the edge)
             // (Android Auto's cards along the bottom: it moves over a little, or steps aside, rather than being half covered)
-            val nx = com.headunit.launcher.ScreenFit.nameClear(roadView.translationX, roadView.translationY, rw.toFloat(), rh.toFloat(), covers, 3,
-                mapView.width.toFloat(), mapView.height.toFloat(), 6f * dens)
-            if (!nx.isNaN()) roadView.translationX = nx
+            val sw = mapView.width.toFloat(); val sh = mapView.height.toFloat(); val gap = 6f * dens
+            var nx = ScreenFit.nameClear(pt.x - rw / 2f, ry, rw.toFloat(), rh.toFloat(), covers, 3, sw, sh, gap)
+            // (a long name with too little room between them: written on two lines, or cut short, in the room there is, rather than gone, original #899.
+            // In steps, so it isn't drawn anew at every pixel the room changes by)
+            var most = ROAD_TEXT
+            if (nx.isNaN()) {
+                val tall = roadHeight(if ('\n' in roadName) 3 else 2) / 2 * roadNameScale
+                val room = ScreenFit.nameRoom(pt.x, ry, tall, covers, 3, sw, sh, gap)
+                val text = Math.floor((room * 2.0 / roadNameScale - 82.0) / 40.0).toFloat() * 40f
+                if (text >= 200f) most = minOf(text, ROAD_TEXT)
+            }
+            if (most != roadMost) { roadMost = most; rb = roadBitmap(roadName, most = most); roadView.setImageBitmap(rb) }
+            if (most < ROAD_TEXT) {
+                rw = (rb.width / 2 * roadNameScale).toInt(); rh = (rb.height / 2 * roadNameScale).toInt()
+                nx = ScreenFit.nameClear(pt.x - rw / 2f, ry, rw.toFloat(), rh.toFloat(), covers, 3, sw, sh, gap)
+            }
+            val rlp = roadView.layoutParams
+            if (rlp == null || rlp.width != rw || rlp.height != rh) roadView.layoutParams = android.widget.FrameLayout.LayoutParams(rw, rh)
+            roadView.translationY = ry
+            roadView.translationX = if (nx.isNaN()) pt.x - rw / 2f else nx
             val roadHide = nx.isNaN() || signOverRoadName(p, roadView.translationX, roadView.translationY, rw, rh, dens)
             if (roadHide != roadHidden) { roadHidden = roadHide; roadView.animate().cancel(); roadView.animate().alpha(if (roadHide) 0f else 1f).setDuration(180L).start() }
             if (roadView.visibility != android.view.View.VISIBLE) roadView.visibility = android.view.View.VISIBLE
@@ -6428,20 +6442,35 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         return ((r * (0.2 + 0.22 * c) + 2f) * 2.0).toFloat()
     }
 
+    /** How wide the writing of the road name may be, in its picture's pixels (drawn at 2x); less where the cards leave less room ([roadMost]). */
+    private val ROAD_TEXT = 640f
+    private var roadMost = ROAD_TEXT
+    /** The size of the road name's picture when it has all the room it wants. */
+    private val roadFull = intArrayOf(0, 0)
+    private fun roadHeight(lines: Int) = when (lines) { 1 -> 80f; 2 -> 118f; else -> 162f }
+
+    /** The road name anew, at its full width: [placeLocator] narrows it where it has to. */
+    private fun drawRoadName() {
+        val b = roadBitmap(roadName)
+        roadFull[0] = b.width; roadFull[1] = b.height; roadMost = ROAD_TEXT
+        roadView.setImageBitmap(b)
+    }
+
     /** The road you're on, in a Google-style pill: deep blue, fully rounded, bold white text, a soft shadow. Drawn at 2x (shown at half). */
-    private fun roadBitmap(name: String, white: Boolean = roadWhite): Bitmap {
+    internal fun roadBitmap(name: String, white: Boolean = roadWhite, most: Float = ROAD_TEXT): Bitmap {
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD); color = if (white) 0xFF111111.toInt() else 0xFFFFFFFF.toInt(); letterSpacing = 0.02f }
         // (a second line, after a line break, is the town or district, smaller: after the name it cut long names short, desko1973 #574)
         val txt = if (name.isBlank()) " " else name.substringBefore('\n')
         val sub = name.substringAfter('\n', "")
         val sp = Paint(tp).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT; color = if (white) 0xFF3C4043.toInt() else 0xE6FFFFFF.toInt() }
-        val maxText = 640f
-        fun fit(t: String, p: Paint) = if (p.measureText(t) > maxText) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), maxText, android.text.TextUtils.TruncateAt.END).toString() else t
-        val shown = fit(txt, tp)
-        val shownSub = if (sub.isBlank()) "" else fit(sub, sp)
-        val w = maxOf(tp.measureText(shown), if (shownSub.isEmpty()) 0f else sp.measureText(shownSub)) + 64f
-        val hgt = if (shownSub.isEmpty()) 80f else 118f
-        val rad = if (shownSub.isEmpty()) hgt / 2 else 40f
+        fun fit(t: String, p: Paint) = if (p.measureText(t) > most) android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), most, android.text.TextUtils.TruncateAt.END).toString() else t
+        // (little room: the name goes on two lines where it has a space or a hyphen to break at)
+        val at = if (most < ROAD_TEXT && tp.measureText(txt) > most) (1 until txt.length).lastOrNull { (txt[it] == ' ' || txt[it - 1] == '-') && tp.measureText(txt, 0, it) <= most } ?: -1 else -1
+        val lines = (if (at > 0) listOf(txt.substring(0, at) to tp, fit(txt.substring(at).trim(), tp) to tp) else listOf(fit(txt, tp) to tp)) +
+            (if (sub.isBlank()) emptyList() else listOf(fit(sub, sp) to sp))
+        val w = lines.maxOf { (t, p) -> p.measureText(t) } + 64f
+        val hgt = roadHeight(lines.size)
+        val rad = if (lines.size == 1) hgt / 2 else 40f
         val bmp = Bitmap.createBitmap((w + 16f).toInt(), (hgt + 18f).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rect = android.graphics.RectF(8f, 6f, 8f + w, 6f + hgt)
@@ -6455,12 +6484,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             })
             c.drawRoundRect(android.graphics.RectF(rect).apply { inset(1.5f, 1.5f) }, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = 0x40FFFFFF })
         }
-        if (shownSub.isEmpty()) c.drawText(shown, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
-        else {
-            // (two lines: each centred in the pill)
-            c.drawText(shown, rect.left + (rect.width() - tp.measureText(shown)) / 2, rect.top + 52f, tp)
-            c.drawText(shownSub, rect.left + (rect.width() - sp.measureText(shownSub)) / 2, rect.top + 96f, sp)
-        }
+        if (lines.size == 1) c.drawText(lines[0].first, rect.left + 32f, rect.centerY() - (tp.descent() + tp.ascent()) / 2, tp)
+        // (more than one line: each centred in the pill, the town's a little closer under the name)
+        else for ((i, l) in lines.withIndex()) c.drawText(l.first, rect.left + (rect.width() - l.second.measureText(l.first)) / 2, rect.top + 52f + 44f * i, l.second)
         return bmp
     }
 
@@ -6469,7 +6495,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     fun setRoadNameWhite(on: Boolean) {
         if (on == roadWhite) return
         roadWhite = on
-        try { if (roadName.isNotBlank()) roadView.setImageBitmap(roadBitmap(roadName)) } catch (e: Exception) { }
+        try { if (roadName.isNotBlank()) drawRoadName() } catch (e: Exception) { }
         placeLocator()
     }
 
@@ -6527,7 +6553,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         if (name == roadName) return
         roadName = name
         // a view over the map: a new name used to be a new map picture, which made the map lay out all its labels again
-        try { if (name.isNotBlank()) roadView.setImageBitmap(roadBitmap(name)) } catch (e: Exception) { }
+        try { if (name.isNotBlank()) drawRoadName() } catch (e: Exception) { }
         placeLocator()
     }
 

@@ -445,7 +445,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     }
     if (driving) { if (ev) ChargingPlanRow(engine) else FuelSuggestionRow(engine) }
     // landscape: everything in one row. Portrait (narrow): destination on top, the route choices across, Start underneath.
-    val narrowP = conf.screenWidthDp < 720 || sideways
+    // (an upright head unit or tablet too: side by side, the names and routes were cut short there)
+    val narrowP = conf.screenWidthDp < 720 || sideways || conf.screenHeightDp > conf.screenWidthDp && conf.screenWidthDp < 1000
     val moreBtn: @Composable () -> Unit = {
         RoundBtn(Icons.Rounded.MoreHoriz, { openPart = if (openPart == "more") "" else "more" }, size = 46.dp, active = openPart == "more")
     }
@@ -557,9 +558,11 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             ) { routeBody(i, false) }
         }
     }
+    // (taller with large writing: its two lines were cut off)
+    val barH = (if (split) 52.dp else if (c.dock) 60.dp else 72.dp) * conf.fontScale.coerceIn(1f, 1.5f)
     val startBtn: @Composable (Modifier) -> Unit = { m ->
         Box(
-            m.height(if (split) 52.dp else if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp))
+            m.height(barH).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp))
                 // (by day the part still to fill is a darker blue: a pale one left the white writing unreadable)
                 .background(if (c.dock && (hold || !autoStart || browsing)) c.accent else if (c.dock && !c.dark) androidx.compose.ui.graphics.lerp(c.accent, Color.Black, 0.38f) else c.accent.copy(alpha = 0.30f))
                 .clickable { if (elsewhere) scheduling = true else engine.beginNavigation() },
@@ -567,8 +570,8 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         ) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress.value).background(c.accent))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording shortens with "…"
-                Text(L.t(if (elsewhere) "Schedule route" else if (engine.demoNext) "Start demo drive" else "Start navigation"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                // always on one line (in Dutch it wrapped and was cut off, smikkelvriend): a long wording is written a little smaller
+                FitText(L.t(if (elsewhere) "Schedule route" else if (engine.demoNext) "Start demo drive" else "Start navigation"), Color.White, 17f, Modifier.padding(horizontal = 10.dp), weight = FontWeight.Bold)
                 val waiting = !elsewhere && !engine.walkFinding && !(hold && !engine.voiceHold && engine.startFrom == null && !picking && !pickingTo) && !(autoStart && !hold && !browsing)
                 // (the low button says so only while it counts down or waits for something)
                 if (!split || !waiting) Text(if (elsewhere) L.t("Pick a time or save it") else if (engine.walkFinding) L.t("Finding a walking route…") else if (hold && !engine.voiceHold && engine.startFrom == null && !picking && !pickingTo) L.t("Planned for later") else if (autoStart && !hold && !browsing) L.t("Starting in {0} s", kotlin.math.ceil((1f - progress.value) * (countdownMs / 1000f)).toInt()) else L.t("Tap to start"), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
@@ -578,7 +581,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     // "Save for later" beside it: the route, stops and all, among your saved ones and back to the map, nothing started (it was only
     // under ⋯, Inaccurate21 #867)
     val laterBtn: @Composable (Modifier) -> Unit = { m ->
-        Box(m.height(if (split) 52.dp else if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(c.tile).clickable { engine.saveForLater() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Box(m.height(barH).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(c.tile).clickable { engine.saveForLater() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             Text(L.t("Save for later"), color = c.text, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -615,7 +618,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
         val bike = mode == "cycle"
         val r = engine.modeRoute
         Box(
-            m.height(if (split) 52.dp else if (c.dock) 60.dp else 72.dp).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(if (r != null) c.accent else c.accent.copy(alpha = 0.30f))
+            m.height(barH).clip(RoundedCornerShape(if (c.dock) 20.dp else 36.dp)).background(if (r != null) c.accent else c.accent.copy(alpha = 0.30f))
                 .clickable(enabled = r != null) { engine.startMode() },
             contentAlignment = Alignment.Center,
         ) {
@@ -808,7 +811,7 @@ internal fun ArrivalCard(engine: NavEngine, a: ArrivalInfo, modifier: Modifier =
             }
             Text(L.t("You've arrived"), color = c.sub, fontSize = 14.sp)
         }
-        Text(a.name, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(a.name, color = c.text, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (a.side.isNotEmpty()) Text(L.t(if (a.side == "left") "On the left" else "On the right"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 0.dp else 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             ArrivalStat(Geo.fmtDist(a.dist, imp), com.headunit.launcher.Lang.t("Strecke", "distance"))

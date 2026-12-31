@@ -156,7 +156,7 @@ private fun SetupBody(prefs: Prefs, engine: NavEngine, onDone: () -> Unit) {
                             Icon(about.icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
                         }
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text(about.title, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(about.title, color = c.text, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold)
                             Text(about.sub, color = c.sub, fontSize = 14.sp)
                         }
                     }

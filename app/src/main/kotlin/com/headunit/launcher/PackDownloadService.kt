@@ -29,6 +29,8 @@ class PackDownloadService : Service() {
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(ID, n)
         } catch (e: Exception) { stopSelf() }
+        starting = false
+        if (stopAsked) { stopAsked = false; stopSelf() }
         if (wake == null) try {
             wake = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "horizonnav:packdl").apply { acquire(4 * 60 * 60 * 1000L) }
         } catch (e: Exception) { }
@@ -62,8 +64,10 @@ class PackDownloadService : Service() {
         }
 
         fun start(ctx: Context, text: String) {
+            // (marked first: started from a worker thread, the service could be up before the mark was set, and then never be stopped)
+            stopAsked = false; starting = true
             try { ctx.startForegroundService(Intent(ctx, PackDownloadService::class.java).putExtra(EXTRA_TEXT, text)) }
-            catch (e: Exception) { /* not allowed to start in the foreground right now: the download carries on while the app is open */ }
+            catch (e: Exception) { starting = false /* not allowed to start in the foreground right now: the download carries on while the app is open */ }
         }
 
         /** The progress line, at most once a second (the download reports every megabyte). */
@@ -74,8 +78,13 @@ class PackDownloadService : Service() {
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(ID, notification(ctx, text)) } catch (e: Exception) { }
         }
 
+        /** Asked to start, and not on its feet yet: Android ends the whole app when such a service is stopped before it has shown its notification. */
+        @Volatile private var starting = false
+        @Volatile private var stopAsked = false
+
         fun stop(ctx: Context) {
-            try { ctx.stopService(Intent(ctx, PackDownloadService::class.java)) } catch (e: Exception) { }
+            if (starting) stopAsked = true   // (it stops itself as soon as it has started)
+            else try { ctx.stopService(Intent(ctx, PackDownloadService::class.java)) } catch (e: Exception) { }
             // (when the service couldn't start, the progress updates were plain notifications: taken away too, or one stayed for good)
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (e: Exception) { }
         }

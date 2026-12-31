@@ -96,6 +96,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Directions in another language than the app,** and icons in place of words on the trip card
 - **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
 - **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately (three sizes for both together in the original)
+- **Long road names stay on the Android Auto screen:** where the cards leave little room, the name under your arrow goes on two lines or is shortened (in the original it disappears)
 - **A 3D arrow or car that keeps its size** when Map sharpness is turned down
 - **Rain that leaves the route line whole:** the drops on the map don't break up the line and the turn arrow
 
@@ -194,6 +195,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
 - **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
 - **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt (im Original drei Stufen für beides zusammen)
+- **Lange Straßennamen bleiben in Android Auto stehen:** Ist zwischen den Karten wenig Platz, steht der Name unter deinem Pfeil auf zwei Zeilen oder wird gekürzt (im Original verschwindet er)
 - **3D-Pfeil und 3D-Auto behalten ihre Größe,** auch wenn die Kartenschärfe heruntergestellt ist
 - **Regen, der die Routenlinie heil lässt:** Die Tropfen auf der Karte zerreißen Linie und Abbiegepfeil nicht
 

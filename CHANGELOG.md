@@ -1,16 +1,20 @@
 ## Unreleased
 
-### New
-- Mit dem Auto schließen: Auf Wunsch schließt sich die App auf dem Handy etwa 10 Sekunden, nachdem Android Auto getrennt wurde, und beendet die Fahrt. Einschaltbar unter „Android Auto“.
-  EN: Close with the car: if you like, the app on your phone closes and ends its trip about 10 seconds after Android Auto disconnects. Switched on under "Android Auto".
-
 ### Improved
-- Die Nadel für Ziel und Stopps bleibt auf dem Ort selbst, während die Route zu seiner Einfahrt führt.
-  EN: The pin of the destination and stops stays on the place itself, while the route takes you to its entrance.
-- „Ähnlicher Verkehr“ steht bei anderen Routen nur noch, wenn es für beide Live-Verkehr gibt.
-  EN: Other routes only say "Similar traffic" when there's live traffic for both.
-- Katalanische und niederländische Texte klingen natürlicher.
-  EN: Catalan and Dutch wording reads more naturally.
+- Straßenname auf Android Auto: Ein langer Name steht jetzt auf zwei Zeilen oder wird gekürzt, wenn zwischen den Karten wenig Platz ist. Bisher verschwand er dort.
+  EN: Road name on Android Auto: a long name now goes on two lines or is shortened where the cards leave little room. It used to disappear there.
+- Aufgeräumtere Bildschirme: Abgeschnittene, gequetschte und überlappende Texte und Knöpfe sind behoben, vor allem auf kleinen Handys, hochkant stehenden Geräten und mit großer Schrift.
+  EN: Tidier screens: fixed cut-off, squeezed and overlapping words and buttons, mostly on small phones, upright devices and with large text.
+- Weniger Speicherverbrauch: Karte und Fahrt von Android Auto werden nach dem Trennen vollständig freigegeben.
+  EN: Less memory used: the map and trip from Android Auto are fully cleared after unplugging.
+- Datenschutz: Gesuchte Adressen und Gesprochenes stehen nicht mehr im Geräteprotokoll.
+  EN: Privacy: addresses you search for and words you say no longer go into the device log.
+
+### Fixed
+- Wer einen Kartendownload startete und sofort wieder stoppte, konnte damit die App zum Absturz bringen.
+  EN: Starting a map download and stopping it again at once could close the app.
+- Große Offline-Karten lassen sich jetzt auch laden, wenn das Handy eine Sprache mit eigenen Ziffern nutzt, etwa Persisch oder Marathi.
+  EN: Large offline maps can now also be downloaded on phones set to a language with its own digits, such as Persian or Marathi.
 
 ## 1.0.246 — 2026-10-28
 
