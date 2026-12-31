@@ -1005,6 +1005,8 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Always show fuel cost"), PreferenceKeys.SHEET_FUEL, false)
     }
     SGroup(L.t("Arriving")) {
+        SToggle(prefs, Lang.t("An Zwischenstopps pausieren", "Pause at stops"), PreferenceKeys.STOP_PAUSE, true,
+            Lang.t("Stehst du an einem Stopp, schweigen die Abbiegehinweise, bis du weiterfährst oder auf „Weiter“ tippst. Warnungen bleiben an", "While you stand at a stop, the directions wait until you drive on or press Continue. Warnings stay on"))
         SToggle(prefs, L.t("Arrival moment"), "arrivalfx", true, L.t("The camera swoops to your destination and shows the nearest parking"))
         SToggle(prefs, L.t("Light up your destination"), PreferenceKeys.ARRIVAL_PLACE, true, L.t("On arrival the building glows, its entrance is marked and a dotted line shows the walk from the parking"))
         SToggle(prefs, L.t("Parking near your destination"), "parkprompt", true, (if (mi) L.t("About a mile") else L.t("About 1.5 km")) + L.t(" before you arrive, car parks close by with the walk from each"))
@@ -1577,6 +1579,7 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
                 "For the tank range: if your car reports its fuel level over Android Auto, the app warns once below 80 km and names the nearest station"),
             placeholder = Lang.t("z. B. 50", "e.g. 50"), number = true) { s -> prefs.put(PreferenceKeys.FUEL_TANK_L, num(s).take(5)) }
     }
+    if (!engine.hideFuel) SGroup(Lang.t("Tankstellenmarken", "Petrol station brands")) { FuelBrandItems(prefs) }
     if (ev) {
         SGroup(L.t("Your electric car"), footer = L.t("With the efficiency and price filled in, each route shows roughly what it will cost to charge for. The efficiency and battery size also give the battery estimate on the trip card and the charging stop suggestions (set your battery level on the route options).")) {
             // (the battery level from the car app's widget is what the charging stops are planned with: always on the page)

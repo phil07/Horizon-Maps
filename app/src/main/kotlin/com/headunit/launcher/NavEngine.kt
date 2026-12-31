@@ -3143,7 +3143,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val late = prices.await()
             if (late.isNotEmpty() && gen == searchGen && results.isNotEmpty()) { fuelTags = FuelSearch.tags(results, late) }
         }
-        val out = FuelSearch.merge(plain, quick.orEmpty(), near)
+        val own = FuelBrands.shown(prefs, plain) { FuelBrands.text(it) }; val ownPriced = FuelBrands.shown(prefs, quick.orEmpty()) { FuelBrands.text(it.place) }
+        // (typed into the search: with none of your brands round here, the others)
+        val out = if (own.isEmpty() && ownPriced.isEmpty()) FuelSearch.merge(plain, quick.orEmpty(), near)
+            else FuelBrands.first(prefs, FuelSearch.merge(own, ownPriced, near)) { FuelBrands.text(it) }
         fuelTags = FuelSearch.tags(out, quick.orEmpty())
         return out
     }
@@ -3660,7 +3663,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // the search missed); everything else as it was
             val spots = if (fuelList) {
                 val priced = try { withContext(Dispatchers.Default) { priceFuelSpots(r, prog, from, spots0) } } catch (e: Exception) { spots0 }
-                priced.sortedBy { it.detour }.take(40)
+                val own = FuelBrands.shown(prefs, priced) { FuelBrands.text(it.place) }
+                if (own.isEmpty() && priced.isNotEmpty()) toast(Lang.t("Keine deiner Tankstellenmarken auf der Strecke. Alle werden gezeigt", "None of your station brands on the way. All are shown"), 4000)
+                FuelBrands.first(prefs, own.ifEmpty { priced }.sortedBy { it.detour }) { FuelBrands.text(it.place) }.take(40)
             } else spots1.sortedBy { it.detour }.take(25)
             if (spots.isEmpty()) { chainBusy = false; toast(L.t("Nothing found along the route ahead"), 3000); return@launch }
             withContext(Dispatchers.IO) { spots.mapNotNull { Logos.domainFor(it.place) }.distinct().take(6).forEach { Logos.load(ctx, it) } }
@@ -3758,7 +3763,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     }
 
     /** The branches in the order picked: Quickest, Nearest or On my route. */
-    fun chainSorted(): List<ChainSpot> {
+    fun chainSorted(): List<ChainSpot> = chainOrder().let { l ->
+        if (chain?.forStop == true && chainQuery == "petrol station" && chainSort != "cheap") FuelBrands.first(prefs, l) { FuelBrands.text(it.place) } else l }
+
+    private fun chainOrder(): List<ChainSpot> {
         val c = chain ?: return emptyList()
         return when (chainSort) {
             "route" -> c.spots.sortedBy { if (it.detour >= 0) it.detour else Double.MAX_VALUE }
@@ -5052,6 +5060,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (what is round about stays on the map: it used to go with the route, until it was next looked up)
         map.setHazards(emptyList()); try { pushHazards(0.0) } catch (e: Exception) { }
         clearRouteLimitIfNeeded(); routeFracBase = 0f
+        stopPause.reset()
         via = emptyList(); charge.reset(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
         try { refreshRoad() } catch (e: Exception) { }
@@ -6007,10 +6016,10 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val list = bays?.let { kotlinx.coroutines.withTimeoutOrNull(10_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { b -> LorryParking.enrich(list0.orEmpty(), b) { p ->
                     if (alongRoute && rt != null) RouteExtras.project(rt, p, 450.0, progress)?.takeIf { (at, off) -> at in progress..progress + 120_000.0 && RestAreas.onOurSide(rt, p, at, off) }?.let { (at, _) -> Nearby(Place("", "", p), at - progress, "", detourMin = 0, ahead = true) }
                     else Nearby(Place("", "", p), Geo.dist(origin, p), "").takeIf { it.dist < 25_000.0 }
-                }.sortedBy { it.dist } } ?: list0
+                }.sortedBy { it.dist } } ?: list0?.let { l -> if (FuelBrands.about(kind)) FuelBrands.shown(prefs, l) { FuelBrands.text(it) } else l }
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
                 if (pickBest) {
-                    val ahead = list.filter { it.ahead || route == null }
+                    val ahead = list.filter { it.ahead || route == null }.let { l -> if (FuelBrands.about(kind)) FuelBrands.pickFrom(prefs, l) { FuelBrands.text(it) } else l }
                     val best = if (ahead.any { it.price != null }) ahead.filter { it.price != null && it.detourMin in 0..10 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }
                         else ahead.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin * 1000.0 + it.dist / 100.0 } ?: ahead.minByOrNull { it.dist }
                     nearbyBusy = false
@@ -6029,7 +6038,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 if (asked != nearbyGen) return@launch
                 nearby = ParkingLive.fullLast(sortNearby(ParkingLive.enrich(list, garages, origin))).take(15)
                 if (kind == "charging") { fillChargerAvailability(); fillChargerPrices() }
-                if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
+                if (nearby.isEmpty() && !list0.isNullOrEmpty() && FuelBrands.about(kind)) toast(Lang.t("Keine deiner Tankstellenmarken gefunden. „Alle“ zeigt die anderen", "None of your station brands found. \"All\" shows the others"), 4000)
+                else if (nearby.isEmpty()) toast(L.t(if (alongRoute) "Nothing found along the route ahead" else "Nothing found nearby"), 3000)
             } catch (e: Exception) { if (asked == nearbyGen) toast(searchFailText(e), 4500) }
             finally { if (asked == nearbyGen || nearbyKind == null) nearbyBusy = false }
         }
@@ -6264,7 +6274,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
     }
 
-    private fun sortNearby(l: List<Nearby>): List<Nearby> = when {
+    private fun sortNearby(l: List<Nearby>): List<Nearby> = orderNearby(l).let { o ->
+        // (your petrol station brands first, but by price it's the cheapest that is)
+        if (FuelBrands.about(nearbyKind) && nearbySort != "cheap") FuelBrands.first(prefs, o) { FuelBrands.text(it) } else o }
+
+    /** Every petrol station for now, or only the driver's brands again (Settings › Fuel & charging › Only show my brands). */
+    internal fun showAllFuel(on: Boolean) {
+        if (FuelBrands.showAll == on) return
+        FuelBrands.showAll = on
+        nearbyKind?.takeIf { FuelBrands.about(it) }?.let { loadNearby(it, false) }
+    }
+
+    private fun orderNearby(l: List<Nearby>): List<Nearby> = when {
         nearbySort == "cheap" && l.any { it.price != null } -> l.sortedWith(compareBy<Nearby> { it.price ?: 9999.0 }.thenBy { it.dist })
         // on a route: the least time added first (those without a detour time last), then the soonest
         nearbySort == "detour" && l.any { it.detourMin >= 0 } -> l.sortedWith(compareBy<Nearby> { if (it.detourMin >= 0) it.detourMin else Int.MAX_VALUE }.thenBy { it.dist })
@@ -6817,6 +6838,14 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         return true
     }
     private var stillFast = 0
+    /** Resting at a stop on the way ([StopPause]). */
+    internal val stopPause = StopPause()
+
+    /** "Continue to the next stop", on either screen. */
+    internal fun goOn() { if (stopPause.on != null) { stopPause.go(); afterPause() }; RouteSync.wentOn(this) }
+    internal fun otherWentOn() { if (stopPause.on != null) { stopPause.go(); afterPause() } }
+    /** The directions given on the way in are given again where they still hold: you've been away from the car since. */
+    private fun afterPause() { said.clear(); offCount = 0; fix?.let { try { onPosition(it, true) } catch (e: Exception) { softFail(e) } } }
     /** On a route, the headlight has come on (you've moved off): it then stays on until the route ends. */
     private var beamHeld = false
     /** The last direction of travel the GPS gave while really moving. */
@@ -6882,6 +6911,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val newFix = p !== lastMeasured
         if (newFix) try { noteDriven(p.pos) } catch (e: Exception) { }
         if (newFix) isStill = try { stillCheck(p) } catch (e: Exception) { false }
+        if (newFix && simMode == 0 && !previewing && stopPause.tick(p.pos, p.speed, isStill, p.acc, System.currentTimeMillis(), speedKnown, dest?.pos)) { said.clear(); offCount = 0 }
         // a route left running with the app put away and the car standing still for half an hour (parked, the journey long over):
         // it's ended, which also stops the GPS and the notification, so nothing runs on in the background for hours (pc4096)
         if (newFix) {
@@ -7023,7 +7053,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         }
         // (not while standing still off the road, in a driveway or a car park: the new route starts on the road, you're still off it,
         // and it re-planned about every 5 s for as long as you stood there, stingone #463)
-        if (gpsReliableForReroute && (s.dist > offLim || jump) && (jump || p.speed >= 1.0 || !speedKnown)) {
+        // (at a stop on the way: driving round its car park is no reason for a new route, driving off is, see StopPause)
+        if (stopPause.on != null) offCount = 0
+        else if (gpsReliableForReroute && (s.dist > offLim || jump) && (jump || p.speed >= 1.0 || !speedKnown)) {
             if (newFix) {
                 // well off the route counts double, so a wrong turn is noticed in about two seconds instead of four or more
                 offCount += NavigationPolicy.offRouteStrikeCount(jump, s.dist, offLim)
@@ -9445,7 +9477,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // (a charging site is a large car park)
                 val near = fix?.let { f -> Geo.dist(f.pos, via[0].pos) < (if (charge.isCharging(via[0])) 150 else 80) } == true
                 val passed = !busy && stopOffsFor(r, progress).let { o -> o.isNotEmpty() && stopNear.getOrElse(0) { 1e9 } < 400.0 && progress > o[0] + 25.0 }
-                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); charge.reached(via[0]); val was = via; via = via.drop(1); tripMoved(was) }
+                if (near || passed) { toast(L.t("Stop reached: {0}", via[0].name), 3000); charge.reached(via[0]); val was = via; via = via.drop(1); tripMoved(was)
+                    if (simMode == 0 && prefs.b(PreferenceKeys.STOP_PAUSE, true)) stopPause.reached(was[0], via.size, dest?.pos) }
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
@@ -9511,7 +9544,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             routeFrac = (routeFracBase + (1f - routeFracBase) * (1.0 - frac).toFloat()).coerceIn(0f, 1f)
             pruneLiveAlts(progress)
             saveResumeBeat()
-            checkFaster(r, secs)
+            if (stopPause.on == null) checkFaster(r, secs)
             try { checkTraffic(r) } catch (e: Exception) { }
         }
 
@@ -9523,6 +9556,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val k = RouteGuidancePolicy.next(ins, progress)
         // (the last step passed, which says the road you're on: a "continue" for a new road name counts here)
         val behind = ins.getOrNull(RouteGuidancePolicy.after(ins, progress) - 1)
+        // (at a stop on the way: nothing is said about the road on until you're driving again)
+        val resting = stopPause.on != null
         if (k >= 0) {
             val realCur = MotorwayExits.numbered(r, ins[k])
             // a turn at the end of a slip road (the route data puts it where the slip road meets the next road): until you're on
@@ -9578,7 +9613,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val laneAdv = turnSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneSay = L.spoken { turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) } ?: turnSec?.let { Geo.laneAdvice(it, cur.maneuver) } }
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
-            if (fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
+            if (!resting && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
                 speak(L.spoken { L.t(if (imperial) "In about a mile, {0}" else "In about one and a half kilometres, {0}", laneSay) })
             }
@@ -9647,15 +9682,15 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val fFrom = if (familiar) 330.0 else 520.0
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
-            if (!familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
+            if (!resting && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.spoken { L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)) })
-            if (d <= fFrom && d > 200 && said.add("${sk}f"))
+            if (!resting && d <= fFrom && d > 200 && said.add("${sk}f"))
                 turnSay(L.spoken { if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane })
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) L.spoken { smartPhrase(cur, null, word, "", brief = true) } else phrase
             // (one chime for a turn: not again here if it chimed on the way in)
-            if (d <= 120 && said.add("${sk}n"))
+            if (!resting && d <= 120 && said.add("${sk}n"))
                 turnSay(chimeNow = "${sk}f" !in said, text = L.spoken { if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() } })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
@@ -10504,7 +10539,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         scope.launch {
             val best = withContext(Dispatchers.IO) {
                 try {
-                    val out = ArrayList<Nearby>()
+                    val found = ArrayList<Nearby>()
                     if (FuelFinder.configured(prefs)) {
                         try { FuelFinder.refresh(ctx, prefs) } catch (e: Exception) { }
                         var minLat = 90.0; var maxLat = -90.0; var minLon = 180.0; var maxLon = -180.0
@@ -10514,33 +10549,36 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                             val pr = RouteExtras.project(r, s0.pos, 1200.0) ?: continue
                             if (pr.first !in a..b) continue
                             val price = FuelFinder.priceOf(ctx, s0.id, fuel) ?: continue
-                            out += Nearby(Place(s0.name, s0.brand, s0.pos), pr.first, if (s0.motorway) "Motorway services" else "", price.pence, detour(pr.second), true)
+                            found += Nearby(Place(s0.name, s0.brand, s0.pos), pr.first, if (s0.motorway) "Motorway services" else "", price.pence, detour(pr.second), true)
                         }
                     }
                     // outside the UK: the country's own price service, at a few points along the middle of the trip
                     val cc = detectedCountry.uppercase()
-                    if (out.isEmpty() && cc != "GB" && EuFuel.supported(cc, prefs) && EuFuel.hasFuel(cc, fuel) && online()) {
+                    if (found.isEmpty() && cc != "GB" && EuFuel.supported(cc, prefs) && EuFuel.hasFuel(cc, fuel) && online()) {
                         for (s0 in EuFuel.along(cc, prefs, RouteExtras.line(r, a, b, 1500.0, 45), fuel, maxAsks = 5)) {
                             val pr = RouteExtras.project(r, s0.pos, 1200.0) ?: continue
                             if (pr.first !in a..b) continue
-                            out += Nearby(Place(s0.name, s0.sub, s0.pos), pr.first, "", s0.cents, detour(pr.second), true, unit = EuFuel.unit(cc))
+                            found += Nearby(Place(s0.name, s0.sub, s0.pos), pr.first, "", s0.cents, detour(pr.second), true, unit = EuFuel.unit(cc))
                         }
                     }
-                    if (out.isEmpty() && hasKey && online() && fuel != "E85" && fuel != "LPG") {
+                    if (found.isEmpty() && hasKey && online() && fuel != "E85" && fuel != "LPG") {
                         val line = RouteExtras.line(r, a, b, 800.0, 140)
                         for ((n, secs) in TomTomRest.poiAlong(apiKey, "fuel", line, 600)) {
                             val pr = RouteExtras.project(r, n.place.pos, 3000.0) ?: continue
-                            out += n.copy(dist = pr.first, detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else detour(pr.second), ahead = true)
+                            found += n.copy(dist = pr.first, detourMin = if (secs >= 0) Math.round(secs / 60.0).toInt() else detour(pr.second), ahead = true)
                         }
                     }
                     // nobody's prices or place search for here: the stations on OpenStreetMap
-                    if (out.isEmpty()) {
+                    if (found.isEmpty()) {
                         val only = fuel == "E85" || fuel == "LPG"
                         for (n in osmAlong(if (fuel == "LPG") "fuel_lpg" else if (only) "fuel_e85" else "fuel", RouteExtras.line(r, a, b, 1500.0, 45), if (only) 1500 else 900)) {
                             val pr = RouteExtras.project(r, n.place.pos, if (only) 2000.0 else 1200.0) ?: continue
-                            if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
+                            if (pr.first in a..b) found += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
                         }
                     }
+                    // (one of your brands, when there is one within a few minutes of the route)
+                    val near = found.filter { it.detourMin in 0..8 }
+                    val out = FuelBrands.pickFrom(prefs, near.ifEmpty { found }) { FuelBrands.text(it) }
                     // price matters most, but a long detour costs time (each minute counts as a penny a litre)
                     if (out.any { it.price != null }) out.filter { it.detourMin in 0..8 }.minByOrNull { (it.price ?: 999.0) + it.detourMin }
                     else out.filter { it.detourMin >= 0 }.minWithOrNull(compareBy({ it.detourMin }, { it.dist }))

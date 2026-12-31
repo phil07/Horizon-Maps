@@ -52,6 +52,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Best time to leave** as a bar chart, stops in the best order also where the roads aren't on your device yet (by how far apart they are), and routes that avoid jams even when they take longer
 - **Your trip for cars with a rotary knob** and no touchscreen: stops along the route, your stops, other routes and the voice as Android Auto lists the knob can reach. Switch off *Search bar and places on the map* for it
 - **Stops along the route without a TomTom key:** shops by name and the round buttons (fuel, chargers, food, toilets) are looked for up to about 150 km ahead, not only around you
+- **A pause at stops:** while you stand at a stop or charger the directions wait, and carry on by themselves when you drive off
+- **Your petrol station brands** first in the lists and for the suggested fuel stop, or as the only ones shown, on the map too
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
@@ -149,6 +151,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps in der besten Reihenfolge auch dort, wo die Straßen noch nicht auf dem Gerät sind (nach der Entfernung), und Routen, die Stau auch mit etwas Mehrzeit meiden
 - **Fahrt-Menü für Autos mit Drehregler** ohne Touchscreen: Stopps entlang der Route, deine Zwischenstopps, andere Routen und die Ansagen als Android-Auto-Listen, die der Regler erreicht. Dafür „Suchleiste und Orte auf der Karte“ ausschalten
 - **Stopps entlang der Route ohne TomTom-Schlüssel:** Geschäfte nach Namen und die runden Knöpfe (Tanken, Laden, Essen, Toiletten) werden bis etwa 150 km voraus gesucht, nicht nur um dich herum
+- **Pause am Zwischenstopp:** Solange du an einem Stopp oder einer Ladesäule stehst, warten die Abbiegehinweise und laufen beim Losfahren von selbst weiter
+- **Deine Tankstellenmarken** zuerst in den Listen und beim Tankvorschlag, oder als einzige, auch auf der Karte
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken

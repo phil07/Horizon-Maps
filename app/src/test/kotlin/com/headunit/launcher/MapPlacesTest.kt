@@ -21,6 +21,15 @@ class MapPlacesTest {
         assertTrue("hzp|d|travel|charging_station" in MapExtras.poiIconNames(true))
     }
 
+    @Test fun onlyYourPetrolStationBrandsShowWhenAsked() {
+        fun on(name: String?, words: List<String>?, cls: String = "fuel", sub: String = "fuel") = ev(MapExtras.poiFilter(null, false, true, true, false, words),
+            listOfNotNull("class" to cls, "subclass" to sub, name?.let { "name" to it }).toMap(), 16) == true
+        val mine = listOf("bp", "circle k")
+        for (n in listOf("bp", "BP-Tankstelle", "bp Nord", "Circle K Utrecht")) assertTrue(n, on(n, mine))
+        for (n in listOf("Aral", "Subport", null)) { assertTrue("$n", !on(n, mine)); assertTrue("$n", on(n, null)) }
+        assertTrue(!on("Aral", emptyList())); assertTrue(on("Ionity", mine, sub = "charging_station")); assertTrue(on("Café", mine, "cafe", "cafe"))
+    }
+
     /** Works out the few kinds of rule the places' filters use. */
     private fun ev(e: Any?, p: Map<String, Any>, z: Int): Any? {
         if (e !is org.json.JSONArray) return e
@@ -33,7 +42,7 @@ class MapPlacesTest {
             "==" -> x(1).let { a -> val b = x(2); if (a is Number && b is Number) num(a) == num(b) else a == b }; "!=" -> x(1) != x(2)
             ">=" -> num(x(1)) >= num(x(2)); "<" -> num(x(1)) < num(x(2))
             "in" -> x(2).let { h -> if (h is String) x(1).toString() in h else x(1) in (h as List<*>) }
-            "coalesce" -> (1 until e.length()).firstNotNullOfOrNull { x(it) }; "downcase" -> x(1).toString().lowercase()
+            "coalesce" -> (1 until e.length()).firstNotNullOfOrNull { x(it) }; "concat" -> (1 until e.length()).joinToString("") { x(it).toString() }; "downcase" -> x(1).toString().lowercase()
             "case" -> { var i = 1; while (i + 1 < e.length()) { if (x(i) == true) return x(i + 1); i += 2 }; x(i) }
             "match" -> { var i = 2; val v = x(1); while (i + 1 < e.length()) { val k = e.get(i); if (if (k is org.json.JSONArray) (0 until k.length()).any { k.get(it) == v } else k == v) return x(i + 1); i += 2 }; x(i) }
             else -> error("$op")

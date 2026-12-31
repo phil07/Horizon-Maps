@@ -996,6 +996,11 @@ internal fun NearbyCard(engine: NavEngine, sheet: Boolean = false, screenH: andr
             Text(L.t("Filter: {0}", ft), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp))
         }
+        // petrol stations: your brands, or every one for now
+        if (com.headunit.launcher.FuelBrands.about(engine.nearbyKind) && com.headunit.launcher.FuelBrands.onlyMine(engine.prefs) != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Pill(com.headunit.launcher.Lang.t("Meine Marken", "My brands"), !com.headunit.launcher.FuelBrands.showAll, { engine.showAllFuel(false) })
+            Pill(L.t("All"), com.headunit.launcher.FuelBrands.showAll, { engine.showAllFuel(true) })
+        }
         // services: all of them, or motorway services only (without rest and picnic areas, d3stiny999 #437)
         if (engine.nearbyKind == "services") Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill(L.t("All"), !engine.servicesMotorwayOnly, { engine.setServicesFilter(false) })

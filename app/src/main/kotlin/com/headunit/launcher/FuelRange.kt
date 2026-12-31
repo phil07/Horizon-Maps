@@ -53,13 +53,15 @@ internal class FuelRange(private val n: NavEngine) {
 
     /** The nearest station: along the route as far as the tank goes, or round where you are without one. Its distance is from here. */
     private fun nearest(r: Route?, at: LL, metres: Double): Nearby? {
-        if (r == null) return n.osmNearby("fuel", at, 15_000).minByOrNull { it.dist }
+        // (running low: with none of your brands in reach, any station will do)
+        fun mine(l: List<Nearby>) = FuelBrands.shown(n.prefs, l) { FuelBrands.text(it) }.ifEmpty { l }
+        if (r == null) return mine(n.osmNearby("fuel", at, 15_000)).minByOrNull { it.dist }
         val here = n.curProgress
         val line = RouteExtras.line(r, here, min(r.len, here + metres * 0.9), 1500.0, 45)
         fun onRoute(c: Nearby, off: Double) = RouteExtras.project(r, c.place.pos, off, here)?.let { (d, side) -> c.copy(dist = d - here, detourMin = n.detour(side)) }
         val found = (if (n.hasKey && n.online()) try { TomTomRest.poiAlong(n.apiKey, "fuel", line, 600).mapNotNull { onRoute(it.first, 3000.0) } } catch (e: Exception) { emptyList() } else emptyList())
             .ifEmpty { n.osmAlong("fuel", line, 1500).mapNotNull { onRoute(it, 2000.0) } }
-        return found.filter { it.dist > 0 }.minByOrNull { it.dist + it.detourMin * 1000.0 }
+        return mine(found.filter { it.dist > 0 }).minByOrNull { it.dist + it.detourMin * 1000.0 }
     }
 
     companion object {

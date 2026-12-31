@@ -25,11 +25,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.headunit.launcher.BrandChoice
 import com.headunit.launcher.ChargeOperators
 import com.headunit.launcher.ChargePrices
 import com.headunit.launcher.ChargerInfo
 import com.headunit.launcher.EvTrip
 import com.headunit.launcher.Geo
+import com.headunit.launcher.FuelBrands
 import com.headunit.launcher.Lang
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.PreferenceKeys
@@ -177,7 +179,7 @@ internal fun ChargePriceItems(prefs: Prefs) {
 /** The driver's charging networks: the one list for the planner, the lists and the map, and whether others are shown at all. */
 @Composable
 internal fun NetworksItems(prefs: Prefs) {
-    PreferredNetworksItem(prefs)
+    BrandsItem(prefs, ChargeOperators, Lang.t("Meine Ladeanbieter", "My charging networks"), Lang.t("Ladestopps nehmen sie, wenn es kaum länger dauert", "Charging stops use them when it hardly takes longer"))
     SFieldItem(Lang.t("Weitere Anbieter", "Other networks"), prefs.s(PreferenceKeys.EV_PROVIDERS, ""), Lang.t("Fehlt einer in der Liste? Namen mit Komma trennen", "One missing from the list? Separate names with commas"),
         placeholder = Lang.t("z. B. Stadtwerke Kiel", "e.g. Osprey, Gridserve")) {
         // (the switch is written with it: names without one are the former filter field's, see SettingsMigration)
@@ -188,26 +190,36 @@ internal fun NetworksItems(prefs: Prefs) {
             Lang.t("Andere Ladesäulen fehlen dann auf der Karte, in den Listen und bei den Ladestopps", "Other chargers are then left off the map, the lists and the charging stops"))
 }
 
-/** The preferred charging networks, ticked in a drop-down list that stays open, so several can be picked in one go. */
+/** The petrol station brands to prefer, or the only ones to show. */
 @Composable
-private fun PreferredNetworksItem(prefs: Prefs) {
+internal fun FuelBrandItems(prefs: Prefs) {
+    BrandsItem(prefs, FuelBrands, Lang.t("Meine Tankstellenmarken", "My station brands"), Lang.t("Sie stehen in den Listen zuerst und werden beim Tankvorschlag bevorzugt. Ob eine Tankkarte dort gilt, weiß die App nicht", "They come first in the lists and are preferred for the suggested fuel stop. The app can't tell whether a fuel card is taken there"))
+    SFieldItem(Lang.t("Weitere Marken", "Other brands"), prefs.s(PreferenceKeys.FUEL_BRANDS_MORE, ""), Lang.t("Fehlt eine in der Liste? Namen mit Komma trennen", "One missing from the list? Separate names with commas"),
+        placeholder = Lang.t("z. B. Oil!, Score", "e.g. Applegreen, Gulf")) { prefs.put(PreferenceKeys.FUEL_BRANDS_MORE, it.take(120)) }
+    if (FuelBrands.any(prefs)) SToggle(prefs, Lang.t("Nur meine Marken zeigen", "Only show my brands"), PreferenceKeys.FUEL_BRANDS_ONLY, false,
+        Lang.t("Andere Tankstellen fehlen dann auf der Karte, in den Listen und beim Tankvorschlag. „Alle“ in der Liste zeigt sie vorübergehend", "Other stations are then left off the map, the lists and the suggested fuel stop. \"All\" in the list shows them for now"))
+}
+
+/** A choice of brands, ticked in a drop-down list that stays open, so several can be picked in one go. */
+@Composable
+private fun BrandsItem(prefs: Prefs, brands: BrandChoice, title: String, hint: String) {
     val c = LocalVw.current
     var open by remember { mutableStateOf(false) }
-    val sel = ChargeOperators.selected(prefs)
-    val names = ChargeOperators.all.filter { it.id in sel }.map { it.label }
+    val sel = brands.selected(prefs)
+    val names = brands.all.filter { it.id in sel }.map { it.label }
     val chosen = when {
         names.isEmpty() -> Lang.t("Noch keine ausgewählt", "None chosen yet")
         names.size <= 4 -> names.joinToString(", ")
         else -> names.take(3).joinToString(", ") + " + ${names.size - 3}"
     }
-    SItem(Lang.t("Meine Ladeanbieter", "My charging networks"), chosen + ". " + Lang.t("Ladestopps nehmen sie, wenn es kaum länger dauert", "Charging stops use them when it hardly takes longer"), onClick = { open = true }) {
+    SItem(title, "$chosen. $hint", onClick = { open = true }) {
         SButton(if (names.isEmpty()) Lang.t("Auswählen", "Choose") else Lang.t("Ändern", "Change")) { open = true }
         // limited height and scrolling: the car's screen is short
         DropdownMenu(open, { open = false }, Modifier.heightIn(max = 360.dp).widthIn(min = 260.dp), containerColor = c.panel) {
             if (sel.isNotEmpty()) DropdownMenuItem({ Text(Lang.t("Alle abwählen", "Clear all"), color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
-                onClick = { ChargeOperators.setSelected(prefs, emptySet()) })
-            for (o in ChargeOperators.all) {
-                val toggle = { ChargeOperators.setSelected(prefs, if (o.id in sel) sel - o.id else sel + o.id) }
+                onClick = { brands.setSelected(prefs, emptySet()) })
+            for (o in brands.all) {
+                val toggle = { brands.setSelected(prefs, if (o.id in sel) sel - o.id else sel + o.id) }
                 DropdownMenuItem({ Text(o.label, color = c.text, fontSize = 15.sp) }, onClick = toggle, leadingIcon = {
                     Checkbox(o.id in sel, { toggle() }, colors = CheckboxDefaults.colors(checkedColor = c.accent, uncheckedColor = c.sub, checkmarkColor = onAccent()))
                 })

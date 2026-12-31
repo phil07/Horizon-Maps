@@ -117,6 +117,8 @@ internal fun CarPlacesPanel(engine: NavEngine, actions: CarActions, modifier: Mo
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val cheap = engine.nearbySort == "cheap"
             if (list.any { it.price != null }) Foot("pl-cheap", L.t("Cheapest"), cheap, Modifier.weight(1f)) { engine.changeNearbySort(if (cheap) "detour" else "cheap") }
+            if (com.headunit.launcher.FuelBrands.about(kind) && com.headunit.launcher.FuelBrands.onlyMine(engine.prefs) != null)
+                Foot("pl-all", com.headunit.launcher.Lang.t("Alle zeigen", "Show all"), com.headunit.launcher.FuelBrands.showAll, Modifier.weight(1f)) { engine.showAllFuel(!com.headunit.launcher.FuelBrands.showAll) }
             Foot("pl-x", L.t("Close"), false, Modifier.weight(1f)) { actions.closeSearch() }
         }
     }

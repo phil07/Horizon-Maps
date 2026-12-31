@@ -107,6 +107,8 @@ object MapLibreEngine {
         ExtraPlaces.on = more; MapExtras.parkingAll = park; MapExtras.fuelAll = fuel; MapExtras.evAll = ev
         poiVersion.intValue++
     }
+    /** Only the petrol stations of the driver's brands on the map (null: all of them). */
+    fun setFuelWords(words: List<String>?) { if (words != MapExtras.fuelWords) { MapExtras.fuelWords = words; poiVersion.intValue++ } }
     /** On a route: fewer places on the map (see MapExtras.quiet). */
     fun setPoiQuiet(on: Boolean) { if (on != MapExtras.quiet) { MapExtras.quiet = on; poiVersion.intValue++ } }
     /** Goes up when the places settings change: every open map (the phone's and the car's) then redoes its places. */

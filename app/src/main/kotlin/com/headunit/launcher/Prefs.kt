@@ -805,6 +805,12 @@ internal object PreferenceKeys {
     const val EV_PROVIDERS = "evproviders"
     /** Only chargers of the driver's networks are listed, shown on the map and planned with. */
     const val EV_PROVIDERS_ONLY = "evprovidersonly"
+    /** The petrol station brands ticked ([FuelBrands]), others typed in by name, and whether only those are shown. */
+    const val FUEL_BRANDS = "fuelbrands"
+    const val FUEL_BRANDS_MORE = "fuelbrandsmore"
+    const val FUEL_BRANDS_ONLY = "fuelbrandsonly"
+    /** At a stop on the way the directions wait until you drive on ([StopPause]). */
+    const val STOP_PAUSE = "stoppause"
     /** Settings > Routes: a clearly faster route is taken by itself, from this many minutes saved. */
     const val AUTO_REROUTE = "autoreroute"
     const val AUTO_REROUTE_MIN = "autoreroutemin"

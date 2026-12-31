@@ -2408,7 +2408,10 @@ internal fun ImmTurnCard(
     lanesBelow: Boolean = false,
     /** Extra row along the bottom of the card (Android Auto puts the hazards ahead there). */
     footer: (@Composable () -> Unit)? = null,
-) { TextSides {
+) {
+    // (resting at a stop on the way: that, instead of a turn that's no use yet)
+    engine.stopPause.on?.let { StopPauseCard(engine, it, car); return }
+    TextSides {
     // (24: rounder again; 20 looked a little square)
     val shape = Look.CardShape
     // Settings › Screen › App theme › Horizon: a flat card with no edge, its colour blue unless another is picked (see below), and the
@@ -2841,11 +2844,12 @@ internal fun SheetGlance(engine: NavEngine) {
     val here = engine.fix?.pos
     // (worked out away from the screen thread, again only after moving about half a kilometre)
     val cell = here?.let { "${Math.round(it.lat * 200)},${Math.round(it.lon * 200)}" }
-    val cheapest by androidx.compose.runtime.produceState<Pair<com.headunit.launcher.FuelFinder.Station, Double>?>(null, cell, fuel) {
+    val brand = com.headunit.launcher.FuelBrands.only(engine.prefs); val words = com.headunit.launcher.FuelBrands.mapWords(engine.prefs)
+    val cheapest by androidx.compose.runtime.produceState<Pair<com.headunit.launcher.FuelFinder.Station, Double>?>(null, cell, fuel, words) {
         value = if (here == null || fuel == "EV" || !com.headunit.launcher.FuelFinder.configured(engine.prefs)) null
         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                com.headunit.launcher.FuelFinder.stations(ctx).asSequence().filter { !it.motorway && Geo.dist(here, it.pos) < 5000.0 }
+                com.headunit.launcher.FuelFinder.stations(ctx).asSequence().filter { !it.motorway && Geo.dist(here, it.pos) < 5000.0 && brand?.invoke(it.name + " " + it.brand) != false }
                     .mapNotNull { s -> com.headunit.launcher.FuelFinder.priceOf(ctx, s.id, fuel)?.let { s to it.pence } }
                     .minByOrNull { it.second }
             } catch (e: Exception) { null }

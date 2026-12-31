@@ -1985,7 +1985,9 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         if (busy && items.isEmpty()) return CarPanel.beside(this, holder, b.setLoading(true).build())
         val limit = try { carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) } catch (x: Exception) { 6 }
         val list = ItemList.Builder().setNoItemsMessage(L.t("Nothing found nearby"))
-        for (n in items.take(limit.coerceIn(1, 12))) {
+        // (only your petrol station brands are shown: the last row brings the others, or takes them away again)
+        val brands = e != null && com.headunit.launcher.FuelBrands.about(kind) && com.headunit.launcher.FuelBrands.onlyMine(e.prefs) != null
+        for (n in items.take((limit.coerceIn(1, 12) - (if (brands) 1 else 0)).coerceAtLeast(1))) {
             val r = Row.Builder().setTitle(n.place.name).setImage(rowIcon(carContext, iconRes, tint))
             val bits = ArrayList<String>()
             if (!n.place.web.startsWith("folder:")) bits += com.headunit.launcher.Geo.fmtDist(n.dist, e?.imperial ?: true)
@@ -2010,6 +2012,9 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
             }
             list.addItem(r.build())
         }
+        if (brands) { val all = com.headunit.launcher.FuelBrands.showAll
+            list.addItem(Row.Builder().setTitle(if (all) com.headunit.launcher.Lang.t("Nur meine Marken", "Only my brands") else com.headunit.launcher.Lang.t("Alle Tankstellen zeigen", "Show all stations"))
+                .setOnClickListener { e?.showAllFuel(!all); invalidate() }.build()) }
         return CarPanel.beside(this, holder, b.setSingleList(list.build()).build())
     }
 }

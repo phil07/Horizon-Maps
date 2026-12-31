@@ -149,6 +149,8 @@ object MapExtras {
     /** Settings › Places on the map: every car park, petrol station and charger shown (named or not, from further out), or only named ones. */
     @Volatile var parkingAll = false
     @Volatile var fuelAll = true
+    /** Only petrol stations with one of these words in their name ([FuelBrands.mapWords]); null: all. */
+    @Volatile var fuelWords: List<String>? = null
     @Volatile var evAll = true
     /** On a route: only the places that help a driver (see [QUIET_KEEP]), so bus stops, offices and small shops don't crowd the road ahead. */
     @Volatile var quiet = false
@@ -183,7 +185,7 @@ object MapExtras {
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
     val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
-    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll, few: Boolean = quiet): JSONArray {
+    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll, few: Boolean = quiet, words: List<String>? = fuelWords): JSONArray {
         val cls = a("get", "class")
         val park = a("==", cls, "parking")
         val fuel = a("==", a("get", "subclass"), "fuel")
@@ -197,6 +199,11 @@ object MapExtras {
         val when0 = a("case", park, a(">=", z, if (allParks) 15 else 16),
             fuel, a(">=", z, if (allFuel) 13 else 16), ev, a(">=", z, if (allEv) 13 else 16), a(">=", z, fromZoom()))
         val rule = a("all", named, when0)
+        // (whole words, as [BrandChoice] has it: "bp" isn't in every name with those two letters)
+        if (words != null) {
+            val padded = a("concat", " ", nm, " ")
+            rule.put(JSONArray().put("any").put(a("!", fuel)).also { o -> for (w in words) for (end in listOf(" ", "-", ",")) o.put(a("in", " $w$end", padded)) })
+        }
         if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }

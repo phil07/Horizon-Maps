@@ -258,6 +258,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false); val poiMore = prefs.b(PreferenceKeys.POI_MORE, true)
     LaunchedEffect(poiFuel, poiEv, poiPark, poiMore) { map.setPoiKinds(poiFuel, poiEv, poiPark, poiMore) }
+    val fuelWords = com.headunit.launcher.FuelBrands.mapWords(prefs)
+    LaunchedEffect(fuelWords) { com.headunit.launcher.MapLibreEngine.setFuelWords(fuelWords) }
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)

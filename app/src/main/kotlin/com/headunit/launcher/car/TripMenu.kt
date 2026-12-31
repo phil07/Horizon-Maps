@@ -36,6 +36,7 @@ internal class TripMenu(carContext: CarContext, private val holder: CarHolder) :
         fun row(title: String, text: String, icon: Int, color: Int, more: Boolean = true, tap: () -> Unit) = list.addItem(Row.Builder().setTitle(title)
             .apply { if (text.isNotBlank()) addText(text) }.setImage(rowIcon(carContext, icon, color)).setBrowsable(more).setOnClickListener { tap() }.build())
         if (e != null && e.driving()) {
+            if (e.stopPause.on != null) row(goOnLabel(e), "", R.drawable.ic_car_route, GREEN, more = false) { e.goOn(); screenManager.popToRoot() }
             row(L.t("Add a stop"), kinds(e.hideFuel, e.prefs).joinToString(" · ") { nearbyTitle(it) }, R.drawable.ic_car_pin, BLUE) { screenManager.push(TripStopKinds(carContext, holder)) }
             if (e.via.isNotEmpty()) row(L.t("Stops"), e.via.joinToString(" › ") { it.name }, R.drawable.ic_car_star, GOLD) { screenManager.push(TripStops(carContext, holder)) }
             row(L.t("Other routes"), L.t("Show other ways to go on the map"), R.drawable.ic_car_altroute, GREEN) { screenManager.push(AltRoutesScreen(carContext, holder)) }
@@ -48,6 +49,9 @@ internal class TripMenu(carContext: CarContext, private val holder: CarHolder) :
     }
 
     companion object {
+        /** The words of the button that ends a rest at a stop. */
+        fun goOnLabel(e: com.headunit.launcher.NavEngine) = if (e.via.isEmpty()) Lang.t("Weiter zum Ziel", "Continue to the destination") else Lang.t("Weiter zum nächsten Stopp", "Continue to the next stop")
+
         const val BLUE = 0xFF4C8DFF.toInt(); const val GOLD = 0xFFF2C230.toInt(); const val GREEN = 0xFF1FA588.toInt(); const val GREY = 0xFF9CA4BF.toInt()
 
         /** The kinds of stop offered: no petrol for an electric car, pitches for a motorhome or caravan, lorry parks for a lorry. */

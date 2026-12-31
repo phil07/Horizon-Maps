@@ -90,6 +90,9 @@ object RouteSync {
         for (e in others(from)) if (e.route != null) apply { e.endRoute() }
     }
 
+    /** [from] carries on after a rest at a stop: the others too. */
+    fun wentOn(from: NavEngine) { for (e in others(from)) e.otherWentOn() }
+
     /** The engine on the car's screen, while one is connected. */
     fun car(): NavEngine? = synchronized(engines) { engines.firstOrNull { it.isCar } }
 

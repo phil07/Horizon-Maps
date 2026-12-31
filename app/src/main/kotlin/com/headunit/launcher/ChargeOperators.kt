@@ -1,69 +1,39 @@
 package com.headunit.launcher
 
-/** A charging network the user can prefer. [aliases] are lowercase words matched in a charger's operator and name. */
-data class ChargeOperator(val id: String, val label: String, val aliases: List<String>)
-
 /**
  * The common fast-charging networks in Germany and around it, for "preferred operators" (Settings > Fuel > Your electric car).
  * A charger's operator comes as a company name ("EnBW mobility+ AG und Co.KG", "Tesla Germany GmbH") from TomTom, OpenStreetMap
  * or the Bundesnetzagentur register, and its name often carries the brand too ("IONITY Aichstetten"), so both are searched.
  */
-object ChargeOperators {
-    val all = listOf(
-        ChargeOperator("ionity", "IONITY", listOf("ionity")),
-        ChargeOperator("enbw", "EnBW", listOf("enbw")),
-        ChargeOperator("tesla", "Tesla Supercharger", listOf("tesla", "supercharger")),
-        ChargeOperator("aral", "Aral pulse", listOf("aral")),
-        ChargeOperator("bp", "BP pulse", listOf("bp", "bp pulse")),
-        ChargeOperator("shell", "Shell Recharge", listOf("shell", "newmotion")),
-        ChargeOperator("ewe", "EWE Go", listOf("ewe go", "ewe")),
-        ChargeOperator("allego", "Allego", listOf("allego")),
-        ChargeOperator("fastned", "Fastned", listOf("fastned")),
-        ChargeOperator("eon", "E.ON Drive", listOf("e.on", "eon drive", "e-on")),
-        ChargeOperator("mer", "Mer", listOf("mer", "mer germany")),
-        ChargeOperator("total", "TotalEnergies", listOf("totalenergies", "total")),
-        ChargeOperator("electra", "Electra", listOf("electra")),
-        ChargeOperator("atlante", "Atlante", listOf("atlante")),
-        ChargeOperator("pfalzwerke", "Pfalzwerke", listOf("pfalzwerke")),
-        ChargeOperator("vattenfall", "Vattenfall InCharge", listOf("vattenfall", "incharge")),
-        ChargeOperator("elli", "Elli / Volkswagen", listOf("elli", "volkswagen group charging", "volkswagen charging")),
-        ChargeOperator("mercedes", "Mercedes-Benz HPC", listOf("mercedes-benz hpc", "mercedes-benz charging", "mercedes hpc", "mercedes-benz high-power")),
-        ChargeOperator("porsche", "Porsche", listOf("porsche")),
-        ChargeOperator("lidl", "Lidl", listOf("lidl")),
-        ChargeOperator("kaufland", "Kaufland", listOf("kaufland")),
-        ChargeOperator("aldi", "ALDI", listOf("aldi")),
-        ChargeOperator("eam", "EAM", listOf("eam")),
-        ChargeOperator("comfortcharge", "Comfortcharge", listOf("comfortcharge", "comfort charge")),
-        ChargeOperator("maingau", "Maingau", listOf("maingau")),
-        ChargeOperator("ladenetz", "Ladenetz", listOf("ladenetz")),
-        ChargeOperator("stadtwerke", "Stadtwerke", listOf("stadtwerke")),
-    )
-
-    // whole words only: a bare "mer" must not hit "Mercedes", nor "bp" a word that merely contains it
-    private const val WORD = "a-z0-9äöüß"
-    private val patterns: Map<String, List<Regex>> = all.associate { o -> o.id to o.aliases.map { Regex("(?<![$WORD])" + Regex.escape(it) + "(?![$WORD])") } }
-
-    /** The preferred networks (Settings › Your electric car), in list order. */
-    fun selected(prefs: Prefs): Set<String> {
-        val ids = prefs.s(PreferenceKeys.EV_PREF_OPS, "").split(',').map { it.trim() }.toSet()
-        return all.map { it.id }.filterTo(LinkedHashSet()) { it in ids }
-    }
-
-    fun setSelected(prefs: Prefs, ids: Set<String>) = prefs.put(PreferenceKeys.EV_PREF_OPS, all.map { it.id }.filter { it in ids }.joinToString(","))
-
-    /** The networks typed in by name, for ones the list doesn't have. */
-    fun typed(prefs: Prefs): List<String> = prefs.s(PreferenceKeys.EV_PROVIDERS, "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
-
-    /** Whether a charger's operator, name and details (one text) belong to one of the driver's networks. */
-    fun mine(prefs: Prefs): (String) -> Boolean {
-        val ids = selected(prefs); val names = typed(prefs).map { it.lowercase() }
-        return { text -> find(text, ids) != null || names.any { it in text.lowercase() } }
-    }
-
-    /** [mine] with "Only show my networks" on; null when all chargers are shown. */
-    fun onlyMine(prefs: Prefs): ((String) -> Boolean)? =
-        if (prefs.b(PreferenceKeys.EV_PROVIDERS_ONLY, false) && (selected(prefs).isNotEmpty() || typed(prefs).isNotEmpty())) mine(prefs) else null
-
+internal object ChargeOperators : BrandChoice(listOf(
+    Brand("ionity", "IONITY", listOf("ionity")),
+    Brand("enbw", "EnBW", listOf("enbw")),
+    Brand("tesla", "Tesla Supercharger", listOf("tesla", "supercharger")),
+    Brand("aral", "Aral pulse", listOf("aral")),
+    Brand("bp", "BP pulse", listOf("bp", "bp pulse")),
+    Brand("shell", "Shell Recharge", listOf("shell", "newmotion")),
+    Brand("ewe", "EWE Go", listOf("ewe go", "ewe")),
+    Brand("allego", "Allego", listOf("allego")),
+    Brand("fastned", "Fastned", listOf("fastned")),
+    Brand("eon", "E.ON Drive", listOf("e.on", "eon drive", "e-on")),
+    Brand("mer", "Mer", listOf("mer", "mer germany")),
+    Brand("total", "TotalEnergies", listOf("totalenergies", "total")),
+    Brand("electra", "Electra", listOf("electra")),
+    Brand("atlante", "Atlante", listOf("atlante")),
+    Brand("pfalzwerke", "Pfalzwerke", listOf("pfalzwerke")),
+    Brand("vattenfall", "Vattenfall InCharge", listOf("vattenfall", "incharge")),
+    Brand("elli", "Elli / Volkswagen", listOf("elli", "volkswagen group charging", "volkswagen charging")),
+    Brand("mercedes", "Mercedes-Benz HPC", listOf("mercedes-benz hpc", "mercedes-benz charging", "mercedes hpc", "mercedes-benz high-power")),
+    Brand("porsche", "Porsche", listOf("porsche")),
+    Brand("lidl", "Lidl", listOf("lidl")),
+    Brand("kaufland", "Kaufland", listOf("kaufland")),
+    Brand("aldi", "ALDI", listOf("aldi")),
+    Brand("eam", "EAM", listOf("eam")),
+    Brand("comfortcharge", "Comfortcharge", listOf("comfortcharge", "comfort charge")),
+    Brand("maingau", "Maingau", listOf("maingau")),
+    Brand("ladenetz", "Ladenetz", listOf("ladenetz")),
+    Brand("stadtwerke", "Stadtwerke", listOf("stadtwerke")),
+), PreferenceKeys.EV_PREF_OPS, PreferenceKeys.EV_PROVIDERS, PreferenceKeys.EV_PROVIDERS_ONLY) {
     /** Names typed into the former "Only these providers" field, split into networks the list has (their ids) and the rest. */
     fun split(names: String): Pair<List<String>, List<String>> {
         val ids = LinkedHashSet<String>(); val rest = ArrayList<String>()
@@ -71,12 +41,6 @@ object ChargeOperators {
             // (one town's Stadtwerke stays its own name: the entry in the list stands for all of them)
             find(n)?.takeUnless { it.id == "stadtwerke" && !n.equals("stadtwerke", true) }?.let { ids += it.id } ?: rest.add(n)
         return all.map { it.id }.filter { it in ids } to rest
-    }
-
-    private fun find(text: String?, ids: Collection<String>? = null): ChargeOperator? {
-        if (text.isNullOrBlank()) return null
-        val t = text.lowercase()
-        return all.firstOrNull { o -> (ids == null || o.id in ids) && patterns[o.id].orEmpty().any { it.containsMatchIn(t) } }
     }
 
     // company-form words left off a raw operator name, so it fits the narrow stop list

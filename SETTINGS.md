@@ -202,6 +202,7 @@ The things most people look for first.
 **Arriving**
 - **Arrival moment**: the camera swoops to your destination and shows the nearest parking.
 - **Light up your destination**: the building glows, its entrance is marked and a dotted line shows the walk from the parking.
+- **Pause at stops**: once you have stood at a stop or charger for about 20 seconds, the directions and rerouting wait until you drive off or press *Continue*. Warnings stay on. On by default.
 - **Parking near your destination**: car parks close by, with the walk from each, before you arrive.
 - **Route back**: one tap on the arrival card for the way back.
 
@@ -329,6 +330,8 @@ The things most people look for first.
 **Fuel prices**
 - **Your fuel**: unleaded, super, diesel, bioethanol (E85), LPG or electric.
 - **Suggest a fuel stop**: *Off*, *Long trips* (over about 95 miles or 150 km) or *Always*. The route screen, on Android Auto too, shows the best-value station along the way with a button to add it. (An electric car's charging stops are planned on their own.)
+- **My station brands**: petrol station brands that come first in the lists and are preferred for the suggested fuel stop. *Other brands* takes names the list lacks. The app cannot tell whether a fuel card is accepted.
+- **Only show my brands**: other stations are left off the map, the lists and the suggested stop. *All* in the list shows them until you switch back or close the app.
 - **Prices**: UK prices need your own fuel-price **Client ID** and **Client secret**. **Spotted a wrong price?** reports one.
 - **Fuel prices outside the UK**: **Tankerkönig key** (Germany), **FuelCheck API key** and **secret** (New South Wales and Tasmania).
 
