@@ -44,7 +44,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **A hazard strip that follows your speed:** the next 1 km in town, 2 km on country roads and 3 km on the motorway (the original has two steps)
 
 ### 🧭 Routes
-- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. In Italy, like the original, about what the motorways cost. With your own HERE key also the tolls by distance, such as in France
+- **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. In Italy, like the original, and in Portugal about what the motorways cost a car (with a TomTom key). With your own HERE key also the tolls by distance, such as in France
 - **The waypoints of a GPX file** as real stops on the route (the original shows them as pins)
 - **Speed camera files from other navigators:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX and KML, also in a ZIP, with the kind of camera and its limit
 - **Open GPX files with the app** straight from WhatsApp, an e-mail or the file manager: the track is saved and shown on the map
@@ -140,7 +140,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Eine Gefahrenleiste nach Tempo:** 1 km in der Stadt, 2 km auf der Landstraße und 3 km auf der Autobahn (im Original zwei Stufen)
 
 ### 🧭 Routen
-- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. In Italien, wie im Original, die ungefähren Autobahnkosten. Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich
+- **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. In Italien, wie im Original, und in Portugal die ungefähren Autobahnkosten für Pkw (mit TomTom-Schlüssel). Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich
 - **Wegpunkte einer GPX-Datei** als echte Zwischenstopps auf der Route (das Original zeigt sie als Punkte auf der Karte)
 - **Blitzer-Dateien aus anderen Navis laden:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX und KML, auch als ZIP, mit Art und Tempolimit
 - **GPX-Dateien direkt mit der App öffnen,** aus WhatsApp, einer E-Mail oder dem Dateimanager: Die Strecke wird gespeichert und auf der Karte gezeigt

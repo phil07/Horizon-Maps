@@ -1495,7 +1495,7 @@ internal fun moneyCurrency(prefs: com.headunit.launcher.Prefs): java.util.Curren
 }
 
 /**
- * What a route's card says about its tolls: about what they cost, in euros, where that's known (Italy), else just "Tolls" when a
+ * What a route's card says about its tolls: about what they cost, in euros, where that's known (Italy, Portugal), else just "Tolls" when a
  * toll-free route is offered next to it. Null: nothing to say. [costs] false leaves the money out.
  */
 internal fun tollLine(prefs: com.headunit.launcher.Prefs, rs: List<com.headunit.launcher.Route>, r: com.headunit.launcher.Route, costs: Boolean = true): String? {
