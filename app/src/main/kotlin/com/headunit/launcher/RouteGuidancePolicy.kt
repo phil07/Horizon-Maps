@@ -16,6 +16,17 @@ object RouteGuidancePolicy {
     fun turnAfter(steps: List<Step>, from: Int): Step? = (from until steps.size).firstOrNull { !steps[it].maneuver.equals("FOLLOW", true) }?.let { steps[it] }
 
     /**
+     * The step to show and speak [progress] metres along the route: the next real turn. One that only says "continue" (the road's name changes)
+     * was shown as a turn with an arrow straight on, most often just after setting off or after a turn (the original's #863).
+     */
+    fun next(steps: List<Step>, progress: Double): Int {
+        val ahead = after(steps, progress)
+        return (ahead.coerceAtLeast(0) until steps.size).firstOrNull { !steps[it].maneuver.equals("FOLLOW", true) } ?: ahead
+    }
+    /** The first step still ahead, whatever it says (the last one once all are behind): the one before it names the road you're on. */
+    fun after(steps: List<Step>, progress: Double): Int = steps.indexOfFirst { it.off > progress + 4 }.let { if (it < 0) steps.size - 1 else it }
+
+    /**
      * Whether the card says what comes after the next turn (set to "When close"): the two follow within about 15 seconds of each other ([gap]
      * metres, 300 m always counts), and the next one is near itself, about half a minute away ([dist], 500 m always counts). It used to stand
      * there from 11 km before (the original's #809).

@@ -50,6 +50,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Open GPX files with the app** straight from WhatsApp, an e-mail or the file manager: the track is saved and shown on the map
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
 - **Best time to leave** as a bar chart, stops in the best order also where the roads aren't on your device yet (by how far apart they are), and routes that avoid jams even when they take longer
+- **Your trip for cars with a rotary knob** and no touchscreen: stops along the route, your stops, other routes and the voice as Android Auto lists the knob can reach. Switch off *Search bar and places on the map* for it
 - **Voice commands in Android Auto** and through Gemini or Google Assistant, not only on the phone
 - **Round trips:** pick a time or a distance and a direction, and choose from up to three drives that end where they start
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
@@ -145,6 +146,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **GPX-Dateien direkt mit der App öffnen,** aus WhatsApp, einer E-Mail oder dem Dateimanager: Die Strecke wird gespeichert und auf der Karte gezeigt
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
 - **Beste Abfahrtszeit** als Balken, Zwischenstopps in der besten Reihenfolge auch dort, wo die Straßen noch nicht auf dem Gerät sind (nach der Entfernung), und Routen, die Stau auch mit etwas Mehrzeit meiden
+- **Fahrt-Menü für Autos mit Drehregler** ohne Touchscreen: Stopps entlang der Route, deine Zwischenstopps, andere Routen und die Ansagen als Android-Auto-Listen, die der Regler erreicht. Dafür „Suchleiste und Orte auf der Karte“ ausschalten
 - **Sprachbefehle in Android Auto** und über Gemini oder Google Assistant, nicht nur am Handy
 - **Rundtouren:** Dauer oder Strecke und eine Richtung wählen, dann unter bis zu drei Touren, die wieder am Start enden
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken

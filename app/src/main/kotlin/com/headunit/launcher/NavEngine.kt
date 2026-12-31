@@ -9513,8 +9513,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val mineNow = r.mine.isNotBlank() || drivingMine.isNotBlank()
         val ins = insCache?.takeIf { insFor === r && insForSteps === r.steps && insMine == mineNow }
             ?: RouteGuidancePolicy.guidanceSteps(r.steps, mineNow).also { insCache = it; insFor = r; insForSteps = r.steps; insMine = mineNow }
-        var k = ins.indexOfFirst { it.off > progress + 4 }
-        if (k < 0) k = ins.size - 1
+        val k = RouteGuidancePolicy.next(ins, progress)
+        // (the last step passed, which says the road you're on: a "continue" for a new road name counts here)
+        val behind = ins.getOrNull(RouteGuidancePolicy.after(ins, progress) - 1)
         if (k >= 0) {
             val realCur = MotorwayExits.numbered(r, ins[k])
             // a turn at the end of a slip road (the route data puts it where the slip road meets the next road): until you're on
@@ -9582,7 +9583,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             else updateLaneMarks(r, cur, laneSec, d)
             updateTurnArrow(r, if (onApproach) k + 100_000 else k, cur, d, arriving)
             // (after an unnamed slip road the step's "street" is the exit sign's text, not a road: the map's own name is used then)
-            onRoad = ins.getOrNull(k - 1)?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
+            onRoad = behind?.let { st -> if (st.exitNo.isNotBlank() || st.maneuver.uppercase().contains("RAMP")) "" else st.street } ?: ""
             refreshRoad()
             // the turn after this one: only when both are close (see [RouteGuidancePolicy.thenClose]), unless set to always show or never.
             // Once shown it stays until the turn: slowing down for it made the two seem further apart, and the line went away again
@@ -9600,7 +9601,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val lm = lmVal
             // going round a roundabout: the roundabout symbol stays until you leave it (and no longer, original #674), instead of jumping to the next turn as soon as
             // you drive in (GitHub #512). The distance and road are still those of the next turn.
-            val inRb = ins.getOrNull(k - 1)?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && progress < ringLeft(r, it, cur.off) + 5.0 }
+            val inRb = behind?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && progress < ringLeft(r, it, cur.off) + 5.0 }
             if (exitsAskedFor !== r || (exitsFailed && System.currentTimeMillis() - exitsAskedAt > 120_000L)) {
                 exitsAskedFor = r; exitsFailed = false; exitsAskedAt = System.currentTimeMillis()
                 searchScope.launch { try { exitsFailed = !MotorwayExits.fetchFor(r) } catch (e: Exception) { softFail(e) } }

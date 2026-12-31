@@ -239,7 +239,7 @@ class CarNavSession : Session() {
                 // "navigate to …" while a route is being driven, on a car that passes taps on: asked about on the map (Add as a
                 // stop / Go here instead) rather than throwing the trip away. The Assistant offers to add it as a stop, and
                 // then sends the same plain "navigate" as for a new destination, so the app can't tell which was meant
-                val ask = !asStop && e.driving() && e.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false)
+                val ask = !asStop && e.driving() && CarHands.touch(e.prefs)
                 // (the route choice waits for a tap: hands-free there is no time to pick before a countdown starts the first route)
                 if (!asStop) e.voiceAsked()
                 android.util.Log.i("CarNav", "navigate intent: $raw stop=${t?.addStop} driving=${e.driving()} ask=$ask coords=${p != null}")
@@ -404,7 +404,7 @@ class CarNavSession : Session() {
             // list on the others, and always in the Google Play edition)
             override fun nearby(kind: String) {
                 val e = holder.engine
-                if (!playCar && e != null && com.headunit.launcher.ui.CarPlaces.takes(kind) && Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
+                if (!playCar && e != null && com.headunit.launcher.ui.CarPlaces.takes(kind) && CarHands.touch(Prefs(carContext.applicationContext))) {
                     com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarStops.open = false; com.headunit.launcher.ui.CarSettingsCard.open = false
                     e.here = null; e.nearbySort = "detour"; e.loadNearby(kind, false)
                     com.headunit.launcher.ui.CarPlaces.open = true; screen.invalidate()
@@ -420,7 +420,7 @@ class CarNavSession : Session() {
         // knob can only reach Android Auto's screens)
         screen.openSettings = {
             closePlaces()
-            if (!playCar && Prefs(carContext.applicationContext).b(PreferenceKeys.CAR_TAPS_SEEN, false)) {
+            if (!playCar && CarHands.touch(Prefs(carContext.applicationContext))) {
                 com.headunit.launcher.ui.CarSearch.open = false; com.headunit.launcher.ui.CarSettingsCard.open = true; screen.invalidate()
             } else screen.screenManager.push(CarSettingsScreen(carContext, holder) { applyTheme() })
         }
@@ -985,10 +985,12 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         // (no list left to show: arrived, or it was cleared by a route being picked)
         if (com.headunit.launcher.ui.CarPlaces.open && (e.arrival != null || e.nearbyKind == null)) closeSearch()
         if (e.route == null && com.headunit.launcher.ui.CarStops.open) closeSearch()
+        // (arrived, or ended from the phone, with the trip's own lists up: they have nothing left to show)
+        if (e.route == null) try { if (screenManager.top.let { it is TripMenu || it is TripStopKinds || it is TripStops }) screenManager.popToRoot() } catch (x: Exception) { }
         val t = e.turn; val eta = e.eta
         // Android Auto's buttons only change with the state (rebuilding them every second while the distance counts down made the
         // host redo its layout for nothing); the turn and distance go to the car's displays through updateTrip
-        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.faster?.left != null}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}|${com.headunit.launcher.ui.CarButtons.side}"
+        val sig = "${playCar && e.prefs.b(PreferenceKeys.CAR_SOUND_BTN, true)}|${guiding}|${e.previewing}|${e.active}|${e.routes.size}|${e.busy}|${e.simMode}|${e.faster?.savedMin}|${e.faster?.left != null}|${e.soundMode}|${e.demoNext}|${stopOnCard(e)}|${CarHands.knob(e.prefs)}|${com.headunit.launcher.ui.CarSearch.open}|${com.headunit.launcher.ui.CarSettingsCard.open}|${com.headunit.launcher.ui.CarStops.open}|${com.headunit.launcher.ui.CarPlaces.open}|${e.resume != null}|${com.headunit.launcher.ui.CarButtons.side}"
         if (sig != lastSig) { lastSig = sig; invalidate() }
         val tsig = "${t?.maneuver}|${t?.street}|${t?.landmark}|${t?.exit}|${t?.dist?.let { Math.round(it / 10) }}|${eta?.secs?.let { Math.round(it / 30) }}|${eta?.dist?.let { Math.round(it / 100) }}|${System.identityHashCode(t?.lanes)}"
         if (guiding && t != null && eta != null && tsig != lastTrip) {
@@ -1009,8 +1011,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
     // (a car with a rotary knob, Search bar and places on the map switched off for it: Stop, sound and Report stay in Android Auto's
     // own row, the only buttons a knob can reach. A tap on the screen while parked, which some such cars allow, used to move them
     // onto the trip card, out of reach while driving, corocota1975 #333)
-    private fun stopOnCard(e: NavEngine?): Boolean = e != null && CarLayout.endOnCard && e.prefs.b(PreferenceKeys.CAR_TAPS_SEEN, false) &&
-        e.prefs.b(PreferenceKeys.CAR_MAPUI, true)
+    private fun stopOnCard(e: NavEngine?): Boolean = e != null && CarLayout.endOnCard && CarHands.touch(e.prefs)
 
     /** Report (police, crash, hazard...): opens the "Report here" screen. It has the Search button's place. */
     // (the same yellow triangle wherever the cards are: it was the word "Report" with them on the left, joebGer19 #784)
@@ -1129,7 +1130,8 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
                 } else {
                     strip.addAction(Action.Builder().setTitle(L.t("Stop")).setOnClickListener { e?.endRoute(); invalidate() }.build())
                     if (demoOn) strip.addAction(Action.Builder().setTitle(L.t("Demo")).setOnClickListener { e?.cycleSim(); invalidate() }.build())
-                    strip.addAction(sound)
+                    // (a car worked by a knob: Your trip in sound's place, which is a row in it)
+                    strip.addAction(if (e != null && CarHands.knob(e.prefs)) Action.Builder().setIcon(icon(R.drawable.ic_car_route)).setOnClickListener { screenManager.push(TripMenu(carContext, holder)) }.build() else sound)
                     if (!demoOn) strip.addAction(reportAction())
                 }
             }
@@ -1480,7 +1482,7 @@ private class CarChainScreen(ctx: CarContext, private val holder: CarHolder) : S
     }
 }
 
-private fun rowIcon(ctx: CarContext, res: Int, color: Int): CarIcon =
+internal fun rowIcon(ctx: CarContext, res: Int, color: Int): CarIcon =
     CarIcon.Builder(IconCompat.createWithResource(ctx, res)).setTint(androidx.car.app.model.CarColor.createCustom(color, color)).build()
 
 /** "1.2 mi" from where you are (or nothing when the position isn't known yet). */
@@ -1584,7 +1586,7 @@ class AltRoutesScreen(carContext: CarContext, private val holder: CarHolder) : S
             val split = a.route.cum.getOrNull(a.divIdx) ?: 0.0
             val via = a.route.steps.firstOrNull { it.off > split && it.street.isNotBlank() }?.street
             list.addItem(Row.Builder().setTitle(diff).apply { if (via != null) addText(L.t("Via {0}", via)) }
-                .setOnClickListener { e?.switchToAlt(i); screenManager.pop() }.build())
+                .setOnClickListener { e?.switchToAlt(i); screenManager.popToRoot() }.build())
         }
         return CarPanel.beside(this, holder, b.setSingleList(list.build()).build())
     }
@@ -1937,6 +1939,11 @@ class SearchScreen(carContext: CarContext, private val holder: CarHolder, initia
     }
 }
 
+/** What a kind of place is called in the car's lists, with its icon and colour. */
+internal fun nearbyTitle(kind: String): String = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.label ?: "Nearby" })
+internal fun nearbyIcon(kind: String): Int = when (kind) { "fuel" -> R.drawable.ic_car_fuel; "charging" -> R.drawable.ic_car_charging; "food" -> R.drawable.ic_car_food; "coffee" -> R.drawable.ic_car_coffee; "parking" -> R.drawable.ic_car_parking; else -> R.drawable.ic_car_pin }
+internal fun nearbyTint(kind: String): Int = when (kind) { "fuel" -> 0xFFEA4335.toInt(); "charging" -> 0xFF34A853.toInt(); "food" -> 0xFFF29900.toInt(); "coffee" -> 0xFFA56BFF.toInt(); else -> 0xFF4C8DFF.toInt() }
+
 /** Fuel, charging, food, coffee or parking near you (or along the route): the same search as the app's chips. Tap one to go. */
 class NearbyScreen(carContext: CarContext, private val holder: CarHolder, private val kind: String) : Screen(carContext) {
     private val handler = Handler(Looper.getMainLooper())
@@ -1966,9 +1973,9 @@ class NearbyScreen(carContext: CarContext, private val holder: CarHolder, privat
         })
     }
 
-    private val title = com.headunit.launcher.PlaceWords.title(kind) ?: if (kind.contains(':')) kind.substringAfter(':') else L.t(when (kind) { "fuel" -> "Fuel"; "charging" -> "Charging"; "food" -> "Food"; "coffee" -> "Coffee"; "parking" -> "Parking"; "toilets" -> "Toilets"; "services" -> "Services"; "lorrypark" -> "Lorry parks"; "camp" -> com.headunit.launcher.Lang.t("Stellplätze", "Motorhome pitches"); "dump" -> com.headunit.launcher.Lang.t("Ver- und Entsorgung", "Water & waste"); "lpg" -> "LPG"; "sights" -> com.headunit.launcher.Lang.t("Sehenswertes", "Sights"); "hospital" -> com.headunit.launcher.Lang.t("Krankenhäuser", "Hospitals"); "places" -> "Your places"; "tracks" -> "Your tracks"; else -> com.headunit.launcher.PoiKinds.ofNearby(kind)?.label ?: "Nearby" })
-    private val iconRes = when (kind) { "fuel" -> R.drawable.ic_car_fuel; "charging" -> R.drawable.ic_car_charging; "food" -> R.drawable.ic_car_food; "coffee" -> R.drawable.ic_car_coffee; "parking" -> R.drawable.ic_car_parking; else -> R.drawable.ic_car_pin }
-    private val tint = when (kind) { "fuel" -> 0xFFEA4335.toInt(); "charging" -> 0xFF34A853.toInt(); "food" -> 0xFFF29900.toInt(); "coffee" -> 0xFFA56BFF.toInt(); else -> 0xFF4C8DFF.toInt() }
+    private val title = nearbyTitle(kind)
+    private val iconRes = nearbyIcon(kind)
+    private val tint = nearbyTint(kind)
 
     override fun onGetTemplate(): Template {
         val e = holder.engine
