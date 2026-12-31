@@ -7981,16 +7981,41 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val near = SharedReportSync.all.filter { it.type == r.type && it.expires > sec && it.id != r.id && Geo.dist(LL(it.lat, it.lon), p) < 150.0 }.map { it.id }
                 ReportInfo(kind, reportIcon(kind), reportName(kind), sharedFrom(r), p, ids = if (r.id in sharedVoted) emptyList() else listOf(r.id) + near.take(3))
             }
-            // (roadworks and closures have their own card)
             ?: (incMatches.map { it.inc } + nearIncidents).firstOrNull { official(it) && it.pts.firstOrNull() == p }?.let {
                 val dgt = it.id.startsWith("dgt-")
                 ReportInfo(it.cat, hazardKind(it), incidentLabel(it), L.t(if (dgt) "From the DGT (Spain)" else "From the official traffic service"), p, if (dgt) it.text else it.road, hide = it.id)
-            } ?: return false
+            } ?: signAt(p) ?: return false
         myCard = null; here = null; reportCard = info
         val token = ++reportCardToken
         scope.launch { delay(15_000); if (token == reportCardToken) reportCard = null }
         return true
     }
+    /** What the card of the roadworks or closure sign at [p] says, from what is already on the device; null when none stands there. */
+    fun signAt(p: LL): ReportInfo? {
+        RoadBlocks.active(prefs).firstOrNull { it.pos == p }?.let { b ->
+            val end = if (b.until == 0L) Lang.t("Dauerhaft", "For good") else SignWords.until(b.until / 1000)
+            return ReportInfo("block", 2, Lang.t("Von dir gesperrt", "Shut off by you"), end, p, note = b.name, block = b)
+        }
+        fun isSign(i: Incident) = hazardKind(i) in 1..2
+        val i = (incMatches.map { it.inc } + nearIncidents).filter { isSign(it) && it.pts.firstOrNull() == p }.maxByOrNull { hazardKind(it) } ?: return null
+        // (the same thing from another source may say when it ends)
+        val until = if (i.until > 0) i.until else nearReported.firstOrNull { o -> o.until > 0 && o.cat == i.cat && o.pts.isNotEmpty() && Geo.dist(o.pts.first(), p) < 40.0 }?.until ?: 0L
+        val name = incidentLabel(i)
+        val from = when {
+            i.id.startsWith("dgt-") -> L.t("From the DGT (Spain)")
+            OFFICIAL.any { i.id.startsWith(it) } -> L.t("From the official traffic service")
+            hasKey -> "TomTom"
+            else -> ""
+        }
+        return ReportInfo(i.cat, hazardKind(i), name, SignWords.until(until).ifEmpty { Lang.t("Ende nicht bekannt", "End not known") }, p, hide = i.id,
+            note = listOf(SignWords.note(i, L.t(name)), from).filter { it.isNotEmpty() }.joinToString("\n"), long = if (i.long > 0) i.long else SignWords.span(i.pts))
+    }
+    /** "Open again" on the card of a road you shut off yourself. */
+    fun openBlock(b: RoadBlocks.Block) { reportCard = null; reportCardToken++; RoadBlocks.remove(prefs, b); blocksChanged() }
+    /** "350 m away · 1.2 km long" for a card. */
+    fun awayWords(r: ReportInfo): String = listOfNotNull(r.road.ifBlank { null }, fix?.let { L.t("{0} away", Geo.fmtDist(Geo.dist(it.pos, r.pos), imperial)) },
+        if (r.long >= 100) L.t("{0} long", Geo.fmtDist(r.long, imperial)) else null).joinToString(" · ")
+
     /** How the official sources' reports begin: Spain's, the open road events, the Autobahn's, Baden-Württemberg's, Flanders', the Dutch and New South Wales'. */
     private val OFFICIAL = listOf("dgt-", RoadEvents.ID, "ab-", "bw-", "be-", "ndw-", "nsw-")
     private fun official(i: Incident) = (OFFICIAL.any { i.id.startsWith(it) }) && hazardKind(i) in 3..8

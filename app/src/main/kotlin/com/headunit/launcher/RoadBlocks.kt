@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Spots you shut off yourself (a road you never want, or one that is dug up for months): every route keeps off them until they run out. */
-internal object RoadBlocks {
+object RoadBlocks {
     /** [until]: when it runs out, 0 for never. */
     class Block(val pos: LL, val name: String, val until: Long)
 

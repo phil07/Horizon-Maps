@@ -1,10 +1,12 @@
 ## Unreleased
 
 ### New
-- Pause am Zwischenstopp: Stehst du an einem Stopp etwa 20 Sekunden, schweigen die Abbiegehinweise, und die App sucht keine neue Route. Beim Losfahren geht es von selbst weiter, oder du tippst auf „Weiter zum nächsten Stopp“. Gilt auch an Ladestopps, auf dem Handy und in Android Auto. Abschaltbar unter „Ankunft“.
-  EN: Pause at stops: once you've stood at a stop for about 20 seconds, the directions go quiet and the app looks for no new route. It carries on by itself when you drive off, or press "Continue to the next stop". Charging stops too, on the phone and on Android Auto. Can be switched off under "Arriving".
-- Tankstellenmarken: Wähle deine Marken unter „Tanken und Laden“. Sie stehen in den Listen zuerst und werden beim Tankvorschlag bevorzugt. Mit „Nur meine Marken zeigen“ verschwinden andere Tankstellen auch von der Karte, „Alle“ in der Liste holt sie vorübergehend zurück.
-  EN: Petrol station brands: choose yours under "Fuel & charging". They come first in the lists and are preferred for the suggested fuel stop. With "Only show my brands" other stations leave the map too, and "All" in the list brings them back for now.
+- Baustellen- und Sperrungsschilder antippen: Eine Karte zeigt Straße, Entfernung, Länge und, wenn die Quelle es angibt, bis wann es gilt. Du kannst das Schild auch für einen Tag ausblenden. Selbst gesperrte Straßen lassen sich dort wieder freigeben. Auf dem Handy und in Android Auto.
+  EN: Tap a roadworks or closure sign: a card shows the road, how far away it is, how long it is and, where the source says, when it ends. You can also hide the sign for a day. Roads you shut off yourself can be opened again there. On the phone and in Android Auto.
+
+### Fixed
+- Wie stark ein Stau aufhält, liest die App von TomTom wieder richtig und färbt die Route danach.
+  EN: How badly a jam holds you up is read from TomTom correctly again, and the route is coloured by it.
 
 ## 1.0.246 — 2026-10-28
 

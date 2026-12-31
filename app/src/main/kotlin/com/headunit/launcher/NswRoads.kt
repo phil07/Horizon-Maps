@@ -36,7 +36,7 @@ internal object NswRoads : RoadFeed {
             // (without its line a closure can't be told from one on a side street, so it is shown but doesn't change the route)
             val cat = if (shut && lines.isNotEmpty()) "roadClosed" else kind(p.optString("mainCategory")) ?: if (shut) "danger" else return@flatMap emptyList()
             val text = listOf(p.optString("mainCategory").lowercase().replaceFirstChar { it.uppercase() }, if (shut) "road closed" else "", road).filter { it.isNotBlank() }.joinToString(", ")
-            (if (cat == "roadClosed") lines else listOf(spot)).mapIndexed { i, l -> Incident("nsw-${f.optString("id")}-$i", cat, text, 0, l) }
+            (if (cat == "roadClosed") lines else listOf(spot)).mapIndexed { i, l -> Incident("nsw-${f.optString("id")}-$i", cat, text, 0, l, until = p.optLong("end", 0L) / 1000) }
         }
     }
 

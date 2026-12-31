@@ -31,8 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.headunit.launcher.Geo
 import com.headunit.launcher.L
+import com.headunit.launcher.Lang
 import com.headunit.launcher.NavEngine
 import com.headunit.launcher.ReportArt
 import com.headunit.launcher.ReportInfo
@@ -53,15 +53,17 @@ internal fun ReportCard(engine: NavEngine, r: ReportInfo, look: Vw, modifier: Mo
                     Text(L.t(r.name), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
                     Text(r.from, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
                     ReportAway(engine, r)
+                    if (r.note.isNotBlank()) Text(r.note, color = c.sub, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
                 LookRoundButton({ engine.reportCard = null })
             }
-            if (r.own != null || r.ids.isNotEmpty() || r.hide.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (r.own != null || r.ids.isNotEmpty() || r.hide.isNotEmpty() || r.block != null) Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val one = Modifier.weight(1f)
                 if (r.own != null) {
                     ReportButton(L.t("Remove"), Color(0xFFE24B4A).copy(alpha = 0.18f), if (c.dark) Color(0xFFFF8A8A) else Color(0xFFC62828), one) { engine.removeReport(r.own) }
                     ReportButton(L.t("Keep"), c.tile, c.text, one) { engine.reportCard = null }
-                } else if (r.hide.isNotEmpty()) ReportButton(L.t("Hide from my map"), c.tile, c.text, one) { engine.hideReport(r) }
+                } else if (r.block != null) ReportButton(Lang.t("Aufheben", "Open again"), c.tile, c.text, one) { engine.openBlock(r.block) }
+                else if (r.hide.isNotEmpty()) ReportButton(L.t("Hide from my map"), c.tile, c.text, one) { engine.hideReport(r) }
                 else {
                     ReportButton(L.t("Still there"), Good, Color(0xFF0B1A10), one) { engine.voteReport(r, true) }
                     ReportButton(L.t("Gone"), c.tile, c.text, one) { engine.voteReport(r, false) }
@@ -81,8 +83,6 @@ private fun ReportButton(text: String, back: Color, ink: Color, modifier: Modifi
 /** (On its own, so only this line is redrawn as you move, and only when its words change.) */
 @Composable
 private fun ReportAway(engine: NavEngine, r: ReportInfo) {
-    val words by remember(r) { derivedStateOf {
-        listOfNotNull(r.road.ifBlank { null }, engine.fix?.let { L.t("{0} away", Geo.fmtDist(Geo.dist(it.pos, r.pos), engine.imperial)) }).joinToString(" · ")
-    } }
+    val words by remember(r) { derivedStateOf { engine.awayWords(r) } }
     if (words.isNotEmpty()) Text(words, color = LocalVw.current.sub, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
 }

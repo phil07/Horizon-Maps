@@ -3,9 +3,11 @@ package com.headunit.launcher
 /**
  * A report tapped on the map, for its card. [own]: one of yours (Remove, Keep). [ids]: other drivers', the one it stands for first and then any
  * grouped with it (Still there, Gone; empty once you have answered). [hide]: the official traffic service's (Hide from my map).
+ * Roadworks and closures have [note], the road and what the source writes, and [long], metres. [block]: a road you shut off yourself (Open again).
  */
 class ReportInfo(val kind: String, val icon: Int, val name: String, val from: String, val pos: LL, val road: String = "",
-    val own: NavEngine.Report? = null, val ids: List<String> = emptyList(), val hide: String = "")
+    val own: NavEngine.Report? = null, val ids: List<String> = emptyList(), val hide: String = "",
+    val note: String = "", val long: Double = 0.0, val block: RoadBlocks.Block? = null)
 
 /**
  * What you no longer want to see on this device: official reports you hid, and other drivers' reports you said are gone. Kept a day, as

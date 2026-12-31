@@ -99,7 +99,7 @@ internal object NdwIncidents : RoadFeed {
         if (r.pts.isEmpty() || r.start > now || (r.end in 1..now)) return null
         val cat = kind(r.type, r.lane, r.cause, r.vehicle) ?: return null
         // (roadworks: their start is what matters)
-        return Incident("ndw-${r.id}", cat, r.comment, 0, if (cat == "roadWorks" || cat == "laneClosed") r.pts.take(3) else r.pts)
+        return Incident("ndw-${r.id}", cat, r.comment, 0, if (cat == "roadWorks" || cat == "laneClosed") r.pts.take(3) else r.pts, until = r.end / 1000, long = SignWords.span(r.pts))
     }
 
     /** The app's kind for a record, or null for what it leaves out (speed limits, diversions, open hard shoulders and the like). */

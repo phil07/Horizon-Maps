@@ -46,7 +46,10 @@ private val HOUSE_NUMBER_STREET = Regex("^\\d+[a-z]?(?:[-/]\\d+[a-z]?)?\\s+\\p{L
 /** [ends]: [pts] are only its two ends, with no line between. [way]: for a single point, which way it is for (degrees), or -1. */
 class Incident(val id: String, val cat: String, val text: String, val delaySec: Int, val pts: List<LL>, val mag: Int = 0, val ends: Boolean = false, val way: Int = -1,
     /** The numbers of its road ("A7 E45"), where the service says. */
-    val road: String = "")
+    val road: String = "",
+    /** When it is over, in seconds (0: not said). */ val until: Long = 0L,
+    /** How long its stretch is, in metres, where [pts] doesn't show it (0: not said). */ val long: Double = 0.0,
+    /** From where to where ("Rosmarijnsteeg – Paleisstraat"), where the service says. */ val place: String = "")
 class Lane(val dirs: List<String>, val follow: String?)
 class LaneSec(val off: Double, val end: Double, val lanes: List<Lane>)
 
@@ -961,6 +964,9 @@ object TomTomRest {
         return out
     }
 
+    /** (org.json makes "null" of a null) */
+    private fun said(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
+
     private fun noteIncidentFailure(e: IOException) {
         val m = e.message.orEmpty()
         // (only TomTom turning the request down counts: a lost signal is not a refusal)
@@ -977,15 +983,19 @@ object TomTomRest {
             "fr" -> "fr-FR"; "he" -> "he-IL"; "hu" -> "hu-HU"; "id" -> "id-ID"; "it" -> "it-IT"; "nb" -> "nb-NO"; "nl" -> "nl-NL"; "pl" -> "pl-PL"
             "pt" -> "pt-PT"; "ptbr" -> "pt-BR"; "ro" -> "ro-RO"; "ru" -> "ru-RU"; "sk" -> "sk-SK"; "sv" -> "sv-SE"; "tr" -> "tr-TR"; else -> "en-GB"
         }
-        val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present" + (if (noLang) "" else "&language=$ttLang") + "&bbox=$minLon,$minLat,$maxLon,$maxLat"
+        val url0 = "$API/traffic/incidents/details?apiVersion=2&timeValidity=present" + "&bbox=$minLon,$minLat,$maxLon,$maxLat"
         // (TomTom turns down the whole request for a field it doesn't know: the delay is "delayInSeconds", and asking for "delay"
         // failed almost every incident check with a 400, bijindas #225)
         val body = Http.text(url0, connectMs = 15000, readMs = 25000, what = "TomTom incidents",
             headers = mapOf(
                 "TomTom-Api-Key" to key,
-                "Attributes" to "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,from,to,roadNumbers,events(description)))",
-                "TomTom-Api-Version" to "2"),
+                "Attributes" to "incidents(geometry(type,coordinates),properties(id,iconCategory,magnitudeOfDelay,delayInSeconds,endTime,lengthInMeters,from,to,roadNumbers,events(description)))",
+                "TomTom-Api-Version" to "2") + (if (noLang) emptyMap() else mapOf("Accept-Language" to ttLang)),
             errors = { code, b -> IOException("HTTP $code ${b.take(120)}") })
+        return readIncidents(body)
+    }
+
+    internal fun readIncidents(body: String): List<Incident> {
         val arr = JSONObject(body).optJSONArray("incidents") ?: JSONArray()
         val out = ArrayList<Incident>()
         for (i in 0 until arr.length()) {
@@ -1007,8 +1017,12 @@ object TomTomRest {
                     else -> pr.optString("iconCategory").let { if (it.isNotEmpty() && !it[0].isDigit()) it else "other" }
                 }
                 // (a closure whose description says it's only a lane)
-                out += Incident(pr.optString("id"), if (cat == "roadClosed" && ev.contains("lane", true)) "laneClosed" else cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts, pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3),
-                    road = pr.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).joinToString(" ") { a.optString(it) } }.orEmpty())
+                out += Incident(pr.optString("id"), if (cat == "roadClosed" && ev.contains("lane", true)) "laneClosed" else cat, ev, pr.optInt("delay", pr.optInt("delayInSeconds", 0)), pts,
+                    // (a word since version 2 of the service; "undefined" is a closure's)
+                    when (pr.optString("magnitudeOfDelay")) { "minor" -> 1; "moderate" -> 2; "major" -> 3; else -> pr.optInt("magnitudeOfDelay", 0).coerceIn(0, 3) },
+                    road = pr.optJSONArray("roadNumbers")?.let { a -> (0 until a.length()).joinToString(" ") { a.optString(it) } }.orEmpty(),
+                    until = said(pr, "endTime").let { if (it.isEmpty()) 0L else Datex.time(it) / 1000 }, long = pr.optDouble("lengthInMeters", 0.0).let { if (it.isNaN()) 0.0 else it },
+                    place = listOf(said(pr, "from"), said(pr, "to")).filter { it.isNotBlank() }.distinct().joinToString(" – "))
             } catch (e: Exception) { /* skip bad entry */ }
         }
         return out

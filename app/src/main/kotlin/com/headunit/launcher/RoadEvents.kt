@@ -79,7 +79,7 @@ internal object RoadEvents {
         for (v in l) {
             if (v.e < minLon || v.w > maxLon || v.n < minLat || v.s > maxLat || (!route && v.small)) continue
             out += v.inc
-            if (route && v.both && v.inc.pts.size > 1) out += v.inc.let { Incident(it.id + "-r", it.cat, it.text, it.delaySec, it.pts.reversed(), it.mag, it.ends) }
+            if (route && v.both && v.inc.pts.size > 1) out += v.inc.let { Incident(it.id + "-r", it.cat, it.text, it.delaySec, it.pts.reversed(), it.mag, it.ends, road = it.road, until = it.until, long = it.long, place = it.place) }
         }
         return out
     }
@@ -103,7 +103,7 @@ internal object RoadEvents {
             val a = nearest(inc.pts[0], pts, cum, from - 15_000, to, 45.0); val b = nearest(inc.pts[1], pts, cum, from, to + 15_000, 45.0)
             if (a < 0 || b <= a || b - a > Geo.dist(inc.pts[0], inc.pts[1]) * 2.0 + 600) return null
             val line = listOf(at(a, pts, cum)) + pts.indices.filter { cum[it] > a && cum[it] < b }.map { pts[it] } + at(b, pts, cum)
-            return a to Incident(inc.id, inc.cat, inc.text, inc.delaySec, line, inc.mag)
+            return a to Incident(inc.id, inc.cat, inc.text, inc.delaySec, line, inc.mag, road = inc.road, until = inc.until, long = inc.long, place = inc.place)
         }
         if (inc.pts.size == 1 && inc.way >= 0) {
             val a = nearest(inc.pts[0], pts, cum, from, to, 35.0); if (a < 0) return null

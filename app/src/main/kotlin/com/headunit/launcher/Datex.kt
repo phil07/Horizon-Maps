@@ -19,6 +19,13 @@ internal object Datex {
         /** The numbers of its line, two for each point. */
         fun line(): List<Pair<Double, Double>> = first("posList").split(' ', '\n', '\t').mapNotNull { it.toDoubleOrNull() }.let { v -> (0 until v.size / 2).map { v[2 * it] to v[2 * it + 1] } }
 
+        /** When it is over, in seconds (0: not said): the period it is in now, where it names some, else all of it. */
+        fun until(now: Long): Long {
+            val starts = get("startOfPeriod"); val ends = get("endOfPeriod")
+            val here = if (starts.size == ends.size) starts.indices.firstOrNull { time(starts[it]) <= now && now < time(ends[it]) } else null
+            return time(if (here != null) ends[here] else first("overallEndTime")) / 1000
+        }
+
         /** Whether it holds at [now]: begun, not over, and inside one of its periods where it names some. */
         fun holds(now: Long): Boolean {
             val from = time(first("overallStartTime")); val to = time(first("overallEndTime"))

@@ -64,7 +64,7 @@ internal object BwRoads : RoadFeed {
         return read
     }
 
-    /** The roadworks as rows: id, kind, from, to, road, "lat,lon lat,lon …". Those not over yet. */
+    /** The roadworks as rows: id, kind, from, to, road, "lat,lon lat,lon …", length in metres. Those not over yet. */
     fun table(p: XmlPullParser, now: Long = System.currentTimeMillis()): List<String> {
         class Row(val id: String, val cat: String, val text: String)
         val rows = ArrayList<Row>()
@@ -77,7 +77,7 @@ internal object BwRoads : RoadFeed {
             val times = if (s.isNotEmpty() && s.size == e.size) s.zip(e) else listOf(Datex.time(r.first("overallStartTime")) to Datex.time(r.first("overallEndTime")))
             val pts = if (cat == "roadClosed") RoadKinds.thin(line, 60) else line.take(3)
             val at = pts.joinToString(" ") { String.format(Locale.US, "%.5f,%.5f", it.lat, it.lon) }
-            for ((from, to) in times) if (to == 0L || to > now) rows += Row(r.id, cat, "${r.id}\t$cat\t$from\t$to\t${r.first("roadNumber")}\t$at")
+            for ((from, to) in times) if (to == 0L || to > now) rows += Row(r.id, cat, "${r.id}\t$cat\t$from\t$to\t${r.first("roadNumber")}\t$at\t${SignWords.span(line).toInt()}")
         }
         // (a closure comes as the roadworks behind it too, under the same number)
         val shut = rows.filter { it.cat == "roadClosed" }.map { it.id.removeSuffix("-sperrung") }.toSet()
@@ -87,7 +87,7 @@ internal object BwRoads : RoadFeed {
     fun row(line: String): Triple<Incident, Long, Long>? = try {
         val c = line.split('\t')
         val pts = c[5].split(' ').map { q -> q.split(',').let { LL(it[0].toDouble(), it[1].toDouble()) } }
-        Triple(Incident("bw-w-${c[0]}", c[1], "", 0, pts, road = c[4]), c[2].toLong(), c[3].toLong())
+        Triple(Incident("bw-w-${c[0]}", c[1], "", 0, pts, road = c[4], until = c[3].toLong() / 1000, long = c.getOrNull(6)?.toDoubleOrNull() ?: 0.0), c[2].toLong(), c[3].toLong())
     } catch (e: Exception) { null }
 
     fun incidents(p: XmlPullParser, now: Long): List<Incident> {
@@ -99,7 +99,7 @@ internal object BwRoads : RoadFeed {
             val pts = (if (from != null && to != null) listOf(from, to) else listOfNotNull(at, r.point("openlrLastLocationReferencePoint"))).distinct()
             if (pts.isEmpty()) return@read
             val text = r.first("value").lines().joinToString(", ") { it.trim() }
-            out += Incident("bw-i-${r.id}", cat, text, 0, pts, road = Regex("\\b[ABLK] ?\\d+[a-z]?\\b").find(text)?.value.orEmpty())
+            out += Incident("bw-i-${r.id}", cat, text, 0, pts, road = Regex("\\b[ABLK] ?\\d+[a-z]?\\b").find(text)?.value.orEmpty(), until = r.until(now))
         }
         return RoadKinds.once(out)
     }
@@ -121,7 +121,7 @@ internal object FlandersRoads : RoadFeed {
             val line = r.line().map { lambert72(it.first, it.second) }
                 // (single points have that grid's numbers too, under the names of latitude and longitude)
                 .ifEmpty { listOfNotNull(r.point("pointByCoordinates")?.let { if (it.lat > 90) lambert72(it.lat, it.lon) else it }) }
-            if (line.isNotEmpty() && line.all { it in AREA }) out += Incident("be-${r.id}", cat, r.first("value"), 0, if (cat == "roadClosed") RoadKinds.thin(line, 60) else line.take(3))
+            if (line.isNotEmpty() && line.all { it in AREA }) out += Incident("be-${r.id}", cat, r.first("value"), 0, if (cat == "roadClosed") RoadKinds.thin(line, 60) else line.take(3), until = r.until(now), long = SignWords.span(line))
         }
         return RoadKinds.once(out)
     }

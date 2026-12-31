@@ -523,7 +523,9 @@ class CarNavSession : Session() {
         // one of your own reports tapped: what it is, with Remove / Keep
         map.onReportTap = { p ->
             // (exactly there: another driver's close to yours isn't yours)
-            try { engine.reportAt(p)?.takeIf { it.pos == p }?.let { r -> mapScreen?.screenManager?.push(RemoveReportScreen(carContext, engine, r)); true } ?: false } catch (e: Exception) { false }
+            try { engine.reportAt(p)?.takeIf { it.pos == p }?.let { r -> mapScreen?.screenManager?.push(RemoveReportScreen(carContext, engine, r)); true }
+                // (roadworks and closures: what it is and when it ends)
+                ?: engine.signAt(p)?.let { s -> mapScreen?.screenManager?.push(SignScreen(carContext, engine, s)); true } ?: false } catch (e: Exception) { false }
         }
         // back in the car: the "Your car" spot on the phone isn't needed any more
         try { prefs.put(PreferenceKeys.PARKED_SPOT, "") } catch (e: Exception) { }
@@ -1604,6 +1606,18 @@ class RemoveReportScreen(carContext: CarContext, private val engine: NavEngine, 
             .setTitle(L.t(engine.reportName(r.kind)))
             .setHeaderAction(Action.BACK)
             .addAction(remove).addAction(keep)
+            .build()
+    }
+}
+
+/** A roadworks or closure sign tapped on the map: what it is, when it ends and how far away it is. */
+class SignScreen(carContext: CarContext, private val engine: NavEngine, private val s: com.headunit.launcher.ReportInfo) : Screen(carContext) {
+    override fun onGetTemplate(): Template {
+        val act = Action.Builder().setTitle(if (s.block != null) com.headunit.launcher.Lang.t("Aufheben", "Open again") else L.t("Hide from my map"))
+            .setOnClickListener { try { if (s.block != null) engine.openBlock(s.block) else engine.hideReport(s) } catch (e: Exception) { }; screenManager.pop() }.build()
+        return androidx.car.app.model.MessageTemplate.Builder(listOf(s.from, engine.awayWords(s), s.note).filter { it.isNotBlank() }.joinToString("\n"))
+            .setTitle(L.t(s.name)).setHeaderAction(Action.BACK)
+            .addAction(Action.Builder().setTitle(L.t("Close")).setOnClickListener { screenManager.pop() }.build()).addAction(act)
             .build()
     }
 }

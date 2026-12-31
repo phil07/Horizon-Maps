@@ -70,7 +70,7 @@ internal object DgtIncidents : RoadFeed {
     /** One situation record as it is read. */
     private class Rec {
         var id = ""; var source = ""; var cause = ""; var detail = ""; var mgmt = ""; var status = ""
-        var road = ""; var km = ""; var severity = ""
+        var road = ""; var km = ""; var severity = ""; var end = ""
         val pts = ArrayList<LL>(); var fromPt: LL? = null; var toPt: LL? = null
         var lat = Double.NaN; var where = ""   // where the coordinates being read belong: "from", "to" or a plain point
     }
@@ -90,7 +90,7 @@ internal object DgtIncidents : RoadFeed {
                     when (name) {
                         "situationRecord" -> rec = Rec().also { it.id = p.getAttributeValue(null, "id").orEmpty() }
                         "from", "to" -> rec?.where = name
-                        "sourceIdentification", "causeType", "validityStatus", "roadName", "kilometerPoint", "severity",
+                        "sourceIdentification", "causeType", "validityStatus", "roadName", "kilometerPoint", "severity", "overallEndTime",
                         "vehicleObstructionType", "obstructionType", "accidentType", "roadMaintenanceType", "environmentalObstructionType",
                         "poorEnvironmentType", "abnormalTrafficType", "roadOrCarriagewayOrLaneManagementType", "latitude", "longitude" -> {
                             val r = rec
@@ -103,6 +103,7 @@ internal object DgtIncidents : RoadFeed {
                                     "roadName" -> if (r.road.isEmpty()) r.road = t
                                     "kilometerPoint" -> if (r.km.isEmpty()) r.km = t
                                     "severity" -> if (r.severity.isEmpty()) r.severity = t
+                                    "overallEndTime" -> if (r.end.isEmpty()) r.end = t
                                     "roadOrCarriagewayOrLaneManagementType" -> if (r.mgmt.isEmpty()) r.mgmt = t
                                     "latitude" -> r.lat = t.toDoubleOrNull() ?: Double.NaN
                                     "longitude" -> {
@@ -160,6 +161,6 @@ internal object DgtIncidents : RoadFeed {
         }
         // no delay or size is given, so a closure is red and nothing else is painted on the route's own traffic colours
         val mag = if (r.severity == "highest" && r.cause == "abnormalTraffic") 3 else 0
-        return Incident("dgt-${r.id}", cat, text, 0, pts, mag)
+        return Incident("dgt-${r.id}", cat, text, 0, pts, mag, until = Datex.time(r.end) / 1000)
     }
 }

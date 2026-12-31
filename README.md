@@ -36,6 +36,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Warnings without a route:** jams, accidents, closures and wrong-way drivers ahead on the road you are on
 - **Emergency card:** road, direction and coordinates to read out, the call and the nearest hospital, on the phone and in Android Auto
 - **Tap an official report to hide it:** not only those of Spain's DGT, also the German motorways', Baden-Württemberg's, Flanders', the Netherlands' and New South Wales'
+- **Tap a roadworks or closure sign:** its road, when it ends and how long it is, without HERE, from TomTom and the official sources, on the phone and in Android Auto. A road you shut off yourself can be opened again right there
 - **More official roadworks and closures:** in Baden-Württemberg away from the motorways too, in Flanders and in New South Wales
 - **Norway's own road data:** posted speed limits and speed cameras from the road authority
 - **Accident black spots in Germany:** a short note before places with several serious accidents in three years
@@ -135,6 +136,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Warnungen auch ohne Route:** Stau, Unfälle, Sperrungen und Falschfahrer voraus auf deiner Straße
 - **Notfallkarte:** Straße, Richtung und Koordinaten zum Vorlesen, Notruf und nächstes Krankenhaus, am Handy und in Android Auto
 - **Amtliche Meldungen antippen und ausblenden:** nicht nur die der spanischen DGT, auch die der Autobahn GmbH, aus Baden-Württemberg, Flandern, den Niederlanden und New South Wales
+- **Baustellen- und Sperrungsschilder antippen:** Straße, Ende und Länge ohne HERE, aus TomTom und den amtlichen Quellen, am Handy und in Android Auto. Selbst gesperrte Straßen lassen sich dort gleich wieder freigeben
 - **Mehr amtliche Baustellen und Sperrungen:** in Baden-Württemberg auch abseits der Autobahn, in Flandern und in New South Wales
 - **Norwegens eigene Straßendaten:** ausgeschilderte Tempolimits und Blitzer von der Straßenbehörde
 - **Unfallschwerpunkte in Deutschland:** ein kurzer Hinweis vor Stellen mit mehreren schweren Unfällen in drei Jahren

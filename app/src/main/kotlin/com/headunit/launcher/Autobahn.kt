@@ -14,6 +14,13 @@ internal object Autobahn {
     /** When something applies: [ranges] (null: the text gives no times), but not on the days [except]. [unclear]: times are given, but in a way that isn't understood. */
     class Times(val ranges: List<LongRange>?, val except: List<LongRange> = emptyList(), val unclear: Boolean = false) {
         fun now(t: Long): Boolean = !unclear && (ranges == null || ranges.any { t in it }) && except.none { t in it }
+        /** When it is over, counted from [t], in seconds (0: not said). One that goes on without a gap, from one day to the next, is over at the last of them. */
+        fun until(t: Long): Long {
+            var end = ranges?.filter { t in it }?.maxOfOrNull { it.last } ?: return 0L
+            while (true) end = ranges.filter { it.first <= end + 60_000 && it.last > end }.maxOfOrNull { it.last } ?: break
+            except.filter { it.first in t..end }.minOfOrNull { it.first }?.let { end = it }
+            return if (end == Long.MAX_VALUE) 0L else end / 1000
+        }
     }
 
     /** One entry. [line]: its stretch, in driving direction. [limit]: the posted speed limit (m/s), when the text names one. */
@@ -135,7 +142,7 @@ internal object Autobahn {
         val now = System.currentTimeMillis()
         return SERVICES.flatMap { (s, age) -> items(road, s, age) }.filter { it.times.now(now) && it.cat != "wrongway" }.map { i ->
             // (roadworks: their start is what matters; a jam's or closure's whole length is compared with the route)
-            Incident("ab-" + i.id, i.cat, i.text, i.delaySec, if (i.cat == "roadWorks") i.line.take(3) else i.line)
+            Incident("ab-" + i.id, i.cat, i.text, i.delaySec, if (i.cat == "roadWorks") i.line.take(3) else i.line, until = i.times.until(now), long = SignWords.span(i.line))
         }
     }
     val SERVICES = listOf("roadworks" to 15 * 60_000L, "closure" to 10 * 60_000L, "warning" to 2 * 60_000L)
