@@ -6,6 +6,8 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex)
     // (other drivers' reports only in a build with the report server)
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
+    // (only the Classic look has it: on the other one the search led to a page without it, #896)
+    .filter { !com.headunit.launcher.AppLook.dock || it.title != "Keep the arrow to the side" }
 
 /** Not in the Google Play edition (no updater, no Android Auto workarounds). */
 private val playHidden = setOf("Find contacts in search", "Not showing in Android Auto?", "Check for updates", "Look for updates by itself")
@@ -182,6 +184,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Speedometer ring", "Fills towards the limit, turning amber then red", "Speedometer", 20),
     SettingRef("Big speed limit sign", "Swaps them round: the limit sign big, your speed small beside it", "Speedometer", 20),
     SettingRef("Speed limit and speedometer size", "", "Speedometer", 20),
+    SettingRef("Altitude", "Your height above sea level, above your speed", "Speedometer", 20),
     SettingRef("Upcoming speed limits", "The next limit on your route, as a sign on the map where it changes and a small one by your limit sign with how far it is, from about half a mile away", "Speed limits", 20),
     SettingRef("Next limit beside your speed", "Kommende Limits am Tacho, Tempowechsel, nur auf der Route, speed change", "Speed limits", 20),
     SettingRef("Show estimated limits", "Where no limit is mapped, show the usual one for that kind of road (greyed out). Off shows no sign instead of a guess", "Speed limits", 20),
@@ -361,6 +364,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Your name on the page", "Dein Name auf der Seite, Live-Link", "Share your ETA", 10),
     SettingRef("Google Maps links", "", "Places from other apps", 10),
     SettingRef("GPX tracks", "Import a .gpx file, show it on the map or drive it with spoken turns", "GPX tracks", 10),
+    SettingRef("If you leave the track", "Find a new route", "GPX tracks", 10),
     SettingRef("Shortcuts under the search bar", "Fuel, charging, food, coffee, parking, toilets, services, your places, your tracks buttons", "Shortcuts under the search bar", 10),
     SettingRef("Home", "Set or clear your home", "Saved places", 10),
     SettingRef("Work", "Set or clear your work place", "Saved places", 10),
@@ -457,6 +461,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Navigation arrow size", "", "Sizes on the car screen", 14),
     SettingRef("Place icon size", "Größe der Ortssymbole, Tankstellen, Supermärkte, Icons größer", "Sizes on the car screen", 14),
     SettingRef("Road name size", "", "Sizes on the car screen", 14),
+    SettingRef("Street names on the map", "", "Sizes on the car screen", 14),
     SettingRef("Road name colour", "", "Sizes on the car screen", 14),
     SettingRef("Bar height", "The search bar at the top, slimmer to leave more map", "Sizes on the car screen", 14),
     SettingRef("Map sharpness", "", "Smoothness", 15),

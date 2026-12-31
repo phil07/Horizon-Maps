@@ -386,7 +386,7 @@ internal fun DockTripFigures(arrive: String, time: String, dist: String, delayMi
 /** How far the camera is, counting down: read here, so only these figures redraw as you drive. */
 @Composable
 private fun AlertDist(engine: NavEngine, ink: Color) {
-    val d = (if (engine.alert?.kind == "mycam") engine.myDist else engine.cameraDist) ?: return
+    val d = (when (engine.alert?.kind) { "mycam" -> engine.myDist; "rail" -> engine.railDist; else -> engine.cameraDist }) ?: return
     Text(Geo.fmtNear(d.toDouble(), engine.imperial), color = ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
 }
 
@@ -408,9 +408,9 @@ internal fun DockAlertStrip(engine: NavEngine, car: Boolean = false, hide: Boole
                     Text(a.text, color = ink, fontSize = if (car) 19.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (car) 22.sp else 20.sp)
                     if (a.sub.isNotBlank()) Text(a.sub, color = ink.copy(alpha = 0.92f), fontSize = if (car) 16.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // (under the words on the car screen: the strip beside the search card can be narrow)
-                    if ((a.kind == "camera" || a.kind == "mycam") && car) AlertDist(engine, ink)
+                    if ((a.kind == "camera" || a.kind == "mycam" || a.kind == "rail") && car) AlertDist(engine, ink)
                 }
-                if ((a.kind == "camera" || a.kind == "mycam") && !car) Box(Modifier.padding(start = 10.dp)) { AlertDist(engine, ink) }
+                if ((a.kind == "camera" || a.kind == "mycam" || a.kind == "rail") && !car) Box(Modifier.padding(start = 10.dp)) { AlertDist(engine, ink) }
             }
             if (a.voteId.isNotBlank()) Box(Modifier.fillMaxWidth().background(Color(0xFF121922))) { VoteButtons(a.voteId, car) { id, still -> engine.voteShared(id, still) } }
         }
@@ -546,6 +546,8 @@ internal fun DockInside(content: @Composable () -> Unit) {
 /** The trip planned for later and the one saved for Android Auto, just under the search bar; nothing, with no gap, when there's none. */
 @Composable
 private fun SavedTripSlot(engine: NavEngine, modifier: Modifier) {
+    // (the last route you drove, first: it's the one most often wanted again, #867)
+    DockInside { LastRouteCard(engine, modifier) }
     // (a trip planned for later too: it was only in the recent places, which start folded)
     if (!engine.cruising && engine.plannedTrips.isNotEmpty()) Box(modifier) { DockInside { PlannedCard(engine) } }
     if (engine.cruising || engine.prefs.s(PreferenceKeys.SAVED_TRIP, "").isBlank() || com.headunit.launcher.SavedTrip.get(engine.prefs) == null) return
@@ -675,6 +677,12 @@ private fun DockPlacesRow(engine: NavEngine, modifier: Modifier, home: Boolean, 
     }
 }
 
+/** Under a saved route's name: where it goes (when its name is another) and how many stops it has. */
+private fun routeLine(r: NavEngine.SavedRoute): String {
+    val n = r.stops.size
+    return listOf(if (r.name.startsWith(r.dest.name)) "" else r.dest.name, if (n == 1) L.t("1 stop") else if (n > 1) L.t("{0} stops", n) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
 /** Every place you've saved, as rows: starred places and favourites, saved routes, then Add a place. */
 @Composable
 private fun DockSaved(engine: NavEngine, maxH: Dp) {
@@ -688,10 +696,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
     }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddPlaceDialog(engine, null) { adding = false }
-    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, endCol: Color = c.sub, onRemove: (() -> Unit)? = null, go: () -> Unit) {
+    var planning by remember { mutableStateOf(false) }
+    if (planning) StartFromPage(engine, to = true, plan = true) { planning = false }
+    @Composable fun row(icon: ImageVector, tint: Color, name: String, end: String, endCol: Color = c.sub, onRemove: (() -> Unit)? = null, sub: String = "", go: () -> Unit) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = go).padding(start = 8.dp, end = if (onRemove != null) 0.dp else 8.dp, top = if (onRemove != null) 2.dp else 10.dp, bottom = if (onRemove != null) 2.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
-            Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 13.dp).weight(1f))
+            Column(Modifier.padding(start = 13.dp).weight(1f)) {
+                Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) Text(sub, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(end, color = endCol, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
             if (onRemove != null) Box(Modifier.padding(start = 4.dp).size(44.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, L.t("Remove"), tint = c.sub, modifier = Modifier.size(20.dp))
@@ -700,13 +713,15 @@ private fun DockSaved(engine: NavEngine, maxH: Dp) {
     }
     val here = engine.fix?.pos
     Column(Modifier.fillMaxWidth().heightIn(max = maxH).verticalScroll(rememberScrollState())) {
+        // (a route for later: the route page with nothing started, saved from there with its stops, #867)
+        row(Icons.Rounded.Add, c.accent, L.t("Plan a route"), "", sub = L.t("Choose the start, stops and destination")) { planning = true }
         for ((name, p) in places) {
             // (the drive time where it's known, in the traffic's colour, as on the tiles)
             val k = engine.placeTimeKey(p.pos); val mins = engine.placeMins[k] ?: -1; val late = engine.placeDelay[k]
             row(Icons.Rounded.Star, Color(0xFF12A4B4), name, if (mins > 0) Geo.fmtDur(mins * 60.0) else here?.let { Geo.fmtDist(Geo.dist(it, p.pos), engine.imperial) } ?: "",
                 if (mins <= 0) c.sub else if (late == null) c.accent else delayTint(late, c.surface)) { engine.startRoute(p) }
         }
-        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route"), onRemove = { engine.deleteSavedRoute(sr); engine.toast(L.t("Removed from saved routes"), 2000) }) { engine.startSavedRoute(sr) }
+        for (sr in routes) row(Icons.Rounded.Route, c.accent, sr.name, L.t("Saved route"), sub = routeLine(sr), onRemove = { engine.deleteSavedRoute(sr); engine.toast(L.t("Removed from saved routes"), 2000) }) { engine.startSavedRoute(sr) }
         row(Icons.Rounded.Add, c.accent, L.t("Add a place"), "") { adding = true }
     }
 }

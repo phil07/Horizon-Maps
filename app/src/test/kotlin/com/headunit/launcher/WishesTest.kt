@@ -62,10 +62,6 @@ class WishesTest {
         fun p(n: String, la: Double, lo: Double = 8.001) = Place(n, "", LL(la, lo))
         val s = GpxStore.along(track, listOf(p("late", 50.15), p("early", 50.05), p("far off", 50.1, 8.1), p("start", 50.0), p("end", 50.2)))
         assertEquals(listOf("early", "late"), s.map { it.first.name })
-        val a = LL(1.0, 1.0); val b = LL(2.0, 2.0); val c = LL(3.0, 3.0); val x = LL(9.0, 9.0); val y = LL(8.0, 8.0)
-        assertEquals(listOf(a, x, b, y, c), GpxStore.merged(listOf(x to 150.0, y to 250.0), listOf(a to 100.0, b to 200.0, c to 300.0)))
-        assertEquals(listOf(y, a, x, b), GpxStore.merged(listOf(y to null, x to 150.0), listOf(a to 100.0, b to 200.0)))
-        assertEquals(listOf(x, a), GpxStore.merged(listOf(x to null), listOf(a to 1.0)))
     }
 
     @Test fun theVoiceHasItsOwnLanguage() {

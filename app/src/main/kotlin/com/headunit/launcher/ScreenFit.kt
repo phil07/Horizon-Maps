@@ -355,6 +355,20 @@ internal object ScreenFit {
     fun cardsTop(top: Float, aaPx: Float, up: Boolean): Float = if (!up && aaPx > 0f && top >= AA_BUTTONS * aaPx) top - AA_BUTTONS * aaPx else top
 
     /**
+     * The speedometer in the top right corner with Report under it, drawn by the app (#886), instead of Android Auto's own Report staying up in that
+     * corner with the speed under it. Only where a tap on the map reaches the app ([touch]), and where that corner is free: not on an upright or
+     * round screen, nor with the cards on the right ([mirrored]), where Report is on the app's own strip already.
+     */
+    fun reportUnderSpeed(speedAtTop: Boolean, keepReport: Boolean, touch: Boolean, upright: Boolean, mirrored: Boolean, round: Boolean): Boolean =
+        speedAtTop && keepReport && touch && !upright && !mirrored && !round
+
+    /**
+     * Split screen (#883): how wide the turn card can be beside Android Auto's buttons, right at the top of the map, in the cards' units; 0 when
+     * it has to stay under them. [room]: the width the card has under the row, [buttons]: how many are up, [unit]: how wide one is.
+     */
+    fun besideButtons(room: Float, buttons: Int, unit: Float, least: Float = 220f): Float = (room - buttons * unit).let { if (it >= least) it else 0f }
+
+    /**
      * The same on a wide car screen, where the cards go level with Android Auto's buttons and so ignore the row kept free for them. More than
      * that row at the top is something else, the car's own controls over the map (a Mini's round screen, SanStarko #763): the cards go under it.
      */
@@ -383,6 +397,8 @@ internal object ScreenFit {
      * it, as on an upright screen: sized for the whole screen beside it, they ran off its edge.
      */
     fun uprightTile(tileW: Float, h: Float): Boolean = tileW > 0f && h > tileW * 1.25f
+    /** Such a part of a split screen, told from the whole screen ([w] by [h]) and what's taken off its left and right. */
+    fun uprightPart(w: Int, h: Int, left: Int, right: Int): Boolean { val part = (w - left - right).toFloat(); return part < w * 0.75f && uprightTile(part, h.toFloat()) }
 
     /**
      * Where the road name under your arrow starts from the left so the cards ([cards]: left, top, right, bottom as parts of a screen [sw] x [sh])

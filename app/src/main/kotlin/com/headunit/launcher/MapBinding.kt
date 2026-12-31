@@ -2842,9 +2842,13 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // (no footpaths or drives: a light beside a crossing would be turned along the footpath)
         val roads = if (pts.isEmpty()) emptyList() else roadInfo.filter { it.cls !in NO_LIGHTS && it.pts.any { q -> Math.abs(q.latitude() - c.lat) < 2 * dLat && Math.abs(q.longitude() - c.lon) < 2 * dLon } }
             .map { rp -> SignalFacing.Road(DoubleArray(rp.pts.size * 2) { i -> rp.pts[i / 2].let { if (i % 2 == 0) it.latitude() else it.longitude() } }, rp.oneway == true) }
-        for (q in pts.sortedBy { Geo.dist(LL(it[0], it[1]), c) }) {
+        // one light for each junction, the nearest to you: the one on the far side is the oncoming traffic's (#821)
+        val from = me?.takeIf { Geo.dist(it, c) < 800.0 } ?: c
+        val taken = ArrayList<LL>()
+        for (q in pts.sortedBy { Geo.dist(LL(it[0], it[1]), from) }) {
             val p = LL(q[0], q[1])
-            if (onRoute.any { Geo.dist(it, p) < 30.0 }) continue
+            if (onRoute.any { Geo.dist(it, p) < 45.0 } || taken.any { Geo.dist(it, p) < 40.0 }) continue
+            taken += p
             // (the road isn't known when the map hasn't shown it close up yet: the light then stands where it's mapped, facing north)
             val dir = SignalFacing.offRoute(p, roads, me)
             val at = if (dir != null) kerb(p, dir, 4.5) else p
@@ -3329,6 +3333,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         // the arrow at the next turn, drawn on the route; no simplification, so small shapes keep their corners
         addS(st, GeoJsonSource.Builder("dl-turn").featureCollection(empty()).tolerance(0.1).build())
         addS(st, GeoJsonSource.Builder("dl-turn-head").featureCollection(empty()).build())
+        addS(st, GeoJsonSource.Builder("dl-roadno").featureCollection(empty()).build())
         addS(st, GeoJsonSource.Builder("dl-lanes").featureCollection(empty()).build())
         // every lane arrow added now in one go (they're small), so nothing new is added to the map as you come up to a junction
         try {
@@ -3505,6 +3510,10 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             .iconAnchor(IconAnchor.BOTTOM)
             .iconSize(zoomed(1.7, *RouteWidth.ZOOMS.map { it to headSize(routeAt(it.toDouble()).toFloat()) * tk }.toTypedArray()))
             .minZoom(13.0))
+        // the number of the road turned into, by the arrow's head (its picture has the room it stands off by, like the signs' distance pill)
+        addL(st, SymbolLayer("dl-roadno-l", "dl-roadno").inSlot(TOP).iconImage("dl-roadno").iconAllowOverlap(true).iconIgnorePlacement(true)
+            .iconAnchor(IconAnchor.CENTER).iconPitchAlignment(IconPitchAlignment.VIEWPORT).iconEmissiveStrength(1.0)
+            .iconSize(sized("dl-roadno-l") { signSize("dl-stop", SIGN_SMALL) }).minZoom(13.0))
         // street lamps (3D models, see StreetLamps below); and the road data used for lamps and road snapping
         installLamps(st)
         installScenery(st)
@@ -6353,7 +6362,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private fun fitTurn(pts: List<LL>) {
         val path = if (turnAsked.size < 2) emptyList() else MapRouteGeometry.alongLine(pts, turnAsked) ?: MapRouteGeometry.roundCorners(turnAsked).first
         turnCut = if (path.size >= 2 && turnArrowsShown) path else null
-        if (path == turnPath) return
+        if (path == turnPath) { if (turnRef != turnRefDrawn) pushTurnRef(); return }
         turnPath = path
         pushTurn()
     }
@@ -6361,6 +6370,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** Puts the remembered turn arrow back (after the map style reloads, e.g. day to night, its layers start empty). */
     private fun pushTurn() {
         val path = turnPath
+        pushTurnRef()
         try {
             if (path.size < 2) { srcM("dl-turn")?.featureCollection(empty()); srcM("dl-turn-head")?.featureCollection(empty()); return }
             // the shaft runs right to the end, where the head's flat base sits on it
@@ -6370,9 +6380,39 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         } catch (e: Exception) { }
     }
 
-    fun setTurnArrow(sharp: List<LL>) {
+    private var turnRef = ""
+    private var turnRefDrawn = ""
+    /** The number of the road turned into, standing by the arrow's head (#819); none when it has no number, or there's no arrow. */
+    private fun pushTurnRef() {
+        val path = turnPath; val ref = turnRef
+        turnRefDrawn = ref
+        try {
+            if (path.size < 2 || ref.isEmpty()) { srcM("dl-roadno")?.featureCollection(empty()); return }
+            val turn = (Geo.bearing(path[path.size - 2], path.last()) - Geo.bearing(path[0], path[1]) + 540.0) % 360.0 - 180.0
+            val b = roadNoBitmap(ref, TurnRef.side(turn)); val st = style
+            if (st != null) addImg(st, "dl-roadno", b) else { mirImgs["dl-roadno"] = b; mirror?.image("dl-roadno", b) }
+            srcM("dl-roadno")?.feature(Feature.fromGeometry(Point.fromLngLat(path.last().lon, path.last().lat)))
+        } catch (e: Throwable) { }
+    }
+
+    /** A white plate with a black edge, as on the turn card, drawn to stand under (0) or beside (1 right, -1 left) the middle of the picture. */
+    private fun roadNoBitmap(text: String, side: Int): Bitmap {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt(); textSize = 42f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        val w = p.measureText(text) + 32f; val h = 60f
+        val dx = if (side == 0) 0f else side * (62f + w / 2); val dy = if (side == 0) 92f else 0f
+        val bmp = Bitmap.createBitmap(Math.ceil((w + 8f + 2 * Math.abs(dx)).toDouble()).toInt(), (h + 8f + 2 * dy).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp); val x = bmp.width / 2f + dx; val y = bmp.height / 2f + dy
+        val box = android.graphics.RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        c.drawRoundRect(box, 11f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        box.inset(1.5f, 1.5f)
+        c.drawRoundRect(box, 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f })
+        c.drawText(text, x, y - (p.ascent() + p.descent()) / 2, p)
+        return bmp
+    }
+
+    fun setTurnArrow(sharp: List<LL>, ref: String = "") {
         main0.post {
-            turnAsked = sharp
+            turnAsked = sharp; turnRef = ref
             // (this lays the arrow on the line too: see fitTurn)
             try { setLine(main) } catch (e: Exception) { }
         }
@@ -6805,6 +6845,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     @Volatile var viewInset: android.graphics.Rect? = null
     /** The left and right edges of that part, as parts of the view's width. */
     fun freeAcross(): DoubleArray { val w = max(1, mapView.width).toDouble(); val i = viewInset; return if (i == null) doubleArrayOf(0.0, 1.0) else doubleArrayOf(i.left / w, 1.0 - i.right / w) }
+    /** That part is one side of a split screen, and taller than it is wide. */
+    fun freeUpright(): Boolean { val i = viewInset ?: return false; return ScreenFit.uprightPart(mapView.width, mapView.height, i.left, i.right) }
     /** How far down the locator may sit (as the top padding fraction): kept higher on tall, narrow car screens. */
     @Volatile var maxTopFrac = 1.0
     /** Pixels at the bottom of the visible part covered by the app's own cards (tall car screens), kept clear of the locator. */
@@ -7255,11 +7297,20 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The label of the [i]th pin shown (the round buttons' places use their number). */
     fun chainLabel(i: Int): String? = chainPins.getOrNull(i)?.label
 
+    private var backFrom: LL? = null
+    private var backTo: LL? = null
+
+    /** The dotted line from you back to the GPX track you've left (nulls: none, #885). It gives way to the one of "all locations". */
+    fun wayBack(from: LL?, to: LL?) { backFrom = from; backTo = to; if (chainPins.isEmpty()) pushChain() }
+
+    private fun dots(from: LL?, to: LL?): FeatureCollection = if (from == null || to == null) empty() else
+        FeatureCollection.fromFeature(Feature.fromGeometry(com.mapbox.geojson.LineString.fromLngLats(listOf(Point.fromLngLat(from.lon, from.lat), Point.fromLngLat(to.lon, to.lat)))))
+
     private fun pushChain() {
         val st = style ?: return
         val s = srcM("dl-chain") ?: return
         val line = srcM("dl-chain-line")
-        if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(empty()); return }
+        if (chainPins.isEmpty()) { s.featureCollection(empty()); line?.featureCollection(dots(backFrom, backTo)); return }
         val fs = ArrayList<Feature>()
         chainPins.forEachIndexed { i, p ->
             val id = "dl-chain-$i-" + (if (p.selected) "s" else "n") + "-" + (p.label.hashCode() and 0xffff) + (if (p.numbered) "N" else if (p.logo != null) "L" else "")

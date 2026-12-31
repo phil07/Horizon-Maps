@@ -244,6 +244,22 @@ object Geo {
     }
 
     /** The turn name for a roundabout you leave [turn] degrees round from the way you came in (right above 0). */
+    /**
+     * How far past the start of a roundabout at [from] the route has left it and is heading [out] (degrees), with 20 m to spare; 0 when that
+     * isn't within 250 m. The way out has to hold for 30 m: going straight over, the far side of the circle heads that way for a moment too.
+     */
+    fun roundLength(from: Double, len: Double, out: Double, heading: (Double) -> Double): Double {
+        fun off(at: Double) = Math.abs(((heading(at) - out) % 360.0 + 540.0) % 360.0 - 180.0)
+        var round = false; var s = from
+        while (s <= minOf(len, from + 250.0)) {
+            val o = off(s)
+            if (o > 25.0) round = true
+            else if (round && o < 15.0 && off(minOf(len, s + 15.0)) < 15.0 && off(minOf(len, s + 30.0)) < 15.0) return s + 20.0 - from
+            s += 5.0
+        }
+        return 0.0
+    }
+
     fun roundName(turn: Double) = if (turn > 135 || turn < -135) "ROUNDABOUT_BACK" else if (turn > 25) "ROUNDABOUT_RIGHT" else if (turn < -25) "ROUNDABOUT_LEFT" else "ROUNDABOUT_CROSS"
 
     /** How far a route turns at a roundabout it enters at point [a] of [pts] and leaves at [b]: from the road in to the road out, about 30 m each. */
@@ -347,8 +363,37 @@ object TomTomRest {
         else -> "HTTP $code ${body.take(140)}"
     })
 
-    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String =
-        Http.text(url0, connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
+    /**
+     * Whether TomTom's refusal ([code], [body]) is worth asking again after a moment: a free key allows only a few requests a second and
+     * TomTom can answer one too many with the same "403" as a wrong key, so the first search said the key wasn't accepted (#831).
+     */
+    fun worthAnother(code: Int, body: String, accepted: Boolean): Boolean = when (code) {
+        429 -> !body.contains("day", true) && !body.contains("daily", true)
+        403 -> accepted || body.contains("qps", true) || body.contains("rate", true) || body.contains("per second", true)
+        else -> false
+    }
+    /** The parts of TomTom ("search", "routing") that have taken this key since the app started: a "403" from one now is not a wrong key. */
+    private val taken: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Sends the request, once more after a short wait when it was only one too many at once. Never on the main thread. */
+    private fun ask(url: String, method: String, body: String?, type: String?, connectMs: Int, readMs: Int): String {
+        val key = url.substringAfter("key=", "").substringBefore('&')
+        val part = url.substringAfter("://").substringAfter('/').substringBefore('/') + "|" + key
+        var r = Http.request(url, method, body, type, connectMs = connectMs, readMs = readMs, what = "TomTom")
+        if (!r.ok && worthAnother(r.code, r.body, part in taken)) {
+            Thread.sleep(1100)
+            r = Http.request(url, method, body, type, connectMs = connectMs, readMs = readMs, what = "TomTom")
+        }
+        if (r.ok) { taken += part; return r.body }
+        // (TomTom's own words for the refusal, for the problem report; never the key)
+        if (r.code == 401 || r.code == 403 || r.code == 429) {
+            val said = (if (key.isNotEmpty()) r.body.replace(key, "…") else r.body).replace(Regex("<[^>]*>|\\s+"), " ").trim().take(90)
+            NetHealth.note(IOException("HTTP ${r.code} $said"), "TomTom")
+        }
+        throw httpError(r.code, r.body)
+    }
+
+    private fun get(url0: String, connectMs: Int = 15000, readMs: Int = 25000): String = ask(url0, "GET", null, null, connectMs, readMs)
 
     private fun parsePlaces(arr: JSONArray, q: String, out: MutableList<Place>) {
         for (i in 0 until arr.length()) {
@@ -540,7 +585,7 @@ object TomTomRest {
     @Volatile var tollCountries: Set<String> = emptySet()
 
     private fun post(url0: String, body: String, connectMs: Int, readMs: Int): String =
-        Http.text(url0, "POST", body, "application/json", connectMs = connectMs, readMs = readMs, what = "TomTom", errors = { code, text -> httpError(code, text) })
+        ask(url0, "POST", body, "application/json", connectMs, readMs)
 
     /** What to keep out of, as TomTom takes it: areas, and the vignette roads of countries (null when there's nothing to avoid). */
     internal fun avoidBody(rects: List<Pair<LL, LL>>, vignette: List<String> = emptyList()): String? {
@@ -1027,6 +1072,16 @@ object TomTomRest {
         }
         return out
     }
+
+    /** The address at [p] in the country's own order: the house and street, then the town. Null when there's none within 200 m. */
+    fun addressAt(key: String, p: LL): Pair<String, String>? {
+        val body = get("https://api.tomtom.com/search/2/reverseGeocode/${p.lat},${p.lon}.json?key=${URLEncoder.encode(key, "UTF-8")}&radius=200", 6000, 8000)
+        val a = JSONObject(body).optJSONArray("addresses")?.optJSONObject(0)?.optJSONObject("address") ?: return null
+        return splitAddress(a.optString("freeformAddress"))
+    }
+
+    /** "22 Station Road, Romsey" as its first part and the rest; null when blank. */
+    internal fun splitAddress(s: String): Pair<String, String>? = s.trim().takeIf { it.isNotEmpty() }?.let { it.substringBefore(',').trim() to it.substringAfter(',', "").trim() }
 
     /** Posted speed limit at [p] (m/s) from TomTom's own road data, or null when it has none there. [heading] picks the right carriageway. */
     /** A limit from TomTom's reverse geocoder, with the road it belongs to (to check it's the road you're on). */

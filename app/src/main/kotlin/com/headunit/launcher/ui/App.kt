@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +57,7 @@ import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.VehicleProfiles
 import com.headunit.launcher.arrowPercent
+import com.headunit.launcher.usualArrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
 import com.headunit.launcher.locatorSpec
@@ -236,9 +238,9 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         if (oldMainArrow != 100) {
             prefs.put(PreferenceKeys.CAR_ARROW_SIZE, (prefs.i(PreferenceKeys.CAR_ARROW_SIZE, 100) * 100 / oldMainArrow).coerceIn(30, 180))
             // (with no size of its own chosen, it was a share of the usual size then, 180 of today's 250)
-            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.arrowPercent() else 72
+            val base = if (oldArrow.isNotBlank() || prefs.s(PreferenceKeys.ARROW_SIZE, "").isNotBlank()) prefs.usualArrowPercent() else 72
             prefs.put(PreferenceKeys.ARROW_SIZE, (base * oldMainArrow / 100).coerceIn(25, 200))
-        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.arrowPercent())
+        } else if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_SIZE, prefs.usualArrowPercent())
         if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_PERCENT, "")
         if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
@@ -347,7 +349,21 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             // Back closes the settings; on the map it sends the app to the background instead of closing it,
             // so a route in progress keeps going (and the map is ready straight away when you come back).
             BackHandler(enabled = settings) { settings = false }
-            BackHandler(enabled = !settings) { findActivity(hostCtx)?.moveTaskToBack(true) }
+            // (on a route a press by accident took the map away: it asks for a second one within 3 seconds, #867)
+            val backAt = remember { longArrayOf(0L) }
+            BackHandler(enabled = !settings) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (engine.route != null && !engine.previewing && (backAt[0] == 0L || now - backAt[0] > 3000L)) {
+                    backAt[0] = now; engine.toast(L.t("Press Back again to leave"), 3000)
+                } else { backAt[0] = 0L; findActivity(hostCtx)?.moveTaskToBack(true) }
+            }
+            // (first whatever is open over the map, one at a time: a place's card, a list, a track, a route not started yet, #867)
+            BackHandler(enabled = !settings && engine.previewing) { engine.endRoute() }
+            BackHandler(enabled = !settings && engine.shownTrack != null) { engine.closeTrack() }
+            BackHandler(enabled = !settings && engine.nearbyKind != null) { engine.clearNearby(back = true) }
+            BackHandler(enabled = !settings && (engine.chain != null || engine.chainBusy)) { engine.closeChain(back = true) }
+            BackHandler(enabled = !settings && engine.choose != null) { engine.choose = null }
+            BackHandler(enabled = !settings && engine.here != null) { engine.here = null }
             // (the MapLibre test screen: Back returns to the settings; registered last so it wins)
             BackHandler(enabled = MapLibreTest.open) { MapLibreTest.open = false }
 
@@ -369,11 +385,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                 // (Android Auto has the MapLibre map: only one of the full ones can run at a time, so the phone shows a plainer one of its
                 // own in its place when asked to, see PassengerMap; the cards and buttons stay)
                 val carHasMap = MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && (MapLibreTest.carWants || MapLibreTest.carShowing)
-                val covered = settings && !PipUi.on
+                val covered = settings && !PipUi.on && engine.pinPick == null
                 androidx.compose.runtime.SideEffect { CameraStrip.used = CameraStrip.wanted(prefs.b(PreferenceKeys.KEEP_CAMERA, true), overMap = setupDone && !settings) }
                 val mapOpen = setupDone && (!carOn || phoneMap) && MapLibreTest.drive && com.headunit.launcher.MapLibreEngine.COMPILED_IN && !carHasMap &&
                     !(settings && MapLibreTest.open) && MapLibreTest.previews == 0
                 androidx.compose.runtime.SideEffect { engine.mapCovered = covered && mapOpen }
+                // (picking a spot ends with the settings it was started from, or with the map)
+                LaunchedEffect(settings, mapOpen) { if (!settings || !mapOpen) engine.endPin() }
                 if (mapOpen) {
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)
                     androidx.compose.runtime.DisposableEffect(Unit) { MapLibreTest.mainMaps++; onDispose { MapLibreTest.mainMaps-- } }
@@ -400,11 +418,13 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
                     val inA = remember { androidx.compose.animation.core.Animatable(0f) }
                     LaunchedEffect(Unit) { inA.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
                     // (touches on an empty part of the page stop here rather than reach the map underneath)
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
+                    // (picking a favourite's new spot on the map: moved off the screen rather than closed, so they come back as they were, #867)
+                    Box(Modifier.fillMaxSize().offset(x = if (engine.pinPick != null) 10_000.dp else 0.dp).pointerInput(Unit) { }.graphicsLayer { alpha = inA.value; val s = 0.97f + 0.03f * inA.value; scaleX = s; scaleY = s }) {
                         // (full screen: the settings' background runs on up behind the camera notch, their contents stay clear of it, GitHub #519)
                         Box(Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)).background(navVw(c).bg))
                         SettingsScreen(prefs, engine, onClose = { settings = false })
                     }
+                    if (engine.pinPick != null) PinPicker(engine, Modifier.fillMaxSize().bleedCutout(prefs.b(PreferenceKeys.FULLSCREEN, true)))
                 } else {
                     // (in full screen the map reaches right up round the camera, while the cards and buttons stay clear of it, GitHub)
                     val bleed = prefs.b(PreferenceKeys.FULLSCREEN, true)

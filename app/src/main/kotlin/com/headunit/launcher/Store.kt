@@ -196,6 +196,20 @@ class PlaceStore(private val prefs: Prefs) {
         writeList("places_fav", favourites().map { if (same(it, p)) it.copy(name = n) else it })
     }
 
+    /** Puts the favourite [p] at another address (original #867): its name, tag and place in the list stay. False when another favourite is there already. */
+    fun moveFavourite(p: Place, to: Place): Boolean {
+        val favs = favourites()
+        if (favs.any { !same(it, p) && same(it, to) }) return false
+        val line = listOf(to.name, to.sub.replace(L.t(" · offline"), "")).filter { it.isNotBlank() }.joinToString(", ")
+        val tag = favTags().entries.firstOrNull { same(it.key, p) }?.value.orEmpty()
+        // (a contact stays marked as one, so their name is never looked up online)
+        val moved = Place(p.name, line, to.pos, if (ContactPlaces.isContact(p)) p.web else "")
+        if (tag.isNotEmpty()) setFavTag(p, "")
+        writeList("places_fav", favs.map { if (same(it, p)) moved else it })
+        if (tag.isNotEmpty()) setFavTag(moved, tag)
+        return true
+    }
+
     fun recents(): List<Place> = readList("places_recent")
     /** Every saved place with the name it goes by: Home, Work, Your places, favourites. */
     fun savedAll(): List<Pair<Place, String>> = listOfNotNull(slot("home")?.let { it to L.t("Home") }, slot("work")?.let { it to L.t("Work") }) +
@@ -216,7 +230,7 @@ class PlaceStore(private val prefs: Prefs) {
     fun clearParked() = prefs.put(PreferenceKeys.PLACE_PARKED, "")
     fun clearFavourites() = prefs.put(PreferenceKeys.PLACES_FAVOURITES, "")
     /** Forgets recent destinations and the places remembered for searching without signal. */
-    fun clearHistory() { prefs.put(PreferenceKeys.PLACES_RECENT, ""); prefs.put(PreferenceKeys.PLACES_SEEN, "") }
+    fun clearHistory() { prefs.put(PreferenceKeys.PLACES_RECENT, ""); prefs.put(PreferenceKeys.PLACES_SEEN, ""); prefs.put(PreferenceKeys.LAST_ROUTE, "") }
     fun addRecent(p: Place) {
         writeList("places_recent", (listOf(p) + recents().filterNot { same(it, p) }).take(8))
         // everywhere you have routed to is also kept for searching without signal

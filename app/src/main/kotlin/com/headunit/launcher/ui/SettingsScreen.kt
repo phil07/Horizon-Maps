@@ -701,7 +701,8 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
             "#1FC7A6" to L.t("Teal"), "#3DDC84" to L.t("Green"), "#B5E34A" to L.t("Lime"), "#FFD54A" to L.t("Yellow"), "#FF9A3C" to L.t("Orange"), "#FF4D5E" to L.t("Red"),
             "#FF6FB5" to L.t("Pink"), "#A56BFF" to L.t("Purple"),
         ), prefs.s(PreferenceKeys.ARROW_COLOUR, "#F2F2F6"), def = "#F2F2F6") { prefs.put(PreferenceKeys.ARROW_COLOUR, it) }
-        SSlider(if (ownShape) L.t("Model size") else if (shapeCar) L.t("Car size") else if (loc == "custom") L.t("Picture size") else L.t("Arrow size"), prefs.arrowPercent().toFloat(), 25f..200f, "%", reset = 100f) { prefs.put(PreferenceKeys.ARROW_PERCENT, ""); prefs.put(PreferenceKeys.ARROW_SIZE, it.toString()) }
+        SSlider(if (ownShape) L.t("Model size") else if (shapeCar) L.t("Car size") else if (loc == "custom") L.t("Picture size") else L.t("Arrow size"), prefs.arrowPercent().toFloat(), 25f..200f, "%", reset = 100f) {
+            if (ownShape) prefs.put(PreferenceKeys.OWN_MODEL_SIZE, it.toString()) else { prefs.put(PreferenceKeys.ARROW_PERCENT, ""); prefs.put(PreferenceKeys.ARROW_SIZE, it.toString()) } }
         SToggle(prefs, L.t("Headlight beam at night"), PreferenceKeys.BEAM, true, L.t("A soft cone of light on the road ahead of you after dark, while you're moving"))
     }
     SGroup(L.t("Where your arrow sits")) {
@@ -1025,6 +1026,7 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Your speed next to the limit"), "mapspeed", true)
         // (Classic only: Horizon's speedometer has no ring)
         SToggle(prefs, L.t("Speedometer ring"), "speedring", true, L.t("Fills towards the limit, turning amber then red"))
+        SToggle(prefs, L.t("Altitude"), PreferenceKeys.ALTITUDE_MAP, false, L.t("Your height above sea level, above your speed"))
         SToggle(prefs, L.t("Big speed limit sign"), PreferenceKeys.SPEED_SWAP, false, L.t("Swaps them round: the limit sign big, your speed small beside it"))
         SSlider(L.t("Speed limit and speedometer size"), prefs.i(PreferenceKeys.SPEED_SIZE, 100).toFloat(), 50f..200f, "%", sub = L.t("On this screen (Android Auto has its own size, under Android Auto)"), steps = 29, reset = 100f) { prefs.put(PreferenceKeys.SPEED_SIZE, it) }
     }
@@ -1347,6 +1349,8 @@ private fun PlacesSection(engine: NavEngine) {
     val tagRaw = engine.prefs.s(PreferenceKeys.FAV_TAGS, "")
     val tagOf = remember(favRaw, tagRaw) { pl.favTags() }
     val tags = tagOf.values.distinct().sortedBy { it.lowercase() }
+    var movingFav by remember { mutableStateOf<Place?>(null) }
+    movingFav?.let { f -> ChangeAddressDialog(engine, f) { movingFav = null } }
     SGroup(L.t("Favourites")) {
         // your own tags ("Kunden", "Urlaub"): the list shows one tag's favourites at a time
         if (tags.isNotEmpty()) SChoice(Lang.t("Schlagwort", "Tag"), listOf("" to L.t("All")) + tags.map { it to it }, tagFilter.takeIf { it in tags }.orEmpty()) { tagFilter = it }
@@ -1379,6 +1383,7 @@ private fun PlacesSection(engine: NavEngine) {
                 else -> SItemStacked(f.name, listOfNotNull(tagOf[f]?.let { "#$it" }, f.sub.takeIf { it.isNotBlank() }).joinToString(" · ")) {
                     SButton(L.t("Rename")) { renamingFav = f }
                     SButton(Lang.t("Schlagwort", "Tag")) { taggingFav = f }
+                    SButton(L.t("Change address")) { movingFav = f }
                     SButton(L.t("Make Home / Work")) { slotFor = f }
                     SButton(L.t("Move to Your places")) { pl.moveFavouriteToPlaces(f); engine.toast(L.t("{0} moved to Your places", f.name), 2500) }
                     SButton(L.t("Remove"), danger = true) { pl.toggleFavourite(f) }
@@ -1952,8 +1957,8 @@ private fun AndroidAutoSection(prefs: Prefs) {
         // (one choice for where the speedometer goes: it used to be two, "Speedometer" here for the bottom corner and "Speed
         // position on the car screen" further down, and the first did nothing unless the second was on Bottom)
         SChoice(L.t("Speedometer"), listOf("bl" to L.t("Bottom left"), "br" to L.t("Bottom right"), "middle" to L.t("Under the turn card"), "top" to L.t(if (mir) "Top left" else "Top right")), prefs.carSpeedSpot(mir),
-            // (with Report kept up in that corner the speed goes under it, and never has to make way)
-            if (mir || prefs.b(PreferenceKeys.CAR_REPORT_KEEP, true)) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
+            // (with Report under it, #886, or without)
+            if (mir) null else L.t("Top right is in the corner itself, and makes way while Android Auto's buttons are showing there"), wrap = true) { prefs.setCarSpeedSpot(it) }
         SChoice(L.t("Speedometer style on the car screen"), listOf("app" to L.t("Same as the app"), "compact" to L.t("Compact")), prefs.s(PreferenceKeys.CAR_SPEED_STYLE, "app"),
             L.t("Compact is a small dark pill with the limit and your speed side by side"), def = "app") { prefs.put(PreferenceKeys.CAR_SPEED_STYLE, it) }
     }
@@ -1985,6 +1990,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
             SPercent(Lang.t("Größe der Ortssymbole", "Place icon size"), Lang.t("Tankstellen, Supermärkte und alle anderen Orte auf der Karte", "Petrol stations, supermarkets and every other place on the map"),
                 prefs, PreferenceKeys.CAR_PLACE_SIZE, 50, 250)
             SSlider(L.t("Road name size"), prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("The name of the road you're on, under your arrow"), steps = 12, reset = 100f) { prefs.put(PreferenceKeys.CAR_ROAD_NAME_SIZE, it) }
+            SChoice(L.t("Street names on the map"), listOf("all" to L.t("All"), "main" to L.t("Main roads only"), "off" to L.t("Off")), prefs.s(PreferenceKeys.CAR_STREET_NAMES, "all"), def = "all") { prefs.put(PreferenceKeys.CAR_STREET_NAMES, it) }
             SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         }
     }

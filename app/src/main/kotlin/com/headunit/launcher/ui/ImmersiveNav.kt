@@ -115,6 +115,7 @@ import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Satellite
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -316,7 +317,7 @@ private fun AlertPopup(engine: NavEngine, modifier: Modifier, narrow: Boolean, t
             enter = fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(180)) { it / 3 },
             exit = fadeOut(tween(160)) + androidx.compose.animation.slideOutVertically(tween(180)) { it / 3 },
         ) {
-            lastAlert.value?.let { a -> if (LocalVw.current.dock) DockAlertCard(engine, Modifier.widthIn(max = 460.dp).onSizeChanged { alertPx = it.height }) else AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }) }
+            lastAlert.value?.let { a -> if (LocalVw.current.dock) DockAlertCard(engine, Modifier.widthIn(max = 460.dp).onSizeChanged { alertPx = it.height }) else AlertBanner(a, modifier = Modifier.onSizeChanged { alertPx = it.height }, onVote = { id, still -> engine.voteShared(id, still) }, dist = if (a.kind == "rail") engine.railDist?.let { Geo.fmtNear(it.toDouble(), engine.imperial) } ?: "" else "") }
         }
     }
 }
@@ -628,7 +629,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 // Horizon: one card with the search bar, the find buttons (a wide screen) and the recent places; on an upright
                 // screen that's all in the card along the bottom, unless the search bar is kept at the top
                 if (!searchAtBottom) DockSearchCard(engine, q, searchBar, find = !narrow, open = (if (narrow) engine.homeSheetOpen else landOpen) && !engine.homeTucked && engine.arrival == null && engine.here == null && engine.nearbyKind == null,
-                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
+                    maxH = ((if (narrow) screenH * 0.34f else screenH - 310.dp) - (if (engine.resume != null) 78.dp else 0.dp) - (if (engine.phoneDest != null) 78.dp else 0.dp) - (if (saved) 68.dp else 0.dp) - (if (engine.resume == null && engine.prefs.s(PreferenceKeys.LAST_ROUTE, "").isNotBlank()) 68.dp else 0.dp)).coerceAtLeast(if (narrow || engine.resume == null && engine.phoneDest == null && !saved) 120.dp else 56.dp)) { q = "" }
                 else if (q.isEmpty() && engine.results.isEmpty()) WeatherChip(engine)
                 // (on its own, so it's seen whether the recent places are open or not)
                 engine.phoneDest?.let { pd -> PhoneDestCard(engine, pd) }
@@ -1982,10 +1983,13 @@ internal fun ImmSpeed(engine: NavEngine) {
     // clock, bijindas), the phone's battery level on the car screen (Settings › Android Auto › Phone battery, joel941703-hash #430) and
     // the electric car's battery. On the side away from the screen edge it sits against, so it never pushes the speedometer off the screen
     val clock = !car && engine.prefs.b(PreferenceKeys.CLOCK_MAP, false)
+    // (your height above sea level the same way, furthest out: Settings › Speed & limits › Altitude, original #867)
+    val altitude = !car && engine.prefs.b(PreferenceKeys.ALTITUDE_MAP, false)
     val phone = car && engine.prefs.b(PreferenceKeys.CAR_PHONE_BATTERY, false) && engine.prefs.s(PreferenceKeys.CAR_BATTERY_AT, "speed") == "speed"
     val ev = engine.isEv && (car || com.headunit.launcher.EvWidget.readAt(engine.prefs) > 0)
-    if (!clock && !phone && !ev) { ImmSpeedOnly(engine); return }
+    if (!clock && !altitude && !phone && !ev) { ImmSpeedOnly(engine); return }
     val extras: @Composable () -> Unit = {
+        if (altitude) MapAltitude(engine)
         if (clock) MapClock()
         if (phone) PhoneBattery(engine)
         if (ev) EvBattery(engine)
@@ -2062,6 +2066,49 @@ internal fun PhoneBattery(engine: NavEngine) {
             Icon(if (charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = col, modifier = Modifier.size(22.dp))
             Text("$level%", color = col, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
         }
+    }
+}
+
+/**
+ * Your height above sea level in a small pill, from the GPS chip's own messages, listened to only while it's on the screen. A device that
+ * doesn't pass those on gets the height of the ground from the map's terrain instead. Nothing until a height is known.
+ */
+@Composable
+private fun MapAltitude(engine: NavEngine) {
+    val c = LocalVw.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val imperial = engine.imperial
+    var shown by remember(imperial) { mutableStateOf<Int?>(null) }
+    // (the height evened out, and when the last message came; not screen state: they change every second)
+    val now = remember(imperial) { doubleArrayOf(Double.NaN, 0.0) }
+    fun heard(m: Double, k: Double) {
+        now[0] = if (now[0].isNaN() || Math.abs(m - now[0]) > 60.0) m else now[0] + (m - now[0]) * k
+        val s = com.headunit.launcher.SeaLevel.shown(now[0], shown, imperial)
+        if (s != shown) shown = s
+    }
+    androidx.compose.runtime.DisposableEffect(imperial) {
+        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val l = android.location.OnNmeaMessageListener { line, _ ->
+            com.headunit.launcher.SeaLevel.ofNmea(line)?.let { now[1] = android.os.SystemClock.elapsedRealtime().toDouble(); heard(it, 0.25) }
+        }
+        try { lm?.addNmeaListener(l, android.os.Handler(android.os.Looper.getMainLooper())) } catch (e: Exception) { }
+        onDispose { try { lm?.removeNmeaListener(l) } catch (e: Exception) { } }
+    }
+    LaunchedEffect(imperial) {
+        var at: com.headunit.launcher.LL? = null
+        while (true) {
+            delay(8_000L)
+            val p = engine.fix?.pos ?: continue
+            if (android.os.SystemClock.elapsedRealtime() - now[1] < 20_000.0 || at?.let { Geo.dist(it, p) < 40.0 } == true) continue
+            // (from the tiles kept for it, or fetched once for each area; asked for as two points, the fewest it takes)
+            val h = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.headunit.launcher.ElevationTiles.heights(listOf(p, p), engine.online())?.firstOrNull() } ?: continue
+            at = p; heard(h, 0.7)
+        }
+    }
+    val n = shown ?: return
+    Row(Modifier.panel(6.dp, RoundedCornerShape(50), c.surface).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Terrain, L.t("Altitude"), tint = c.sub, modifier = Modifier.size(20.dp))
+        Text(com.headunit.launcher.SeaLevel.text(n, imperial, L.locale), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 5.dp))
     }
 }
 
@@ -2412,6 +2459,8 @@ internal fun ImmTurnCard(
     // (resting at a stop on the way: that, instead of a turn that's no use yet)
     engine.stopPause.on?.let { StopPauseCard(engine, it, car); return }
     TextSides {
+        // (off the GPX track being driven: the way back to it, in the card's place, #885)
+        engine.offTrack?.let { OffTrackCard(engine, it, car || compact); return@TextSides }
     // (24: rounder again; 20 looked a little square)
     val shape = Look.CardShape
     // Settings › Screen › App theme › Horizon: a flat card with no edge, its colour blue unless another is picked (see below), and the
@@ -2580,6 +2629,7 @@ internal fun ImmTurnCard(
                     ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size(32.dp * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 }
                 Text(L.t("then"), color = Color.White.copy(alpha = 0.85f), fontSize = if (engine.isCar) 15.sp else 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                if (t.thenGap > 0.0) Text(Geo.fmtDist(t.thenGap, engine.imperial), color = Color.White, fontSize = if (engine.isCar) 15.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         // (the blue "EXIT" strip that used to sit here is gone: the exit's number badge beside the road name already says it, and its
@@ -2615,7 +2665,7 @@ internal fun ImmTurnCard(
                 // (bigger on the car screen, where it was hard to see on a small head unit, fahadfadi #589; both follow Turn arrow size)
                 if (rbShort) ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 48.dp else 42.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitNumber = t.thenExit, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
                 else ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) 40.dp else 28.dp) * arrowK), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-                BadgedLine(if (rbShort) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
+                BadgedLine(if (rbShort) com.headunit.launcher.ThenTurn.road(t.thenStreet, t.thenGap, engine.imperial) else t.thenText, engine.ukRoadBadges, if (car) 15.sp else 14.sp, Color.White.copy(alpha = 0.92f), Modifier.padding(start = 10.dp),
                     // on the car screen a long street name wraps onto a second line before it's cut short (fjunakovic, #248)
                     maxLines = if (car) 2 else 1)
             }
@@ -2642,7 +2692,7 @@ internal fun ImmTurnCard(
             }.panel(6.dp, RoundedCornerShape(24.dp), TealDeep).padding(start = 16.dp, end = 20.dp, top = under + 7.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             ManeuverArrow(t.thenManeuver, Geo.maneuverAngle(t.thenManeuver), Modifier.size((if (car) (if (rb) 44.dp else 38.dp) else if (rb) 36.dp else 27.dp) * arrowK).centredArrow(t.thenManeuver, null), roundaboutExit = t.thenExit, roundaboutClockwise = engine.roundaboutClockwise,
                 exitNumber = if (rb) t.thenExit else 0, exitAngle = roundaboutTurn(t.thenRbIn, t.thenRbOut))
-            BadgedLine(if (rb) L.t("Then {0}", t.thenStreet) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
+            BadgedLine(if (rb) com.headunit.launcher.ThenTurn.road(t.thenStreet, t.thenGap, engine.imperial) else t.thenText, engine.ukRoadBadges, 16.sp, Color.White, Modifier.padding(start = 9.dp), maxLines = if (car) 2 else 1)
         }
     }
     }
@@ -3491,6 +3541,39 @@ internal fun ResumeCard(engine: NavEngine) {
     }
 }
 
+/**
+ * The last route you set off on, stops included, to start again in one tap (#867): until another one starts, the cross is tapped or 2 days
+ * have passed. Not while there's a trip to carry on with, nor where that route ends.
+ */
+@Composable
+internal fun LastRouteCard(engine: NavEngine, modifier: Modifier = Modifier) {
+    if (engine.isCar || engine.cruising || engine.resume != null || engine.route != null || engine.previewing) return
+    val raw = engine.prefs.s(PreferenceKeys.LAST_ROUTE, "")
+    if (raw.isBlank()) return
+    val t = remember(raw) { com.headunit.launcher.SavedTrip.read(raw, System.currentTimeMillis(), com.headunit.launcher.SavedTrip.LAST_MS) } ?: return
+    // (worked out as you move, but only the answer changing draws this again)
+    val there by remember(t) { androidx.compose.runtime.derivedStateOf { engine.fix?.pos?.let { Geo.dist(it, t.dest.pos) < 400.0 } == true } }
+    if (there) return
+    val c = LocalVw.current
+    val zone = java.time.ZoneId.systemDefault()
+    val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.Instant.ofEpochMilli(t.at).atZone(zone).toLocalDate(), java.time.LocalDate.now(zone)).toInt()
+    val whenText = if (days <= 0) L.t("today") else if (days == 1) L.t("yesterday") else L.t("{0} days ago", days)
+    val n = t.stops.size
+    Row(modifier.fillMaxWidth().panel(8.dp, Look.CardShape, c.surface).clickable { engine.startLastRoute(t) }.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Route, null, tint = c.accent, modifier = Modifier.size(26.dp))
+        Column(Modifier.padding(start = 12.dp, end = 8.dp).weight(1f)) {
+            Text(L.t("Last route: {0}", t.dest.name), color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((if (n == 1) L.t("1 stop") + " · " else if (n > 1) L.t("{0} stops", n) + " · " else "") + whenText, color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.accent).pressClick { engine.startLastRoute(t) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Text(L.t("Go"), color = if (c.dark) Color(0xFF102039) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable { engine.forgetLastRoute() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Close, L.t("Dismiss"), tint = c.sub, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** Phone: the trip saved for Android Auto (#607). Tapped, it opens the route choice again; the cross forgets it. */
 @Composable
 internal fun SavedTripCard(engine: NavEngine) {
@@ -3614,7 +3697,7 @@ internal fun ImmQuick(engine: NavEngine, showSaved: Boolean = true, listAlways: 
     val here = engine.fix?.pos
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (parked) ParkedCard(engine)
-        if (resume) ResumeCard(engine)
+        if (resume) { ResumeCard(engine); LastRouteCard(engine) }
         // predictive destination with the live journey time (checked again every few minutes while the map is idle)
         LaunchedEffect(engine.fix != null) { while (true) { engine.refreshPrediction(); delay(60_000) } }
         val pr = engine.prediction?.takeIf { it.begin > 0L || engine.prefs.b(PreferenceKeys.PREDICT, true) && it.title != "Home" && it.title != "Work" }

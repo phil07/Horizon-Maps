@@ -102,6 +102,8 @@ internal object PreferenceKeys {
     const val ARROW_PERCENT = "arrowpct"
     /** Settings › Your arrow › Arrow size, in percent of its usual size. */
     const val ARROW_SIZE = "arrowsize2"
+    /** Your own 3D model's size, in percent, kept apart from the arrow's and the car's (#878). Blank: the same as theirs. */
+    const val OWN_MODEL_SIZE = "ownmodelsize"
     const val SPEED_SIZE = "speedsize"
     const val THEME = "theme"
     const val NIGHT_FROM = "nightfrom"
@@ -218,6 +220,8 @@ internal object PreferenceKeys {
     const val AVOID_TRAIN = "avoid_train"
     /** A clock with the speedometer, for head units whose status bar is covered (bijindas) */
     const val CLOCK_MAP = "clockmap"
+    /** Your height above sea level, above the speedometer (Inaccurate21, #867) */
+    const val ALTITUDE_MAP = "altitudemap"
     /** Automatic backup (bijindas): the folder it goes to ("" = off), one file or a week of them, and when it last ran */
     const val AUTO_BACKUP_DIR = "autobackupdir"
     const val AUTO_BACKUP_KEEP = "autobackupkeep"
@@ -260,6 +264,8 @@ internal object PreferenceKeys {
     const val POI_EV = "poiev"
     const val POI_PARK = "poipark"
     const val POI_MORE = "poimore"
+    /** Driving a GPX track and off it: "route" (a new route, as on any trip) or "back" (the way back to the track, no new route, #885). */
+    const val GPX_LEFT = "gpxleft"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */
     const val PORTRAIT_SHEET = "portraitsheet"
     const val DATASNOOZE = "datasnooze"
@@ -414,6 +420,8 @@ internal object PreferenceKeys {
     const val CAR_CARDS_SIDE = "carcardsside"
     /** The trip saved on the phone for Android Auto (see [SavedTrip]). */
     const val SAVED_TRIP = "savedtrip"
+    /** The last route you set off on, stops included, to start again in one tap (Inaccurate21, #867). */
+    const val LAST_ROUTE = "lastroute"
     const val CAR_SPEED_SIDE = "carspeedside"
     /** Mapbox's HD roads: "auto" (on in the UK only), "on" or "off". */
     const val HD_ROADS = "hdroads"
@@ -701,6 +709,8 @@ internal object PreferenceKeys {
     const val OFFER_NO_TOLL = "offernotoll"
     const val ROAD_NAME_SIZE = "roadnamesize"
     const val CAR_ROAD_NAME_SIZE = "carroadnamesize"
+    /** Street names on the car screen's map: "all", "main" (main roads only) or "off" (#840). */
+    const val CAR_STREET_NAMES = "carstreetnames"
     /** The road name under the arrow: "blue", or "white" (black writing and a thin black edge), in the app and on Android Auto. */
     const val ROAD_NAME_LOOK = "roadnamelook"
     const val CAR_MODEL = "carmodel"
@@ -1061,6 +1071,13 @@ const val ARROW_FULL = 2.5f
 
 /** The arrow's size in percent (100 the usual one). A size chosen before 100% meant the bigger arrow stays as big as it was. */
 fun Prefs.arrowPercent(): Int =
+    (if (ownModelShown()) s(PreferenceKeys.OWN_MODEL_SIZE, "").toDoubleOrNull()?.let { Math.round(it).toInt().coerceIn(25, 200) } else null) ?: usualArrowPercent()
+
+/** Your own 3D model is the one picked. */
+fun Prefs.ownModelShown(): Boolean = locatorStyle() == "model" && s(PreferenceKeys.MODEL_SHAPE, "arrow") == "own" && OwnModel.info(this) != null
+
+/** The size for everything but your own model. */
+internal fun Prefs.usualArrowPercent(): Int =
     arrowPercentOf(s(PreferenceKeys.ARROW_PERCENT, "").toIntOrNull(), i(PreferenceKeys.ARROW_SIZE, 100))
 
 internal fun arrowPercentOf(old: Int?, now: Int): Int = (old?.let { Math.round(it / ARROW_FULL) } ?: now).coerceIn(25, 200)

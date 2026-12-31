@@ -297,7 +297,7 @@ The things most people look for first.
 
 - **Saved places**: set or change Home and Work.
 - **Your places**: your own groups of places. **Add a place**, rename or remove them, and **Import Google Maps** (a *Saved Places.json* from Google Takeout).
-- **Favourites**: **Sort favourites**, rename, **Move every favourite to Your places**, **Remove every favourite**.
+- **Favourites**: **Sort favourites**, rename, **Change address** (search for the new one, use where you are, or move a pin on the map; the name stays), **Move every favourite to Your places**, **Remove every favourite**.
 
 **Under the search bar**
 
@@ -316,6 +316,7 @@ The things most people look for first.
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
 - **GPX tracks**: tracks you've imported, to drive or show. You can also open or share a .gpx file with the app straight from a messenger, an e-mail or the file manager. Named waypoints in the file show as numbered stops, with how far along each is.
+- **If you leave the track**: find a new route, or show the way back to the track (how far, which side, and a dotted line) with no new route.
 
 **Send places from your phone**
 - Pair the head unit (**On the head unit** makes a code) with your phone (**On your phone**, type the code). Then *Send to car* on the phone's route screen sends a place to the car.
@@ -386,6 +387,7 @@ The things most people look for first.
 
 **Speed display**
 - **Show speed limits** (on by default): off hides the limit sign, the warnings for going over it and the limit signs on the map; no limits are looked up then. **Your speed next to the limit**, **Speedometer ring** (fills towards the limit, amber then red), **Big speed limit sign** (the limit big, your speed small), **Speed limit and speedometer size**.
+- **Altitude**: your height above sea level, above your speed (not on Android Auto). Off to start with.
 
 **Card positions**
 - Where the **Turn card**, **Trip card** and **Speedometer** go.
@@ -416,6 +418,7 @@ The things most people look for first.
 **Sizes on the car screen**
 - **Car screen size**: *Compact*, *Standard*, *Large* or *Extra large*, quick choices for the Overall size.
 - **Overall size on the car screen**, **Speedometer and speed-limit sign size**, **Speed-limit sign size** (also the upcoming limit and the limit pop-up), and **Advanced car-screen sizes** (card, trip card (the arrival time's card on its own), turn arrow, turn card width and height, buttons, bar height, text, navigation arrow, road name). Once the turn card's own sizes are set, Overall size no longer changes the turn card; back at 100% it follows Overall size again.
+- **Street names on the map**: all, main roads only or none, on the car screen.
 - **Full turn card when the turn is far off** (on): the turn card stays the same size; off shows one slim line while the turn is still far off.
 
 ## Performance

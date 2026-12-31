@@ -210,14 +210,94 @@ object GpxStore {
         }.sortedBy { it.second }
     }
 
-    /** [stops] with the [track]'s points put in between, by how far along the track they are; a stop you added yourself (null) comes where it is. */
-    fun merged(stops: List<Pair<LL, Double?>>, track: List<Pair<LL, Double>>): List<LL> {
-        val out = ArrayList<LL>(); var i = 0
-        for ((p, at) in stops) {
-            if (at != null) while (i < track.size && track[i].second < at) out += track[i++].first
+    /** Where [p] comes along [line]: the index of its nearest point, from [from] on. */
+    fun along(line: List<LL>, p: LL, from: Int = 0): Int {
+        var best = from.coerceIn(0, maxOf(0, line.size - 1)); var bd = Double.MAX_VALUE
+        for (i in best until line.size) { val d = Geo.dist(line[i], p); if (d < bd) { bd = d; best = i } }
+        return best
+    }
+
+    /**
+     * The points still to go through on a track being driven, with your own stops among them where each comes along the track
+     * [line] (#845: they all used to go first, so a stop halfway along sent you there and then back to the start). The stops keep
+     * their order. [from]: how far along the track you are. A stop well off the track and nearer than its start, while you're
+     * still on the way to the start, comes before it.
+     */
+    fun withStops(line: List<LL>, stops: List<LL>, track: List<LL>, here: LL?, from: Int = 0): List<LL> {
+        if (stops.isEmpty() || line.isEmpty()) return stops + track
+        val out = ArrayList<LL>(stops.size + track.size)
+        val toStart = here != null && from == 0 && track.firstOrNull() == line.first()
+        var at = from
+        var k = 0
+        val where = stops.map { s ->
+            val i = along(line, s, at)
+            if (toStart && Geo.dist(line[i], s) > 1000.0 && Geo.dist(here!!, s) < Geo.dist(here, line.first())) -1 else i.also { at = it }
+        }
+        var t = from
+        for (p in track) {
+            t = along(line, p, t)
+            while (k < stops.size && where[k] <= t) out += stops[k++]
             out += p
         }
-        while (i < track.size) out += track[i++].first
+        while (k < stops.size) out += stops[k++]
+        return out
+    }
+
+    /**
+     * Where a planned route leaves the track (#845): points of [line], by index, in the stretches over 200 m long that run more than 60 m
+     * from [route]. One for each 2 km of such a stretch, the middle of its share. Going through them too brings the route back onto it.
+     */
+    fun strays(line: List<LL>, route: List<LL>): List<Int> {
+        if (line.size < 3 || route.size < 2) return emptyList()
+        val ky = 110_574.0; val kx = maxOf(1000.0, Math.cos(Math.toRadians(line[0].lat)) * 111_320.0)
+        val cell = 100.0
+        fun key(x: Int, y: Int) = x.toLong() * 4_000_037L + y
+        // (the route as points at most 40 m apart, by square of 100 m)
+        val grid = HashMap<Long, ArrayList<DoubleArray>>()
+        for (i in 1 until route.size) {
+            val ax = route[i - 1].lon * kx; val ay = route[i - 1].lat * ky; val bx = route[i].lon * kx; val by = route[i].lat * ky
+            val n = Math.ceil(Math.hypot(bx - ax, by - ay) / 40.0).toInt().coerceIn(1, 5000)
+            for (k in (if (i == 1) 0 else 1)..n) {
+                val x = ax + (bx - ax) * k / n; val y = ay + (by - ay) * k / n
+                grid.getOrPut(key(Math.floor(x / cell).toInt(), Math.floor(y / cell).toInt())) { ArrayList(4) } += doubleArrayOf(x, y)
+            }
+        }
+        fun near(p: LL): Boolean {
+            val x = p.lon * kx; val y = p.lat * ky; val cx = Math.floor(x / cell).toInt(); val cy = Math.floor(y / cell).toInt()
+            for (i in -1..1) for (j in -1..1) grid[key(cx + i, cy + j)]?.let { l -> for (q in l) if (Math.hypot(q[0] - x, q[1] - y) < 60.0) return true }
+            return false
+        }
+        val out = ArrayList<Int>()
+        var i = 1
+        while (i < line.size - 1) {
+            if (near(line[i])) { i++; continue }
+            var e = i
+            while (e + 1 < line.size - 1 && !near(line[e + 1])) e++
+            var len = 0.0
+            for (k in i..e + 1) len += Geo.dist(line[k - 1], line[k])
+            if (len > 200.0) {
+                val n = 1 + (len / 2000.0).toInt()
+                var run = 0.0; var part = 0
+                for (k in i..e) {
+                    run += Geo.dist(line[k - 1], line[k])
+                    if (part < n && run >= len * (part + 0.5) / n) { out += k; while (part < n && run >= len * (part + 0.5) / n) part++ }
+                }
+                if (part == 0) out += e
+            }
+            i = e + 1
+        }
+        return out
+    }
+
+    /** [vias] (points of [line], in order) with its points [more] (by index) among them, in the order you come to them. */
+    fun withMore(line: List<LL>, vias: List<LL>, more: List<Int>): List<LL> {
+        val add = more.toHashSet(); val out = ArrayList<LL>(vias.size + more.size)
+        var k = 0
+        for (i in line.indices) {
+            val own = k < vias.size && line[i] == vias[k]
+            if (own) k++
+            if (own || i in add) out += line[i]
+        }
         return out
     }
 
