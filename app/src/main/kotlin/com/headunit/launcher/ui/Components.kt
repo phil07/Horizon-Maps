@@ -314,6 +314,20 @@ fun roundaboutArms(inBearing: Double, outBearing: Double, others: List<Double>):
     return roads.map { (Math.round(it / 45.0) * 45.0).coerceIn(-135.0, 135.0) }.distinct()
 }
 
+/** Whether a roundabout's exit ([angle] from straight on) is the road you came in on. */
+internal fun ringBack(angle: Float): Boolean = kotlin.math.abs(((angle % 360f) + 540f) % 360f - 180f) > 165f
+
+/**
+ * Where a roundabout's arrow points, from straight on (0 ahead, 90 right): [angle] set to the nearest 45 degrees and never further back than 135,
+ * clear of the road you come in on. Back the way you came is all the way round, so on the side the traffic comes round to last: the right where it
+ * goes [clockwise], the left elsewhere. (It was drawn as a plain U-turn, as if you were to turn round in the road.)
+ */
+internal fun ringExit(angle: Float, clockwise: Boolean): Float {
+    val r = ((angle % 360f) + 540f) % 360f - 180f
+    if (ringBack(angle)) return if (clockwise) 135f else -135f
+    return (Math.round(r / 45f) * 45f).toFloat().coerceIn(-135f, 135f)
+}
+
 /** Turn arrow drawn from the manoeuvre name (no image assets needed). */
 @Composable
 fun ManeuverArrow(
@@ -351,7 +365,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
         drawPath(f, color)
         return
     }
-    if (u == "MAKE_UTURN" || u == "ROUNDABOUT_BACK" || u == "LEFT_U_TURN" || u == "RIGHT_U_TURN") {
+    if (u == "MAKE_UTURN" || u == "LEFT_U_TURN" || u == "RIGHT_U_TURN") {
         // Direction-specific U-turns: the road stem and return curve mirror for left/right manoeuvres. A plain U-turn goes round
         // the way the traffic does: to the right where they drive on the left (India, Britain…), where it was always drawn going
         // round to the left (Srikanth1022v, #474)
@@ -409,13 +423,16 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
         // exact angle, an exit just off ahead ran into the faded road beside it, and one far back put the arrow's head over the road
         // you come in on, so neither could be read (karthikeyansr-lgtm #578)
         val raw = if (exitAngle.isFinite()) exitAngle else angle
-        val r180 = ((raw % 360f) + 540f) % 360f - 180f
-        val turn = (Math.round(r180 / 45f) * 45f).toFloat().coerceIn(-135f, 135f)
+        val turn = ringExit(raw, roundaboutClockwise)
         fun wrap(d: Float) = ((d % 360f) + 360f) % 360f
         // screen angle of the exit on the ring (0 = right, 90 = down, where you come in)
         val exitDeg = turn - 90f
         var sweep = if (roundaboutClockwise) wrap(exitDeg - 90f) else -wrap(90f - exitDeg)
         if (kotlin.math.abs(sweep) < 25f) sweep = if (roundaboutClockwise) 335f else -335f // all the way round
+        // turning back into the road you came from: the arrow runs on round the ring and its head ends just before that road. An
+        // arrow leaving the ring there pointed off to the side and read as an exit before your own
+        val back = ringBack(raw)
+        if (back) sweep = if (roundaboutClockwise) 280f else -280f
         val endDeg = Math.toRadians((90f + sweep).toDouble())
         val dx = kotlin.math.cos(endDeg).toFloat()
         val dy = kotlin.math.sin(endDeg).toFloat()
@@ -436,9 +453,15 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawManeuver(maneuver: Stri
         drawArc(color, 90f, sweep, false, ringRect.topLeft, ringRect.size, style = drive)
         // (the head sits out on a short stem, a little slimmer than a turn's: right against the ring, the back of it ran into the
         // ring's bright and faded parts and it no longer read as an arrow)
-        val ex = cx + dx * (rr + 3.6f); val ey = cy + dy * (rr + 3.6f)
-        drawLine(color, p(cx + dx * rr, cy + dy * rr), p(ex, ey), sw, StrokeCap.Round)
-        notched(ex, ey, dx, dy, len = 9f, wing = 7.5f)
+        if (back) {
+            // (along the ring, a touch outwards so it keeps clear of the number)
+            val side = if (roundaboutClockwise) -1f else 1f
+            notched(cx + dx * (rr + 1.4f), cy + dy * (rr + 1.4f), side * 0.24f, 0.97f, len = 9f, wing = 6f)
+        } else {
+            val ex = cx + dx * (rr + 3.6f); val ey = cy + dy * (rr + 3.6f)
+            drawLine(color, p(cx + dx * rr, cy + dy * rr), p(ex, ey), sw, StrokeCap.Round)
+            notched(ex, ey, dx, dy, len = 9f, wing = 7.5f)
+        }
         if (numbered) {
             // the number knocked out of the disc, so it shows in the turn card's own colour whatever the theme; centred on the
             // digits themselves (centring on the font's full height left it sitting high)

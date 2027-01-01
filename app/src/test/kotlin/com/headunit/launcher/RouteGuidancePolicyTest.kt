@@ -52,4 +52,14 @@ class RouteGuidancePolicyTest {
         org.junit.Assert.assertFalse(on(90.0)); org.junit.Assert.assertTrue(on(96.0)); org.junit.Assert.assertTrue(on(160.0)); org.junit.Assert.assertFalse(on(166.0))
         org.junit.Assert.assertTrue(on(130.0, 180.0)); org.junit.Assert.assertFalse(on(145.0, 180.0))
     }
+
+    /** Back the way you came at a roundabout is all the way round it, in the traffic's direction. */
+    @Test fun aRoundaboutsArrowGoesAllTheWayRound() {
+        fun at(a: Float, clockwise: Boolean) = com.headunit.launcher.ui.ringExit(a, clockwise)
+        org.junit.Assert.assertEquals(-135f, at(180f, false), 0f); org.junit.Assert.assertEquals(-135f, at(-180f, false), 0f); org.junit.Assert.assertEquals(-135f, at(172f, false), 0f)
+        org.junit.Assert.assertEquals(135f, at(180f, true), 0f); org.junit.Assert.assertEquals(135f, at(-172f, true), 0f)
+        for (d in listOf(180f, -180f, 172f, -172f)) org.junit.Assert.assertTrue(com.headunit.launcher.ui.ringBack(d))
+        for (d in listOf(0f, 90f, 150f, -160f, 270f)) org.junit.Assert.assertFalse(com.headunit.launcher.ui.ringBack(d))
+        org.junit.Assert.assertEquals(90f, at(80f, false), 0f); org.junit.Assert.assertEquals(0f, at(10f, true), 0f); org.junit.Assert.assertEquals(135f, at(150f, false), 0f)
+    }
 }

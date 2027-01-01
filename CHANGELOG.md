@@ -1,14 +1,8 @@
 ## Unreleased
 
-### New
-- Spritpreis am Tankstopp: Ist eine Tankstelle ein Stopp deiner Route, steht der Preis für deine Sorte ab 1 km davor auf der Abbiegekarte und an der Tankstelle auf der Karte „Stopp erreicht“. Abschaltbar unter „Tanken und Laden“.
-  EN: Price at a fuel stop: when a petrol station is a stop on your route, your fuel's price is on the turn card from 1 km before it, and on the "Stop reached" card once you're there. It can be switched off in the fuel settings.
-- GPX-Wegpunkte: Tippe einen Wegpunkt auf der Karte eines GPX-Tracks an, und die App plant die Route direkt dorthin.
-  EN: GPX waypoints: tap a waypoint on a GPX track's card and the app plans the route straight to it.
-- Spritpreise in Malaysia: die staatlichen Preise für RON95, RON97 und Diesel, ohne Schlüssel.
-  EN: Fuel prices in Malaysia: the government's prices for RON95, RON97 and diesel, with no key needed.
-- Toiletten in Großbritannien: Tausende mehr aus der Toilet Map, mit Angaben wie kostenlos, barrierefrei oder Wickeltisch.
-  EN: Toilets in the UK: thousands more from the Toilet Map, and which are free, accessible or have baby changing.
+### Improved
+- Im Kreisverkehr zurück: Die Abbiegekarte zeigt jetzt auch dann den Kreis mit der Nummer der Ausfahrt, und der Pfeil läuft auf dem Kreis herum bis kurz vor deine eigene Straße. Bisher stand dort ein einfacher Wendepfeil.
+  EN: Going back at a roundabout: the turn card now shows the roundabout with its exit number there too, with the arrow running round the ring to just before your own road. It used to be a plain U-turn arrow.
 
 ## 1.0.246 — 2026-10-28
 
