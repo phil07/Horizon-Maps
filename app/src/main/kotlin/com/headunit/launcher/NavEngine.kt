@@ -3247,6 +3247,11 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val out = if (own.isEmpty() && ownPriced.isEmpty()) FuelSearch.merge(plain, quick.orEmpty(), near)
             else FuelBrands.first(prefs, FuelSearch.merge(own, ownPriced, near)) { FuelBrands.text(it) }
         fuelTags = FuelSearch.tags(out, quick.orEmpty())
+        if (detectedCountry.equals("MY", true)) withContext(Dispatchers.IO) { MyFuel.now(ctx.filesDir) }?.let { my ->
+            val fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10")
+            fuelTags = out.mapNotNull { s -> MyFuel.sen(my, fuel, s.pos)?.let { s.pos to FuelSearch.Tag(fmtFuelPrice(it, "RM"), false) } }.toMap()
+        }
+        FuelStop.listed(out)
         return out
     }
 
@@ -4344,6 +4349,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         fitMap(t.track.pts, panel = false)
     }
 
+    /** One of a track's waypoints tapped: an ordinary route straight to it, leaving the track (original #924). */
+    fun driveToWaypoint(t: GpxTrack, p: Place) {
+        closeTrack()
+        startRoute(p.copy(sub = p.sub.ifBlank { t.name }))
+    }
+
     fun closeTrack() {
         shownTrack = null
         map.setTrack(drivingTrack?.pts ?: emptyList(), faint = drivingTrack != null)
@@ -5351,7 +5362,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // (what is round about stays on the map: it used to go with the route, until it was next looked up)
         map.setHazards(emptyList()); try { pushHazards(0.0) } catch (e: Exception) { }
         clearRouteLimitIfNeeded(); routeFracBase = 0f
-        stopPause.reset()
+        stopPause.reset(); fuelStop.tick(null, 0.0, false, 0L)
         via = emptyList(); charge.reset(); stopMode = false; destRain = null; routeWx = emptyList(); stopEtas = emptyList(); choose = null
         routes = emptyList(); active = 0; dest = null; turn = null; eta = null; lastIdx = 0; previewing = false; routeFrac = 0f; onRoad = ""
         try { refreshRoad() } catch (e: Exception) { }
@@ -6165,6 +6176,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 // the free lorry bays at Germany's motorways (LorryParking.kt), where that is switched on
                 val bays = if ((kind == "lorrypark" || (kind == "services" && Vehicle.lorry)) && !pickBest && online() && prefs.b(PreferenceKeys.LORRY_LIVE, false)) searchScope.async {
                     if (alongRoute && rt != null) LorryParking.around(rt.at(minOf(rt.len, progress + 60_000.0)), 70_000) else LorryParking.around(centre, 40_000) } else null
+                // Britain's own list of public toilets (ToiletMap.kt), and Malaysia's one price for everywhere (MyFuel.kt)
+                val loos: kotlinx.coroutines.Deferred<List<ToiletMap.Loo>>? = if (kind == "toilets" && !pickBest && ToiletMap.covers(centre)) searchScope.async { try { ToiletMap.all(ctx.filesDir) } catch (e: Exception) { softFail(e); emptyList() } } else null
+                val my: kotlinx.coroutines.Deferred<MyFuel.Prices?>? = if (kind == "fuel" && detectedCountry.equals("MY", true)) searchScope.async { try { MyFuel.now(ctx.filesDir) } catch (e: Exception) { softFail(e); null } } else null
                 val live = if (kind == "parking" && !alongRoute && !pickBest && online()) garagesNear(centre, radius) else null
                 val work = searchScope.async {
                     if (kind.startsWith(PlaceWords.WORD)) return@async namedNearby(kind.removePrefix(PlaceWords.WORD), centre, origin, rt.takeIf { alongRoute }, progress)
@@ -6305,11 +6319,17 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                     else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }?.let { l ->
                         rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { RestAreas.merge(l, it, rt!!, progress, 120_000.0, full = true, lorry = false) } ?: l }
                     else rests?.let { kotlinx.coroutines.withTimeoutOrNull(12_000L) { it.await() } }?.takeIf { it.isNotEmpty() }
-                        ?.let { RestAreas.merge(found.orEmpty(), it, rt!!, progress, 120_000.0, full = false, lorry = kind == "lorrypark") } ?: found
+                        ?.let { RestAreas.merge(found.orEmpty(), it, rt!!, progress, 120_000.0, full = false, lorry = kind == "lorrypark") }
+                        ?: loos?.let { kotlinx.coroutines.withTimeoutOrNull(10_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { l -> ToiletMap.merge(found.orEmpty(), l) { p ->
+                            if (alongRoute && rt != null) RouteExtras.project(rt, p, 900.0, progress)?.takeIf { it.first in progress - 100.0..progress + 60_000.0 }
+                                ?.let { Nearby(Place(L.t("Toilets"), "", p), it.first - progress, "", detourMin = detour(it.second), ahead = true) }
+                            else Nearby(Place(L.t("Toilets"), "", p), Geo.dist(origin, p), "").takeIf { Geo.dist(centre, p) <= radius } } }
+                        ?: found?.let { l -> my?.await()?.let { m -> l.map { n -> MyFuel.sen(m, fuelType, n.place.pos)?.let { n.copy(price = it, unit = "RM") } ?: n } } ?: l }
                 val list = bays?.let { kotlinx.coroutines.withTimeoutOrNull(10_000L) { it.await() } }?.takeIf { it.isNotEmpty() }?.let { b -> LorryParking.enrich(list0.orEmpty(), b) { p ->
                     if (alongRoute && rt != null) RouteExtras.project(rt, p, 450.0, progress)?.takeIf { (at, off) -> at in progress..progress + 120_000.0 && RestAreas.onOurSide(rt, p, at, off) }?.let { (at, _) -> Nearby(Place("", "", p), at - progress, "", detourMin = 0, ahead = true) }
                     else Nearby(Place("", "", p), Geo.dist(origin, p), "").takeIf { it.dist < 25_000.0 }
                 }.sortedBy { it.dist } } ?: list0?.let { l -> if (FuelBrands.about(kind)) FuelBrands.shown(prefs, l) { FuelBrands.text(it) } else l }
+                if (kind == "fuel" && list != null) FuelStop.listed(list.map { it.place })
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
                 if (pickBest) {
                     val ahead = list.filter { it.ahead || route == null }.let { l -> if (FuelBrands.about(kind)) FuelBrands.pickFrom(prefs, l) { FuelBrands.text(it) } else l }
@@ -7186,6 +7206,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     private var stillFast = 0
     /** Resting at a stop on the way ([StopPause]). */
     internal val stopPause = StopPause()
+    /** The price at the petrol station that is the next stop. */
+    internal val fuelStop = FuelStop({ p -> fuelPriceAt(p) }) { job -> searchScope.launch { try { job() } catch (e: Exception) { softFail(e) } } }
 
     /** "Continue to the next stop", on either screen. */
     internal fun goOn() { if (stopPause.on != null) { stopPause.go(); afterPause() }; RouteSync.wentOn(this) }
@@ -8937,6 +8959,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
         }
         val cc = detectedCountry.uppercase()
+        // (Malaysia: one price for the whole country)
+        if (cc == "MY") return MyFuel.now(ctx.filesDir)?.let { MyFuel.words(it, fuel, p) }.orEmpty()
         if (cc == "GB" || !EuFuel.supported(cc, prefs) || !EuFuel.hasFuel(cc, fuel) || !online()) return ""
         val st = EuFuel.near(cc, prefs, p, 1, fuel).filter { Geo.dist(it.pos, p) < 150.0 }.minByOrNull { Geo.dist(it.pos, p) } ?: return ""
         return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(st.cents, EuFuel.unit(cc))
@@ -9915,6 +9939,9 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             if (via.isEmpty()) checkParking(r, rem)
             curProgress = progress
+            val rest = stopPause.on
+            fuelStop.tick(rest?.place ?: via.firstOrNull(), if (rest != null) 0.0 else if (via.isEmpty()) 1e9 else stopOffsFor(r, progress).firstOrNull()?.let { max(0.0, it - progress) } ?: 1e9,
+                !previewing && prefs.b(PreferenceKeys.FUEL_AT_STOP, true) && prefs.s(PreferenceKeys.FUEL_TYPE, "E10") != "EV", android.os.SystemClock.elapsedRealtime())
             try { paceTick(r, progress) } catch (e: Exception) { }
             // time left = what the rest of the road takes with no traffic + the delays that are still ahead of you
             val ahead = if (r.delays.isEmpty()) r.delay * frac else r.delays.sumOf { d ->

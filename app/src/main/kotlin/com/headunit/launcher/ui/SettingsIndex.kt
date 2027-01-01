@@ -375,6 +375,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Send the trip log", "Fahrtenbuch als PDF oder CSV, business or private, dienstlich, privat, export", "Trip log", 10),
     SettingRef("Trip log", "Every drive, recorded when you park", "Trip log", 10),
     SettingRef("Your fuel", "", "Engine", 11),
+    SettingRef("Price at a fuel stop", "Preis am Tankstopp, Spritpreis an der Tankstelle auf der Route", "Engine", 11),
     SettingRef("Suggest a fuel stop", "The best-value station along the way, on every route or on long trips", "Engine", 11),
     SettingRef("Tank size (litres)", "Tankinhalt, Reichweite, Tankwarnung, fuel range warning", "Engine", 11),
     SettingRef("Fuel Finder client ID", "", "Fuel prices", 11),

@@ -1576,6 +1576,8 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")), prefs.s(PreferenceKeys.FUEL_TYPE, "E10"), def = "E10") { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
         if (!ev) {
             val when0 = if (!prefs.b(PreferenceKeys.SMARTFUEL, true)) "off" else if (prefs.b(PreferenceKeys.FUEL_ALWAYS, false)) "always" else "long"
+            SToggle(prefs, Lang.t("Preis am Tankstopp", "Price at a fuel stop"), PreferenceKeys.FUEL_AT_STOP, true,
+                Lang.t("Der Preis für deine Sorte, sobald du dich einer Tankstelle näherst, die ein Stopp deiner Route ist", "Your fuel's price as you come up to a petrol station that is a stop on your route"))
             SChoice(L.t("Suggest a fuel stop"), listOf("off" to L.t("Off"), "long" to L.t("Long trips"), "always" to L.t("Always")), when0,
                 if (when0 == "always") L.t("The best-value station along the way, on every route") else (if (mi) L.t("Over about 95 miles") else L.t("Over about 150 km")) + L.t(", the best-value station along the way"), def = "long") {
                 prefs.put(PreferenceKeys.SMARTFUEL, it != "off"); prefs.put(PreferenceKeys.FUEL_ALWAYS, it == "always")

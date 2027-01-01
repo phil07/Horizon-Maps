@@ -318,7 +318,7 @@ The things most people look for first.
 
 **My routes and GPX tracks**
 - **My routes**: routes you've saved. **When a saved route fits**: offer it first, or start on it straight away.
-- **GPX tracks**: tracks you've imported, to drive or show. You can also open or share a .gpx file with the app straight from a messenger, an e-mail or the file manager. Named waypoints in the file show as numbered stops, with how far along each is.
+- **GPX tracks**: tracks you've imported, to drive or show. You can also open or share a .gpx file with the app straight from a messenger, an e-mail or the file manager. Named waypoints in the file show as numbered stops, with how far along each is. Tap one on the track's card to go straight to it.
 - **If you leave the track**: find a new route, or show the way back to the track (how far, which side, and a dotted line) with no new route.
 
 **Send places from your phone**
@@ -333,6 +333,7 @@ The things most people look for first.
 
 **Fuel prices**
 - **Your fuel**: unleaded, super, diesel, bioethanol (E85), LPG or electric.
+- **Price at a fuel stop**: your fuel's price on the turn card for the last kilometre to a petrol station that is a stop on your route, and on the stop's card once you're there. On by default.
 - **Suggest a fuel stop**: *Off*, *Long trips* (over about 95 miles or 150 km) or *Always*. The route screen, on Android Auto too, shows the best-value station along the way with a button to add it. (An electric car's charging stops are planned on their own.)
 - **My station brands**: petrol station brands that come first in the lists and are preferred for the suggested fuel stop. *Other brands* takes names the list lacks. The app cannot tell whether a fuel card is accepted.
 - **Only show my brands**: other stations are left off the map, the lists and the suggested stop. *All* in the list shows them until you switch back or close the app.

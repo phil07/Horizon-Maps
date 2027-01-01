@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -189,13 +190,15 @@ internal fun TrackCard(engine: NavEngine, t: GpxTrack) {
     }
     // the stops saved in the file, with how far along the track each is (#710)
     val stops = remember(t) { com.headunit.launcher.GpxStore.along(t.pts, t.stops) }
-    if (stops.isNotEmpty()) androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 112.dp)) {
+    if (stops.isNotEmpty()) androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 176.dp)) {
         items(stops.size) { i ->
             val (s, off) = stops[i]
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // (a tap goes straight there, original #924)
+            Row(Modifier.fillMaxWidth().clip(Look.card(12.dp)).pressClick { engine.driveToWaypoint(t, s) }.heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFFF8A00)), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                 Text(s.name, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(Geo.fmtDist(off, engine.imperial), color = c.sub, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+                Text(Geo.fmtDist(off, engine.imperial), color = c.sub, fontSize = 13.sp)
+                Icon(Icons.Rounded.Navigation, com.headunit.launcher.Lang.t("Hinfahren", "Go there"), tint = c.accent, modifier = Modifier.padding(end = 6.dp).size(22.dp))
             }
         }
     }

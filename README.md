@@ -46,7 +46,9 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🧭 Routes
 - **Borders:** which vignettes and section tolls the route needs, what they cost, routes without a vignette, and public holidays. In Norway also what the toll stations on the way cost at most, and in Japan, Taiwan and South Korea about what the motorways cost, with no key. In Italy, like the original, and in Portugal about what the motorways cost a car (with a TomTom key). With your own HERE key also the tolls by distance, such as in France
-- **The waypoints of a GPX file** as real stops on the route (the original shows them as pins)
+- **The waypoints of a GPX file** as real stops on the route (the original shows them as pins), or tap one to go straight there
+- **The price at a fuel stop:** when a petrol station is a stop on your route, your fuel's price is on the turn card from 1 km before it, and on the stop's card once you're there
+- **Toilets in the UK from the Toilet Map:** over 15,000, with which are free, accessible or have baby changing, looked up on the device
 - **Speed camera files from other navigators:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX and KML, also in a ZIP, with the kind of camera and its limit
 - **Open GPX files with the app** straight from WhatsApp, an e-mail or the file manager: the track is saved and shown on the map
 - **Routes that go all the way:** where a downloaded area ends just before the destination, or TomTom doesn't know the last road, OpenStreetMap adds the last stretch
@@ -146,7 +148,9 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🧭 Routen
 - **Grenzen:** welche Vignetten und Streckenmaut die Route braucht, was sie kosten, Routen ohne Vignette und Feiertage. In Norwegen auch, was die Mautstellen auf der Strecke höchstens kosten, und in Japan, Taiwan und Südkorea ohne Schlüssel, was die Autobahnen ungefähr kosten. In Italien, wie im Original, und in Portugal die ungefähren Autobahnkosten für Pkw (mit TomTom-Schlüssel). Mit eigenem HERE-Schlüssel auch streckenabhängige Maut, etwa in Frankreich
-- **Wegpunkte einer GPX-Datei** als echte Zwischenstopps auf der Route (das Original zeigt sie als Punkte auf der Karte)
+- **Wegpunkte einer GPX-Datei** als echte Zwischenstopps auf der Route (das Original zeigt sie als Punkte auf der Karte), oder antippen und direkt hinfahren
+- **Spritpreis am Tankstopp:** Ist eine Tankstelle ein Stopp deiner Route, steht der Preis für deine Sorte ab 1 km davor auf der Abbiegekarte und dort auf der Karte des Stopps
+- **Toiletten in Großbritannien aus der Toilet Map:** über 15.000, mit Angaben wie kostenlos, barrierefrei oder Wickeltisch, nachgesehen auf dem Gerät
 - **Blitzer-Dateien aus anderen Navis laden:** TomTom (OV2), iGO, Garmin (CSV, ASC), GPX und KML, auch als ZIP, mit Art und Tempolimit
 - **GPX-Dateien direkt mit der App öffnen,** aus WhatsApp, einer E-Mail oder dem Dateimanager: Die Strecke wird gespeichert und auf der Karte gezeigt
 - **Routen bis vor die Tür:** Endet die heruntergeladene Karte kurz vor dem Ziel oder kennt TomTom die letzte Straße nicht, ergänzt OpenStreetMap das letzte Stück
@@ -247,7 +251,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - A warning before low emission and clean air zones in many countries, and routes that avoid them
 - Lorry (HGV) routes: enter your lorry's height, width, length, weight and axle weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
-- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Slovenia, Germany, Denmark, Croatia (while the ministry keeps its list up), Iceland, Moldova, Québec, Mexico and parts of Australia, plus E85 (the UK, Germany, New South Wales and Tasmania need a free key of your own)
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Slovenia, Germany, Denmark, Croatia (while the ministry keeps its list up), Iceland, Moldova, Québec, Mexico, Malaysia and parts of Australia, plus E85 (the UK, Germany, New South Wales and Tasmania need a free key of your own)
 - A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
 - Petrol stations typed into the search box show their prices too, the cheapest marked, in the app's own language ("Tankstelle", "gasolinera"), on the phone and Android Auto
 - One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets

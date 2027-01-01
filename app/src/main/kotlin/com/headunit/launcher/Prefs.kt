@@ -835,6 +835,8 @@ internal object PreferenceKeys {
     /** The petrol station brands ticked ([FuelBrands]), others typed in by name, and whether only those are shown. */
     const val FUEL_BRANDS = "fuelbrands"
     const val FUEL_BRANDS_MORE = "fuelbrandsmore"
+    /** The price of your fuel as you come up to a petrol station that is a stop (original #928). */
+    const val FUEL_AT_STOP = "fuelatstop"
     const val FUEL_BRANDS_ONLY = "fuelbrandsonly"
     /** At a stop on the way the directions wait until you drive on ([StopPause]). */
     const val STOP_PAUSE = "stoppause"

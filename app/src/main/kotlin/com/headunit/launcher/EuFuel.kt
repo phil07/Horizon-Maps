@@ -35,12 +35,12 @@ object EuFuel {
     /** Whose prices they are, for under the list. */
     fun source(country: String): String = when (country.uppercase()) {
         "FR" -> "data.economie.gouv.fr"; "AT" -> "E-Control"; "DE" -> "Tankerkönig (MTS-K)"; "IT" -> "MIMIT"; "ES" -> "MITECO"; "PT" -> "DGEG"
-        "SI" -> "goriva.si"; "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"
+        "SI" -> "goriva.si"; "MY" -> "data.gov.my"; "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"
         "DK" -> "OK, Shell, Circle K, INGO, Q8, F24, OIL!"; "CA" -> "Régie de l'énergie (Québec)"; "HR" -> "Ministarstvo gospodarstva, mzoe-gor.hr"; "MD" -> "ANRE"; "IS" -> "Gasvaktin"; else -> ""
     }
 
     /** How the price is written: euros ("€1.789") in Europe, cents a litre ("189.9c") in Australia, pesos ("$23.99") in Mexico. */
-    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; "DK" -> "kr"; "CA" -> "¢"; "MD" -> "lei"; "IS" -> "ISK"; else -> "€" }
+    fun unit(country: String): String = when (country.uppercase()) { "AU" -> "c"; "MX" -> "$"; "DK" -> "kr"; "CA" -> "¢"; "MD" -> "lei"; "IS" -> "ISK"; "MY" -> "RM"; else -> "€" }
 
     /** Whether the country's service has prices for this fuel at all ("E10", "E5", "B7" or "E85"). */
     fun hasFuel(country: String, fuel: String): Boolean = when (country.uppercase()) {

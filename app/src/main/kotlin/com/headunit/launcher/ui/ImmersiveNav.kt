@@ -2696,6 +2696,8 @@ internal fun ImmTurnCard(
         } // (end of the full card)
         // (with no space for the bar: a little room under the hazards ahead, clear of the round corners, only while there are any)
         if (footer != null) Box(if (noBar) Modifier.layout { m, cs -> val p = m.measure(cs); layout(p.width, if (p.height > 0) p.height + 10.dp.roundToPx() else 0) { p.place(0, 0) } } else Modifier) { Column { footer() } }
+        // (the next stop is a petrol station, and close: your fuel's price there)
+        engine.fuelStop.shown?.let { FuelStopLine(it, if (noBar) 12.dp else 2.dp) }
         // the progress bar sits a little way inside the card, clear of its round corners (which hid the last few seconds of it
         // when it ran along the very bottom edge, karthikeyansr)
         // (only once it starts to fill, about 450 m out: an empty bar for kilometres before looked like nothing was happening,
