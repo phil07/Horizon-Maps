@@ -1,6 +1,6 @@
 # Datenschutzerklärung für Horizon Nav
 
-Stand: 28. Dezember 2026
+Stand: 1. Januar 2027
 
 
 ## Verantwortlicher
@@ -45,7 +45,7 @@ Horizon Nav ist eine Navigations-App ohne eigenes Benutzerkonto, ohne Werbung un
 | Met Office (nur mit eigenem Schlüssel) | Wetter in Großbritannien | Position auf etwa 10 m genau, dein Schlüssel |
 | Open-Meteo, RainViewer | Wetter, Regenradar und, wenn die Terrain Tiles nicht antworten, Höhen entlang der Route | Position bzw. Kartenausschnitt, Punkte entlang der Route |
 | Terrain Tiles (Amazon Web Services) | Geländeschattierung; bei Elektroautos Höhen entlang der Route für die Akkuschätzung; bei eingeschalteter Höhenanzeige die Höhe an deinem Standort, wenn das GPS sie nicht liefert | Kartenausschnitt; für Route und Höhenanzeige etwa 12 km große Kacheln. Sie bleiben auf dem Gerät gespeichert |
-| Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder, FuelWatch in Westaustralien), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
+| Tankerkönig (nur mit eigenem Schlüssel) und amtliche Preisdienste in anderen Ländern (z. B. E-Control in Österreich, economie.gouv.fr in Frankreich, UK Fuel Finder, goriva.si in Slowenien, FuelWatch in Westaustralien), postcodes.io (Großbritannien) | Kraftstoffpreise, Postleitzahlen | Position bzw. Umkreis, Postleitzahl |
 | Preislisten aller Tankstellen: OK, Shell, Circle K, Q8 und OIL! (Dänemark), kroatisches Wirtschaftsministerium, ANRE (Moldau), Régie de l'énergie (Québec), Gasvaktin über GitHub (Island) | Kraftstoffpreise | Nur der Abruf der Liste, keine Position |
 | Ladesäulenregister der Bundesnetzagentur (abgefragt beim Kartendienst ArcGIS Online von Esri, USA) | Nur bei Elektroautos: Ladesäulen auf der Karte (abschaltbar) und für die Planung der Ladestopps, wenn der Akku nicht bis zum Ziel reicht | Kartenausschnitt; für die Planung die Route als Linie, ohne Start- und Zieladresse |
 | Open Charge Map (nur mit eigenem Schlüssel) | Ladesäulen auf der Karte und für die Planung der Ladestopps | Kartenausschnitt, die Route als Linie, dein Schlüssel |

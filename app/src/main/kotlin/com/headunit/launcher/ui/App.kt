@@ -255,13 +255,14 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     LaunchedEffect(richLook) { map.setRichRoute(richLook) }
     val roadName = roadNameScale(prefs)
     LaunchedEffect(roadName) { map.setRoadNameScale(roadName) }
-    val roadWhite = prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue") == "white"
-    LaunchedEffect(roadWhite) { map.setRoadNameWhite(roadWhite) }
+    RoadNameLook(engine)
     // petrol stations, chargers and car parks as their own icons (Settings › On the map › Places on the map, #577)
     val poiFuel = prefs.b(PreferenceKeys.POI_FUEL, true); val poiEv = prefs.b(PreferenceKeys.POI_EV, true); val poiPark = prefs.b(PreferenceKeys.POI_PARK, false); val poiMore = prefs.b(PreferenceKeys.POI_MORE, true)
     LaunchedEffect(poiFuel, poiEv, poiPark, poiMore) { map.setPoiKinds(poiFuel, poiEv, poiPark, poiMore) }
     val fuelWords = com.headunit.launcher.FuelBrands.mapWords(prefs)
     LaunchedEffect(fuelWords) { com.headunit.launcher.MapLibreEngine.setFuelWords(fuelWords) }
+    val poiShops = prefs.b(PreferenceKeys.POI_SHOPS, true); val litWindows = prefs.b(PreferenceKeys.LIT_WINDOWS, true)
+    androidx.compose.runtime.LaunchedEffect(poiShops, litWindows) { com.headunit.launcher.MapLibreEngine.setExtras(poiShops, litWindows) }
     // (the day / night choice itself too: changing it to Day or Night while the app was already in that look left the map as it was)
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
@@ -681,7 +682,7 @@ internal fun SavedPlacesOnMap(engine: com.headunit.launcher.NavEngine, taps: Boo
     } }
     val savedShown = remember(savedOnMap, atPlaces) { savedOnMap.filterIndexed { i, _ -> i !in atPlaces } }
     LaunchedEffect(savedShown, favsSmall, savedScale) {
-        map.setFavourites(savedShown.map { it.first.pos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
+        map.setFavourites(savedShown.map { it.first.pinPos to it.second }, favsSmall, savedShown.map { it.third }, savedScale)
     }
     val savedNow = androidx.compose.runtime.rememberUpdatedState(savedShown)
     if (taps) androidx.compose.runtime.DisposableEffect(map) {

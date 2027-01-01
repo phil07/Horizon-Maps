@@ -12,6 +12,7 @@ import java.util.zip.GZIPInputStream
  * Fuel prices in countries that publish one list of every station, all without a key: Denmark (each fuel company's own list, which the law
  * asks for: BEK 1351/2025, section 16 a), Québec (Régie de l'énergie, CC BY 4.0), Croatia (Ministry of Economy), Moldova (ANRE) and
  * Iceland (Gasvaktin, MIT). Each list is kept on the device as one line a station and looked through there, so no list learns where you are.
+ * Croatia's has given the prices of 22 October 2026 ever since, so it's left out until it's kept up again (no list changed for two weeks is used).
  * Prices in hundredths of the country's money a litre, as in [EuFuel].
  */
 internal object OpenFuel {
@@ -21,8 +22,8 @@ internal object OpenFuel {
     }
 
     private const val HOUR = 3600_000L
-    private class Feed(name: String, url: String, box: MapBox, age: Long = HOUR, headers: Map<String, String> = emptyMap(), val read: (InputStream, (Row) -> Unit) -> Unit) {
-        private val file = FileFetch("fuel_$name.tsv", url, age, headers) { i, w -> read(unpacked(i)) { r -> if (r.at in box) w.row(r) } }
+    private class Feed(name: String, url: String, box: MapBox, age: Long = HOUR, headers: Map<String, String> = emptyMap(), stale: Long = 0L, val read: (InputStream, (Row) -> Unit) -> Unit) {
+        private val file = FileFetch("fuel_$name.tsv", url, age, headers, stale) { i, w -> read(unpacked(i)) { r -> if (r.at in box) w.row(r) } }
         private var stamp = 0L; private var kept: List<Row> = emptyList()
         @Synchronized fun get(dir: File): List<Row> {
             val f = file.get(dir) ?: return emptyList()
@@ -43,7 +44,7 @@ internal object OpenFuel {
             Feed("dk_oil95", "https://apim-fuel-prices-prod.azure-api.net/Oil-FuelPrices/prices?fuelType=95E10&limit=1000", DK, read = ::oil),
             Feed("dk_oilb7", "https://apim-fuel-prices-prod.azure-api.net/Oil-FuelPrices/prices?fuelType=DieselB7&limit=1000", DK, read = ::oil)),
         "CA" to listOf(Feed("qc", "https://regieessencequebec.ca/stations.geojson.gz", MapBox(44.9, -79.9, 62.7, -57.0), HOUR / 2, read = ::quebec)),
-        "HR" to listOf(Feed("hr", "https://mzoe-gor.hr/data.json", MapBox(42.3, 13.4, 46.6, 19.5), 3 * HOUR, read = ::croatia)),
+        "HR" to listOf(Feed("hr", "https://mzoe-gor.hr/data.json", MapBox(42.3, 13.4, 46.6, 19.5), 3 * HOUR, stale = 14 * 24 * HOUR, read = ::croatia)),
         "MD" to listOf(Feed("md", "https://api.ecarburanti.anre.md/public/", MapBox(45.4, 26.6, 48.5, 30.2), 3 * HOUR, read = ::moldova)),
         "IS" to listOf(Feed("is", "https://raw.githubusercontent.com/gasvaktin/gasvaktin/master/vaktin/gas.min.json", MapBox(63.2, -24.7, 66.6, -13.4), 3 * HOUR, read = ::iceland)),
     )

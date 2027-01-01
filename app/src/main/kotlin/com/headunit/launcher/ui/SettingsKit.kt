@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -374,7 +375,8 @@ internal fun SButton(text: String, primary: Boolean = false, danger: Boolean = f
 
 /** A text box for a key, number or address. */
 @Composable
-internal fun SField(value: String, onChange: (String) -> Unit, placeholder: String = "", password: Boolean = false, number: Boolean = false, width: Dp = 360.dp, fill: Boolean = false, more: Modifier = Modifier) {
+internal fun SField(value: String, onChange: (String) -> Unit, placeholder: String = "", password: Boolean = false, number: Boolean = false, width: Dp = 360.dp, fill: Boolean = false, more: Modifier = Modifier, onlyTapped: Boolean = false) {
+    val gate = remember { SearchGate() }
     val c = LocalVw.current
     TextField(
         value = value, onValueChange = onChange, singleLine = true,
@@ -388,7 +390,9 @@ internal fun SField(value: String, onChange: (String) -> Unit, placeholder: Stri
             focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
         ),
         // [fill]: as wide as there is room for, up to [width] (so it fits a portrait screen too)
-        modifier = (if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width)).then(more),
+        modifier = (if (fill) Modifier.widthIn(max = width).fillMaxWidth() else Modifier.width(width)).then(more)
+            // (Android gives the first box on a page the focus by itself, and the keyboard with it: [onlyTapped] waits for a finger)
+            .then(if (onlyTapped) Modifier.opensSearch(gate).onlyWhenAsked(gate).onFocusChanged { if (!it.isFocused) gate.asked = false } else Modifier),
     )
 }
 

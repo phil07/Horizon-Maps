@@ -18,6 +18,8 @@ object L {
         "tr" to "Türkçe", "sr" to "Srpski", "mk" to "Македонски", "ar" to "العربية", "he" to "עברית", "ur" to "اردو", "sv" to "Svenska", "bs" to "Bosanski", "kn" to "ಕನ್ನಡ", "mr" to "मराठी", "nb" to "Norsk bokmål", "ru" to "Русский", "uk" to "Українська", "vi" to "Tiếng Việt", "ml" to "മലയാളം", "ta" to "தமிழ்", "ko" to "한국어", "ca" to "Català", "sq" to "Shqip", "gl" to "Galego", "lt" to "Lietuvių", "fil" to "Filipino", "te" to "తెలుగు", "esar" to "Español (Argentina)", "esmx" to "Español (México)", "ptbr" to "Português (Brasil)")
 
     /** The languages to pick from: [supported], with English in its British and American wording. */
+    /** The voice's: also other voices for a language whose words are the same. */
+    val voiceChoices: List<Pair<String, String>> get() = supported.flatMap { if (it.first == "nl") listOf(it, "nlbe" to "Nederlands (België)") else listOf(it) }
     val choices: List<Pair<String, String>> get() = listOf("en" to "English (UK)", "enus" to "English (US)") + supported.drop(1)
 
     /** American wording for the app's English ("traffic circle" for "roundabout"); [lang] is "en" either way. */
@@ -57,12 +59,16 @@ object L {
 
     /** The language of the spoken directions when it isn't the app's (Settings > Sound & voice, original #672), and its words. */
     @Volatile private var voice: Phrases? = null
+    /** A voice from another country in the same language: Belgian Dutch has the same words and its own voice (original #900). */
+    @Volatile private var voiceAccent: Locale? = null
     private val speaking = ThreadLocal<String?>()
 
     /** Sets the voice's language from the setting ("" the app's own, or a code). True when it changed. */
     fun setVoice(setting: String): Boolean {
-        val code = setting.takeIf { s -> supported.any { it.first == s } && s != appLang }
-        if (code == voice?.code) return false
+        val accent = if (setting == "nlbe") Locale("nl", "BE") else null
+        val code = (if (accent != null) "nl" else setting).takeIf { s -> supported.any { it.first == s } && (s != appLang || accent != null) }
+        if (code == voice?.code && accent == voiceAccent) return false
+        voiceAccent = accent
         voice = code?.let { Phrases(it, if (it == "en") emptyMap() else build(setOf(it))[it].orEmpty()) }
         return true
     }
@@ -134,7 +140,8 @@ object L {
      * code (yue): asking for Chinese (Hong Kong) gets Mandarin, so for Hong Kong Cantonese is asked for first (GitHub #83).
      */
     // (Macedonian: few phones have a Macedonian voice, so the Bulgarian or Serbian one reads it then, both close and in Cyrillic, #432)
-    val voiceLocales: List<Locale> get() = if (lang == "zhhk") listOf(Locale("yue", "HK"), Locale.forLanguageTag("yue-Hant-HK"), Locale("zh", "HK"))
+    val voiceLocales: List<Locale> get() = listOfNotNull(voiceAccent.takeIf { speaking.get() != null }) + usualLocales
+    private val usualLocales: List<Locale> get() = if (lang == "zhhk") listOf(Locale("yue", "HK"), Locale.forLanguageTag("yue-Hant-HK"), Locale("zh", "HK"))
         else if (lang == "mk") listOf(Locale("mk", "MK"), Locale("bg", "BG"), Locale("sr", "RS")) else listOf(locale)
 
 
@@ -957,6 +964,8 @@ object L {
         for (code in m.keys) addOwn(m, code, I18nTrip.rows(code))
         for (code in m.keys) addOwn(m, code, I18nStreetNames.rows(code))
         for (code in m.keys) addOwn(m, code, I18nOffTrack.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nRoadSigns.rows(code))
+        for (code in m.keys) addOwn(m, code, I18nShopsWindows.rows(code))
         for (code in m.keys) addOwn(m, code, I18nRemote.rows(code))
         for (code in m.keys) addOwn(m, code, I18nPhoneTemp.rows(code))
         for (code in m.keys) addOwn(m, code, I18nArrowMiddle.rows(code))

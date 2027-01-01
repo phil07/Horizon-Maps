@@ -45,4 +45,11 @@ class RouteGuidancePolicyTest {
         org.junit.Assert.assertEquals(c, RouteGuidancePolicy.turnAfter(listOf(a, b, c), 1))
         org.junit.Assert.assertNull(RouteGuidancePolicy.turnAfter(listOf(a, b), 1))
     }
+
+    /** A roundabout stays the one to follow until you've left it (original #932), unless the next turn is right there. */
+    @Test fun aRoundaboutStaysUntilItsExit() {
+        fun on(p: Double, next: Double = 400.0) = RouteGuidancePolicy.inRoundabout(p, 100.0, 160.0, next)
+        org.junit.Assert.assertFalse(on(90.0)); org.junit.Assert.assertTrue(on(96.0)); org.junit.Assert.assertTrue(on(160.0)); org.junit.Assert.assertFalse(on(166.0))
+        org.junit.Assert.assertTrue(on(130.0, 180.0)); org.junit.Assert.assertFalse(on(145.0, 180.0))
+    }
 }

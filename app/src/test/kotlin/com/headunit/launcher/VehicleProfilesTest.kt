@@ -88,4 +88,15 @@ class VehicleProfilesTest {
         assertTrue(CarBluetooth.usable(0.5f, 1_000L, 200_000L))
         assertFalse(CarBluetooth.usable(8f, 1_000L, 2_000L)); assertFalse(CarBluetooth.usable(0f, 1_000L, 400_000L))
     }
+
+    @Test fun eachCarKeepsItsArrowOrModel() {
+        val own = car("a", PreferenceKeys.LOCATOR to "model", PreferenceKeys.MODEL_SHAPE to "own", PreferenceKeys.OWN_MODEL to "17|900|4.2|golf.glb")
+        val c = changes(own, emptyList(), PreferenceKeys.LOCATOR to "arrow", PreferenceKeys.ARROW_COLOUR to "#FF0000")
+        assertEquals("model", c[PreferenceKeys.LOCATOR]); assertEquals("", c[PreferenceKeys.ARROW_COLOUR])
+        assertEquals(listOf(own), VehicleProfiles.read(VehicleProfiles.write(listOf(own))))
+        // one kept before that leaves the arrow as it is
+        val before = VehicleProfiles.read("""[{"id":"car1","name":"Golf","bt":[],"data":{"fuel_type":"E10"},"v":4}]""").single()
+        assertTrue(before.screen); assertFalse(before.look)
+        assertNull(changes(before, emptyList(), PreferenceKeys.LOCATOR to "arrow")[PreferenceKeys.LOCATOR])
+    }
 }

@@ -79,6 +79,7 @@ The things most people look for first.
 - **Hill shading**: soft shading on hillsides, even on a flat map. Lighter work than 3D hills.
 - **Sloped roofs**: houses near you have sloped roofs instead of flat ones.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
+- **Lit windows at night**: lights in the windows of 3D buildings after dark.
 - **Seasonal decorations** (with trees on): snow, lights and presents at Christmas (1 to 31 December; Santa may fly past at night until Christmas Day), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves, and pumpkins at Halloween (16 October to 1 November).
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 - **Sky that matches the weather**: blue sky and clouds above the horizon, grey when it's overcast or raining, with evening and night clouds too. You see it once the map is tilted about 70° or more. Off: the plain sky.
@@ -406,10 +407,11 @@ The things most people look for first.
 - **Cool running**: for phones that get hot. 30 frames a second, a flatter map and no rain or lamp effects. *Automatic* turns it on when the phone reports it's getting hot.
 - **Round screen**: keeps the cards, the speed and your arrow inside the circle of a round car screen, such as a Mini's. *Automatic* does it when the car's map is square; choose *Off* if your screen is square but not round.
 - **Search bar and places on the map**: off for a car with a rotary knob (Search, Home and Work move under Places ★). While navigating, the row of buttons then has *Your trip* in place of the sound button: stops along the route, the stops you have, other routes, the whole route and the voice, all as lists the knob can reach. **Small search button while driving** (on): with no route, the search folds away while you drive and comes back when you park. **Hide them after**: they come back when you touch the screen. In the Google Play edition it is the search bar alone, with no places under it.
-- **Keep the Report button showing**: on by default. Report stays up when Android Auto's other buttons fade. Needs a recent version of Android Auto.
+- **Keep the Report button showing**: on by default. Report stays up when Android Auto's other buttons fade. On a wide touch screen it's then the app's own orange button. Needs a recent version of Android Auto.
 - **Sound button on the map**: sound on / alerts only / muted, when not navigating. In the Google Play edition it sits in Android Auto's own row of buttons.
 - **Microphone**: voice search on the car screen.
 - **Use the car's GPS** (on by default; also in the car's own settings): off uses only the phone's GPS for your position and direction, for cars whose own GPS is slow or gives a wrong direction.
+- **Altitude**: your height above sea level, above the speedometer on Android Auto. Off to begin with.
 - **Close the app when Android Auto disconnects**: the app on your phone closes and its trip ends about 10 seconds after the car has gone, by cable or wireless. Off to start with.
 - **Phone battery on the car screen**: your phone's battery level in a small badge beside the speedometer. Off unless switched on. **Phone battery position** moves it to a corner, **Phone battery size** makes it smaller or larger. **Phone temperature** shows it beside the battery level, amber when it's warm and red when it's hot.
 - **Car data** › **Speed, battery and position**: lets Android Auto pass on the car's own speed, battery level and position. Without it, the app uses GPS and the battery % you set.

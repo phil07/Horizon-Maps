@@ -79,7 +79,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 
 ### 🅿️ Car and parking
 - **From the home screen:** a widget with your places and driving times, and Home and Work when you press and hold the app's icon
-- **Several cars,** each with its own settings and its own Android Auto sizes and card positions, switched by the car's Bluetooth (the original keeps only size, weight and top speed for each)
+- **Several cars,** each with its own battery widget, maker account, motorhome or trailer sizes, and its own Android Auto sizes and card positions (the original keeps size, fuel, battery and arrow for each)
 - **A map for your passenger:** the phone can show its own map while Android Auto shows one too
 - **Car parks with free spaces** on the map (Germany and nearby cities, Luxembourg, Ghent and South Tyrol), and a parking timer that reminds you in time for the walk back
 - **The reminder of a planned trip survives a restart** of the phone
@@ -96,8 +96,8 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Directions in another language than the app,** and icons in place of words on the trip card
 - **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
 - **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately (three sizes for both together in the original)
-- **Long road names stay on the Android Auto screen:** where the cards leave little room, the name under your arrow goes on two lines or is shortened (in the original it disappears)
-- **Road name that suits your phone:** the name under your arrow sizes itself to how sharp the screen is, and *Road name size* adjusts it from there (in the original it has the same few pixels on every screen, tiny on most phones)
+- **Roundabouts stay on the turn card until you're out of them:** the exit, its road and how far it still is, with the next turn announced only then (the original goes on to the next turn as you drive in)
+- **Road name that suits your phone:** the name under your arrow sizes itself to how sharp the screen is, and *Road name size* adjusts it from there (the original only starts a little bigger on every phone)
 - **A 3D arrow or car that keeps its size** when Map sharpness is turned down
 - **Rain that leaves the route line whole:** the drops on the map don't break up the line and the turn arrow
 
@@ -179,7 +179,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 
 ### 🅿️ Auto und Parken
 - **Vom Startbildschirm aus:** ein Widget mit deinen Zielen und Fahrzeiten, dazu Zuhause und Arbeit beim langen Druck auf das App-Symbol
-- **Mehrere Autos,** jedes mit eigenen Einstellungen und eigenen Größen und Kartenpositionen in Android Auto, erkannt am Bluetooth des Autos (das Original merkt sich je Fahrzeug nur Maße, Gewicht und Höchsttempo)
+- **Mehrere Autos,** jedes mit eigenem Akku-Widget, Herstellerkonto, Wohnmobil- oder Anhängermaßen und eigenen Größen und Kartenpositionen in Android Auto (das Original merkt sich je Fahrzeug Maße, Antrieb, Akku und Pfeil)
 - **Karte für den Beifahrer:** Das Handy kann eine eigene Karte zeigen, während Android Auto auch eine zeigt
 - **Parkhäuser mit freien Plätzen** auf der Karte (Deutschland und nahe Städte, Luxemburg, Gent und Südtirol) und eine Parkuhr, die dich rechtzeitig für den Rückweg erinnert
 - **Die Erinnerung an eine geplante Fahrt übersteht einen Neustart** des Handys
@@ -196,8 +196,8 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
 - **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
 - **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt (im Original drei Stufen für beides zusammen)
-- **Lange Straßennamen bleiben in Android Auto stehen:** Ist zwischen den Karten wenig Platz, steht der Name unter deinem Pfeil auf zwei Zeilen oder wird gekürzt (im Original verschwindet er)
-- **Straßenname passend zum Handy:** Der Name unter deinem Pfeil richtet seine Größe nach der Schärfe des Displays, und *Größe des Straßennamens* verändert sie von dort aus (im Original hat er auf jedem Bildschirm gleich viele Pixel und ist auf den meisten Handys winzig)
+- **Kreisverkehre bleiben auf der Abbiegekarte, bis du wieder draußen bist:** Ausfahrt, Straße und Entfernung bis dahin. Erst danach wird die nächste Abbiegung angesagt (das Original springt schon beim Hineinfahren weiter)
+- **Straßenname passend zum Handy:** Der Name unter deinem Pfeil richtet seine Größe nach der Schärfe des Displays, und *Größe des Straßennamens* verändert sie von dort aus (das Original beginnt auf allen Handys nur etwas größer)
 - **3D-Pfeil und 3D-Auto behalten ihre Größe,** auch wenn die Kartenschärfe heruntergestellt ist
 - **Regen, der die Routenlinie heil lässt:** Die Tropfen auf der Karte zerreißen Linie und Abbiegepfeil nicht
 
@@ -247,7 +247,7 @@ Alles andere Neue aus dem Original wird regelmäßig übernommen.
 - A warning before low emission and clean air zones in many countries, and routes that avoid them
 - Lorry (HGV) routes: enter your lorry's height, width, length, weight and axle weight, and routes avoid low bridges, weight limits and lorry bans, with a lorry check on each route, warnings for limits ahead, and lorry parks along the way
 - Electric car planning: battery level, charge at arrival and charging stops, live charger availability, and Charging in place of the petrol button on the map page
-- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Germany, Denmark, Croatia, Iceland, Moldova, Québec, Mexico and parts of Australia, plus E85 (the UK, Germany, New South Wales and Tasmania need a free key of your own)
+- Fuel prices in the UK, France, Austria, Italy, Spain, Portugal, Slovenia, Germany, Denmark, Croatia (while the ministry keeps its list up), Iceland, Moldova, Québec, Mexico and parts of Australia, plus E85 (the UK, Germany, New South Wales and Tasmania need a free key of your own)
 - A warning when the tank runs low, with the nearest station (petrol and diesel cars that give their fuel level over Android Auto)
 - Petrol stations typed into the search box show their prices too, the cheapest marked, in the app's own language ("Tankstelle", "gasolinera"), on the phone and Android Auto
 - One-tap stops along the route: fuel, charging, groceries, coffee, food, services and toilets

@@ -222,6 +222,8 @@ internal object PreferenceKeys {
     const val CLOCK_MAP = "clockmap"
     /** Your height above sea level, above the speedometer (Inaccurate21, #867) */
     const val ALTITUDE_MAP = "altitudemap"
+    /** The same on Android Auto (#907) */
+    const val CAR_ALTITUDE = "caraltitude"
     /** Automatic backup (bijindas): the folder it goes to ("" = off), one file or a week of them, and when it last ran */
     const val AUTO_BACKUP_DIR = "autobackupdir"
     const val AUTO_BACKUP_KEEP = "autobackupkeep"
@@ -264,6 +266,10 @@ internal object PreferenceKeys {
     const val POI_EV = "poiev"
     const val POI_PARK = "poipark"
     const val POI_MORE = "poimore"
+    /** Names and icons of shops, cafés and other places, apart from stations, hospitals and parks (#920). */
+    const val POI_SHOPS = "poishops"
+    /** Lights in the windows of 3D buildings after dark (#920). */
+    const val LIT_WINDOWS = "litwindows"
     /** Driving a GPX track and off it: "route" (a new route, as on any trip) or "back" (the way back to the track, no new route, #885). */
     const val GPX_LEFT = "gpxleft"
     /** A portrait screen with no route: just the search bar at the top, and your places, music and notices in a sheet along the bottom. */

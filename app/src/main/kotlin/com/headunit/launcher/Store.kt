@@ -203,7 +203,7 @@ class PlaceStore(private val prefs: Prefs) {
         val line = listOf(to.name, to.sub.replace(L.t(" · offline"), "")).filter { it.isNotBlank() }.joinToString(", ")
         val tag = favTags().entries.firstOrNull { same(it.key, p) }?.value.orEmpty()
         // (a contact stays marked as one, so their name is never looked up online)
-        val moved = Place(p.name, line, to.pos, if (ContactPlaces.isContact(p)) p.web else "")
+        val moved = Place(p.name, line, to.pos, if (ContactPlaces.isContact(p)) p.web else "", pinPos = to.pinPos)
         if (tag.isNotEmpty()) setFavTag(p, "")
         writeList("places_fav", favs.map { if (same(it, p)) moved else it })
         if (tag.isNotEmpty()) setFavTag(moved, tag)

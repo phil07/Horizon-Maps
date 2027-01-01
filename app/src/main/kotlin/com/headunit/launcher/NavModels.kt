@@ -44,6 +44,8 @@ class TurnInfo(
     val laneDist: Double = dist,
     /** Seconds until this turn, worked out from the route's own times; 0 when unknown. */
     val secs: Int = 0,
+    /** You're in this roundabout: [dist] is how far it is to the exit. */
+    val inRing: Boolean = false,
 )
 /** Countries that use miles for road distances and speeds. */
 val MILES_COUNTRIES = setOf("GB", "US", "PR", "LR", "MM", "IM", "GG", "JE", "VG", "VI", "AG", "DM", "GD", "KN", "LC", "VC", "BS", "KY", "FK", "SH", "WS", "GU", "AS", "MP")

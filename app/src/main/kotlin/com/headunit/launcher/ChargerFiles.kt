@@ -61,7 +61,7 @@ internal abstract class ChargerFile(name: String, url: String, maxAgeMs: Long, p
 }
 
 /** A file from the internet kept on the device as [convert] writes it, and fetched again when it's older than [maxAgeMs]. */
-internal class FileFetch(private val name: String, private val url: String, private val maxAgeMs: Long, private val headers: Map<String, String> = emptyMap(), private val convert: (InputStream, Writer) -> Unit) {
+internal class FileFetch(private val name: String, private val url: String, private val maxAgeMs: Long, private val headers: Map<String, String> = emptyMap(), private val staleMs: Long = 0L, private val convert: (InputStream, Writer) -> Unit) {
     private var failedAt = 0L
 
     /** The stored file (an old one when it can't be fetched just now), or null when there's none. Blocking. */
@@ -85,6 +85,8 @@ internal class FileFetch(private val name: String, private val url: String, priv
             c.setRequestProperty("User-Agent", "HorizonNav/${BuildConfig.VERSION_NAME} (Android navigation app)")
             for ((k, v) in headers) c.setRequestProperty(k, v)
             if (c.responseCode !in 200..299) throw IOException("$name: HTTP ${c.responseCode}")
+            // (a list nobody keeps up any more says when it was last changed: what it gave before goes too)
+            if (staleMs > 0L && c.lastModified > 0L && System.currentTimeMillis() - c.lastModified > staleMs) { f.delete(); throw IOException("$name: out of date") }
             c.inputStream.use { input -> part.bufferedWriter().use { w -> convert(input, w) } }
             if (part.length() == 0L) throw IOException("$name: nothing in it")
             if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw IOException("$name: couldn't be stored") }

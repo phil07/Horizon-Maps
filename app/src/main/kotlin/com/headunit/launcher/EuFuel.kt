@@ -17,7 +17,8 @@ import java.net.URLEncoder
  *  - Portugal: DGEG's price service (precoscombustiveis.dgeg.gov.pt), no key needed. One list per fuel for the whole country,
  *    fetched every 3 hours at most and kept on the device ([PtFuel]).
  *  - Western Australia and Mexico: see [MoreFuel], no key needed.
- *  - Denmark, Québec, Croatia, Moldova and Iceland: see [OpenFuel], no key needed.
+ *  - Denmark, Québec, Croatia (while its list is kept up to date), Moldova and Iceland: see [OpenFuel], no key needed.
+ *  - Slovenia: goriva.si, the government's own price service, no key needed (em-pi-three, #912).
  * Prices come back in cents a litre. Everything here is network work: call it off the main thread. Any failure gives an empty
  * list, so the app simply falls back to its normal station search without prices.
  */
@@ -26,7 +27,7 @@ object EuFuel {
 
     /** Countries with a price service here (Germany only once a Tankerkönig key is in). */
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
-        "FR", "AT", "IT", "ES", "PT", "MX", "AU" -> true   // (Australia: Western Australia; New South Wales and Tasmania with a key)
+        "FR", "AT", "IT", "ES", "PT", "SI", "MX", "AU" -> true   // (Australia: Western Australia; New South Wales and Tasmania with a key)
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
         else -> OpenFuel.covers(country.uppercase())   // (Canada: Québec)
     }
@@ -34,7 +35,7 @@ object EuFuel {
     /** Whose prices they are, for under the list. */
     fun source(country: String): String = when (country.uppercase()) {
         "FR" -> "data.economie.gouv.fr"; "AT" -> "E-Control"; "DE" -> "Tankerkönig (MTS-K)"; "IT" -> "MIMIT"; "ES" -> "MITECO"; "PT" -> "DGEG"
-        "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"
+        "SI" -> "goriva.si"; "MX" -> "CNE"; "AU" -> "FuelWatch, FuelCheck"
         "DK" -> "OK, Shell, Circle K, INGO, Q8, F24, OIL!"; "CA" -> "Régie de l'énergie (Québec)"; "HR" -> "Ministarstvo gospodarstva, mzoe-gor.hr"; "MD" -> "ANRE"; "IS" -> "Gasvaktin"; else -> ""
     }
 
@@ -50,6 +51,7 @@ object EuFuel {
         "IT" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "PT" -> PtFuel.ids(fuel).isNotEmpty()
+        "SI" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "MX" -> fuel in setOf("E10", "E5", "B7")
         else -> OpenFuel.covers(country.uppercase()) && OpenFuel.hasFuel(country.uppercase(), fuel)
     }
@@ -66,6 +68,7 @@ object EuFuel {
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
             "PT" -> portugal(c, radiusKm.coerceIn(1, 25), fuel)
+            "SI" -> slovenia(c, radiusKm.coerceIn(1, 25), fuel)
             else -> filesDir?.let { OpenFuel.near(country.uppercase(), it, c, radiusKm.coerceIn(1, 25), fuel) } ?: emptyList()
         }
     } catch (e: Exception) { emptyList() }
@@ -130,6 +133,35 @@ object EuFuel {
             val euros = pr.optDouble("amount", Double.NaN)
             if (euros.isNaN() || euros <= 0.0) continue
             out += Station(s.optString("name").ifBlank { "Station" }, loc.optString("city"), LL(loc.getDouble("latitude"), loc.getDouble("longitude")), euros * 100.0)
+        }
+        return out
+    }
+
+    /** The nearest first, 25 a page: three pages at most, more than any list here shows. */
+    private fun slovenia(c: LL, km: Int, fuel: String): List<Station> {
+        val out = ArrayList<Station>()
+        for (page in 1..3) {
+            val o = try { JSONObject(get("https://goriva.si/api/v1/search/?format=json&position=${c.lat},${c.lon}&radius=${km * 1000}&page=$page")) }
+                catch (e: Exception) { if (page == 1) throw e else break }
+            out += slovenian(o, fuel)
+            if (o.isNull("next")) break
+        }
+        return out
+    }
+
+    /** One page of goriva.si's answer. Super is 98 or 100, whichever a station has, else 95, as for Spain. */
+    internal fun slovenian(o: JSONObject, fuel: String): List<Station> {
+        val arr = o.optJSONArray("results") ?: return emptyList()
+        val kinds = when (fuel) { "B7" -> listOf("dizel"); "LPG" -> listOf("avtoplin-lpg"); "E5" -> listOf("98", "100", "95"); else -> listOf("95") }
+        fun title(s: String) = s.trim().lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        val out = ArrayList<Station>()
+        for (i in 0 until arr.length()) {
+            val s = arr.optJSONObject(i) ?: continue
+            val pr = s.optJSONObject("prices") ?: continue
+            val euros = kinds.firstNotNullOfOrNull { k -> pr.optDouble(k, Double.NaN).takeIf { it in 0.3..4.0 } } ?: continue
+            val lat = s.optDouble("lat", Double.NaN); val lon = s.optDouble("lng", Double.NaN)
+            if (lat.isNaN() || lon.isNaN()) continue
+            out += Station(title(s.optString("name")).ifBlank { "Station" }, title(s.optString("address")), LL(lat, lon), euros * 100.0)
         }
         return out
     }

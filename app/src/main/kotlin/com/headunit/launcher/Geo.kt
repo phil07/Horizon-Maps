@@ -632,18 +632,28 @@ object TomTomRest {
         return out
     }
 
-    fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false): List<Route> {
+    /** What one route request found out: whether the departure time was taken, and whether the areas to avoid had to be left out. */
+    class Outcome { @Volatile var departApplied = false; @Volatile var avoidDropped = false }
+
+    /**
+     * [rects]: the areas to keep out of, [avoidRects] unless given (the boxes round clean air zones a route still enters, with those).
+     * [outcome]: given, what the request found out goes there and not into [departApplied] and [avoidDropped], which the trip being
+     * planned reads (the extra request for clean air zones, whose routes may not be used).
+     */
+    fun routes(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long = 0L, via: List<LL> = emptyList(), headingDeg: Double = -1.0, quick: Boolean = false,
+               rects: List<Pair<LL, LL>> = avoidRects, outcome: Outcome? = null): List<Route> {
         val stops = listOf(from, to) + via
-        if (OrbisRoutes.serves(key, stops)) return newer(key, from, to, alternatives, departAtMs, via, headingDeg, quick)
+        if (OrbisRoutes.serves(key, stops)) return newer(key, from, to, alternatives, departAtMs, via, headingDeg, quick, outcome)
         if (!TomTomCover.all(stops)) throw IOException("TomTom has no roads there")
-        val rects = avoidRects
-        avoidDropped = false
-        departApplied = false
+        fun dropped(v: Boolean) { if (outcome != null) outcome.avoidDropped = v else avoidDropped = v }
+        fun applied(v: Boolean) { if (outcome != null) outcome.departApplied = v else departApplied = v }
+        dropped(false)
+        applied(false)
         // (the toll-free route is timed for the same moment as the others, and offered only when it was: from each request's own
         // answer, not departApplied, which another route request running at the same time can change)
         fun ask(body: String?): List<Route> {
             val (got, dep) = routesWith(key, from, to, alternatives, departAtMs, via, headingDeg, quick, body)
-            departApplied = dep
+            applied(dep)
             return withNoToll(got, !quick) {
                 val (free, freeDep) = routesWith(key, from, to, false, if (dep) departAtMs else 0L, via, headingDeg, quick, avoidBody(rects), noToll = true)
                 if (freeDep == dep) free else emptyList()
@@ -658,13 +668,15 @@ object TomTomRest {
             // no way round the areas (or the request was refused): route normally and say so
             if (m == "no signal" || m.startsWith("too many") || m.startsWith("TomTom didn't accept") || m.startsWith("This TomTom key")) throw e
             val r = ask(null)
-            avoidDropped = rects.isNotEmpty()
+            dropped(rects.isNotEmpty())
             r
         }
     }
 
     /** The same from TomTom's newer service ([OrbisRoutes]). When that doesn't work it is left alone for a while, and this throws. */
-    private fun newer(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> {
+    private fun newer(key: String, from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean, outcome: Outcome?): List<Route> {
+        // (it has no boxes round the zones to try: only the trip's own request goes here)
+        if (outcome != null) return emptyList()
         avoidDropped = false; departApplied = false
         val at = if (departAtMs > 0) java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(departAtMs)) else ""
         val lang = if (L.lang == "ja") "ja-JP" else "en-GB"
@@ -675,6 +687,8 @@ object TomTomRest {
             val arr = JSONObject(answer).optJSONArray("routes") ?: JSONArray()
             return (0 until arr.length()).map { parse(OrbisRoutes.older(arr.getJSONObject(it))) }.onEach { OrbisRoutes.check(it, from, to); it.vignette = null }
         }
+        // (the newer service doesn't know of clean air zones)
+        val avoid = avoid - "lowEmissionZones"
         val got = try { ask(avoid, if (alternatives) 2 else 0).ifEmpty { throw IOException("no route") }.also { OrbisRoutes.worked() } }
             catch (e: Exception) { OrbisRoutes.failed(key, e); throw if (e is IOException) e else IOException("unreadable answer", e) }
         departApplied = at.isNotEmpty()

@@ -27,6 +27,16 @@ object RouteGuidancePolicy {
     fun after(steps: List<Step>, progress: Double): Int = steps.indexOfFirst { it.off > progress + 4 }.let { if (it < 0) steps.size - 1 else it }
 
     /**
+     * Whether a roundabout you drove into at [entry] is still the one to show at [progress]: until its exit ([out], all metres along the route),
+     * or until the next turn ([nextAt]) is so near that it has to be told (the original's #932: the card and the voice went on to the next
+     * turn as soon as you were in the roundabout).
+     */
+    fun inRoundabout(progress: Double, entry: Double, out: Double, nextAt: Double): Boolean =
+        // (from where [after] goes on to the next step: a gap between the two showed and said the next turn for a moment just before the roundabout)
+        progress >= entry - 4.5 && progress < out + 5.0 && nextAt - progress > NEXT_TOLD_M
+    private const val NEXT_TOLD_M = 40.0
+
+    /**
      * Whether the card says what comes after the next turn (set to "When close"): the two follow within about 15 seconds of each other ([gap]
      * metres, 300 m always counts), and the next one is near itself, about half a minute away ([dist], 500 m always counts). It used to stand
      * there from 11 km before (the original's #809).

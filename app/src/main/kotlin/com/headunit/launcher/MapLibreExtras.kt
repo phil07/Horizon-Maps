@@ -152,6 +152,11 @@ object MapExtras {
     /** Only petrol stations with one of these words in their name ([FuelBrands.mapWords]); null: all. */
     @Volatile var fuelWords: List<String>? = null
     @Volatile var evAll = true
+    /** Settings › Places on the map › Shops and places. Off: only [STAY], with petrol, chargers and car parks by their own switches. */
+    @Volatile var shopsAll = true
+    /** Settings › 3D › Lit windows at night. */
+    @Volatile var litWindows = true
+    private val STAY = listOf("railway", "bus", "airport", "ferry_terminal", "harbor", "hospital", "park", "garden", "nature_reserve", "parking", "fuel")
     /** On a route: only the places that help a driver (see [QUIET_KEEP]), so bus stops, offices and small shops don't crowd the road ahead. */
     @Volatile var quiet = false
     /** The classes of place still shown on a route: somewhere to fill up, park, eat or sleep, and the well-known landmarks of a town. */
@@ -185,7 +190,7 @@ object MapExtras {
     /** Each places layer's own filter (before [poiFilter] adds to it), for redoing it when the setting changes. */
     val poiBase = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
-    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll, few: Boolean = quiet, words: List<String>? = fuelWords): JSONArray {
+    fun poiFilter(base: Any?, allParks: Boolean, allFuel: Boolean = fuelAll, allEv: Boolean = evAll, few: Boolean = quiet, words: List<String>? = fuelWords, shops: Boolean = shopsAll): JSONArray {
         val cls = a("get", "class")
         val park = a("==", cls, "parking")
         val fuel = a("==", a("get", "subclass"), "fuel")
@@ -205,6 +210,8 @@ object MapExtras {
             rule.put(JSONArray().put("any").put(a("!", fuel)).also { o -> for (w in words) for (end in listOf(" ", "-", ",")) o.put(a("in", " $w$end", padded)) })
         }
         if (few) rule.put(a("any", a("in", cls, a("literal", JSONArray(QUIET_KEEP))), fuel, ev, a("==", a("get", "subclass"), "supermarket")))
+        // ("hospital" covers clinics and the like too in the map's data: only real hospitals stay)
+        if (!shops) rule.put(a("all", a("in", cls, a("literal", JSONArray(STAY))), a("any", a("!=", cls, "hospital"), a("==", a("get", "subclass"), "hospital"))))
         return if (base != null && base != JSONObject.NULL) a("all", base, rule) else rule
     }
 
@@ -215,13 +222,13 @@ object MapExtras {
         "park" to listOf("park", "garden", "playground", "pitch", "golf", "zoo", "campsite", "dog_park", "nature_reserve", "picnic_site"),
         "health" to listOf("hospital", "doctors", "dentist", "pharmacy", "veterinary", "clinic"),
         "edu" to listOf("school", "college", "university", "kindergarten", "library"),
-        "travel" to listOf("bus", "railway", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi",
+        "travel" to listOf("bus", "railway", "tram_stop", "fuel", "parking", "car", "bicycle", "bicycle_rental", "ferry_terminal", "harbor", "airport", "aerialway", "charging_station", "taxi",
             "car_rental", "car_sharing", "car_wash", "car_repair"),
         "fun" to listOf("lodging", "attraction", "museum", "theatre", "cinema", "art_gallery", "castle", "monument", "music", "stadium", "swimming", "fitness_centre", "sports",
             "sauna", "event", "karaoke", "arcade"),
     )
     /** Places with a find button of their own are in that button's colour: petrol stations red, chargers green, car parks blue, food orange, groceries light green. */
-    private val POI_OWN = listOf("fuel", "charging_station", "parking", "grocery", "supermarket")
+    private val POI_OWN = listOf("fuel", "charging_station", "parking", "grocery", "supermarket", "tram_stop")
     private val POI_OTHER = listOf("place_of_worship", "police", "fire_station", "toilets", "town_hall", "information", "office", "cemetery", "exchange", "x")
     /** The names of all of [poiIcon]'s pictures for one look, to make before the map asks. */
     fun poiIconNames(dark: Boolean): List<String> { val d = if (dark) "d" else "l"
@@ -259,13 +266,14 @@ object MapExtras {
         val cls = a("get", "class")
         val cat = JSONArray().put("match").put(cls).also { m -> for ((k, l) in POI_KINDS) m.put(JSONArray(l)).put(k) }.put("other")
         // (a charger's class is "fuel" too in the map's data: only its subclass tells it from a petrol station)
-        val kind = a("case", a("==", a("get", "subclass"), "charging_station"), "charging_station", a("coalesce", a("get", "class"), "x"))
+        // (and a tram stop is a "railway": its own icon and colour, so it isn't taken for a station, #911)
+        val kind = a("case", a("==", a("get", "subclass"), "charging_station"), "charging_station", a("==", a("get", "subclass"), "tram_stop"), "tram_stop", a("coalesce", a("get", "class"), "x"))
         lay.put("icon-image", a("concat", "hzp|" + (if (dark) "d" else "l") + "|", cat, "|", kind))
         lay.put("text-anchor", "top").put("text-offset", poiTextDown(1f)).put("text-size", 12).put("text-font", a("Noto Sans Bold"))
         val byCat = if (dark) a("match", cat, "food", "#F2B04E", "shop", "#8DB6EA", "park", "#7CC48A", "health", "#EE8A8A", "edu", "#CFA67E", "travel", "#A9A8F0", "fun", "#E19AD6", "#B4BAC6")
             else a("match", cat, "food", "#B26A00", "shop", "#2F6DC0", "park", "#2E8A48", "health", "#C23B3B", "edu", "#8A5A2E", "travel", "#5A55C8", "fun", "#A8459A", "#5D6470")
-        val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", byCat)
-            else a("match", kind, "fuel", "#C62F22", "charging_station", "#1E7F3C", "parking", "#2563D0", "grocery", "#4C7A1C", "supermarket", "#4C7A1C", byCat)
+        val col = if (dark) a("match", kind, "fuel", "#FF8A7E", "charging_station", "#6BD48A", "parking", "#86B3FF", "grocery", "#A5D06C", "supermarket", "#A5D06C", "tram_stop", "#4FC3BC", byCat)
+            else a("match", kind, "fuel", "#C62F22", "charging_station", "#1E7F3C", "parking", "#2563D0", "grocery", "#4C7A1C", "supermarket", "#4C7A1C", "tram_stop", "#0B7A75", byCat)
         // (only places with a name, as Mapbox's, so unnamed spots don't crowd the map; car parks from zoom 16, and with Settings ›
         // Car parks on, every car park, named or not, from zoom 15). Two layers: what's worth showing before you're right on top of it, and
         // the rest, which is left out while the map is tilted for driving
@@ -305,7 +313,7 @@ object MapExtras {
         val density = screen * Math.max(1f, k)
         val dark = p[1] == "d"
         val own = p[3] in POI_OWN
-        val fill = if (own) when (p[3]) { "fuel" -> 0xFFEA4335; "charging_station" -> 0xFF34A853; "grocery", "supermarket" -> 0xFF7CB342; else -> if (dark) 0xFF4C8DFF else 0xFF2F74F0 }.toInt() else when (p[2]) {
+        val fill = if (own) when (p[3]) { "fuel" -> 0xFFEA4335; "charging_station" -> 0xFF34A853; "grocery", "supermarket" -> 0xFF7CB342; "tram_stop" -> if (dark) 0xFF2BA39B else 0xFF0B7A75; else -> if (dark) 0xFF4C8DFF else 0xFF2F74F0 }.toInt() else when (p[2]) {
             "food" -> 0xFFF29900; "shop" -> if (dark) 0xFF7FA9E6 else 0xFF3B7DD8; "park" -> if (dark) 0xFF6DBA7D else 0xFF3E9E58
             "health" -> if (dark) 0xFFE47A7A else 0xFFD94848; "edu" -> if (dark) 0xFFC79A70 else 0xFFA06A3A; "travel" -> if (dark) 0xFF9C9BEA else 0xFF6A64D6
             "fun" -> if (dark) 0xFFD98BCD else 0xFFB8559F; else -> if (dark) 0xFFA3A9B6 else 0xFF6F7682
@@ -356,6 +364,7 @@ object MapExtras {
             "library" -> I.LocalLibrary
             "bus" -> I.DirectionsBus
             "railway" -> I.Train
+            "tram_stop" -> I.Tram
             "fuel" -> I.LocalGasStation
             "parking" -> I.LocalParking
             "charging_station" -> I.EvStation

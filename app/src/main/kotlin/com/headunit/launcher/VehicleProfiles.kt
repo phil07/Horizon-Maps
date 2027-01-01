@@ -9,8 +9,8 @@ import org.json.JSONObject
  * car before are kept with it. All on the main thread.
  */
 object VehicleProfiles {
-    /** [bt]: the addresses of its Bluetooth devices. [full]: [data] holds every setting of [KEYS] that was set (not so for a car of the app from before). [screen]: those of [SCREEN] too. */
-    data class Car(val id: String, val name: String, val bt: List<String>, val data: Map<String, String>, val full: Boolean = true, val screen: Boolean = full)
+    /** [bt]: the addresses of its Bluetooth devices. [full]: [data] holds every setting of [KEYS] that was set (not so for a car of the app from before). [screen]: those of [SCREEN] too. [look]: and those of [LOOK]. */
+    data class Car(val id: String, val name: String, val bt: List<String>, val data: Map<String, String>, val full: Boolean = true, val screen: Boolean = full, val look: Boolean = screen)
 
     /** What was used and learned driving a car, which says nothing about another one. */
     private val LEARNED = listOf(PreferenceKeys.EV_LEARNED, PreferenceKeys.EV_STATE, PreferenceKeys.EV_BASE_GOM, PreferenceKeys.EV_ACCEL, PreferenceKeys.EV_STYLE, PreferenceKeys.EV_FREE_KMH,
@@ -25,8 +25,12 @@ object VehicleProfiles {
         // (the screen "Is the text the right size?" was answered for: with one answer for all, two cars taking turns were asked every time)
         PreferenceKeys.CAR_DPI_ANSWERED)
 
+    /** Its arrow, car picture or 3D model on the map (original #909, #901). */
+    private val LOOK = listOf(PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL, PreferenceKeys.CAR_COLOUR, PreferenceKeys.ARROW_COLOUR,
+        PreferenceKeys.OWN_MODEL, PreferenceKeys.OWN_MODEL_SIZE, PreferenceKeys.MODEL_TURN)
+
     /** The settings that describe a car. */
-    private val KEYS = LEARNED + EvWidget.CAR_KEYS + SCREEN + listOf(
+    private val KEYS = LEARNED + EvWidget.CAR_KEYS + SCREEN + LOOK + listOf(
         PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.VEHICLE, PreferenceKeys.LORRY_HEIGHT, PreferenceKeys.LORRY_WIDTH, PreferenceKeys.LORRY_LENGTH,
         PreferenceKeys.LORRY_WEIGHT, PreferenceKeys.LORRY_AXLE, PreferenceKeys.LORRY_HAZMAT, PreferenceKeys.LORRY_ADR, PreferenceKeys.CAMPER_HEIGHT, PreferenceKeys.CAMPER_WIDTH,
         PreferenceKeys.CAMPER_LENGTH, PreferenceKeys.CAMPER_WEIGHT, PreferenceKeys.CAMPER_AXLE, PreferenceKeys.TRAILER_HEIGHT, PreferenceKeys.TRAILER_WIDTH,
@@ -45,17 +49,17 @@ object VehicleProfiles {
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
             val bt = o.optJSONArray("bt") ?: JSONArray(); val d = o.optJSONObject("data") ?: JSONObject()
-            // (none: a car of the app from before as it was; 4: every setting of today; 2: all but how Android Auto looks; 1 or 3: one from before, brought up to date)
-            val v = o.optInt("v"); val full = v == 2 || v == 4
+            // (none: a car of the app from before as it was; 5: every setting of today; 4: all but its arrow; 2: nor how Android Auto looks; 1 or 3: one from before, brought up to date)
+            val v = o.optInt("v"); val full = v == 2 || v >= 4
             val data = d.keys().asSequence().associateWith { d.getString(it) }
             // (a car of the app from before has the names and units of then)
             Car(o.getString("id"), o.getString("name"), (0 until bt.length()).map { bt.getString(it) },
-                (if (v >= 1) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full, v == 4)
+                (if (v >= 1) data else SettingsMigration.run(data + ("arrowmerged" to ""))).filterKeys { it in KEYS }, full, v >= 4, v == 5)
         }
     } catch (e: Exception) { emptyList() }
 
     internal fun write(cars: List<Car>): String = JSONArray().apply {
-        for (c in cars) put(JSONObject().put("id", c.id).put("name", c.name).put("bt", JSONArray(c.bt)).put("data", JSONObject(c.data)).put("v", if (!c.full) 3 else if (c.screen) 4 else 2))
+        for (c in cars) put(JSONObject().put("id", c.id).put("name", c.name).put("bt", JSONArray(c.bt)).put("data", JSONObject(c.data)).put("v", if (!c.full) 3 else if (c.look) 5 else if (c.screen) 4 else 2))
     }.toString()
 
     fun cars(p: Prefs): List<Car> = read(p.s(PreferenceKeys.VEH_PROFILES, "[]"))
@@ -73,7 +77,7 @@ object VehicleProfiles {
     internal fun changes(target: Car, others: List<Car>, now: (String) -> String): Map<String, String> {
         // a widget no other car has kept isn't dropped: it would have to be set up again
         val keepWidget = widgetOf(target.data) == null && widgetOf(EvWidget.CAR_KEYS.associateWith(now))?.let { w -> others.none { widgetOf(it.data) == w } } == true
-        return KEYS.filter { it in target.data || (target.full && !(keepWidget && it in EvWidget.CAR_KEYS) && (target.screen || it !in SCREEN)) }
+        return KEYS.filter { it in target.data || (target.full && !(keepWidget && it in EvWidget.CAR_KEYS) && (target.screen || it !in SCREEN) && (target.look || it !in LOOK)) }
             .associateWith { target.data[it].orEmpty() }.filter { (k, v) -> now(k) != v }
     }
 
@@ -89,11 +93,14 @@ object VehicleProfiles {
         for (l in listeners) try { l.afterSwitch() } catch (e: Exception) { softFail(e) }
     }
 
+    /** The 3D model files the cars want, by their version ([OwnModel.stamp]). */
+    internal fun models(p: Prefs): Set<String> = cars(p).mapNotNull { it.data[PreferenceKeys.OWN_MODEL]?.substringBefore('|')?.takeIf { s -> s.isNotBlank() } }.toSet()
+
     /** Whether a car other than the active one reads the battery widget [id] (it must not be thrown away then). */
     fun widgetUsedElsewhere(p: Prefs, id: Int): Boolean = cars(p).any { it.id != activeId(p) && widgetOf(it.data) == id }
 
     /** The cars, with the settings as they are now kept with the active one. */
-    private fun kept(p: Prefs): List<Car> = cars(p).map { if (it.id == activeId(p)) it.copy(data = snapshot { k -> p.s(k, "") }, full = true, screen = true) else it }
+    private fun kept(p: Prefs): List<Car> = cars(p).map { if (it.id == activeId(p)) it.copy(data = snapshot { k -> p.s(k, "") }, full = true, screen = true, look = true) else it }
 
     private fun activate(p: Prefs, cars: List<Car>, target: Car) {
         changes(target, cars.filter { it.id != target.id }) { p.s(it, "") }.forEach { (k, v) -> if (v.isEmpty()) p.clear(k) else p.put(k, v) }

@@ -548,6 +548,7 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
             sub = L.t("How solid the 3D buildings are, all the time. Solid is how they look now."), reset = 0f,
             ends = L.t("Solid") to L.t("Very see-through")) { prefs.put(PreferenceKeys.BUILDING_SEE, it) }
         if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Sloped roofs"), PreferenceKeys.ROOFS, true, L.t("Houses near you have sloped roofs instead of flat ones"))
+        if (prefs.b("buildings3d", true)) SToggle(prefs, L.t("Lit windows at night"), PreferenceKeys.LIT_WINDOWS, true, L.t("Lights in the windows of 3D buildings"))
         SToggle(prefs, L.t("3D landmarks"), "landmarks3d", com.headunit.launcher.DeviceClass.strong(), L.t("Detailed models of well-known buildings, bridges and stadiums"))
         SToggle(prefs, L.t("Trees in parks"), "trees", com.headunit.launcher.DeviceClass.strong(), L.t("Simple 3D trees from OpenStreetMap, close in. Off is lighter for a slow head unit"))
         if (prefs.b("trees", com.headunit.launcher.DeviceClass.strong())) SToggle(prefs, L.t("Seasonal decorations"), PreferenceKeys.SEASONAL, true, L.t("Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom"))
@@ -619,6 +620,7 @@ private fun OnTheMapSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Places on the map"), footer = L.t("Clear icons that stay on while you drive, on every screen")) {
         SPercent(Lang.t("Größe der Ortssymbole", "Place icon size"), Lang.t("Tankstellen, Supermärkte und alle anderen Orte. Android Auto hat einen eigenen Regler", "Petrol stations, supermarkets and every other place. Android Auto has its own slider"),
             prefs, PreferenceKeys.PLACE_SIZE, 50, 250)
+        SToggle(prefs, L.t("Shops and places"), PreferenceKeys.POI_SHOPS, true, L.t("Names and icons of shops, cafés and other places. Stations, hospitals and parks stay"))
         SToggle(prefs, L.t("Petrol stations"), PreferenceKeys.POI_FUEL, true)
         SToggle(prefs, L.t("Chargers"), PreferenceKeys.POI_EV, true)
         SToggle(prefs, L.t("Car parks"), PreferenceKeys.POI_PARK, false)
@@ -1184,7 +1186,7 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
             if (it > 0) prefs.put(PreferenceKeys.VOICE_VIA_APP, true)
             engine.testVoice()
         }
-        SChoice(Lang.t("Sprache der Ansagen", "Language of the directions"), listOf("" to Lang.t("Wie die App", "Same as the app")) + L.supported, prefs.s(PreferenceKeys.VOICE_LANG, ""),
+        SChoice(Lang.t("Sprache der Ansagen", "Language of the directions"), listOf("" to Lang.t("Wie die App", "Same as the app")) + L.voiceChoices, prefs.s(PreferenceKeys.VOICE_LANG, ""),
             Lang.t("Nur das Gesprochene. Das Handy braucht eine Stimme für diese Sprache", "Only what is spoken. The phone needs a voice for that language")) { engine.setVoiceLanguage(it) }
         VoiceItem(prefs, engine)
         SItem(L.t("Voice and language"), L.t("Uses the system text-to-speech voice")) { SButton(L.t("Open")) { openSystemSettings(ctx, "com.android.settings.TTS_SETTINGS") } }
@@ -1821,7 +1823,7 @@ private fun LayoutSection(prefs: Prefs, engine: NavEngine) {
         val nameAt = prefs.s(PreferenceKeys.ROAD_NAME_AT, "arrow")
         SChoice(L.t("Where the road name goes"), listOf("arrow" to L.t("Under the arrow"), "bottom" to L.t("At the bottom"), "off" to L.t("Off")), nameAt,
             if (nameAt == "bottom") L.t("A steady pill at the bottom of the screen") else null) { prefs.put(PreferenceKeys.ROAD_NAME_AT, it) }
-        if (nameAt == "arrow") SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
+        if (nameAt == "arrow") SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White"), "signs" to L.t("Road signs")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         if (nameAt == "arrow") SToggle(prefs, L.t("Road name when driving without a route"), "cruise", true)
         if (nameAt != "off" && (nameAt == "bottom" || prefs.b("cruise", true))) SToggle(prefs, L.t("Heading next to the road name"), PreferenceKeys.CRUISE_HEADING, true, L.t("\"Heading E\" after the road. Off shows just the road"))
         if (nameAt != "off") SToggle(prefs, L.t("Town or district after the road name"), PreferenceKeys.ROAD_AREA, false, L.t("Shows where the street is, for streets that run through more than one town"))
@@ -1911,6 +1913,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
         val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> micOk = granted }
         SGroup(L.t("Location")) {
             SToggle(prefs, L.t("Use the car's GPS"), PreferenceKeys.CAR_GPS, true, L.t("Off uses only the phone's GPS for your position and direction. Try off if the arrow turns sideways or lags behind"))
+            SToggle(prefs, L.t("Altitude"), PreferenceKeys.CAR_ALTITUDE, false, L.t("Your height above sea level, above your speed"))
         }
         SGroup(L.t("Phone battery")) {
             SToggle(prefs, L.t("Phone battery on the car screen"), PreferenceKeys.CAR_PHONE_BATTERY, false, L.t("The phone's battery level beside the speedometer"))
@@ -1995,7 +1998,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
                 prefs, PreferenceKeys.CAR_PLACE_SIZE, 50, 250)
             SSlider(L.t("Road name size"), prefs.i(PreferenceKeys.CAR_ROAD_NAME_SIZE, 100).toFloat(), 70f..200f, "%", sub = L.t("The name of the road you're on, under your arrow"), steps = 12, reset = 100f) { prefs.put(PreferenceKeys.CAR_ROAD_NAME_SIZE, it) }
             SChoice(L.t("Street names on the map"), listOf("all" to L.t("All"), "main" to L.t("Main roads only"), "off" to L.t("Off")), prefs.s(PreferenceKeys.CAR_STREET_NAMES, "all"), def = "all") { prefs.put(PreferenceKeys.CAR_STREET_NAMES, it) }
-            SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
+            SChoice(L.t("Road name colour"), listOf("blue" to L.t("Blue"), "white" to L.t("White"), "signs" to L.t("Road signs")), prefs.s(PreferenceKeys.ROAD_NAME_LOOK, "blue"), def = "blue") { prefs.put(PreferenceKeys.ROAD_NAME_LOOK, it) }
         }
     }
 }

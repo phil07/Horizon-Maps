@@ -548,9 +548,41 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     /** A route was asked for with no TomTom key and nothing downloaded: the app offers the box for the key. (Screen state.) */
     var askTomTomKey by mutableStateOf(false)
 
+    /** The clean air zones near this trip when Avoid zones is on (not the ones it starts or ends in), set by [syncRoutePrefs]. */
+    @Volatile private var zonesToAvoid: List<Zones.Zone> = emptyList()
+
+    /**
+     * Avoid zones: TomTom's own list doesn't have every zone the map has. When the best route still goes into one, it's asked for
+     * again with a box round each zone it enters, and the new routes are kept if the best one enters fewer. If that request fails,
+     * can't find a way round, or loses the departure time, the first routes stand. The extra request keeps what it found out to
+     * itself ([TomTomRest.Outcome]), so it never changes what the trip reads about the first one, or about a newer trip's.
+     */
+    private fun keepOutOfZones(rs: List<Route>, ask: (List<Pair<LL, LL>>, TomTomRest.Outcome) -> List<Route>): List<Route> {
+        val zones = zonesToAvoid
+        val top = rs.firstOrNull() ?: return rs
+        if (zones.isEmpty()) return rs
+        // (TomTom couldn't keep out of the roads you asked to avoid or the closures: no more boxes will help)
+        if (TomTomRest.avoidDropped) return rs
+        val base = TomTomRest.avoidRects
+        val hit = Zones.touched(top, zones).size
+        if (hit == 0) return rs
+        val boxes = Zones.boxesFor(top, zones, base.size)
+        if (boxes.isEmpty()) return rs
+        val departed = TomTomRest.departApplied
+        val said = TomTomRest.Outcome()
+        // (no signal, a refusal: the first routes are still good)
+        val again = try { ask(base + boxes, said) } catch (e: Exception) { return rs }
+        // (the boxes had to be left out, or a route for now came back in place of one timed for the departure you asked for)
+        if (said.avoidDropped || said.departApplied != departed) return rs
+        val best = again.firstOrNull() ?: return rs
+        return if (Zones.touched(best, zones).size < hit) again else rs
+    }
+
     /** Routes from TomTom. */
     private fun routesFrom(from: LL, to: LL, alternatives: Boolean, departAtMs: Long, via: List<LL>, headingDeg: Double, quick: Boolean): List<Route> =
-        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).also { rs ->
+        TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick).let { rs ->
+            keepOutOfZones(rs) { rects, said -> TomTomRest.routes(apiKey, from, to, alternatives, departAtMs, via, headingDeg, quick, rects, said) }
+        }.also { rs ->
             for (r in rs) r.from = "tomtom"
             if (Vehicle.sized) for (r in rs) r.lorry = "full"
         }
@@ -1810,6 +1842,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         // Keep phone GPS registered as a fallback, but don't let it overwrite a newer car-hardware fix (unless the car's are slow:
         // then the phone's GPS positions are used, never its rough network ones)
         val now = System.currentTimeMillis()
+        // (noted even while the car's own GPS is used: it's what a false one is told by)
+        if (l.provider == LocationManager.NETWORK_PROVIDER) gpsGuard.network(LL(l.latitude, l.longitude), if (l.hasAccuracy()) l.accuracy.toDouble() else 0.0, android.os.SystemClock.elapsedRealtime())
         // the phone's GPS stands in for a slow car feed only when it's a good fix that agrees with where the car says it is (a phone on
         // a hot dashboard, or one with a rough fix, used to pull the arrow off the road, Dotancom #489)
         val phoneGps = l.provider == LocationManager.GPS_PROVIDER && l.hasAccuracy() && l.accuracy <= 25f &&
@@ -1837,8 +1871,29 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
 
     private var startSavedAt = 0L
+    /** The GPS is giving positions that can't be true, and how often that began since the app opened (for the problem report). */
+    private var gpsDoubted = false
+    var gpsDoubts = 0
+        private set
+
+    private val gpsGuard = GpsGuard()
+    /** False for a GPS position that can't be true ([GpsGuard]). Another app standing in for the GPS on purpose is let through. */
+    private fun believed(l: Location): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime(); val at = LL(l.latitude, l.longitude)
+        if (l.provider == LocationManager.NETWORK_PROVIDER) return true
+        @Suppress("DEPRECATION") if (l.isFromMockProvider) return true
+        return gpsGuard.ok(at, now)
+    }
 
     private fun handleLocation(l: Location, first: Boolean) {
+        if (!first && !believed(l)) {
+            if (!gpsDoubted) { gpsDoubted = true; gpsDoubts++; android.util.Log.w("NavEngine", "GPS position not believed") }
+            // (the false one got in before the network's came: go by that at once)
+            val near = gpsGuard.network(android.os.SystemClock.elapsedRealtime())
+            if (near != null && (fix == null || Geo.dist(fix!!.pos, near) > 20_000.0)) { goodGpsAt = 0L; lastGpsTime = 0L }
+            return
+        }
+        if (gpsDoubted && !first && l.provider != LocationManager.NETWORK_PROVIDER) gpsDoubted = false
         if (!isCar) try { BgLog.fix(route != null && !previewing) } catch (e: Throwable) { }
         try { handleLocationInner(l, first) } catch (e: Exception) { android.util.Log.w("NavEngine", "location handling failed", e) }
         if (walk != null && !isCar) try { walkTick(LL(l.latitude, l.longitude)) } catch (e: Exception) { }
@@ -2373,6 +2428,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (mapCheckNote.isNotBlank()) appendLine(mapCheckNote)
             // what Android Auto checks before listing the app (Play as installer, the system installer as initiating)
             appendLine("Install record: ${Updater.installRecord(ctx)}")
+            if (gpsDoubts > 0) appendLine("GPS positions that couldn't be true (jammed or false GPS): $gpsDoubts time${if (gpsDoubts == 1) "" else "s"}" + if (gpsDoubted) ", now" else "")
             if (lastPlanTiming.isNotBlank()) appendLine("Last route planned in: $lastPlanTiming")
             if (OrbisRoutes.lastError.isNotBlank()) appendLine("TomTom's newer route service (Japan): ${OrbisRoutes.lastError}")
             try { (if (isCar) this@NavEngine else com.headunit.launcher.car.ClusterLink.engine)?.carScreenLine()?.takeIf { it.isNotBlank() }?.let { appendLine("Car screen: $it") } } catch (e: Throwable) { }
@@ -4052,15 +4108,23 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
         }
         OfflineRouter.curbSide = prefs.b(PreferenceKeys.ARRIVE_SIDE, true)
-        if (prefs.b(PreferenceKeys.AVOIDZONES, false)) {
+        // Clean air zones: TomTom is told to keep out of them itself (avoid=lowEmissionZones), and a box goes round only the zones its
+        // route still enters by the map's own list, in a second request ([keepOutOfZones]). A box round every zone near the trip went
+        // over TomTom's ten on long trips, so most were never avoided. It can't know of a green sticker or a motorbike, so with those only the map's own list counts
+        val zonesOn = prefs.b(PreferenceKeys.AVOIDZONES, false)
+        val zones = ArrayList<Zones.Zone>()
+        if (zonesOn) {
             val zs = Zones.mine(ctx, prefs)
-            for (z in if (from != null && to != null) Zones.between(zs, from, to) else emptyList()) {
+            // (the offline router takes the nearest dozen: each one costs it time)
+            val nearest = if (from != null && to != null) Zones.between(zs, from, to) else emptyList()
+            for (z in Zones.near(zs, listOfNotNull(from, to) + via.map { it.pos })) {
                 if ((from != null && Zones.inside(z, from)) || (to != null && Zones.inside(z, to))) continue
                 if (z.maxLat - z.minLat > 1.2 || z.maxLon - z.minLon > 1.8) continue
-                rects += LL(z.minLat, z.minLon) to LL(z.maxLat, z.maxLon)
-                rings.addAll(z.rings)
+                zones += z
+                if (z in nearest) rings.addAll(z.rings)
             }
         }
+        zonesToAvoid = zones
         TomTomRest.avoidRects = rects.take(10)
         // a lorry: every route source plans for its size and weight (Vehicle)
         Vehicle.load(prefs)
@@ -4072,6 +4136,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (prefs.b(PreferenceKeys.AVOID_FERRY, false)) "ferries" else null,
             if (prefs.b(PreferenceKeys.AVOID_TRAIN, false)) "carTrains" else null,
             if (prefs.b(PreferenceKeys.AVOID_UNPAVED, true)) "unpavedRoads" else null,
+            if (zonesOn && !prefs.b(PreferenceKeys.GREEN_STICKER, false) && !Vehicle.isMotorbike(prefs)) "lowEmissionZones" else null,
         )
         Vehicle.avoid = TomTomRest.avoid
         TomTomRest.routeType = if (Vehicle.curvy) "thrilling" else if (prefs.b(PreferenceKeys.ROUTE_ECO, false)) "eco" else "fastest"
@@ -7432,7 +7497,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         val r = route
         if (!navigating || r == null) { ringRoute = null; return false }
         val t = turn
-        if (t != null && t.dist < 60.0 && t.maneuver.startsWith("ROUNDABOUT", true)) {
+        if (t != null && !t.inRing && t.dist < 60.0 && t.maneuver.startsWith("ROUNDABOUT", true)) {
             val at = curProg + t.dist
             // (worked out once a roundabout)
             if (ringRoute !== r || abs(at - ringFrom) > 25.0) {
@@ -8951,7 +9016,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     fun hereSave(): Boolean {
         val h = here ?: return false
         val name = h.place.name.takeIf { it != "Dropped pin" && it != L.t("Dropped pin") } ?: h.road.ifBlank { L.t("Saved place") }
-        return places.toggleFavourite(Place(name, h.area, h.place.pos))
+        return places.toggleFavourite(Place(name, h.area, h.place.pos, pinPos = h.place.pinPos))
     }
 
     /** From the What's here card: go there, or add it as a stop when driving a route. */
@@ -9015,7 +9080,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         here = null
         val dropped = h.place.name == L.t("Dropped pin")
         val name = if (dropped) h.road.ifBlank { L.t("This spot") } else h.place.name
-        startFrom = Place(name, h.area, h.place.pos)
+        startFrom = Place(name, h.area, h.place.pos, pinPos = h.place.pinPos)
         onPosition(Fix(h.place.pos, fix?.heading ?: 0.0, 0.0, 0.0), true)
         try { recenter() } catch (e: Exception) { }
     }
@@ -9980,9 +10045,16 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             }
             val laneAdv = turnSec?.let { Geo.laneAdvice(it, cur.maneuver) }
             val laneSay = L.spoken { turnSec?.let { Geo.laneAdvice(it, cur.maneuver, move = true) } ?: turnSec?.let { Geo.laneAdvice(it, cur.maneuver) } }
+            // going round a roundabout: all of it stays on the card until you're out of it (and no longer, original #674), and nothing is said about the
+            // turn after it until then, instead of both going on to that as soon as you drive in (original #512, #932)
+            val inRb = behind?.takeIf { !onApproach && it.maneuver.uppercase().startsWith("ROUNDABOUT") && RouteGuidancePolicy.inRoundabout(progress, it.off, ringLeft(r, it, cur.off), cur.off) }
+            val ringOut = if (inRb == null) 0.0 else max(0.0, ringLeft(r, inRb, cur.off) - progress)
+            val hush = resting || inRb != null
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
-            if (!resting && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
+            if (!hush && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
+                // (said at two miles already: the lanes are the call for a mile, without the exit itself again straight after, #835)
+                if ("${sk}w" in said) said.add("${sk}e")
                 speak(L.spoken { L.t(if (imperial) "In about a mile, {0}" else "In about one and a half kilometres, {0}", laneSay) })
             }
             // no turn close enough to have its lanes up: a junction on the way that you drive straight on through, where some of the lanes leave
@@ -10010,9 +10082,6 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val lmK = "$sk|${(progress / 20).toInt()}"
             if (lmK != lmKey) { lmKey = lmK; lmVal = if (d <= 600 && !arriving) (try { landmarkAt(r, cur, progress) } catch (e: Throwable) { 0 }) else 0 }
             val lm = lmVal
-            // going round a roundabout: the roundabout symbol stays until you leave it (and no longer, original #674), instead of jumping to the next turn as soon as
-            // you drive in (GitHub #512). The distance and road are still those of the next turn.
-            val inRb = behind?.takeIf { !onApproach && !arriving && it.maneuver.uppercase().contains("ROUNDABOUT") && !cur.maneuver.uppercase().contains("ROUNDABOUT") && progress >= it.off - 2.0 && progress < ringLeft(r, it, cur.off) + 5.0 }
             if (exitsAskedFor !== r || (exitsFailed && System.currentTimeMillis() - exitsAskedAt > 120_000L)) {
                 exitsAskedFor = r; exitsFailed = false; exitsAskedAt = System.currentTimeMillis()
                 searchScope.launch { try { exitsFailed = !MotorwayExits.fetchFor(r) } catch (e: Exception) { softFail(e) } }
@@ -10020,10 +10089,19 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (ringsAskedFor !== r) { ringsAskedFor = r; searchScope.launch { try { Roundabouts.fetchFor(ctx, r) } catch (e: Exception) { softFail(e) } } }
             val rb = Roundabouts.withArms(ctx, r, inRb ?: cur, roundaboutClockwise)
             val jn = if (cur.exitNo.isBlank() && Geo.isExit(cur.maneuver) && inRb == null) junctionAt(r, cur.off, d) else null
-            val newTurn = TurnInfo(
-                d, street, inRb?.maneuver ?: cur.maneuver, if (thenOn) aft?.maneuver else null,
+            val newTurn = if (inRb != null) {
+                // (what comes after it as the small "then" line, as before the roundabout)
+                val after = max(0.0, cur.off - ringLeft(r, inRb, cur.off))
+                val also = when (prefs.s(PreferenceKeys.THEN_MODE, "close")) { "always" -> true; "off" -> false; else -> after <= 300.0 }
+                TurnInfo(ringOut, inRb.street.ifBlank { Geo.maneuverText(inRb.maneuver, inRb.roundExit).replaceFirstChar { it.uppercase() } }, inRb.maneuver, if (also) cur.maneuver else null,
+                    if (also) ThenTurn.words(cur.maneuver, cur.roundExit, cur.street, after, imperial) else "", tag = Geo.stepTag(inRb), exit = inRb.roundExit, sign = inRb.sign,
+                    rbIn = rb.rbIn, rbOut = rb.rbOut, rbExits = rb.rbExits, sides = inRb.sides, ref = inRb.ref, inRing = true,
+                    thenGap = if (also) after else 0.0, thenExit = if (also) cur.roundExit else 0, thenStreet = if (also) cur.street else "", thenRef = if (also) cur.ref else "",
+                    thenRbIn = if (also) cur.rbIn else -1.0, thenRbOut = if (also) cur.rbOut else -1.0)
+            } else TurnInfo(
+                d, street, cur.maneuver, if (thenOn) aft?.maneuver else null,
                 if (thenOn && aft != null) ThenTurn.words(aft.maneuver, aft.roundExit, aft.street, gap, imperial) else "",
-                laneSec, Geo.stepTag(inRb ?: cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, (inRb ?: cur).roundExit, cur.sign,
+                laneSec, Geo.stepTag(cur), if (thruSec != null) Geo.laneAdvice(thruSec, "STRAIGHT") else laneAdv, cur.roundExit, cur.sign,
                 exitNo = cur.exitNo.ifBlank { jn?.ref.orEmpty() }, exitName = jn?.name.orEmpty(), rbIn = rb.rbIn, rbOut = rb.rbOut, rbExits = rb.rbExits, thenGap = if (thenOn) gap else 0.0, thenExit = if (thenOn) (aft?.roundExit ?: 0) else 0,
                 sides = cur.sides,
                 thenStreet = if (thenOn) aft?.street.orEmpty() else "",
@@ -10051,15 +10129,18 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val fFrom = if (familiar) 330.0 else 520.0
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
-            if (!resting && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
+            // (at motorway speed the first one is two miles out, or 3 km, as on the signs: a mile is under a minute, original #835)
+            if (!hush && !familiar && p0Speed() > 24.5 && !arriving && (if (imperial) d <= 3260 && d > 2900 else d <= 3050 && d > 2700) && said.add("${sk}w"))
+                speak(L.spoken { L.t("In {0}, {1}", if (imperial) L.t("{0} miles", "2") else L.t("{0} kilometres", "3"), smartPhrase(cur, null, word, tail)) })
+            if (!hush && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.spoken { L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)) })
-            if (!resting && d <= fFrom && d > 200 && said.add("${sk}f"))
+            if (!hush && d <= fFrom && d > 200 && said.add("${sk}f"))
                 turnSay(L.spoken { if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane })
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) L.spoken { smartPhrase(cur, null, word, "", brief = true) } else phrase
             // (one chime for a turn: not again here if it chimed on the way in)
-            if (!resting && d <= 120 && said.add("${sk}n"))
+            if ((!hush || inRb != null && !resting && d <= 60) && d <= 120 && said.add("${sk}n"))
                 turnSay(chimeNow = "${sk}f" !in said, text = L.spoken { if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() } })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
