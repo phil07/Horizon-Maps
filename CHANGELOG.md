@@ -1,16 +1,12 @@
 ## Unreleased
 
-### New
-- Weniger reden: nur noch eine kurze Ansage je Abbiegung, auf der Autobahn zwei, ohne Straßennamen und Zusatzhinweise. Immer oder nur, solange Musik oder ein Podcast läuft. Blitzer, Gefahren, Sperrungen und neue Routen werden weiter angesagt. Zu finden in den Einstellungen unter „Ton und Sprache“, ab Werk aus.
-  EN: Fewer words: just one short direction for a turn, two on a motorway, without road names and extra notes. Always, or only while music or a podcast plays. Speed cameras, hazards, closures and new routes are still announced. In the settings under "Sound & voice", off to begin with.
-- Geschlossen bei Ankunft: Die Routenauswahl zeigt, wenn dein Ziel bei der Ankunft schon zu hat oder weniger als 30 Minuten später schließt, am Handy und in Android Auto. Unterwegs kommt ein Hinweis, falls es erst durch eine Verspätung so kommt. Für Orte mit bekannten Öffnungszeiten.
-  EN: Closed when you arrive: the route choice says when your destination has closed by the time you arrive or closes less than 30 minutes later, on the phone and in Android Auto. A note comes up on the way if a delay makes it so. For places whose opening hours are known.
-
 ### Improved
-- Vorbereitet auf das neue Android Auto: Der Tacho bleibt neben der schwebenden Musikkarte und rückt nicht mehr nach innen, wenn sie weggeschoben ist.
-  EN: Ready for the new Android Auto: the speedometer stays beside the floating music card and no longer moves inwards when that is put away.
-- Öffnungszeiten mit Angaben zu Feiertagen werden öfter richtig gelesen.
-  EN: Opening hours that mention public holidays are read correctly more often.
+- Mautpreise in Portugal auf dem Stand von 2027, auch für die beiden Tejo-Brücken in Lissabon. Lissabon–Porto kostet jetzt 26,00 €.
+  EN: Toll prices in Portugal are now those of 2027, including the two Tagus bridges in Lisbon. Lisbon to Porto now costs €26.00.
+
+### Fixed
+- Portugal: Auf der A3 ab Porto waren 55 Cent zu wenig eingerechnet.
+  EN: Portugal: 55 cents were missing on the A3 from Porto.
 
 ## 1.0.246 — 2026-10-28
 
