@@ -95,6 +95,7 @@ private fun alertLabel(kind: String): String = when (kind) {
     "rain" -> L.t("Weather").uppercase(L.locale)
     "border" -> com.headunit.launcher.Lang.t("NÄCHSTES LAND", "NEXT COUNTRY")
     "bridge" -> com.headunit.launcher.Lang.t("BRÜCKENÖFFNUNG", "BRIDGE OPENING")
+    "closing" -> com.headunit.launcher.Lang.t("LADENSCHLUSS", "CLOSING TIME")
     "spot" -> com.headunit.launcher.Lang.t("VORSICHT", "TAKE CARE")
     "holiday" -> com.headunit.launcher.Lang.t("FEIERTAG", "PUBLIC HOLIDAY")
     "fuel" -> com.headunit.launcher.Lang.t("TANK", "FUEL")

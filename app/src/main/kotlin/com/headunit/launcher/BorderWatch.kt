@@ -73,6 +73,6 @@ internal class BorderWatch(private val n: NavEngine) {
         toldBorder += next.cc
         val info = BorderDrivingInfo.forCountry(next.cc) ?: return
         n.raiseAlert("border", info.country, 15_000, force = true, sub = info.short(limits = !Vehicle.heavy))
-        n.speak(L.spoken { info.spoken(limits = !Vehicle.heavy) }, true)
+        n.speak(L.spoken { info.spoken(limits = !Vehicle.heavy) }, true, extra = true)
     }
 }

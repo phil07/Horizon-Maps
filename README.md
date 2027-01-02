@@ -60,6 +60,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 - **Motorhomes** as a vehicle of their own: height, width, length, weight and axle weight without the bans for lorries, with pitches (only free ones or with power if you like), waste disposal and LPG along the way, and a warning about steep roads
 - **Cars with a trailer or caravan** as a vehicle of their own, with the size of both together and 80 or 100 km/h
 - **Motorcycles** as a vehicle of their own, with winding routes and earlier rain warnings
+- **Closed when you arrive:** the route choice says when your destination has closed by then or closes soon after, and a note comes up on the way if a delay makes it so
 - **Appointments as destinations:** the original shows the next appointment too; here a notification also says when it is time to leave, with the app closed
 - **German Umweltzonen:** the app knows whether your car has the green sticker, and only mentions or avoids them without one
 - **Lorries:** no-overtaking stretches over 3.5 t announced (ADR tunnel codes B to E are in both apps)
@@ -95,6 +96,7 @@ Everything here is on top of the original Horizon Maps (compared in December 202
 ### 🎨 Look and satellite
 - **Neon look** for the whole app
 - **More satellite photos:** the German state surveying offices, and Esri or MapTiler with your own key. The surveying offices' and the free Sentinel-2 photos can be kept on the device for the way ahead
+- **Fewer words:** one short direction for a turn, two on a motorway, always or only while music or a podcast plays. Warnings stay
 - **Directions in another language than the app,** and icons in place of words on the trip card
 - **All the earlier map themes** as well as the new ones, and every theme and 3D car free in every edition, also on Google Play
 - **Place icon size:** petrol stations, supermarkets and other places on the map from 50% to 250%, on the phone and in Android Auto separately (three sizes for both together in the original)
@@ -162,6 +164,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 - **Wohnmobil** als eigener Fahrzeugtyp: mit Höhe, Breite, Länge, Gewicht und Achslast, aber ohne Lkw-Fahrverbote, dazu Stellplätze (auf Wunsch nur kostenlose oder mit Strom), Entsorgung und Autogas unterwegs und eine Warnung vor steilen Strecken
 - **Auto mit Anhänger oder Wohnwagen** als eigener Fahrzeugtyp, mit den Maßen des Gespanns und 80 oder 100 km/h
 - **Motorrad** als eigener Fahrzeugtyp, mit kurvigen Strecken und früheren Regenwarnungen
+- **Geschlossen bei Ankunft:** Die Routenauswahl zeigt, wenn dein Ziel dann schon zu hat oder kurz danach schließt, und unterwegs kommt ein Hinweis, falls es erst durch eine Verspätung so kommt
 - **Termine als Ziel:** Den nächsten Termin zeigt auch das Original. Hier sagt dir zusätzlich eine Benachrichtigung, wann du losfahren solltest, auch wenn die App zu ist
 - **Deutsche Umweltzonen:** Die App weiß, ob dein Auto die grüne Plakette hat, und nennt oder meidet sie nur ohne
 - **Lkw:** Ansage von Überholverboten über 3,5 t (ADR-Tunnelcodes B bis E haben beide Apps)
@@ -197,6 +200,7 @@ Alles hier kommt zum Original Horizon Maps dazu (verglichen im Dezember 2026). E
 ### 🎨 Aussehen und Satellit
 - **Neon-Aussehen** für die ganze App
 - **Mehr Satellitenbilder:** Luftbilder der deutschen Landesämter, mit eigenem Schlüssel auch Esri oder MapTiler. Die Bilder der Landesämter und die freien Sentinel-2-Bilder lassen sich für die Strecke vorab speichern
+- **Weniger reden:** eine kurze Ansage je Abbiegung, auf der Autobahn zwei, immer oder nur solange Musik oder ein Podcast läuft. Warnungen bleiben
 - **Ansagen in einer anderen Sprache als die App** und Symbole statt Text auf der Fahrtkarte
 - **Alle früheren Kartendesigns** neben den neuen, und alle Designs und 3D-Autos in jeder Ausgabe kostenlos, auch bei Google Play
 - **Größe der Ortssymbole:** Tankstellen, Supermärkte und andere Orte auf der Karte von 50 bis 250 %, am Handy und in Android Auto getrennt (im Original drei Stufen für beides zusammen)
@@ -333,7 +337,7 @@ No account, no ads and no tracking. The original project runs a small server for
 | German state surveying offices | The same, inside Germany | Sharp official aerial photos (when no other source has a key, or chosen) |
 | Esri, MapTiler (with your key) | The area of satellite photo you're looking at | Satellite photos |
 | TomTom (with your key) | Your position and destination | Routes, search, traffic, satellite photos, speed limits |
-| OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, the numbers of motorway exits on your route, lorry height and weight limits, traffic lights, search, and the "Near you" area suggestion |
+| OpenStreetMap services (Overpass, Nominatim, Photon) | The area around you | Speed cameras, number-plate cameras, speed limits, the numbers of motorway exits on your route, lorry height and weight limits, traffic lights, search, the opening hours of your destination (not for addresses, contacts, Home and Work), and the "Near you" area suggestion |
 | Open-Meteo, RainViewer | Your rough position (for electric cars also points along your route when the elevation tiles don't answer) | Weather and the rain radar (only when Live weather is switched on); for electric cars also the temperature and hills for the battery estimate |
 | Terrain Tiles (Amazon Web Services) | Squares about 12 km across: along your route for electric cars, or the area of the map you're looking at with Hill shading on | Hills for the battery estimate, hill shading |
 | Met Office (only with your key) | Your position to about 10 metres | Weather in the UK |

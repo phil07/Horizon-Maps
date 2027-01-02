@@ -42,6 +42,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
     internal val borders = BorderWatch(this)
     internal val heavy = HeavyWatch(this)
     internal val bridges = BridgeWatch(this)
+    internal val closing = ClosingWatch(this)
+    private val lessTalk = LessTalk(this)
     internal val webcams = RouteWebcams(this)
     private val accidentSpots = AccidentSpots(this)
     internal val pace = TripPace(this)
@@ -1362,7 +1364,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val sub = info?.let { listOf(it.shortLimits(), it.shortEmergency().let { n -> if (n.isEmpty()) "" else L.t("Emergency {0}", n) }).filter { s -> s.isNotEmpty() }.joinToString(" · ") }.orEmpty()
                 val text = L.t("Welcome to {0}", if (L.lang == "en") Borders.the(name) else name)
                 raiseAlert("border", text, 8000, sub = sub, code = if (abroad) into.country else into.letters)
-                if (route != null && !previewing) speak(text, true)
+                if (route != null && !previewing) speak(text, true, extra = true)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { } finally { borderBusy = false }
         }
     }
@@ -2178,8 +2180,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             if (how == "both" || how == "chime") chime()
             if (how == "both" || how == "voice") {
                 // after the chime has finished, so the two don't talk over each other (on some units the voice was lost under it)
-                if (how == "voice") speak(L.spoken { L.t("Speed limit {0}", n) }, true)
-                else scope.launch { delay(450); speak(L.spoken { L.t("Speed limit {0}", n) }, true) }
+                if (how == "voice") speak(L.spoken { L.t("Speed limit {0}", n) }, true, extra = true)
+                else scope.launch { delay(450); speak(L.spoken { L.t("Speed limit {0}", n) }, true, extra = true) }
             }
             limitPulse = true
             scope.launch { delay(3500); limitPulse = false }
@@ -2368,6 +2370,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
 
     private fun updateRouteZones() {
         borders.look()
+        closing.look()
         val r = route ?: run { routeZones = emptyList(); routeUmwelt = emptyList(); return }
         scope.launch {
             val zs = withContext(Dispatchers.Default) { try { Zones.entries(r, Zones.mine(ctx, prefs)).map { it.first } } catch (e: Exception) { emptyList() } }
@@ -4991,6 +4994,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (tripMode != "drive") { resetTripMode(); drawRoutes() }
         if (!atOnce && charge.holdStart()) return
         voiceHold = false; savedOffer = false; planOnly = false
+        closing.started()
         // (trying out a route planned from somewhere else: nothing about it is a real trip)
         val trying = demoPlan
         if (!trying) dest?.let { d -> SavedTrip.get(prefs)?.let { if (Geo.dist(it.dest.pos, d.pos) < 60.0) SavedTrip.clear(prefs) } }
@@ -5016,7 +5020,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         routeWx.firstOrNull { it.code in 51..67 || it.code in 80..82 || it.code in 95..99 || it.code in 71..77 || it.code in 85..86 || it.rain >= (if (Vehicle.motorbike) 40 else 70) }?.let {
             val snow = it.code in 71..77 || it.code in 85..86
             raiseAlert("rain", L.t(if (snow) "Snow expected in about {0} min on your route" else "Rain expected in about {0} min on your route", it.minutes), 6000)
-            speak(L.spoken { L.t(if (snow) "Snow expected in about {0} minutes on your route" else "Rain expected in about {0} minutes on your route", it.minutes) }, true)
+            speak(L.spoken { L.t(if (snow) "Snow expected in about {0} minutes on your route" else "Rain expected in about {0} minutes on your route", it.minutes) }, true, extra = true)
         }
         val f = fix
         if (f != null) onPosition(f, true)
@@ -5886,7 +5890,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         try { fuelRange.check(p) } catch (e: Exception) { softFail(e) }
         try { weatherWatch.check(p) } catch (e: Exception) { softFail(e) }
         // (each on its own: one that fails doesn't take the others with it)
-        for (check in listOf({ borders.check(p) }, { heavy.check(p) }, { bridges.check() }, { accidentSpots.check(p) })) try { check() } catch (e: Exception) { softFail(e) }
+        for (check in listOf({ borders.check(p) }, { heavy.check(p) }, { bridges.check() }, { closing.check() }, { accidentSpots.check(p) })) try { check() } catch (e: Exception) { softFail(e) }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         try { ev.staleCheck() } catch (e: Exception) { softFail(e) }
@@ -6005,7 +6009,7 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
                 val hrs = breakNext / 3600
                 breakNext += 7200
                 raiseAlert("break", L.t("You have been driving for {0} hours. Time for a break?", hrs), 8000)
-                speak(L.spoken { L.t("You have been driving for {0} hours. Consider taking a break.", hrs) }, true)
+                speak(L.spoken { L.t("You have been driving for {0} hours. Consider taking a break.", hrs) }, true, extra = true)
                 if (route == null) loadNearby("fuel", false)
             }
         } else if (p.speed > 3.0) {
@@ -10078,7 +10082,8 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             val ringOut = if (inRb == null) 0.0 else max(0.0, ringLeft(r, inRb, cur.off) - progress)
             val hush = resting || inRb != null
             // the early lane call on fast roads, about a mile out (once per junction): "In about a mile, move into the left two lanes"
-            if (!hush && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
+            val less = lessTalk.on
+            if (!less && !hush && fastRoad && laneAdv != null && d in 1250.0..1850.0 && earlyLaneFor != cur.off) {
                 earlyLaneFor = cur.off
                 // (said at two miles already: the lanes are the call for a mile, without the exit itself again straight after, #835)
                 if ("${sk}w" in said) said.add("${sk}e")
@@ -10157,17 +10162,29 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
             // a heads-up well ahead on fast roads, then the main call-out, then the final one at the junction
             // (the early heads-up names just this turn: the one after it was said three times over, from 1.5 km out)
             // (at motorway speed the first one is two miles out, or 3 km, as on the signs: a mile is under a minute, original #835)
-            if (!hush && !familiar && p0Speed() > 24.5 && !arriving && (if (imperial) d <= 3260 && d > 2900 else d <= 3050 && d > 2700) && said.add("${sk}w"))
+            // (Settings > Sound > Fewer words: one short call, and on a motorway one well ahead as well)
+            if (less && !arriving) {
+                val move = L.spoken { smartPhrase(cur, null, word, "", brief = true) + (if (nxt != null && LessTalk.joined(nxt.off - cur.off) && !nxt.maneuver.uppercase().startsWith("ARRIVE"))
+                    ThenTurn.followUp(nxt.maneuver, Geo.maneuverText(nxt.maneuver, nxt.roundExit), spoken = true) else "") }
+                if (!hush && fastRoad && d <= 1700 && d > 1100 && p0Speed() > 18.0 && "${sk}w" !in said && said.add("${sk}e"))
+                    speak(L.spoken { L.t("In {0}, {1}", Geo.spoken(d, imperial), move) })
+                if ((!hush || inRb != null && !resting && d <= 60) && d <= LessTalk.callAt(p0Speed()) && "${sk}f" !in said && said.add("${sk}n")) {
+                    said.add("${sk}f")
+                    turnSay(L.spoken { when (lm) { 1 -> L.t("At the traffic lights, {0}", move); 2 -> L.t("At the second set of lights, {0}", move); 3 -> L.t("At the stop sign, {0}", move)
+                        else -> if (d > 60) L.t("In {0}, {1}", Geo.spoken(d, imperial), move) else move.replaceFirstChar { it.uppercase() } } })
+                }
+            }
+            if (!less && !hush && !familiar && p0Speed() > 24.5 && !arriving && (if (imperial) d <= 3260 && d > 2900 else d <= 3050 && d > 2700) && said.add("${sk}w"))
                 speak(L.spoken { L.t("In {0}, {1}", if (imperial) L.t("{0} miles", "2") else L.t("{0} kilometres", "3"), smartPhrase(cur, null, word, tail)) })
-            if (!hush && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
+            if (!less && !hush && !familiar && d <= 1700 && d > 1100 && p0Speed() > 18.0 && !arriving && said.add("${sk}e"))
                 speak(L.spoken { L.t("In {0}, {1}", Geo.spoken(d, imperial), smartPhrase(cur, null, word, tail)) })
-            if (!hush && d <= fFrom && d > 200 && said.add("${sk}f"))
+            if (!less && !hush && d <= fFrom && d > 200 && said.add("${sk}f"))
                 turnSay(L.spoken { if (lmPhrase.isNotEmpty()) lmPhrase + lane else if (arriving) L.t("In {0}, you will arrive", Geo.spoken(d, imperial)) + (if (side.isNotEmpty()) ". " + L.t("Your destination is on the $side") else "") else L.t("In {0}, {1}", Geo.spoken(d, imperial), phrase) + lane })
             // (the last call, close to it: just what to do, not the road names and signs again if the call before had them: they were
             // spoken three times over, "towards Josep Street, Josep Street…", then again at the junction)
             val finalPhrase = if (said.contains("${sk}f") || said.contains("${sk}e")) L.spoken { smartPhrase(cur, null, word, "", brief = true) } else phrase
             // (one chime for a turn: not again here if it chimed on the way in)
-            if ((!hush || inRb != null && !resting && d <= 60) && d <= 120 && said.add("${sk}n"))
+            if ((!less || arriving) && (!hush || inRb != null && !resting && d <= 60) && d <= 120 && said.add("${sk}n"))
                 turnSay(chimeNow = "${sk}f" !in said, text = L.spoken { if (arriving) (if (side.isNotEmpty()) L.t("Your destination is on the $side") else L.t("You have arrived")) else if (lmPhrase.isNotEmpty()) lmPhrase else finalPhrase.replaceFirstChar { it.uppercase() } })
         }
         // a route that stops short of the destination (the downloaded map ran out): at its end, plan on from here instead
@@ -11859,7 +11876,12 @@ class NavEngine(internal val ctx: Context, val prefs: Prefs, val map: MapBinding
         if (soundMode != 3) speak(text) else if (chimeNow) chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
     }
 
-    fun speak(text: String, alert: Boolean = false) {
+    /** Our own voice is speaking, or has only just stopped. */
+    internal fun talking(): Boolean = viaBusy || System.currentTimeMillis() - lastSpokenAt < 2500L || try { tts?.isSpeaking == true } catch (e: Exception) { false }
+
+    /** [extra]: nice to know, left out with Fewer words. */
+    fun speak(text: String, alert: Boolean = false, extra: Boolean = false) {
+        if (extra && lessTalk.on) return
         if (quiet() || carHiddenQuiet()) return
         if (alert && walk != null && !isCar) return
         val m = soundMode

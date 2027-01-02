@@ -501,8 +501,9 @@ fun RouteRoadPill(engine: NavEngine, modifier: Modifier = Modifier) {
     if (engine.roadNow.isNotBlank()) CruisePill(engine, modifier, roadOnly = true)
 }
 
-/** The countries of a route through more than one ("Deutschland → Österreich"), then the vignettes and section tolls: a line each, none when there's nothing to say. */
+/** That the destination is closed as you arrive, the countries of a route through more than one ("Deutschland → Österreich"), then the vignettes and section tolls: a line each, none when there's nothing to say. */
 internal fun borderLines(engine: NavEngine): List<String> = listOfNotNull(
+    engine.closing.line(),
     engine.borders.countries.takeIf { it.size > 1 }?.joinToString(" → ") { com.headunit.launcher.Countries.name(it.cc) },
     engine.borders.vignettes.takeIf { !it.none }?.let { com.headunit.launcher.Vignette.summary(it, engine.borders.prices) },
     engine.borders.hereToll?.takeIf { it > 0.0 }?.let { com.headunit.launcher.Lang.t("Maut auf der Strecke: ca. ", "Tolls on the way: about ") + com.headunit.launcher.TollPrices.money(it, "EUR") +
@@ -522,7 +523,7 @@ fun BorderRow(engine: NavEngine) {
         Modifier.floating(50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (engine.borders.vignettes.none && !engine.heavy.warns) Icon(Icons.Rounded.Public, null, tint = c.sub, modifier = Modifier.size(20.dp))
+        if (engine.borders.vignettes.none && !engine.heavy.warns && !engine.closing.warns) Icon(Icons.Rounded.Public, null, tint = c.sub, modifier = Modifier.size(20.dp))
         else Icon(Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(20.dp))
         Text(lines.joinToString("\n"), color = c.text, fontSize = 13.sp, maxLines = 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }

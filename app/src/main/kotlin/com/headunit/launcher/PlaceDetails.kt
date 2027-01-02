@@ -14,17 +14,32 @@ class PlaceDetails(
     val website: String,
     val address: String,
     val plugs: List<String>,   // "Type 2 ×2 · 22 kW", "CCS ×1 · 50 kW"...
+    /** It goes by the name looked for, and isn't just the nearest shop. */
+    val named: Boolean = false,
 )
 
 object PlaceInfo {
+    /** The last few answers, so the place's card and the note about its closing time ask once. */
+    private val kept = object : LinkedHashMap<Pair<LL, String>, Pair<PlaceDetails, Long>>() {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Pair<LL, String>, Pair<PlaceDetails, Long>>?) = size > 8
+    }
+    private const val KEEP_MS = 30 * 60_000L
+
     /** The OpenStreetMap place at [p] best matching [name] (or the nearest shop or amenity for a dropped pin); null if none. */
     fun lookup(p: LL, name: String): PlaceDetails? {
+        val k = p to name; val now = System.nanoTime() / 1_000_000L
+        synchronized(kept) { kept[k] }?.let { (d, at) -> if (now - at < KEEP_MS) return d }
+        return ask(p, name)?.also { synchronized(kept) { kept[k] = it to now } }
+    }
+
+    private fun ask(p: LL, name: String): PlaceDetails? {
         val q = String.format(java.util.Locale.US,
             "[out:json][timeout:8];nwr(around:70,%.6f,%.6f)[~\"^(shop|amenity|tourism|leisure|office|craft|healthcare)$\"~\".\"];out tags center 25;", p.lat, p.lon)
         val els = Overpass.query(q, 6000, 9000, 2)
         val want = norm(name)
         var best: JSONObject? = null
         var bestScore = -1.0
+        var named = false
         for (i in 0 until els.length()) {
             val e = els.optJSONObject(i) ?: continue
             val t = e.optJSONObject("tags") ?: continue
@@ -43,14 +58,17 @@ object PlaceInfo {
             }
             if (want.isNotEmpty() && match == 0.0 && d > 25.0) continue
             val score = match * 100.0 - d
-            if (score > bestScore) { bestScore = score; best = t }
+            if (score > bestScore) { bestScore = score; best = t; named = sameName(want, n) || sameName(want, b) }
         }
         val t = best ?: return null
         val addr = listOf(listOf(t.optString("addr:housenumber"), t.optString("addr:street")).filter { it.isNotBlank() }.joinToString(" "),
             t.optString("addr:city").ifBlank { t.optString("addr:suburb") }, t.optString("addr:postcode")).filter { it.isNotBlank() }.joinToString(", ")
         return PlaceDetails(kindOf(t), t.optString("opening_hours").trim(), t.optString("phone").ifBlank { t.optString("contact:phone") }.substringBefore(';').trim(),
-            t.optString("website").ifBlank { t.optString("contact:website") }.substringBefore(';').trim(), addr, plugsOf(t))
+            t.optString("website").ifBlank { t.optString("contact:website") }.substringBefore(';').trim(), addr, plugsOf(t), named)
     }
+
+    /** [n] is the place asked for, [want] (both as [norm] gives them): the same, or all of it in there ("rewe" for "rewe markt"). A town isn't the shop named after it. */
+    internal fun sameName(want: String, n: String): Boolean = n.isNotEmpty() && (n == want || n.length >= 4 && " $want ".contains(" $n "))
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
@@ -88,7 +106,7 @@ object OpeningHours {
         if (txt == "24/7") return List(7) { listOf(0..1440) }
         val week = MutableList(7) { mutableListOf<IntRange>() }
         for (rule0 in txt.split(';')) {
-            val rule = rule0.trim()
+            val rule = withoutPh(rule0)
             if (rule.isEmpty()) continue
             if (rule.startsWith("PH") || rule.startsWith("SH")) continue
             val m = Regex("^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\\s*(.*)$").find(rule) ?: return null
@@ -112,6 +130,17 @@ object OpeningHours {
             days.forEach { week[it].clear(); week[it].addAll(ranges) }
         }
         return week
+    }
+
+    /** "Su,PH off" and "PH,Su off" as "Su off": public holidays are read by [holiday]. */
+    private fun withoutPh(rule: String): String = rule.trim().replace(Regex("^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)[-,]?)+),PH\\b"), "$1").replace(Regex("^PH,(?=(?:Mo|Tu|We|Th|Fr|Sa|Su))"), "")
+
+    /** The open stretches on a public holiday (none: closed); null when the hours say nothing about them or can't be read. */
+    fun holiday(s: String): List<IntRange>? {
+        val rule = s.split(';').map { it.trim() }.lastOrNull { Regex("^[A-Z][A-Za-z,-]*\\b").find(it)?.value.orEmpty().split(',').contains("PH") } ?: return null
+        val t = rule.replace(Regex("^[A-Z][A-Za-z,-]*\\s*"), "").trim()
+        if (t == "off" || t == "closed") return emptyList()
+        return parse(t)?.get(0)
     }
 
     /** Open now, and the time it next closes or opens ("22:00"), or null when the hours couldn't be read. */

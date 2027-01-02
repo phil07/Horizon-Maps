@@ -155,6 +155,7 @@ The things most people look for first.
 - **Learn my usual pace**: times how long clear roads really take you, and after about half an hour of driving adjusts arrival times to match. It stays on this device, and turning it off forgets it.
 
 **Avoid**
+- **Closing time at the destination** (on by default): the route choice says when your destination is closed as you arrive, or closes less than 30 minutes later, and a note comes up on the way if a delay makes it so. For places whose opening hours are known.
 - **Avoid toll roads**, or **Avoid tolls only in** chosen countries. **Offer a route without tolls** (on by default, not shown with Avoid toll roads on): when the fastest route uses toll roads, the route choice also has a "No tolls" route, with how much longer it takes. Routes with tolls are marked "Tolls". The routing services give where the tolls are, not what they cost.
 - **Avoid motorways**: *Never*, *Always*, or *Short trips*, when where you're going is less than a distance you choose away (**Short trips: under**, 10 to 50 miles or 15 to 80 km).
 - **Avoid ferries**, **Avoid car trains** (like the Channel Tunnel shuttle), **Avoid unpaved roads**.
@@ -267,6 +268,7 @@ The things most people look for first.
 
 **Directions**
 - **Spoken guidance**: all, a short chime before each turn (*Chimes for turns*; warnings are still spoken), or alerts only (cameras, limits and hazards, no turn-by-turn), or off.
+- **Fewer words**: off, *With music* (while music or a podcast plays on this device, not the car's own radio) or *Always*. One short direction for a turn, two on a motorway, without road names and extra notes. Speed cameras, hazards, closures and new routes are still announced.
 - **Say road names**: off gives just "In 200 metres, turn left".
 - **Landmarks in directions**: "At the traffic lights, turn right" when the turn is at lights or a stop sign.
 - **Smarter directions**: junction numbers and sign destinations, the next move when it follows straight after, and fewer early prompts on roads you drive a lot.

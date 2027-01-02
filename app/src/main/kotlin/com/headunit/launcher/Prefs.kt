@@ -811,6 +811,9 @@ internal object PreferenceKeys {
     const val GARAGES_MAP = "garagesmap"
     const val AVOID_VIGNETTE = "avoid_vignette"
     const val VIGNETTE_WARN = "vignettewarn"
+    const val CLOSING_NOTE = "closingnote"
+    /** "off", "music" (while music plays) or "always". */
+    const val LESS_TALK = "lesstalk"
     const val BORDER_NOTE = "bordernote"
     const val HOLIDAY_HINT = "holidayhint"
     /** Bridges in the Netherlands that open for ships, and places in Germany where serious accidents keep happening. */

@@ -337,8 +337,12 @@ internal object ScreenFit {
      * only moves out as far as the app's part is known to reach ([edge], see [tileEdge]; JMonkeyy64 had it under the music player).
      */
     fun speedRight(width: Float, right: Float, top: Float, stable: Float, aaPx: Float, up: Boolean, edge: Float = 0f): Float {
-        if (up) return (width - (if (stable > width * 0.3f) minOf(right, stable) else right)).coerceAtLeast(0f)
-        val r = (width - right).coerceAtLeast(0f); val b = AA_BUTTONS * aaPx
+        val b = AA_BUTTONS * aaPx
+        // (the new Android Auto counts its music card in the stable area even while it's put away: only a column's worth is the buttons')
+        if (up) return (width - (if (stable > width * 0.3f && (b <= 0f || right - stable <= b * 1.5f)) minOf(right, stable) else right)).coerceAtLeast(0f)
+        val r = (width - right).coerceAtLeast(0f)
+        // (nor is that card, floating over the right of a wide screen, a row of buttons that has hidden)
+        if (b > 0f && r > b * 2.6f && edge <= 0f) return r
         if (edge > 0f && r > b * 1.5f) return (width - maxOf(right, edge)).coerceAtLeast(0f)
         return if (aaPx > 0f && r >= b && top >= b) r - b else r
     }

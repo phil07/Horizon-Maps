@@ -427,4 +427,15 @@ class ScreenFitTest {
         // the search bar along the top isn't in the way
         assertEquals(0.0, ScreenFit.carMiddleShift(listOf(floatArrayOf(0.1f, 0f, 0.9f, 0.1f)), false, whole), 0.001)
     }
+
+    /** The new Android Auto: its dock on the right edge and a music card floating over the map that can be put away. */
+    @Test fun theFloatingMusicCardIsNoButton() {
+        // put away, but still counted in the stable area: the speed stays by the dock with the buttons up
+        assertEquals(90f, ScreenFit.speedRight(1280f, 1190f, 0f, 800f, 1f, true), 0.1f)
+        // showing, on a very wide screen with a row of buttons along the top: the speed stays beside it
+        assertEquals(480f, ScreenFit.speedRight(1920f, 1440f, 84f, 1440f, 1f, false), 0.1f)
+        // dock and a hidden column of buttons: the column's room is taken back as before
+        assertEquals(84f, ScreenFit.speedRight(1280f, 1120f, 84f, 1120f, 1f, false), 0.1f)
+        assertFalse(ScreenFit.buttonsCameUp(1280, 0, 1190, 0, 800, 1f))
+    }
 }

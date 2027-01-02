@@ -765,6 +765,9 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, com.headunit.launcher.Lang.t("Vignettenpflichtige Straßen meiden", "Avoid vignette roads"), PreferenceKeys.AVOID_VIGNETTE, false,
             com.headunit.launcher.Lang.t("In Ländern, durch die du nur durchfährst. Verlässlich mit TomTom-Schlüssel; ohne ihn nimmt die App von den gefundenen Routen die mit den wenigsten Vignetten",
                 "In countries you only drive through. Reliable with a TomTom key; without one the app takes the route found that needs the fewest vignettes"))
+        SToggle(prefs, com.headunit.launcher.Lang.t("Ladenschluss am Ziel", "Closing time at the destination"), PreferenceKeys.CLOSING_NOTE, true,
+            com.headunit.launcher.Lang.t("Zeigt in der Routenauswahl, wenn dein Ziel bei der Ankunft geschlossen hat oder weniger als 30 Minuten später schließt, und unterwegs einmal, falls es erst durch Stau so kommt. Nur für Orte mit bekannten Öffnungszeiten",
+                "Shows in the route choice when your destination is closed as you arrive, or closes less than 30 minutes later, and once on the way if a delay makes it so. Only for places whose opening hours are known"))
         SToggle(prefs, com.headunit.launcher.Lang.t("Vignetten-Hinweis", "Vignette note"), PreferenceKeys.VIGNETTE_WARN, true,
             com.headunit.launcher.Lang.t("Zeigt in der Routenauswahl, wo du eine Vignette oder Streckenmaut brauchst, und sagt es etwa 30 km vorher an",
                 "Shows in the route choice where you need a vignette or pay a section toll, and says so about 30 km before"))
@@ -1170,6 +1173,9 @@ private fun SoundSection(prefs: Prefs, engine: NavEngine) {
     SGroup(L.t("Directions")) {
         SChoice(L.t("Spoken guidance"), listOf("0" to L.t("All"), "3" to L.t("Chimes for turns"), "1" to L.t("Alerts only"), "2" to L.t("Off")), engine.soundMode.toString(),
             if (engine.soundMode == 3) L.t("A short chime before each turn. Warnings are still spoken") else L.t("Alerts only skips turn-by-turn but still speaks cameras, limits and hazards")) { prefs.put(PreferenceKeys.SOUND_MODE, it.toInt()) }
+        SChoice(Lang.t("Weniger reden", "Fewer words"), listOf("off" to L.t("Off"), "music" to Lang.t("Bei Musik", "With music"), "always" to Lang.t("Immer", "Always")), prefs.s(PreferenceKeys.LESS_TALK, "off"),
+            Lang.t("Nur eine kurze Ansage je Abbiegung, auf der Autobahn zwei, ohne Straßennamen und Zusatzhinweise. Blitzer, Gefahren, Sperrungen und neue Routen werden weiter angesagt. „Bei Musik“ gilt, solange auf diesem Gerät Musik oder ein Podcast läuft, nicht beim Autoradio",
+                "Just one short direction for a turn, two on a motorway, without road names and extra notes. Speed cameras, hazards, closures and new routes are still announced. \"With music\" holds while music or a podcast plays on this device, not for the car's own radio"), def = "off") { prefs.put(PreferenceKeys.LESS_TALK, it) }
         if (!engine.isCar) SToggle(prefs, L.t("Walking and cycling directions"), PreferenceKeys.WALK_VOICE, true, L.t("The voice says each turn as you come to it on a walk or a ride"))
         SToggle(prefs, L.t("Say road names"), PreferenceKeys.VOICE_ROADS, true, L.t("Off gives just the direction: \"In 200 metres, turn left\", without the road or the places on the signs"))
         SToggle(prefs, L.t("Landmarks in directions"), PreferenceKeys.LANDMARK_DIRS, true, L.t("\"At the traffic lights, turn right\" in place of the distance when the turn is at the lights or a stop sign, on the turn card and in the voice"))

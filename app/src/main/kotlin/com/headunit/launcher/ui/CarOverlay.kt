@@ -1774,7 +1774,7 @@ private fun CarRoutePreview(engine: NavEngine) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Eco, null, tint = Good, modifier = Modifier.size(18.dp))
             Text(umweltText(um), color = c.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
         }
-        val lines = borderLines(engine); val vig = !engine.borders.vignettes.none
+        val lines = borderLines(engine); val vig = !engine.borders.vignettes.none || engine.closing.warns
         if (lines.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (vig) Warn.copy(alpha = 0.16f) else c.tile).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (vig) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, tint = Warn, modifier = Modifier.size(18.dp))
